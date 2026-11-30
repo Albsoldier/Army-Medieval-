@@ -164,6 +164,15 @@ var water_depth := true
 ## look: the water level, terrain and everything that walks or sails are the
 ## same either way.
 var shore_fx := true
+## Phase 5C.1 (GRAPHICS_PHASE_5C1_ROADS_PATHS.md): dirt roads and walking trails
+## joining the start to the places to discover (scripts/roads.gd), worked out
+## from the seed in generate(). Trees, rocks, bushes and grass don't grow on
+## them; the textured terrain draws them. They change no heights, collision or
+## walking speed, and aren't saved (the same seed gives the same roads). Off
+## with ?roads=0 (set before generate()): the island exactly as before them.
+var roads_on := true
+var roads: RefCounted = null   # scripts/roads.gd, or null with ?roads=0
+const MAP_ROAD := Color("b39a6e")
 var islets: Array = []  # [{"cell": Vector2i, "r": float, "name": String}]
 var _islets_on := false
 var season := "spring"  # spring, summer, autumn or winter (main.gd sets it)
@@ -174,6 +183,7 @@ var _bed: MeshInstance3D
 
 func generate(p_seed: int) -> void:
 	seed_value = p_seed
+	roads = null
 	_data.clear()
 	_corners.clear()
 	_base_props.clear()
@@ -224,6 +234,14 @@ func generate(p_seed: int) -> void:
 	_data.clear()
 	_corners.clear()
 	_base_props.clear()
+	if roads_on:
+		roads = load("res://scripts/roads.gd").new()
+		roads.build(self)
+		if terrain_detail:
+			var road_img: Image = roads.mask.duplicate()
+			road_img.generate_mipmaps()
+			_terrain_mat.set_shader_parameter("road_mask", ImageTexture.create_from_image(road_img))
+			_terrain_mat.set_shader_parameter("roads", 1.0)
 	_place_hoards()
 	var ice_std := StandardMaterial3D.new()
 	ice_std.albedo_color = Color(0.78, 0.86, 0.92)
@@ -691,6 +709,11 @@ func _corner_blend(gx: int, gz: int) -> Color:
 	return c
 
 
+## How much road or trail is on a tile (0-1); 0 with ?roads=0 (phase 5C.1).
+func road_at(cell: Vector2i) -> float:
+	return roads.at(cell) if roads != null else 0.0
+
+
 func _chunk_props(ck: Vector2i) -> Dictionary:
 	if _base_props.has(ck):
 		return _base_props[ck]
@@ -702,6 +725,8 @@ func _chunk_props(ck: Vector2i) -> Dictionary:
 			var cell := Vector2i(ck.x * CHUNK + lx, ck.y * CHUNK + lz)
 			if cell.distance_to(spawn_cell) < 3.0 or _poi_cells.has(cell):
 				continue
+			if roads != null and roads.at(cell) > 0.3:
+				continue  # nothing grows on a road or trail (phase 5C.1)
 			var roll := _hash01(cell.x, cell.y, 7)
 			var kind := ""
 			var on_islet := not islets.is_empty() and islet_at(cell) >= 0
@@ -1702,6 +1727,8 @@ func _grass_row(ck: Vector2i, lz: int) -> Array:
 			continue
 		if structures.has(cell) or _poi_cells.has(cell):
 			continue
+		if roads != null and roads.at(cell) > 0.45:
+			continue  # no grass on roads and well-trodden trails (phase 5C.1)
 		var clumps := 3 if t == GRASS else 1
 		for c in clumps:
 			var jx := _hash01(cell.x, cell.y, 20 + c)
@@ -1771,6 +1798,8 @@ func _paint_chunk(ck: Vector2i, loaded: bool) -> void:
 			var here := _map_sample(x, z, loaded)
 			var t: int = here[0]
 			var color: Color = MAP_COLORS[t]
+			if roads != null and t != DEEP and t != WATER:
+				color = color.lerp(MAP_ROAD, roads.at(Vector2i(x, z)) * 0.8)
 			# Shade hills as if lit from the north-west, like a relief map.
 			var nw: float = _map_sample(x - MAP_SCALE, z - MAP_SCALE, loaded)[1]
 			var se: float = _map_sample(x + MAP_SCALE, z + MAP_SCALE, loaded)[1]

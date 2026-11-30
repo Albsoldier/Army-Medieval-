@@ -50,6 +50,14 @@ uniform float water_level = 0.0;
 uniform vec3 absorb = vec3(0.95, 0.42, 0.33);
 // The colour the water itself gives off as it deepens (light scattered back).
 uniform vec3 water_glow : source_color = vec3(0.05, 0.17, 0.19);
+// Phase 5C.1 (GRAPHICS_PHASE_5C1_ROADS_PATHS.md): dirt roads and walking trails,
+// from scripts/roads.gd's mask (one pixel per tile over the island): R = how
+// much road or trail (a trail's strength says how worn), G = on roads, how near
+// the middle. 0 = off (?roads=0, or no roads).
+uniform float roads = 0.0;
+uniform sampler2D road_mask : filter_linear_mipmap, repeat_disable;
+uniform float island_size = 1024.0;
+uniform vec3 road_dirt : source_color = vec3(0.45, 0.39, 0.30);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -142,15 +150,48 @@ void fragment() {
 	col = mix(col, sand * t_sand * 2.0, sand_w);
 	col = mix(col, rock * t_rock * 2.0, rock_w);
 
+	// Phase 5C.1: roads and trails. The edge is broken up by noise and by the
+	// ground's own texture, so grass and forest floor creep in irregularly.
+	// Roads: compacted, slightly darker dirt with a paler, worn crown, two
+	// darker wheel ruts and small stones; trails: lighter, patchier earth that
+	// the grass keeps reclaiming, the more so the less a trail is used.
+	float road_w = 0.0;
+	float rut = 0.0;
+	if (roads > 0.5) {
+		vec2 rm = texture(road_mask, p / island_size).rg;
+		if (rm.r > 0.004) {
+			float wear = rm.r;
+			float is_road = step(0.02, rm.g);
+			float ragged = (vnoise(p * 0.85 + 21.0) - 0.5) * mix(0.55, 0.4, is_road) + (vnoise(p * 2.9 + 5.0) - 0.5) * 0.25 + (h_grass - 0.5) * 0.6;
+			road_w = smoothstep(0.3, 0.62, wear + ragged);
+			// Trails: worn patches, grass showing through between them.
+			road_w *= mix(smoothstep(0.25, 0.6, vnoise(p * 1.7 + 4.0) + wear * 0.55), 1.0, is_road);
+			vec3 earth = road_dirt * mix(0.88, 1.06, mid) * mix(t_dirt, t_grass, 0.25) * 2.0;
+			earth = mix(earth, col, 0.12 * (1.0 - smoothstep(0.6, 0.95, rm.g)));   // a little of the ground beneath shows
+			// The worn crown of a road, and its ruts a little in from each edge.
+			earth *= mix(1.0, 1.07, smoothstep(0.7, 0.95, rm.g) * is_road);
+			rut = is_road * (1.0 - smoothstep(0.0, 0.11, abs(rm.g - 0.42 + (vnoise(p * 0.6) - 0.5) * 0.08)));
+			earth *= 1.0 - rut * 0.1;
+			// Small stones pressed into the road.
+			float stones = smoothstep(0.86, 0.94, vnoise(p * 4.3 + 9.0)) * mix(0.3, 0.8, is_road) * (1.0 - rut);
+			earth = mix(earth, rock * t_rock * 1.5, stones * 0.5);
+			// Trails are paler and patchier.
+			earth = mix(earth * 1.05, earth, is_road);
+			col = mix(col, earth, road_w);
+		}
+	}
+
 	// The detail fades a little far from the camera (no shimmer, no visible repeat).
 	float dist = length(world_pos - CAMERA_POSITION_WORLD);
 	float keep = detail * mix(1.0, 0.55, smoothstep(25.0, 90.0, dist));
 	vec3 plain = mix(mix(mix(grass * (1.0 - dirt_w) + dirt * dirt_w, forest, forest_w), sand, sand_w), rock, rock_w);
+	plain = mix(plain, road_dirt * mix(0.88, 1.06, mid), road_w);
 	col = mix(plain, col, keep);
 
 	// Winter: snow settles on flat ground above the waterline, over the detail.
 	float flat_ground = smoothstep(0.55, 0.85, world_normal.y);
 	float snow_w = snow * flat_ground * smoothstep(-0.2, 0.3, world_pos.y) * (0.82 + 0.18 * fine);
+	snow_w *= 1.0 - road_w * (0.25 + 0.35 * rut);   // trodden roads: thinner snow, ruts showing
 	col = mix(col, vec3(0.74, 0.78, 0.85) * (0.9 + 0.12 * mid), snow_w);
 
 	// Darker, wet ground at and below the waterline.
@@ -197,6 +238,7 @@ void fragment() {
 	if (forest_w * (1.0 - sand_w) * (1.0 - rock_w) > best) { top = FOREST; best = forest_w * (1.0 - sand_w) * (1.0 - rock_w); }
 	if (sand_w * (1.0 - rock_w) > best) { top = SAND; best = sand_w * (1.0 - rock_w); }
 	if (rock_w > best) { top = ROCK; }
+	if (road_w > 0.5) { top = DIRT; }
 	vec3 nt = texture(ground_normal, vec3(p / tile, float(top))).rgb * 2.0 - 1.0;
 	float strength = relief * (1.0 - snow_w) * mix(1.0, 0.0, smoothstep(30.0, 80.0, dist)) * (1.0 - smoothstep(0.3, 2.0, uw_depth));
 	vec3 n_world = normalize(world_normal + vec3(nt.x, 0.0, -nt.y) * strength);
@@ -206,7 +248,7 @@ void fragment() {
 	}
 
 	ALBEDO = col;
-	float r_type = mix(mix(mix(0.92, 0.95, forest_w), 0.88, sand_w), 0.82, rock_w);
+	float r_type = mix(mix(mix(mix(0.92, 0.95, forest_w), 0.88, sand_w), 0.82, rock_w), 0.9 - rut * 0.08, road_w);
 	ROUGHNESS = mix(mix(r_type + (0.5 - dot(col, vec3(0.33))) * 0.1, 0.55, wet), 0.32, swash);
 	SPECULAR = 0.25;
 }

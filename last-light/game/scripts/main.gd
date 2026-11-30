@@ -315,6 +315,13 @@ func _ready() -> void:
 		if arg.begins_with("--shore="):
 			shore_look = arg.trim_prefix("--shore=")
 	world.shore_fx = shore_look != "0"
+	# Phase 5C.1: dirt roads and trails (GRAPHICS_PHASE_5C1_ROADS_PATHS.md).
+	# Developers: ?roads=0 gives the island without them, for comparing.
+	var roads_look := PerfOverlay.url_value("roads")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--roads="):
+			roads_look = arg.trim_prefix("--roads=")
+	world.roads_on = roads_look != "0"
 	world.generate(world_seed)
 	var prop_chunk_override := prop_chunk_size_override()
 	if prop_chunk_override > 0:
