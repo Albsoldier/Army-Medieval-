@@ -33,6 +33,14 @@ const ROAD_TRAFFIC := 3         # places whose way to the start runs along a lin
 var mask: Image
 ## The routes, for the report and tests: [{"points": PackedVector2Array (tiles), "road": bool, "traffic": int}].
 var routes: Array = []
+## Phase 5C.2 (GRAPHICS_PHASE_5C2_ROAD_SURFACES.md): where the roads are paved
+## with cobblestones, as Vector3(x, z, radius) in tiles: the roads around the
+## start (where the village grows), junctions where a road joins the network,
+## and where a road reaches a ruin, a lighthouse or a shrine. Chosen from the
+## routes as they are laid; it changes nothing about them.
+var paved: Array = []
+const MAX_PAVED := 16
+const PAVED_PLACES := ["ruins", "lighthouse", "shrine"]
 var build_ms := 0.0
 
 var _world
@@ -65,12 +73,27 @@ func build(world) -> void:
 	var order := range(links.size())
 	order.sort_custom(func(a, b): return traffic[a] > traffic[b])
 	_used.resize(_n * _n)
+	var junctions := []
+	paved.clear()
+	_add_paved(Vector2(world.spawn_cell) + Vector2(0.5, 0.5), 24.0)
 	for i in order:
 		var a: Vector2i = nodes[links[i][0]]
 		var b: Vector2i = nodes[links[i][1]]
 		var cells := _route(_grid_of(a), _grid_of(b))
 		if cells.is_empty():
 			continue
+		# Where a road meets the network already laid (it joins or leaves it):
+		# a junction, a candidate for cobbles.
+		if traffic[i] >= ROAD_TRAFFIC:
+			for k in range(1, cells.size()):
+				var on: int = _used[cells[k].y * _n + cells[k].x]
+				var was: int = _used[cells[k - 1].y * _n + cells[k - 1].x]
+				if on != was:
+					var j: Vector2i = cells[k] if on else cells[k - 1]
+					junctions.append(Vector2(j * STEP) + Vector2(STEP, STEP) * 0.5)
+			for e in [links[i][0], links[i][1]]:
+				if e > 0 and str(world.pois[e - 1]["type"]) in PAVED_PLACES:
+					_add_paved(Vector2(nodes[e]) + Vector2(0.5, 0.5), 8.0)
 		for c in cells:
 			_used[c.y * _n + c.x] = 1
 		var pts := PackedVector2Array()
@@ -79,8 +102,20 @@ func build(world) -> void:
 			pts.append(Vector2(cells[k] * STEP) + Vector2(STEP, STEP) * 0.5)
 		pts.append(Vector2(b) + Vector2(0.5, 0.5))
 		routes.append({"points": _smooth(pts), "road": traffic[i] >= ROAD_TRAFFIC, "traffic": traffic[i]})
+	for j in junctions:
+		_add_paved(j, 9.0)
 	_rasterize()
 	build_ms = (Time.get_ticks_usec() - t0) / 1000.0
+
+
+## Adds a paved spot, unless one is already close by (or there are enough).
+func _add_paved(at: Vector2, radius: float) -> void:
+	for q in paved:
+		if Vector2(q.x, q.y).distance_to(at) < q.z + radius * 0.6:
+			return
+	if paved.size() >= MAX_PAVED:
+		return
+	paved.append(Vector3(at.x, at.y, radius))
 
 
 ## The routing grid: what each 4 m cell costs to cross. Worked out only for

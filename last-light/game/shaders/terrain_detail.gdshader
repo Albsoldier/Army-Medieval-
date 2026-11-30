@@ -58,6 +58,13 @@ uniform float roads = 0.0;
 uniform sampler2D road_mask : filter_linear_mipmap, repeat_disable;
 uniform float island_size = 1024.0;
 uniform vec3 road_dirt : source_color = vec3(0.45, 0.39, 0.30);
+// Phase 5C.2 (GRAPHICS_PHASE_5C2_ROAD_SURFACES.md): the road surfaces. 0 =
+// the 5C.1 look (?roadSurface=0). `paved`: where roads are cobbled, as
+// (x, z, radius) in metres (scripts/roads.gd); unused entries far away.
+uniform float road_surface = 0.0;
+uniform vec3 paved[16];
+uniform vec3 cobble_a : source_color = vec3(0.50, 0.48, 0.44);
+uniform vec3 cobble_b : source_color = vec3(0.45, 0.40, 0.33);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -89,6 +96,38 @@ float fbm(vec2 p) {
 		a *= 0.5;
 	}
 	return v;
+}
+
+// Phase 5C.2: cobblestones. Irregular stones (a jittered cell pattern, so no
+// grid): returns (distance to the stone's edge, a number for the stone, the
+// way to its middle).
+vec2 hash2(vec2 p) {
+	return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
+}
+
+vec4 cobbles(vec2 x) {
+	vec2 n = floor(x);
+	vec2 f = fract(x);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	vec2 id = vec2(0.0);
+	vec2 toc = vec2(0.0);
+	for (int j = -1; j <= 1; j++) {
+		for (int i = -1; i <= 1; i++) {
+			vec2 g = vec2(float(i), float(j));
+			vec2 r = g + hash2(n + g) * 0.85 + 0.075 - f;
+			float d = dot(r, r);
+			if (d < d1) {
+				d2 = d1;
+				d1 = d;
+				id = n + g;
+				toc = r;
+			} else if (d < d2) {
+				d2 = d;
+			}
+		}
+	}
+	return vec4((sqrt(d2) - sqrt(d1)) * 0.5, hash(id + 3.7), toc);
 }
 
 // A layer's colour detail (about 0.5 on average), sampled twice against tiling:
@@ -157,26 +196,102 @@ void fragment() {
 	// the grass keeps reclaiming, the more so the less a trail is used.
 	float road_w = 0.0;
 	float rut = 0.0;
+	float road_rough = 0.9;
+	float pave = 0.0;
+	vec2 cob_n = vec2(0.0);
+	float spring = clamp(1.0 - summer - autumn - snow, 0.0, 1.0);
 	if (roads > 0.5) {
 		vec2 rm = texture(road_mask, p / island_size).rg;
-		if (rm.r > 0.004) {
+		if (road_surface < 0.5) {
+			if (rm.r > 0.004) {
+				float wear = rm.r;
+				float is_road = step(0.02, rm.g);
+				float ragged = (vnoise(p * 0.85 + 21.0) - 0.5) * mix(0.55, 0.4, is_road) + (vnoise(p * 2.9 + 5.0) - 0.5) * 0.25 + (h_grass - 0.5) * 0.6;
+				road_w = smoothstep(0.3, 0.62, wear + ragged);
+				// Trails: worn patches, grass showing through between them.
+				road_w *= mix(smoothstep(0.25, 0.6, vnoise(p * 1.7 + 4.0) + wear * 0.55), 1.0, is_road);
+				vec3 earth = road_dirt * mix(0.88, 1.06, mid) * mix(t_dirt, t_grass, 0.25) * 2.0;
+				earth = mix(earth, col, 0.12 * (1.0 - smoothstep(0.6, 0.95, rm.g)));   // a little of the ground beneath shows
+				// The worn crown of a road, and its ruts a little in from each edge.
+				earth *= mix(1.0, 1.07, smoothstep(0.7, 0.95, rm.g) * is_road);
+				rut = is_road * (1.0 - smoothstep(0.0, 0.11, abs(rm.g - 0.42 + (vnoise(p * 0.6) - 0.5) * 0.08)));
+				earth *= 1.0 - rut * 0.1;
+				// Small stones pressed into the road.
+				float stones = smoothstep(0.86, 0.94, vnoise(p * 4.3 + 9.0)) * mix(0.3, 0.8, is_road) * (1.0 - rut);
+				earth = mix(earth, rock * t_rock * 1.5, stones * 0.5);
+				// Trails are paler and patchier.
+				earth = mix(earth * 1.05, earth, is_road);
+				col = mix(col, earth, road_w);
+			}
+		} else if (rm.r > 0.004) {
+			// Phase 5C.2: the road surfaces.
 			float wear = rm.r;
 			float is_road = step(0.02, rm.g);
 			float ragged = (vnoise(p * 0.85 + 21.0) - 0.5) * mix(0.55, 0.4, is_road) + (vnoise(p * 2.9 + 5.0) - 0.5) * 0.25 + (h_grass - 0.5) * 0.6;
 			road_w = smoothstep(0.3, 0.62, wear + ragged);
-			// Trails: worn patches, grass showing through between them.
 			road_w *= mix(smoothstep(0.25, 0.6, vnoise(p * 1.7 + 4.0) + wear * 0.55), 1.0, is_road);
-			vec3 earth = road_dirt * mix(0.88, 1.06, mid) * mix(t_dirt, t_grass, 0.25) * 2.0;
-			earth = mix(earth, col, 0.12 * (1.0 - smoothstep(0.6, 0.95, rm.g)));   // a little of the ground beneath shows
-			// The worn crown of a road, and its ruts a little in from each edge.
-			earth *= mix(1.0, 1.07, smoothstep(0.7, 0.95, rm.g) * is_road);
-			rut = is_road * (1.0 - smoothstep(0.0, 0.11, abs(rm.g - 0.42 + (vnoise(p * 0.6) - 0.5) * 0.08)));
-			earth *= 1.0 - rut * 0.1;
-			// Small stones pressed into the road.
-			float stones = smoothstep(0.86, 0.94, vnoise(p * 4.3 + 9.0)) * mix(0.3, 0.8, is_road) * (1.0 - rut);
+			// Earth that changes along the way: patches of darker and paler
+			// dirt, and a slow change in tone from one stretch to the next.
+			float along = vnoise(p * 0.07 + 13.0);
+			float patch = vnoise(p * 0.45 + 2.0);
+			vec3 earth = road_dirt * mix(0.9, 1.06, along) * mix(0.93, 1.05, patch) * mix(t_dirt, t_grass, 0.22) * 2.0;
+			earth = mix(earth, col, 0.12 * (1.0 - smoothstep(0.6, 0.95, rm.g)));
+			// The driving line: between the tracks the earth is packed hard,
+			// paler and smoother; outside them it's looser, with gravel.
+			float driven = smoothstep(0.36, 0.5, rm.g) * is_road;
+			earth *= mix(1.0, 1.06, driven);
+			// Cart tracks: two ruts a little in from each edge, varying in width
+			// and in how plain they are; their bed is darker, compressed earth,
+			// with a faint lighter rim where the earth was pushed up.
+			float rut_w = 0.055 + 0.035 * vnoise(p * 0.13 + 8.0);
+			float rut_at = abs(rm.g - 0.42 + (vnoise(p * 0.6) - 0.5) * 0.08);
+			float rut_seen = is_road * mix(0.35, 1.0, vnoise(p * 0.09 + 3.0));
+			rut = rut_seen * (1.0 - smoothstep(rut_w * 0.4, rut_w, rut_at));
+			float rim = rut_seen * smoothstep(rut_w * 0.8, rut_w * 1.2, rut_at) * (1.0 - smoothstep(rut_w * 1.2, rut_w * 1.9, rut_at));
+			earth *= (1.0 - rut * 0.12) * (1.0 + rim * 0.04);
+			// Gravel and small stones, more at the sides than where wheels run.
+			float loose = 1.0 - driven * 0.6 - rut * 0.8;
+			float gravel = smoothstep(0.72, 0.9, vnoise(p * 9.0 + 1.0)) * loose;
+			earth = mix(earth, earth * mix(0.82, 1.18, step(0.5, hash(floor(p * 9.0)))), gravel * 0.55);
+			float stones = smoothstep(0.86, 0.94, vnoise(p * 4.3 + 9.0)) * mix(0.3, 0.8, is_road) * loose;
 			earth = mix(earth, rock * t_rock * 1.5, stones * 0.5);
-			// Trails are paler and patchier.
-			earth = mix(earth * 1.05, earth, is_road);
+			earth = mix(earth * 1.05, earth, is_road);   // trails: paler, patchier
+			// Seasons: spring mud in patches and in the ruts, damp earth; dry,
+			// dusty roads in summer; fallen leaves at the sides in autumn.
+			float mud = spring * smoothstep(0.6, 0.82, vnoise(p * 0.33 + 40.0) + rut * 0.35);
+			earth *= mix(1.0, 0.95, spring) * mix(1.0, 0.66, mud);
+			earth = mix(earth, earth * vec3(1.06, 1.05, 1.02), summer * 0.6);
+			float leaves = autumn * smoothstep(0.74, 0.9, vnoise(p * 3.1 + 70.0)) * (1.0 - driven * 0.7);
+			earth = mix(earth, mix(vec3(0.55, 0.28, 0.10), vec3(0.62, 0.45, 0.16), hash(floor(p * 3.1))), leaves * 0.7);
+			road_rough = mix(0.92 - driven * 0.05 - rut * 0.1, 0.42, mud);
+			// Cobbles: where the roads are paved, on the road itself; their
+			// edge breaks up into dirt with stones missing.
+			if (is_road > 0.5) {
+				for (int k = 0; k < 16; k++) {
+					vec3 q = paved[k];
+					float dq = length(p - q.xy) + (vnoise(p * 0.6 + float(k)) - 0.5) * 3.0;
+					pave = max(pave, 1.0 - smoothstep(q.z * 0.55, q.z, dq));
+				}
+				pave *= smoothstep(0.55, 0.85, wear);
+			}
+			if (pave > 0.001) {
+				vec4 cb = cobbles(p / 0.19);
+				float present = step(0.08 + (1.0 - pave) * 0.9, hash(floor(p / 0.19) + 1.3) * 0.92 + 0.08);
+				float stone_id = cb.y;
+				vec3 stone = mix(cobble_a, cobble_b, stone_id) * mix(0.88, 1.06, fract(stone_id * 7.13)) * mix(vec3(1.0), t_rock * 2.0, 0.35);
+				stone = mix(stone, earth, 0.15);   // dust and earth worked into the stones
+				// Domed stones: lit a little more in the middle, darker to the edge.
+				float dome = 1.0 - smoothstep(0.0, 0.42, length(cb.zw));
+				stone *= mix(0.9, 1.05, dome);
+				stone = mix(stone, stone * vec3(0.92, 1.0, 0.88), spring * 0.3);   // a little damp moss in spring
+				float gap = 1.0 - smoothstep(0.01, 0.045, cb.x);
+				vec3 joint = road_dirt * 0.72;
+				vec3 cobble_col = mix(stone, joint, gap);
+				cobble_col = mix(earth, cobble_col, present);
+				earth = mix(earth, cobble_col, pave);
+				cob_n = -cb.zw * 0.45 * pave * present * (1.0 - gap) * (1.0 - smoothstep(15.0, 45.0, length(world_pos - CAMERA_POSITION_WORLD)));
+				road_rough = mix(road_rough, mix(0.7, 0.95, gap), pave * present);
+			}
 			col = mix(col, earth, road_w);
 		}
 	}
@@ -191,8 +306,10 @@ void fragment() {
 	// Winter: snow settles on flat ground above the waterline, over the detail.
 	float flat_ground = smoothstep(0.55, 0.85, world_normal.y);
 	float snow_w = snow * flat_ground * smoothstep(-0.2, 0.3, world_pos.y) * (0.82 + 0.18 * fine);
-	snow_w *= 1.0 - road_w * (0.25 + 0.35 * rut);   // trodden roads: thinner snow, ruts showing
+	snow_w *= 1.0 - road_w * (road_surface > 0.5 ? 0.3 + 0.5 * rut : 0.25 + 0.35 * rut);   // trodden roads: thinner snow, ruts showing
 	col = mix(col, vec3(0.74, 0.78, 0.85) * (0.9 + 0.12 * mid), snow_w);
+	// Phase 5C.2: in winter the cart tracks show as two lines of grey slush.
+	col = mix(col, col * vec3(0.82, 0.84, 0.88), snow * rut * road_w * road_surface * 0.6);
 
 	// Darker, wet ground at and below the waterline.
 	float wet = smoothstep(0.35, -0.15, world_pos.y);
@@ -241,14 +358,14 @@ void fragment() {
 	if (road_w > 0.5) { top = DIRT; }
 	vec3 nt = texture(ground_normal, vec3(p / tile, float(top))).rgb * 2.0 - 1.0;
 	float strength = relief * (1.0 - snow_w) * mix(1.0, 0.0, smoothstep(30.0, 80.0, dist)) * (1.0 - smoothstep(0.3, 2.0, uw_depth));
-	vec3 n_world = normalize(world_normal + vec3(nt.x, 0.0, -nt.y) * strength);
+	vec3 n_world = normalize(world_normal + vec3(nt.x, 0.0, -nt.y) * strength + vec3(cob_n.x, 0.0, cob_n.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
 
 	ALBEDO = col;
-	float r_type = mix(mix(mix(mix(0.92, 0.95, forest_w), 0.88, sand_w), 0.82, rock_w), 0.9 - rut * 0.08, road_w);
+	float r_type = mix(mix(mix(mix(0.92, 0.95, forest_w), 0.88, sand_w), 0.82, rock_w), road_surface > 0.5 ? road_rough : 0.9 - rut * 0.08, road_w);
 	ROUGHNESS = mix(mix(r_type + (0.5 - dot(col, vec3(0.33))) * 0.1, 0.55, wet), 0.32, swash);
 	SPECULAR = 0.25;
 }

@@ -1466,6 +1466,48 @@ func _run_game() -> void:
 		if world.terrain_detail:
 			_check(float(world._terrain_mat.get_shader_parameter("roads")) == 1.0 and world._terrain_mat.get_shader_parameter("road_mask") is Texture2D,
 				"the terrain draws the roads")
+		# Phase 5C.2 (GRAPHICS_PHASE_5C2_ROAD_SURFACES.md): cobbles chosen from the
+		# same roads (the roads themselves unchanged), and footpaths between the
+		# player's buildings that follow building, without touching props.
+		_check(rd_again.paved == world.roads.paved and world.roads.paved.size() >= 3
+			and world.roads.paved.size() <= world.roads.MAX_PAVED
+			and Vector2(world.roads.paved[0].x, world.roads.paved[0].y) == Vector2(world.spawn_cell) + Vector2(0.5, 0.5),
+			"the cobbled places are the same every time, the start first (%d)" % world.roads.paved.size())
+		if world.road_surface:
+			world._rebuild_village_paths()
+			var vp_before: int = world.village_paths.links.size()
+			var vp_cell := Vector2i(-1, -1)
+			for r in range(10, 30):
+				var c: Vector2i = world.spawn_cell + Vector2i(r, r / 2)
+				if world.can_build(c) and world.road_at(c) == 0.0:
+					vp_cell = c
+					break
+			var props_before: Dictionary = world._chunk_props(world._chunk_of_cell(vp_cell)).duplicate()
+			var mask_before: PackedByteArray = world.roads.mask.get_data()
+			main.player.add_item("wood", 40)
+			main.player.add_item("stone", 10)
+			main._add_structure("house", vp_cell)
+			world.update_view(main.player.pos, true)
+			var vp_with: int = world.village_paths.links.size()
+			var on_path := 0
+			for l in world.village_paths.links:
+				if Vector2i(l[0]) == vp_cell or Vector2i(l[1]) == vp_cell:
+					var mid: Vector2 = ((l[0] as Vector2) + (l[1] as Vector2)) * 0.5
+					on_path = maxi(on_path, int(world._path_mask.get_pixel(int(mid.x), int(mid.y)).r * 255.0))
+			main._remove_structure(vp_cell)
+			world.update_view(main.player.pos, true)
+			_check(vp_cell.x >= 0 and vp_with == vp_before + 1 and world.village_paths.links.size() == vp_before
+				and world.roads.mask.get_data() == mask_before
+				and world._chunk_props(world._chunk_of_cell(vp_cell)) == props_before,
+				"a new building gets a footpath, gone again when it's taken down; the roads and props stay as they were (%d, %d, %d)" % [vp_before, vp_with, world.village_paths.links.size()])
+			if world.terrain_detail:
+				_check(float(world._terrain_mat.get_shader_parameter("road_surface")) == 1.0
+					and (world._terrain_mat.get_shader_parameter("paved") as PackedVector3Array).size() == world.roads.MAX_PAVED,
+					"the terrain draws the road surfaces and the cobbled places")
+		else:
+			_check(world.village_paths == null and world.path_at(world.spawn_cell) == world.road_at(world.spawn_cell)
+				and (not world.terrain_detail or float(world._terrain_mat.get_shader_parameter("road_surface")) == 0.0),
+				"--roadSurface=0: the 5C.1 roads, no village paths")
 	else:
 		_check(world.roads == null and world.road_at(world.spawn_cell) == 0.0
 			and (not world.terrain_detail or world._terrain_mat.get_shader_parameter("roads") == null
@@ -1700,8 +1742,8 @@ func _old_grass(w) -> Array:
 				continue
 			if w.structures.has(cell) or w._poi_cells.has(cell):
 				continue
-			if w.road_at(cell) > 0.45:
-				continue  # phase 5C.1: no grass on roads and well-trodden trails
+			if w.path_at(cell) > 0.45:
+				continue  # phase 5C.1/5C.2: no grass on roads, well-trodden trails and village paths
 			for c in (3 if t == w.GRASS else 1):
 				var jx: float = w._hash01(cell.x, cell.y, 20 + c)
 				var jz: float = w._hash01(cell.x, cell.y, 30 + c)
