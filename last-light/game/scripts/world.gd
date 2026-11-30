@@ -2035,6 +2035,8 @@ func _grass_row(ck: Vector2i, lz: int) -> Array:
 		if roadside != null and t == FOREST and roadside.shoulder.has(cell) and roadside.shoulder[cell].x < 1.2 \
 				and _hash01(cell.x, cell.y, 146) < 0.65:
 			continue  # sparser undergrowth beside forest trails, so they show (phase 5C.4)
+		if forest_floor_on and t == FOREST and _hash01(cell.x, cell.y, 176) < 0.45:
+			continue  # thinner grass on the forest floor, so its litter and moss show (phase 5D.2)
 		var clumps := 3 if t == GRASS else 1
 		for c in clumps:
 			var jx := _hash01(cell.x, cell.y, 20 + c)

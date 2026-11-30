@@ -206,13 +206,13 @@ void fragment() {
 		float f3 = vnoise(p * 1.1 + 5.0);
 		// Needle litter: warm brown, fine grain.
 		vec3 needles = vec3(0.36, 0.25, 0.14) * mix(0.85, 1.1, f3) * t_forest * 2.0;
-		forest_col = mix(forest_col, needles, smoothstep(0.55, 0.75, f1) * 0.7);
+		forest_col = mix(forest_col, needles, smoothstep(0.45, 0.68, f1) * 0.85);
 		// Leaf litter: patchy, browner (and more of it, and oranger, in autumn).
 		vec3 leaves = mix(vec3(0.38, 0.28, 0.15), vec3(0.55, 0.32, 0.12), autumn) * mix(0.85, 1.15, f3) * t_forest * 2.0;
-		forest_col = mix(forest_col, leaves, smoothstep(0.62 - autumn * 0.15, 0.8 - autumn * 0.15, f2) * 0.75);
+		forest_col = mix(forest_col, leaves, smoothstep(0.55 - autumn * 0.15, 0.75 - autumn * 0.15, f2) * 0.85);
 		// Moss: soft green cushions.
 		vec3 moss = vec3(0.24, 0.33, 0.13) * mix(0.85, 1.12, f3) * t_grass * 2.0;
-		forest_col = mix(forest_col, moss, smoothstep(0.6, 0.78, vnoise(p * 0.33 + 120.0)) * (1.0 - autumn * 0.4) * 0.8);
+		forest_col = mix(forest_col, moss, smoothstep(0.55, 0.75, vnoise(p * 0.33 + 120.0)) * (1.0 - autumn * 0.4) * 0.85);
 		// Patches of forest grass, and of bare damp soil.
 		forest_col = mix(forest_col, grass * t_grass * 1.9, smoothstep(0.66, 0.85, vnoise(p * 0.15 + 9.0)) * 0.55);
 		forest_col = mix(forest_col, dirt * 0.78 * t_dirt * 2.0, smoothstep(0.72, 0.88, vnoise(p * 0.4 + 44.0)) * 0.6);

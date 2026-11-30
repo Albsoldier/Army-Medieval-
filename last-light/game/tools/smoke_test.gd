@@ -1871,6 +1871,8 @@ func _old_grass(w) -> Array:
 			if w.roadside != null and t == w.FOREST and w.roadside.shoulder.has(cell) and w.roadside.shoulder[cell].x < 1.2 \
 					and w._hash01(cell.x, cell.y, 146) < 0.65:
 				continue  # phase 5C.4: sparser undergrowth beside forest trails
+			if w.forest_floor_on and t == w.FOREST and w._hash01(cell.x, cell.y, 176) < 0.45:
+				continue  # phase 5D.2: thinner grass on the forest floor
 			for c in (3 if t == w.GRASS else 1):
 				var jx: float = w._hash01(cell.x, cell.y, 20 + c)
 				var jz: float = w._hash01(cell.x, cell.y, 30 + c)

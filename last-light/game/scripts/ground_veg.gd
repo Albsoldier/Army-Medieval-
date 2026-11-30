@@ -30,7 +30,7 @@ const SIZES := {"gv_fern": Vector2(1.0, 1.6), "gv_cover": Vector2(0.9, 1.5), "rs
 ## [kind, scale] for what grows on `cell`, or [] for nothing.
 func at(world, cell: Vector2i) -> Array:
 	var h: float = world._hash01(cell.x, cell.y, 170)
-	if h > 0.16:
+	if h > 0.24:
 		return []  # most tiles: nothing (cheap early out)
 	var t: int = world.terrain_at(cell)
 	if t == world.DEEP or t == world.WATER:
@@ -49,7 +49,7 @@ func at(world, cell: Vector2i) -> Array:
 		var trees := _trees_around(world, cell)
 		if trees >= 6:
 			# Dense forest.
-			if h < 0.14:
+			if h < 0.22:
 				kind = "gv_fern" if pick < 0.42 else ("gv_cover" if pick < 0.8 else ("rs_branch" if pick < 0.92 else ("rs_flowers" if pick < 0.96 else "stones")))
 		elif h < 0.07:
 			# Open woodland.
