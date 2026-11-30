@@ -258,12 +258,13 @@ void fragment() {
 			earth = mix(earth * 1.05, earth, is_road);   // trails: paler, patchier
 			// Seasons: spring mud in patches and in the ruts, damp earth; dry,
 			// dusty roads in summer; fallen leaves at the sides in autumn.
-			float mud = spring * smoothstep(0.6, 0.82, vnoise(p * 0.33 + 40.0) + rut * 0.35);
-			earth *= mix(1.0, 0.95, spring) * mix(1.0, 0.66, mud);
+			float mud = spring * smoothstep(0.66, 0.86, vnoise(p * 0.45 + 40.0) + rut * 0.3);
+			earth *= mix(1.0, 0.95, spring);
+			earth = mix(earth, earth * vec3(0.7, 0.64, 0.56), mud);   // dark, brown mud
 			earth = mix(earth, earth * vec3(1.06, 1.05, 1.02), summer * 0.6);
 			float leaves = autumn * smoothstep(0.74, 0.9, vnoise(p * 3.1 + 70.0)) * (1.0 - driven * 0.7);
 			earth = mix(earth, mix(vec3(0.55, 0.28, 0.10), vec3(0.62, 0.45, 0.16), hash(floor(p * 3.1))), leaves * 0.7);
-			road_rough = mix(0.92 - driven * 0.05 - rut * 0.1, 0.42, mud);
+			road_rough = mix(0.92 - driven * 0.05 - rut * 0.1, 0.62, mud);
 			// Cobbles: where the roads are paved, on the road itself; their
 			// edge breaks up into dirt with stones missing.
 			if (is_road > 0.5) {
