@@ -1560,6 +1560,45 @@ func _run_game() -> void:
 			and (not world.terrain_detail or world._terrain_mat.get_shader_parameter("roads") == null
 				or float(world._terrain_mat.get_shader_parameter("roads")) == 0.0),
 			"--roads=0: no roads")
+	# Phase 5D.2 (GRAPHICS_PHASE_5D2_FOREST_FLOOR.md): ground vegetation, the same
+	# every time, never on or beside a road, path or building, never on the worn
+	# edge of the way, a place, the start, water, a prop, a roadside detail or a
+	# decorative rock; not props, nothing blocks.
+	if world.forest_floor_on:
+		var gv_again = load("res://scripts/ground_veg.gd").new()
+		var gv_kinds := {}
+		var gv_n := 0
+		var gv_bad := 0
+		var gv_same := true
+		for dz in range(-120, 121):
+			for dx in range(-120, 121):
+				var c: Vector2i = world.spawn_cell + Vector2i(dx, dz)
+				var g: Array = world.ground_veg.at(world, c)
+				if gv_again.at(world, c) != g:
+					gv_same = false
+				if g.is_empty():
+					continue
+				gv_n += 1
+				gv_kinds[g[0]] = true
+				if world.road_at(c) > 0.0 or world.path_at(c) > 0.15 or world.structures.has(c) or world._poi_cells.has(c) \
+						or not world.is_land(c) or world.prop_type(c) != "" or c.distance_to(world.spawn_cell) < 8.0 \
+						or (world.roadside != null and world.roadside.kind_at(world, c) != "") \
+						or (world.rock_scatter != null and world.rock_scatter.kind_at(world, c) != ""):
+					gv_bad += 1
+		_check(gv_same and gv_n > 500 and gv_bad == 0 and gv_kinds.has("gv_fern") and gv_kinds.has("gv_cover"),
+			"ground vegetation is the same every time, %d kinds, %d within 120 tiles of the start, none on a road, path, building, place, prop, detail, rock or water (%d bad)" % [gv_kinds.size(), gv_n, gv_bad])
+		var gv_drawn := 0
+		for pck in world._prop_chunks:
+			gv_drawn += int(world._prop_chunks[pck].get("veg", 0))
+		var gv_mat: ShaderMaterial = (world._merged_props["gv_fern"] as ArrayMesh).surface_get_material(0)
+		_check(gv_drawn > 0 and gv_mat.shader.resource_path == "res://shaders/prop_leaves.gdshader"
+			and (world._merged_props["gv_cover"] as ArrayMesh).surface_get_material(0) == gv_mat,
+			"ground vegetation is drawn with the props (%d near the start), on the props' shared leaf material" % gv_drawn)
+		if world.terrain_detail:
+			_check(float(world._terrain_mat.get_shader_parameter("forest_floor")) == 1.0, "the terrain draws the forest floor")
+	else:
+		_check(world.ground_veg == null and (not world.terrain_detail or float(world._terrain_mat.get_shader_parameter("forest_floor")) == 0.0),
+			"--forestFloor=0: no ground vegetation, plain forest floor")
 	# Phase 5D.1 (GRAPHICS_PHASE_5D1_ROCKS_CLIFFS.md): decorative rocks, the same
 	# every time, never on or near a road, path, building, place or the start,
 	# never on water, a prop or a roadside detail; not props, nothing blocks.

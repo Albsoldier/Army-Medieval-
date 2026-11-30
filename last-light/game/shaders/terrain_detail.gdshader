@@ -71,6 +71,11 @@ uniform float roadside = 0.0;
 // as layered stone: bands along the height, warmer and cooler layers, darker
 // seams, and a softer, earthier edge where rock meets turf. 0 = off (?rocks=0).
 uniform float rock_layers = 0.0;
+// Phase 5D.2 (GRAPHICS_PHASE_5D2_FOREST_FLOOR.md): the forest floor: patches of
+// needle and leaf litter, moss, darker damp soil and paler forest grass,
+// instead of one even colour; more fallen leaves in autumn. 0 = off
+// (?forestFloor=0).
+uniform float forest_floor = 0.0;
 uniform vec3 paved[16];
 uniform vec3 cobble_a : source_color = vec3(0.50, 0.48, 0.44);
 uniform vec3 cobble_b : source_color = vec3(0.45, 0.40, 0.33);
@@ -194,7 +199,25 @@ void fragment() {
 	float sand_w = smoothstep(0.15, 0.85, COLOR.r + (mid - 0.5) * 0.25 + edge * 0.4);
 
 	vec3 col = col_grass;
-	col = mix(col, forest * t_forest * 2.0, forest_w);
+	vec3 forest_col = forest * t_forest * 2.0;
+	if (forest_floor > 0.5) {
+		float f1 = vnoise(p * 0.21 + 33.0);
+		float f2 = vnoise(p * 0.47 + 71.0);
+		float f3 = vnoise(p * 1.1 + 5.0);
+		// Needle litter: warm brown, fine grain.
+		vec3 needles = vec3(0.36, 0.25, 0.14) * mix(0.85, 1.1, f3) * t_forest * 2.0;
+		forest_col = mix(forest_col, needles, smoothstep(0.55, 0.75, f1) * 0.7);
+		// Leaf litter: patchy, browner (and more of it, and oranger, in autumn).
+		vec3 leaves = mix(vec3(0.38, 0.28, 0.15), vec3(0.55, 0.32, 0.12), autumn) * mix(0.85, 1.15, f3) * t_forest * 2.0;
+		forest_col = mix(forest_col, leaves, smoothstep(0.62 - autumn * 0.15, 0.8 - autumn * 0.15, f2) * 0.75);
+		// Moss: soft green cushions.
+		vec3 moss = vec3(0.24, 0.33, 0.13) * mix(0.85, 1.12, f3) * t_grass * 2.0;
+		forest_col = mix(forest_col, moss, smoothstep(0.6, 0.78, vnoise(p * 0.33 + 120.0)) * (1.0 - autumn * 0.4) * 0.8);
+		// Patches of forest grass, and of bare damp soil.
+		forest_col = mix(forest_col, grass * t_grass * 1.9, smoothstep(0.66, 0.85, vnoise(p * 0.15 + 9.0)) * 0.55);
+		forest_col = mix(forest_col, dirt * 0.78 * t_dirt * 2.0, smoothstep(0.72, 0.88, vnoise(p * 0.4 + 44.0)) * 0.6);
+	}
+	col = mix(col, forest_col, forest_w);
 	col = mix(col, sand * t_sand * 2.0, sand_w);
 	vec3 rock_col = rock * t_rock * 2.0;
 	float rock_edge = rock_w;

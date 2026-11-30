@@ -198,6 +198,14 @@ var rocks_on := true
 var rock_scatter: RefCounted = null   # scripts/rock_scatter.gd, or null
 var rock_meshes: RefCounted = null    # scripts/rock_meshes.gd, or null
 const ROCK_SMALL_RANGE := 70.0        # metres: small stones are drawn this far from the camera
+## Phase 5D.2 (GRAPHICS_PHASE_5D2_FOREST_FLOOR.md): the forest floor and ground
+## vegetation (scripts/ground_veg.gd, veg_meshes.gd): ferns, moss and low
+## plants, wildflowers, small shrubs, twigs and stones, and litter, moss and
+## soil on the forest floor itself. Off with ?forestFloor=0 (set before
+## generate()): the 5D.1 look.
+var forest_floor_on := true
+var ground_veg: RefCounted = null     # scripts/ground_veg.gd, or null
+const VEG_RANGE := 50.0               # metres: ferns and ground cover are drawn this far from the camera
 var village_paths: RefCounted = null   # scripts/village_paths.gd, when roads and road_surface are on
 var _road_tex: ImageTexture = null
 var _path_mask: Image = null           # the road mask with the village paths in (for grass)
@@ -296,6 +304,7 @@ func generate(p_seed: int) -> void:
 			_terrain_mat.set_shader_parameter("roadside", 1.0 if roadside != null else 0.0)
 	if terrain_detail:
 		_terrain_mat.set_shader_parameter("rock_layers", 1.0 if rocks_on else 0.0)
+		_terrain_mat.set_shader_parameter("forest_floor", 1.0 if forest_floor_on else 0.0)
 	_place_hoards()
 	var ice_std := StandardMaterial3D.new()
 	ice_std.albedo_color = Color(0.78, 0.86, 0.92)
@@ -453,8 +462,8 @@ func can_build(cell: Vector2i) -> bool:
 func add_structure(cell: Vector2i, kind: String) -> void:
 	structures[cell] = kind
 	_paths_dirty = village_paths != null
-	if roadside != null or rock_scatter != null:
-		_mark_props_dirty(cell)  # roadside details and rocks keep off buildings (phases 5C.4, 5D.1)
+	if roadside != null or rock_scatter != null or forest_floor_on:
+		_mark_props_dirty(cell)  # roadside details, rocks and plants keep off buildings (phases 5C.4, 5D.1, 5D.2)
 		for o in [Vector2i(3, 3), Vector2i(-3, -3), Vector2i(3, -3), Vector2i(-3, 3)]:
 			_mark_props_dirty(cell + o)  # rocks keep room around buildings, maybe in the next chunk
 	_grass_changed(cell)
@@ -466,7 +475,7 @@ func add_structure(cell: Vector2i, kind: String) -> void:
 func remove_structure(cell: Vector2i) -> void:
 	structures.erase(cell)
 	_paths_dirty = village_paths != null
-	if roadside != null or rock_scatter != null:
+	if roadside != null or rock_scatter != null or forest_floor_on:
 		_mark_props_dirty(cell)
 		for o in [Vector2i(3, 3), Vector2i(-3, -3), Vector2i(3, -3), Vector2i(-3, 3)]:
 			_mark_props_dirty(cell + o)
@@ -1314,6 +1323,15 @@ func _build_prop_layers() -> void:
 		_merged_props[kind] = _merge_parts(kind, parts[kind], rigid_mat, leaf_mat)
 	if nature_models:
 		_use_nature_models()
+	# Phase 5D.2: ferns and ground cover, on the props' two shared materials.
+	ground_veg = null
+	if forest_floor_on:
+		var veg = load("res://scripts/veg_meshes.gd").new()
+		veg.build(rigid_mat, leaf_mat)
+		for vk in veg.meshes:
+			_merged_props[vk] = veg.meshes[vk]
+			_prop_defs[vk] = []
+		ground_veg = load("res://scripts/ground_veg.gd").new()
 	# Phase 5D.1: the rock meshes, one shared material.
 	rock_meshes = null
 	rock_scatter = null
@@ -1484,6 +1502,9 @@ func _prop_instance_params(kind: String, cell: Vector2i) -> Array:
 		"summer":
 			tint = Color("6f7d34")
 			tint.a = 0.15
+			if kind.begins_with("gv_"):
+				tint = Color("3e7a26")
+				tint.a = 0.2  # richer green ground cover in summer (phase 5D.2)
 		"autumn":
 			if kind == "tree_oak":
 				var turn := _hash01(cell.x, cell.y, 71)
@@ -1492,6 +1513,14 @@ func _prop_instance_params(kind: String, cell: Vector2i) -> Array:
 			elif kind == "bush" or kind == "rs_flowers":
 				tint = Color("7a5a2a")
 				tint.a = 0.45
+				if kind == "rs_flowers" and _hash01(cell.x, cell.y, 174) < 0.6:
+					hide_berries = 1.0  # most flowers are over by autumn (phase 5D.2)
+			elif kind == "gv_fern":
+				tint = Color("a8762e") if _hash01(cell.x, cell.y, 175) < 0.6 else Color("8a6a2a")
+				tint.a = 0.65  # bracken turning gold and brown
+			elif kind == "gv_cover":
+				tint = Color("8a7a3a")
+				tint.a = 0.4
 		"winter":
 			if kind == "tree_oak":
 				hide_leaves = 1.0
@@ -1686,6 +1715,23 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 			cells_by_kind["rock"] = keep
 			if keep.is_empty():
 				cells_by_kind.erase("rock")
+	# Phase 5D.2: ground vegetation (not props), some in the kinds already
+	# drawn here (flowers, twigs, stones, the picked bush as a small shrub).
+	var veg := 0
+	var veg_scale := {}
+	if ground_veg != null:
+		var vrect := _prop_chunk_rect(ck)
+		for vz in range(vrect.position.y, vrect.end.y):
+			for vx in range(vrect.position.x, vrect.end.x):
+				var vcell := Vector2i(vx, vz)
+				var got: Array = ground_veg.at(self, vcell)
+				if got.is_empty() or not _merged_props.has(got[0]):
+					continue
+				if not cells_by_kind.has(got[0]):
+					cells_by_kind[got[0]] = []
+				cells_by_kind[got[0]].append(vcell)
+				veg_scale[vcell] = got[1]
+				veg += 1
 	for kind in cells_by_kind:
 		var cells: Array = cells_by_kind[kind]
 		# Work out each prop's place, turn and size once, then use it for every part.
@@ -1715,8 +1761,16 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 					if absf(hx) + absf(hz) > 0.05:
 						turn = Basis(Vector3.UP, atan2(hx, hz)) * Basis(Vector3.RIGHT, -0.08)
 					origin.y -= 0.25 * s
+			var squash := 1.0
+			if veg_scale.has(cell):
+				# Phase 5D.2: ground vegetation at its own size; in winter, low
+				# plants lie flattened and half under the snow.
+				s = veg_scale[cell]
+				if season == "winter" and kind.begins_with("gv_"):
+					squash = 0.4
+					origin.y -= 0.03
 			origins.append(origin)
-			turns.append(turn * Basis.from_scale(Vector3.ONE * s))
+			turns.append(turn * Basis.from_scale(Vector3(s, s * squash, s)))
 			var box := AABB(origin - Vector3(2.0, 0.5, 2.0), Vector3(4.0, 7.0, 4.0))  # the tallest pine, scaled up
 			bounds = box if not has_bounds else bounds.merge(box)
 			has_bounds = true
@@ -1740,6 +1794,9 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 			node.add_child(ginst)
 			if rock_scatter != null and kind in rock_scatter.SMALL:
 				ginst.visibility_range_end = ROCK_SMALL_RANGE
+				ginst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if ground_veg != null and kind in ground_veg.NEW_KINDS:
+				ginst.visibility_range_end = VEG_RANGE
 				ginst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if _nature_shadow.has(kind):
 				ginst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1786,7 +1843,7 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 				inst.extra_cull_margin = 0.5  # leaves sway a little outside their resting bounds
 			node.add_child(inst)
 	node.visible = _prop_chunk_rect(ck).intersects(_prop_window(0))
-	_prop_chunks[ck] = {"node": node, "props": total, "tris": tris, "bounds": bounds if has_bounds else null, "details": details, "rocks": rocks}
+	_prop_chunks[ck] = {"node": node, "props": total, "tris": tris, "bounds": bounds if has_bounds else null, "details": details, "rocks": rocks, "veg": veg}
 
 
 ## Another MultiMeshInstance3D drawing the same props as `source` (same
