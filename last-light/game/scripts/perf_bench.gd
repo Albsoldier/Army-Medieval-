@@ -238,7 +238,8 @@ func _road_scenes(spots: Dictionary) -> void:
 	# What working out the roads costs at world start (part of generate()).
 	var w = main.world
 	_note("road_build", {"build_ms": w.roads.build_ms if w.roads != null else 0.0,
-		"routes": w.roads.routes.size() if w.roads != null else 0})
+		"routes": w.roads.routes.size() if w.roads != null else 0,
+		"roadside_ms": w.roadside.build_ms if w.roadside != null else 0.0})
 	main.zoom = 1.0
 	_day()
 	for k in ["countryside", "forest_trail", "near_water", "junction"]:

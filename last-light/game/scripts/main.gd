@@ -329,6 +329,13 @@ func _ready() -> void:
 		if arg.begins_with("--roadSurface="):
 			surface_look = arg.trim_prefix("--roadSurface=")
 	world.road_surface = surface_look != "0"
+	# Phase 5C.4: roadside details (GRAPHICS_PHASE_5C4_ROADSIDE_DETAILS.md).
+	# Developers: ?roadside=0 gives the 5C.2 roads, for comparing.
+	var roadside_look := PerfOverlay.url_value("roadside")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--roadside="):
+			roadside_look = arg.trim_prefix("--roadside=")
+	world.roadside_on = roadside_look != "0"
 	world.generate(world_seed)
 	var prop_chunk_override := prop_chunk_size_override()
 	if prop_chunk_override > 0:

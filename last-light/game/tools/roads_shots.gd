@@ -57,6 +57,48 @@ func _run() -> void:
 	root.add_child(cam)
 	main.clock = main.DAY_LENGTH * 0.3
 	main._update_lighting()
+	# Phase 5C.4: a line-up of the roadside details, each drawn with its real
+	# mesh and material on open ground by the start (only with them on).
+	if w.roadside != null:
+		# On the countryside road (open ground, nothing built there).
+		var spot: Vector2 = places["countryside"] if places["countryside"] != Vector2.INF else w.cell_center(w.spawn_cell)
+		bench._go(spot)
+		await _frames(25)
+		main.hud.visible = false
+		main.player.visible = false
+		var row := Node3D.new()
+		w.add_child(row)
+		var kinds: Array = w.roadside.KINDS
+		var base: Vector3 = w.to_3d(spot)
+		for n in kinds.size():
+			# A one-instance MultiMesh, so the props' shaders get their per-instance data.
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.use_custom_data = true
+			mm.mesh = w._merged_props[kinds[n]]
+			mm.instance_count = 1
+			var params: Array = w._prop_instance_params(kinds[n], Vector2i(n, 0))
+			mm.set_instance_color(0, params[0])
+			mm.set_instance_custom_data(0, params[1])
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			var x := (n - (kinds.size() - 1) * 0.5) * 1.15
+			var at := Vector3(base.x + x, 0, base.z)
+			at.y = w.height_at(Vector2(at.x, at.z) * w.TILE) - 0.03
+			var sc := float(w.DETAIL_SCALE.get(kinds[n], 1.0))
+			mm.set_instance_transform(0, Transform3D(Basis(Vector3.UP, 0.5 + n * 0.7) * Basis.from_scale(Vector3.ONE * sc), at))
+			mi.extra_cull_margin = 2.0
+			row.add_child(mi)
+		cam.global_position = base + Vector3(0, 2.6, 4.6)
+		cam.look_at(base + Vector3(0, 0.25, 0))
+		cam.make_current()
+		await _frames(6)
+		_save("details-lineup")
+		row.queue_free()
+		cam.current = false
+		main.player.visible = true
+		main.camera.make_current()
 	bench._go(w.cell_center(w.spawn_cell))
 	# Phase 5C.2: buildings spread around the start, as a player might place
 	# them (with footpaths between), and the benchmark's dense village.
