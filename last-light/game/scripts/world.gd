@@ -173,6 +173,17 @@ var shore_fx := true
 var roads_on := true
 var roads: RefCounted = null   # scripts/roads.gd, or null with ?roads=0
 const MAP_ROAD := Color("b39a6e")
+## Phase 5C.2 (GRAPHICS_PHASE_5C2_ROAD_SURFACES.md): road surfaces (cobblestones
+## where roads meet and around the start, cart tracks, worn driving lines,
+## gravel, seasons) and worn footpaths between the player's buildings
+## (scripts/village_paths.gd), drawn from the same roads. Off with
+## ?roadSurface=0 (set before generate()): the 5C.1 look.
+var road_surface := true
+var village_paths: RefCounted = null   # scripts/village_paths.gd, when roads and road_surface are on
+var _road_tex: ImageTexture = null
+var _path_mask: Image = null           # the road mask with the village paths in (for grass)
+var _paths_dirty := false
+var _paths_timer := 0.0
 var islets: Array = []  # [{"cell": Vector2i, "r": float, "name": String}]
 var _islets_on := false
 var season := "spring"  # spring, summer, autumn or winter (main.gd sets it)
@@ -184,6 +195,10 @@ var _bed: MeshInstance3D
 func generate(p_seed: int) -> void:
 	seed_value = p_seed
 	roads = null
+	village_paths = null
+	_path_mask = null
+	_road_tex = null
+	_paths_dirty = false
 	_data.clear()
 	_corners.clear()
 	_base_props.clear()
@@ -240,8 +255,19 @@ func generate(p_seed: int) -> void:
 		if terrain_detail:
 			var road_img: Image = roads.mask.duplicate()
 			road_img.generate_mipmaps()
-			_terrain_mat.set_shader_parameter("road_mask", ImageTexture.create_from_image(road_img))
+			_road_tex = ImageTexture.create_from_image(road_img)
+			_terrain_mat.set_shader_parameter("road_mask", _road_tex)
 			_terrain_mat.set_shader_parameter("roads", 1.0)
+			# Phase 5C.2: the road surfaces, and where the roads are paved.
+			_terrain_mat.set_shader_parameter("road_surface", 1.0 if road_surface else 0.0)
+			var paved := PackedVector3Array()
+			for q in roads.paved:
+				paved.append(q)
+			while paved.size() < roads.MAX_PAVED:
+				paved.append(Vector3(-1000, -1000, 0))
+			_terrain_mat.set_shader_parameter("paved", paved)
+		if road_surface:
+			village_paths = load("res://scripts/village_paths.gd").new()
 	_place_hoards()
 	var ice_std := StandardMaterial3D.new()
 	ice_std.albedo_color = Color(0.78, 0.86, 0.92)
@@ -313,6 +339,11 @@ func update_view(pos: Vector2, immediate: bool = false) -> void:
 			if _chunk_in_bounds(ck) and not explored.has(ck):
 				explored[ck] = true
 				_paint_chunk(ck, true)
+	# Phase 5C.2: the village paths, a moment after building changes (a burst of
+	# building is drawn once).
+	_paths_timer += get_process_delta_time()
+	if _paths_dirty and (_paths_timer > 0.4 or immediate):
+		_rebuild_village_paths()
 	_map_timer += get_process_delta_time()
 	if _map_dirty and (_map_timer > 0.5 or immediate):
 		_map_dirty = false
@@ -393,6 +424,7 @@ func can_build(cell: Vector2i) -> bool:
 
 func add_structure(cell: Vector2i, kind: String) -> void:
 	structures[cell] = kind
+	_paths_dirty = village_paths != null
 	_grass_changed(cell)
 	if prop_type(cell) != "" and prop_type(cell) != "cleared":
 		prop_changes[cell] = {"type": "cleared", "hp": 0, "regrow_day": 0}
@@ -401,6 +433,7 @@ func add_structure(cell: Vector2i, kind: String) -> void:
 
 func remove_structure(cell: Vector2i) -> void:
 	structures.erase(cell)
+	_paths_dirty = village_paths != null
 	_grass_changed(cell)
 
 
@@ -707,6 +740,39 @@ func _corner_blend(gx: int, gz: int) -> Color:
 		elif t == ROCK:
 			c.b += 0.25
 	return c
+
+
+## Phase 5C.2: draws the footpaths between the player's buildings into the
+## road mask the terrain shader reads, and keeps grass off them.
+func _rebuild_village_paths() -> void:
+	_paths_dirty = false
+	_paths_timer = 0.0
+	if village_paths == null or roads == null:
+		return
+	var old_links: Array = village_paths.links.duplicate()
+	_path_mask = village_paths.build(self, roads.mask)
+	if _road_tex != null:
+		var img: Image = _path_mask.duplicate()
+		img.generate_mipmaps()
+		_road_tex.update(img)
+	# Grass along the old and the new paths is gathered again.
+	var changed := {}
+	for l in old_links + village_paths.links:
+		for t in 9:
+			var q: Vector2 = (l[0] as Vector2).lerp(l[1], t / 8.0)
+			changed[_chunk_of_cell(Vector2i(q))] = true
+	for ck in changed:
+		_grass_changed(ck * CHUNK)
+
+
+## How much footpath, road or trail is on a tile (0-1): the roads plus the
+## village paths (phase 5C.2). For grass only; props go by road_at().
+func path_at(cell: Vector2i) -> float:
+	if _path_mask == null:
+		return road_at(cell)
+	if cell.x < 0 or cell.y < 0 or cell.x >= SIZE or cell.y >= SIZE:
+		return 0.0
+	return _path_mask.get_pixel(cell.x, cell.y).r
 
 
 ## How much road or trail is on a tile (0-1); 0 with ?roads=0 (phase 5C.1).
@@ -1727,8 +1793,8 @@ func _grass_row(ck: Vector2i, lz: int) -> Array:
 			continue
 		if structures.has(cell) or _poi_cells.has(cell):
 			continue
-		if roads != null and roads.at(cell) > 0.45:
-			continue  # no grass on roads and well-trodden trails (phase 5C.1)
+		if roads != null and path_at(cell) > 0.45:
+			continue  # no grass on roads, well-trodden trails (phase 5C.1) or village paths (5C.2)
 		var clumps := 3 if t == GRASS else 1
 		for c in clumps:
 			var jx := _hash01(cell.x, cell.y, 20 + c)

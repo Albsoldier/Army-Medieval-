@@ -4,7 +4,7 @@
 ## trail through forest and a road by the water; each from eye level along
 ## the way and from the game's camera at the closest, normal and farthest
 ## zoom; the countryside road in every season and at night; and the whole
-## road map. Run it twice, with and without --roads=0 (the places are the same):
+## road map; the village from above (phase 5C.2: its footpaths). Run it twice, with and without --roads=0 (the places are the same):
 ##   xvfb-run godot --path last-light/game --rendering-driver opengl3 \
 ##       --resolution 1280x720 --script res://tools/roads_shots.gd [-- --roads=0]
 ## Images go to $SHOT_DIR (default: user://roads_shots).
@@ -58,8 +58,11 @@ func _run() -> void:
 	main.clock = main.DAY_LENGTH * 0.3
 	main._update_lighting()
 	bench._go(w.cell_center(w.spawn_cell))
+	# Phase 5C.2: buildings spread around the start, as a player might place
+	# them (with footpaths between), and the benchmark's dense village.
+	bench._build_spread_village(w.spawn_cell)
 	bench._build_village(w.cell_center(w.spawn_cell))
-	for place: String in ["village", "countryside", "forest_trail", "near_water"]:
+	for place: String in ["village", "countryside", "forest_trail", "near_water", "junction"]:
 		if places[place] == Vector2.INF:
 			continue
 		var at: Vector2 = places[place]
@@ -88,6 +91,19 @@ func _run() -> void:
 			main.cam_yaw = 0.6
 			await _frames(25)
 			_save("%s-z%.2f" % [place, z])
+	# Phase 5C.2: the village from above (its footpaths), and the cart tracks
+	# through snow at the start.
+	bench._go(places["village"])
+	await _frames(30)
+	main.hud.visible = false
+	var vc: Vector3 = w.to_3d(w.cell_center(w.spawn_cell))
+	cam.global_position = vc + Vector3(0, 30, 14)
+	cam.look_at(vc)
+	cam.make_current()
+	await _frames(6)
+	_save("village-above")
+	cam.current = false
+	main.camera.make_current()
 	# The countryside road at night and in every season.
 	var c_at: Vector2 = places["countryside"] if places["countryside"] != Vector2.INF else places["village"]
 	bench._go(c_at)
@@ -101,11 +117,25 @@ func _run() -> void:
 	main.player.torch_time = 0.0
 	main.clock = main.DAY_LENGTH * 0.3
 	main._update_lighting()
-	for s in ["summer", "autumn", "winter"]:
+	for s in ["summer", "autumn", "winter", "spring"]:
 		w.set_season(s)
 		main._update_weather()
 		await _frames(25)
 		_save("countryside-%s" % s)
+		if s == "spring" or s == "winter":
+			# Close to the ground too: spring mud, tracks in the snow.
+			main.hud.visible = false
+			main.player.visible = false
+			var cg: Vector3 = w.to_3d(c_at)
+			var ca: Vector3 = w.to_3d(places.get("countryside_ahead", c_at + Vector2(0, -60)))
+			cam.global_position = cg + Vector3(0, 1.7, 0) - (ca - cg).normalized() * 2.0
+			cam.look_at(ca + Vector3(0, 0.4, 0))
+			cam.make_current()
+			await _frames(6)
+			_save("countryside-%s-close" % s)
+			cam.current = false
+			main.player.visible = true
+			main.camera.make_current()
 	print("ROADS_SHOTS_DONE ", _dir)
 	quit(0)
 

@@ -241,10 +241,24 @@ func _road_scenes(spots: Dictionary) -> void:
 		"routes": w.roads.routes.size() if w.roads != null else 0})
 	main.zoom = 1.0
 	_day()
-	for k in ["countryside", "forest_trail", "near_water"]:
+	for k in ["countryside", "forest_trail", "near_water", "junction"]:
 		if rs[k] != Vector2.INF:
 			_go(rs[k])
 			await _measure("road_" + k)
+	# Phase 5C.2: the countryside road in winter (snow, tracks through it).
+	if rs["countryside"] != Vector2.INF:
+		w.set_season("winter")
+		_go(rs["countryside"])
+		await _measure("road_winter")
+		w.set_season("spring")
+	# Phase 5C.2: a village of buildings spread out as a player might place
+	# them, with footpaths between them (before the benchmark's dense village).
+	_go(spots["village"])
+	var spread := _build_spread_village(w.spawn_cell)
+	await _wait(1.0)
+	await _measure("road_village_spread")
+	_note("village_paths", {"buildings": spread, "links": w.village_paths.links.size() if w.village_paths != null else 0,
+		"build_ms": w.village_paths.build_ms if w.village_paths != null else 0.0})
 	_go(spots["village"])
 	if main.buildings.size() < 10:
 		_build_village(spots["village"])
@@ -260,6 +274,26 @@ func _road_scenes(spots: Dictionary) -> void:
 		s.queue_free()
 
 
+## Phase 5C.2: a few buildings around `centre`, 9-23 tiles out and off the
+## roads, as a player might spread a village: cottages, workshops, fields and
+## a chest. Returns how many were placed.
+func _build_spread_village(centre: Vector2i) -> int:
+	var w = main.world
+	var kinds := ["house", "house", "workbench", "forge", "smokehouse", "field", "house", "chest"]
+	var placed := 0
+	for i in 40:
+		if placed >= kinds.size():
+			break
+		var a := i * 2.39996
+		var rr := 9.0 + (i % 5) * 3.5
+		var c: Vector2i = centre + Vector2i(roundi(cos(a) * rr), roundi(sin(a) * rr))
+		if w.can_build(c) and w.road_at(c) < 0.2:
+			main._add_structure(kinds[placed], c)
+			placed += 1
+	main.world.update_view(main.player.pos, true)
+	return placed
+
+
 ## Phase 5C.1: places on the roads, the same with or without ?roads=0 (the
 ## routes are worked out here on their own, without changing the world):
 ## "countryside" (a road over open grass, away from the start), "forest_trail"
@@ -269,7 +303,13 @@ func _find_road_spots() -> Dictionary:
 	var w = main.world
 	var net = load("res://scripts/roads.gd").new()
 	net.build(w)
-	var found := {"countryside": Vector2.INF, "forest_trail": Vector2.INF, "near_water": Vector2.INF}
+	var found := {"countryside": Vector2.INF, "forest_trail": Vector2.INF, "near_water": Vector2.INF,
+		"junction": Vector2.INF}
+	# Phase 5C.2: a cobbled junction (not the start), from the same roads.
+	for q in net.paved:
+		if q.z < 20.0 and q.z > 8.5:
+			found["junction"] = w.cell_center(Vector2i(int(q.x), int(q.y)))
+			break
 	for route in net.routes:
 		var pts: PackedVector2Array = route["points"]
 		for k in range(4, pts.size() - 4, 3):

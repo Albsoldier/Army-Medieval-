@@ -322,6 +322,13 @@ func _ready() -> void:
 		if arg.begins_with("--roads="):
 			roads_look = arg.trim_prefix("--roads=")
 	world.roads_on = roads_look != "0"
+	# Phase 5C.2: road surfaces, cobbles and village paths (GRAPHICS_PHASE_5C2_ROAD_SURFACES.md).
+	# Developers: ?roadSurface=0 gives the 5C.1 roads, for comparing.
+	var surface_look := PerfOverlay.url_value("roadSurface")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--roadSurface="):
+			surface_look = arg.trim_prefix("--roadSurface=")
+	world.road_surface = surface_look != "0"
 	world.generate(world_seed)
 	var prop_chunk_override := prop_chunk_size_override()
 	if prop_chunk_override > 0:
