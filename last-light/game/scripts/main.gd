@@ -336,6 +336,13 @@ func _ready() -> void:
 		if arg.begins_with("--roadside="):
 			roadside_look = arg.trim_prefix("--roadside=")
 	world.roadside_on = roadside_look != "0"
+	# Phase 5D.1: rocks, cliffs and formations (GRAPHICS_PHASE_5D1_ROCKS_CLIFFS.md).
+	# Developers: ?rocks=0 gives the 5C.4 look, for comparing.
+	var rocks_look := PerfOverlay.url_value("rocks")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--rocks="):
+			rocks_look = arg.trim_prefix("--rocks=")
+	world.rocks_on = rocks_look != "0"
 	world.generate(world_seed)
 	var prop_chunk_override := prop_chunk_size_override()
 	if prop_chunk_override > 0:
