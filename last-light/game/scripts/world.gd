@@ -2148,7 +2148,7 @@ func set_season(p_season: String) -> void:
 ## A prop part's colour this season, or a transparent colour to hide it.
 func _season_color(kind: String, p: Dictionary, base: Color, cell: Vector2i) -> Color:
 	var leafy := float(p["sway"]) > 0.0
-	var berry: bool = kind == "bush" and not leafy
+	var berry: bool = (kind == "bush" or kind == "rs_flowers") and not leafy
 	match season:
 		"summer":
 			if leafy:
@@ -2158,7 +2158,7 @@ func _season_color(kind: String, p: Dictionary, base: Color, cell: Vector2i) -> 
 				var turn := _hash01(cell.x, cell.y, 71)
 				var fall := Color("b4561e") if turn < 0.4 else (Color("c98a24") if turn < 0.75 else Color("8e3a1c"))
 				return base.lerp(fall, 0.75)
-			if kind == "bush" and leafy:
+			if (kind == "bush" or kind == "rs_flowers") and leafy:
 				return base.lerp(Color("7a5a2a"), 0.45)
 		"winter":
 			if kind == "tree_oak" and leafy:
@@ -2169,6 +2169,8 @@ func _season_color(kind: String, p: Dictionary, base: Color, cell: Vector2i) -> 
 				return base.lerp(Color(0.9, 0.93, 0.96), 0.55)
 			if kind in ["rock", "iron_rock", "gold_rock", "stump"]:
 				return base.lerp(Color(0.88, 0.9, 0.94), 0.3)
+			if roadside != null and kind in roadside.SOLID:
+				return base.lerp(Color(0.88, 0.9, 0.94), 0.45)
 	return base
 
 

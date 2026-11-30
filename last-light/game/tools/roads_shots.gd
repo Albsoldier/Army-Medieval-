@@ -57,6 +57,48 @@ func _run() -> void:
 	root.add_child(cam)
 	main.clock = main.DAY_LENGTH * 0.3
 	main._update_lighting()
+	# Phase 5C.4: a line-up of the roadside details, each drawn with its real
+	# mesh and material on open ground by the start (only with them on).
+	if w.roadside != null:
+		# On the countryside road (open ground, nothing built there).
+		var spot: Vector2 = places["countryside"] if places["countryside"] != Vector2.INF else w.cell_center(w.spawn_cell)
+		bench._go(spot)
+		await _frames(25)
+		main.hud.visible = false
+		main.player.visible = false
+		var row := Node3D.new()
+		w.add_child(row)
+		var kinds: Array = w.roadside.KINDS
+		var base: Vector3 = w.to_3d(spot)
+		for n in kinds.size():
+			# A one-instance MultiMesh, so the props' shaders get their per-instance data.
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.use_custom_data = true
+			mm.mesh = w._merged_props[kinds[n]]
+			mm.instance_count = 1
+			var params: Array = w._prop_instance_params(kinds[n], Vector2i(n, 0))
+			mm.set_instance_color(0, params[0])
+			mm.set_instance_custom_data(0, params[1])
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			var x := (n - (kinds.size() - 1) * 0.5) * 1.15
+			var at := Vector3(base.x + x, 0, base.z)
+			at.y = w.height_at(Vector2(at.x, at.z) * w.TILE) - 0.03
+			var sc := float(w.DETAIL_SCALE.get(kinds[n], 1.0))
+			mm.set_instance_transform(0, Transform3D(Basis(Vector3.UP, 0.5 + n * 0.7) * Basis.from_scale(Vector3.ONE * sc), at))
+			mi.extra_cull_margin = 2.0
+			row.add_child(mi)
+		cam.global_position = base + Vector3(0, 2.6, 4.6)
+		cam.look_at(base + Vector3(0, 0.25, 0))
+		cam.make_current()
+		await _frames(6)
+		_save("details-lineup")
+		row.queue_free()
+		cam.current = false
+		main.player.visible = true
+		main.camera.make_current()
 	bench._go(w.cell_center(w.spawn_cell))
 	# Phase 5C.2: buildings spread around the start, as a player might place
 	# them (with footpaths between), and the benchmark's dense village.
@@ -91,47 +133,6 @@ func _run() -> void:
 			main.cam_yaw = 0.6
 			await _frames(25)
 			_save("%s-z%.2f" % [place, z])
-	# Phase 5C.4: each kind of roadside detail close up (the nearest one to the
-	# start), at the same tiles with --roadside=0, for comparing.
-	var rs = w.roadside
-	if rs == null and w.roads != null:
-		rs = load("res://scripts/roadside.gd").new()
-		rs.build(w, w.roads)
-	if rs != null:
-		var near := []
-		for cell in rs.shoulder:
-			if Vector2(cell).distance_to(Vector2(w.spawn_cell)) < 260.0:
-				near.append(cell)
-		near.sort_custom(func(a, b): return Vector2(a).distance_squared_to(Vector2(w.spawn_cell)) < Vector2(b).distance_squared_to(Vector2(w.spawn_cell)))
-		var seen := {}
-		var was_on: bool = w.roadside != null
-		for cell in near:
-			if seen.size() >= rs.KINDS.size():
-				break
-			# The world's own decision with roadside on; the same rule otherwise.
-			var k: String = rs.kind_at(w, cell)
-			if k == "" or seen.has(k):
-				continue
-			seen[k] = cell
-		for k in rs.KINDS:
-			if not seen.has(k):
-				continue
-			var at: Vector2 = w.cell_center(seen[k])
-			bench._go(at + Vector2(0, 2.5 * w.TILE))
-			await _frames(25)
-			main.hud.visible = false
-			main.player.visible = false
-			var g: Vector3 = w.to_3d(at)
-			var size := 2.4 if k == "rs_signpost" or k == "rs_stonework" else (1.6 if k == "rs_post" or k == "rs_log" else 1.1)
-			cam.global_position = g + Vector3(size * 0.45, size * (1.0 if k != "rs_signpost" else 0.7), size * 0.9)
-			cam.look_at(g + Vector3(0, 0.1 if k != "rs_signpost" else 0.85, 0))
-			cam.make_current()
-			await _frames(6)
-			_save("detail-%s" % k.trim_prefix("rs_"))
-			cam.current = false
-			main.player.visible = true
-			main.camera.make_current()
-		print("details: ", seen, " (roadside ", "on" if was_on else "off", ")")
 	# Phase 5C.2: the village from above (its footpaths), and the cart tracks
 	# through snow at the start.
 	bench._go(places["village"])
