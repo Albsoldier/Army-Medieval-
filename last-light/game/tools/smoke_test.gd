@@ -1431,6 +1431,20 @@ func _run_game() -> void:
 			"the winter ice is drawn with the ice shader, without tile edges")
 	else:
 		_check(world._ice_mat is StandardMaterial3D, "--water=0: the original winter ice")
+	# Phase 5B.3 (GRAPHICS_PHASE_5B3_WATER_DEPTH.md): the water depth effects are
+	# shader settings only, on with the textured terrain and the upgraded water,
+	# off with --waterDepth=0; the open-sea floor plane only changes colour.
+	var dp_on: bool = world.water_depth and world.water_detail and world.terrain_detail
+	if world.terrain_detail:
+		_check(float(world._terrain_mat.get_shader_parameter("underwater")) == (1.0 if dp_on else 0.0)
+			and float(world._terrain_mat.get_shader_parameter("water_level")) == world.WATER_LEVEL,
+			"the ground under the water is tinted by depth only with the water depth effects on (%s)" % dp_on)
+	if world.water_detail:
+		_check(float(wt_mat.get_shader_parameter("depth_mode")) == (1.0 if dp_on else 0.0),
+			"the water's depth mode follows the water depth effects (%s)" % dp_on)
+	var bed_mat: StandardMaterial3D = world._bed.material_override
+	_check(bed_mat.albedo_color == (world.DEEP_FLOOR if dp_on else Color("1b3540")) and (world._bed.mesh as PlaneMesh).size == Vector2(640, 640),
+		"the open-sea floor plane is where it was, in the matching colour")
 	var wt_cells := []
 	var wt_c0: Vector2i = world.spawn_cell
 	for dz in range(-160, 161, 4):

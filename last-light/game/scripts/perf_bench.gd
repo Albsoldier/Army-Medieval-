@@ -225,19 +225,23 @@ func _near_camp(pos: Vector2) -> bool:
 	return false
 
 
-## The water scenes (?waterbench=1): a narrow channel, a wide one, a lake, a
-## beach, a village by the water, boats off the beach, the farthest zoom and
-## night, all at the default zoom and by day unless named.
+## The water scenes (?waterbench=1): shallow and deep "rivers" (channels),
+## shallow and deep "lakes", a sandy and a rocky shore, a village by the water,
+## boats off the beach, the farthest zoom and night, all at the default zoom
+## and by day unless named.
 func _water_scenes() -> void:
 	var w = main.world
 	var ws := _find_water_spots()
 	_note("water_spots", ws)
 	main.zoom = 1.0
 	_day()
-	for k in ["small_channel", "large_channel", "lake", "shore"]:
-		if ws[k] != Vector2.INF:
-			_go(ws[k])
-			await _measure("water_" + k)
+	# The phase 5B.3 list (GRAPHICS_PHASE_5B3_WATER_DEPTH.md): see _find_water_spots
+	# for what stands in for rivers, a deep lake and a rocky shore on this island.
+	for k in [["small_channel", "shallow_river"], ["deep_channel", "deep_river"], ["shallow_lake", "shallow_lake"],
+			["deep_lake", "deep_lake"], ["shore", "sandy_shore"], ["rocky_shore", "rocky_shore"]]:
+		if ws[k[0]] != Vector2.INF:
+			_go(ws[k[0]])
+			await _measure("water_" + k[1])
 	if ws["village_shore"] != Vector2.INF:
 		_go(ws["village_shore"])
 		_build_village(ws["village_shore"])
@@ -275,7 +279,14 @@ func _find_water_spots() -> Dictionary:
 	var w = main.world
 	var start: Vector2i = w.spawn_cell
 	var found := {"small_channel": Vector2.INF, "large_channel": Vector2.INF, "lake": Vector2.INF,
-		"shore": Vector2.INF, "village_shore": Vector2.INF}
+		"shore": Vector2.INF, "village_shore": Vector2.INF,
+		# Phase 5B.3 (GRAPHICS_PHASE_5B3_WATER_DEPTH.md): shallow and deep water
+		# (shallow water is 1 m deep, deep water 3 m) and a rocky shore. This
+		# island has no deep lakes and no rock ground at the water, so "deep_lake"
+		# is open deep water near the shore and "rocky_shore" a shore with
+		# boulders at the water's edge.
+		"deep_channel": Vector2.INF, "shallow_lake": Vector2.INF, "deep_lake": Vector2.INF,
+		"rocky_shore": Vector2.INF}
 	var seen_lake := {}
 	for r in range(4, 500, 3):
 		var steps := maxi(16, r)
@@ -287,6 +298,9 @@ func _find_water_spots() -> Dictionary:
 					var share := _land_around(c, 10)
 					if share >= 0.6 and share <= 0.8:
 						found["village_shore"] = w.cell_center(c)
+				if found["rocky_shore"] == Vector2.INF and (t == w.SAND or t == w.GRASS) and _boulders_near(c, 4) >= 3 \
+						and _water_near(c, 2):
+					found["rocky_shore"] = w.cell_center(c)
 				if found["shore"] == Vector2.INF and t == w.SAND and _water_width(c + Vector2i(0, 6), 40) >= 40 \
 						and _water_width(c + Vector2i(0, 10), 40) >= 40:
 					found["shore"] = w.cell_center(c)
@@ -296,10 +310,21 @@ func _find_water_spots() -> Dictionary:
 				found["small_channel"] = w.cell_center(c)
 			if found["large_channel"] == Vector2.INF and width >= 10 and width <= 24 and _channel_runs(c, width):
 				found["large_channel"] = w.cell_center(c)
-			if found["lake"] == Vector2.INF and not seen_lake.has(c):
-				var size := _water_body(c, 5000, seen_lake)
+			if found["deep_lake"] == Vector2.INF and t == w.DEEP and _land_around(c, 30) >= 0.15 \
+					and _water_width(c, 40) >= 32 and _far_from(c, found["deep_channel"], 80):
+				found["deep_lake"] = w.cell_center(c)
+			if found["deep_channel"] == Vector2.INF and t == w.DEEP and width >= 8 and width <= 30 \
+					and _channel_runs(c, mini(width, 12)) and _land_around(c, 20) >= 0.2 \
+					and _far_from(c, found["deep_lake"], 80):
+				found["deep_channel"] = w.cell_center(c)
+			if not seen_lake.has(c):
+				var info := {}
+				var size := _water_body(c, 5000, seen_lake, info)
 				if size >= 150 and size < 5000:
-					found["lake"] = w.cell_center(c)
+					if found["lake"] == Vector2.INF:
+						found["lake"] = w.cell_center(c)
+					if not info.has("deep") and found["shallow_lake"] == Vector2.INF:
+						found["shallow_lake"] = w.cell_center(info["middle"])
 		var done := true
 		for k in found:
 			done = done and found[k] != Vector2.INF
@@ -352,23 +377,58 @@ func _land_around(cell: Vector2i, r: int) -> float:
 
 
 ## The size of the body of water at `cell`, up to `cap` cells (cap = joined to the sea).
-func _water_body(cell: Vector2i, cap: int, seen: Dictionary) -> int:
+## `info` gets "deep": a deep-water cell in it (if any) and "middle": its cell
+## farthest from the shore, roughly.
+func _water_body(cell: Vector2i, cap: int, seen: Dictionary, info: Dictionary = {}) -> int:
 	var w = main.world
 	var todo := [cell]
 	var body := {cell: true}
-	while not todo.is_empty() and body.size() < cap:
+	while not todo.is_empty() and body.size() < cap:  # (capped: joined to the sea)
 		var c: Vector2i = todo.pop_back()
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var n: Vector2i = c + d
 			if body.has(n) or w.is_land(n):
 				continue
 			if n.x < 0 or n.y < 0 or n.x >= w.SIZE or n.y >= w.SIZE:
+				for b in body:
+					seen[b] = true  # the open sea: not searched again from each of its cells
 				return cap
 			body[n] = true
 			todo.append(n)
+	var best := -1
 	for c in body:
 		seen[c] = true
+		if w.terrain_at(c) == w.DEEP and not info.has("deep"):
+			info["deep"] = c
+		var wd := _water_width(c, 30)
+		if wd > best:
+			best = wd
+			info["middle"] = c
 	return body.size()
+
+
+## Whether `cell` is more than `cells` away from `pos` (or `pos` is not found yet).
+func _far_from(cell: Vector2i, pos: Vector2, cells: int) -> bool:
+	return pos == Vector2.INF or Vector2(main.world.cell_of(pos)).distance_to(Vector2(cell)) > cells
+
+
+## How many boulders (rock props) are within `r` cells of `cell`.
+func _boulders_near(cell: Vector2i, r: int) -> int:
+	var n := 0
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if main.world.prop_type(cell + Vector2i(dx, dz)) == "rock":
+				n += 1
+	return n
+
+
+## Whether there is water within `r` cells of `cell`.
+func _water_near(cell: Vector2i, r: int) -> bool:
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if not main.world.is_land(cell + Vector2i(dx, dz)):
+				return true
+	return false
 
 
 func _ship_scenes() -> void:

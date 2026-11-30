@@ -25,6 +25,12 @@ uniform sampler2D ripples : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float ripple_strength = 0.55;
 uniform float clarity = 0.75;        // metres of water before it is mostly opaque
+// Phase 5B.3 (GRAPHICS_PHASE_5B3_WATER_DEPTH.md): 1 when the ground under the
+// water is tinted by its depth (terrain_detail.gdshader). The water's own
+// layer is then clearer over the shallows, since the ground carries the
+// colour, and closes in more slowly and evenly towards the deep. 0 = phase 5B.1.
+uniform float depth_mode = 0.0;
+uniform float clarity_deep = 1.9;    // with depth_mode: metres before mostly opaque
 
 varying vec3 world_pos;
 
@@ -98,7 +104,14 @@ void fragment() {
 	ALBEDO = col;
 	// Clear in the shallows (the seabed shows), fading in at the waterline.
 	float opacity = 1.0 - exp(-shade_depth / clarity);
-	ALPHA = clamp(mix(0.18, 0.94, opacity) + fresnel * 0.3 + lap_w * 0.5, 0.0, 0.96) * smoothstep(0.0, 0.06, depth);
+	float alpha_min = 0.18;
+	float alpha_max = 0.94;
+	if (depth_mode > 0.5) {
+		opacity = 1.0 - exp(-shade_depth / clarity_deep);
+		alpha_min = 0.06;
+		alpha_max = 0.9;
+	}
+	ALPHA = clamp(mix(alpha_min, alpha_max, opacity) + fresnel * 0.3 + lap_w * 0.5, 0.0, 0.96) * smoothstep(0.0, 0.06, depth);
 	ROUGHNESS = mix(0.1, 0.16, near * clamp(length(r) * 2.0, 0.0, 1.0));
 	SPECULAR = 0.5;
 }

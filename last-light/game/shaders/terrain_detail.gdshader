@@ -38,6 +38,14 @@ uniform sampler2DArray ground_normal : filter_linear_mipmap, repeat_enable;
 uniform float tile = 3.5;           // metres per texture repeat (the near scale)
 uniform float detail = 0.9;         // how much of the textures' detail shows
 uniform float relief = 0.7;         // normal map strength
+// Phase 5B.3 (GRAPHICS_PHASE_5B3_WATER_DEPTH.md): ground under the water, tinted
+// by its depth. 0 = off (?waterDepth=0): the shader is then exactly phase 5A's.
+uniform float underwater = 0.0;
+uniform float water_level = 0.0;
+// How fast each colour of light is lost per metre of water (red first).
+uniform vec3 absorb = vec3(0.95, 0.42, 0.33);
+// The colour the water itself gives off as it deepens (light scattered back).
+uniform vec3 water_glow : source_color = vec3(0.05, 0.17, 0.19);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -145,6 +153,26 @@ void fragment() {
 	float wet = smoothstep(0.35, -0.15, world_pos.y);
 	col *= mix(1.0, 0.72, wet);
 
+	// Phase 5B.3: under the water, the ground loses its colour with depth (red
+	// first, so sand turns green-turquoise and then blue-green), takes on the
+	// water's own colour, and loses detail, as if seen through the water;
+	// soft moving light patterns play over the shallows.
+	float uw_depth = 0.0;
+	if (underwater > 0.5) {
+		uw_depth = max(water_level - world_pos.y, 0.0) * smoothstep(0.0, 0.15, water_level - world_pos.y);
+		col = mix(col, plain * mix(1.0, 0.72, wet), smoothstep(0.6, 2.6, uw_depth) * 0.75);
+		vec3 through = exp(-absorb * uw_depth);
+		col = col * through + water_glow * (1.0 - dot(through, vec3(0.333)));
+		// Light patterns: where two drifting noises meet, fading out by 1.6 m and far away.
+		vec2 cq = p * 0.9;
+		float ca = vnoise(cq + vec2(TIME * 0.31, TIME * 0.17));
+		float cb = vnoise(cq * 1.23 + vec2(-TIME * 0.23, TIME * 0.27) + 7.3);
+		float caustic = smoothstep(0.86, 1.0, 1.0 - abs(ca - cb));
+		caustic *= smoothstep(0.05, 0.3, uw_depth) * (1.0 - smoothstep(0.6, 1.6, uw_depth));
+		caustic *= 1.0 - smoothstep(25.0, 60.0, dist);
+		col *= 1.0 + caustic * 0.55;
+	}
+
 	// Relief from the dominant ground type's normal map, in world space.
 	int top = GRASS;
 	float best = (1.0 - forest_w) * (1.0 - sand_w) * (1.0 - rock_w);
@@ -152,7 +180,7 @@ void fragment() {
 	if (sand_w * (1.0 - rock_w) > best) { top = SAND; best = sand_w * (1.0 - rock_w); }
 	if (rock_w > best) { top = ROCK; }
 	vec3 nt = texture(ground_normal, vec3(p / tile, float(top))).rgb * 2.0 - 1.0;
-	float strength = relief * (1.0 - snow_w) * mix(1.0, 0.0, smoothstep(30.0, 80.0, dist));
+	float strength = relief * (1.0 - snow_w) * mix(1.0, 0.0, smoothstep(30.0, 80.0, dist)) * (1.0 - smoothstep(0.3, 2.0, uw_depth));
 	vec3 n_world = normalize(world_normal + vec3(nt.x, 0.0, -nt.y) * strength);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 	if (!FRONT_FACING) {

@@ -25,6 +25,8 @@ const GRASS_FLOATS := 16  # MultiMesh data per grass clump: a 3x4 transform and 
 const GRASS_ROWS_PER_FRAME := 6  # rows of grass worked out ahead of time each frame  # prop chunks built per frame as you travel (they appear far out, in the fog)
 const NO_CELL := Vector2i(-1, -1)
 const WATER_LEVEL := 0.0
+## Phase 5B.3: the open-sea floor's colour with the water depth effects on.
+const DEEP_FLOOR := Color(0.06, 0.15, 0.17)
 
 enum { DEEP, WATER, SAND, GRASS, FOREST, ROCK }
 
@@ -146,6 +148,15 @@ var terrain_detail := true
 ## original look. It changes only how the water is drawn: where water is, its
 ## level, boats and everything that walks or sails are the same either way.
 var water_detail := true
+## Phase 5B.3 (GRAPHICS_PHASE_5B3_WATER_DEPTH.md): the water depth effects. The
+## ground under the water is tinted by how deep it lies (light is absorbed,
+## red first), with soft light patterns in the shallows and less detail in
+## the deep; the water itself is clearer over the shallows to match, and the
+## open-sea floor plane matches the deep ground. Off with ?waterDepth=0 (set
+## before generate()). Needs the textured terrain and the upgraded water
+## (it is off with ?terrain=0 or ?water=0). Only the look: water level,
+## terrain, boats and everything that walks or sails are the same either way.
+var water_depth := true
 var islets: Array = []  # [{"cell": Vector2i, "r": float, "name": String}]
 var _islets_on := false
 var season := "spring"  # spring, summer, autumn or winter (main.gd sets it)
@@ -192,6 +203,8 @@ func generate(p_seed: int) -> void:
 		_terrain_mat.shader = load("res://shaders/terrain_detail.gdshader")
 		_terrain_mat.set_shader_parameter("ground", load("res://textures/terrain/ground_albedo.png"))
 		_terrain_mat.set_shader_parameter("ground_normal", load("res://textures/terrain/ground_normal.png"))
+		_terrain_mat.set_shader_parameter("underwater", 1.0 if _depth_effects() else 0.0)
+		_terrain_mat.set_shader_parameter("water_level", WATER_LEVEL)
 
 	_islets_on = false
 	_find_spawn()
@@ -949,6 +962,11 @@ func _build_ice_smooth(ck: Vector2i, parent: Node3D) -> void:
 	parent.add_child(mi)
 
 
+## Whether the phase 5B.3 water depth effects are on (see water_depth).
+func _depth_effects() -> bool:
+	return water_depth and water_detail and terrain_detail
+
+
 func _build_water() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(640, 640)
@@ -959,6 +977,7 @@ func _build_water() -> void:
 	if water_detail and ResourceLoader.exists("res://shaders/water_detail.gdshader"):
 		mat.shader = load("res://shaders/water_detail.gdshader")
 		mat.set_shader_parameter("ripples", load("res://textures/water/ripples_normal.png"))
+		mat.set_shader_parameter("depth_mode", 1.0 if _depth_effects() else 0.0)
 	_water = MeshInstance3D.new()
 	_water.name = "Water"
 	_water.mesh = plane
@@ -971,6 +990,10 @@ func _build_water() -> void:
 	bed_plane.size = Vector2(640, 640)
 	var bed_mat := StandardMaterial3D.new()
 	bed_mat.albedo_color = Color("1b3540")
+	if _depth_effects():
+		# The colour the terrain shader gives sand three metres down (phase 5B.3),
+		# so the open-sea floor and the deep ground next to it match.
+		bed_mat.albedo_color = DEEP_FLOOR
 	bed_mat.roughness = 1.0
 	_bed = MeshInstance3D.new()
 	_bed.mesh = bed_plane
