@@ -134,6 +134,10 @@ func _run() -> void:
 	# are as before.
 	if "--waterbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("waterbench"):
 		await _water_scenes()
+	# Phase 5C.1 (GRAPHICS_PHASE_5C1_ROADS_PATHS.md), only with ?roadbench=1 (or
+	# --roadbench): the roads and trails, last, so the other scenes are as before.
+	if "--roadbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("roadbench"):
+		await _road_scenes(spots)
 
 	print("PERF_DONE")
 	if OS.has_feature("web"):
@@ -223,6 +227,68 @@ func _near_camp(pos: Vector2) -> bool:
 		if (c["pos"] as Vector2).distance_to(pos) < 700.0:
 			return true
 	return false
+
+
+## The road scenes (?roadbench=1): the village at the start (where the roads
+## meet), open countryside on a road, a forest trail, a road by the water, the
+## village with 30 soldiers, and the farthest zoom over the village.
+func _road_scenes(spots: Dictionary) -> void:
+	var rs := _find_road_spots()
+	_note("road_spots", rs)
+	# What working out the roads costs at world start (part of generate()).
+	var w = main.world
+	_note("road_build", {"build_ms": w.roads.build_ms if w.roads != null else 0.0,
+		"routes": w.roads.routes.size() if w.roads != null else 0})
+	main.zoom = 1.0
+	_day()
+	for k in ["countryside", "forest_trail", "near_water"]:
+		if rs[k] != Vector2.INF:
+			_go(rs[k])
+			await _measure("road_" + k)
+	_go(spots["village"])
+	if main.buildings.size() < 10:
+		_build_village(spots["village"])
+	await _measure("road_village")
+	_recruit(30)
+	await _wait(1.0)
+	await _measure("road_village_30_soldiers")
+	main.zoom = 3.2
+	await _measure("road_max_zoom")
+	main.zoom = 1.0
+	for s in main.soldiers.duplicate():
+		main.soldiers.erase(s)
+		s.queue_free()
+
+
+## Phase 5C.1: places on the roads, the same with or without ?roads=0 (the
+## routes are worked out here on their own, without changing the world):
+## "countryside" (a road over open grass, away from the start), "forest_trail"
+## (a trail through forest), "near_water" (a road or trail beside water); and
+## for each, "<name>_ahead": a point a few metres further along, to look at.
+func _find_road_spots() -> Dictionary:
+	var w = main.world
+	var net = load("res://scripts/roads.gd").new()
+	net.build(w)
+	var found := {"countryside": Vector2.INF, "forest_trail": Vector2.INF, "near_water": Vector2.INF}
+	for route in net.routes:
+		var pts: PackedVector2Array = route["points"]
+		for k in range(4, pts.size() - 4, 3):
+			var cell := Vector2i(int(pts[k].x), int(pts[k].y))
+			var t: int = w.terrain_at(cell)
+			var at: Vector2 = w.cell_center(cell)
+			var ahead: Vector2 = w.cell_center(Vector2i(pts[mini(k + 6, pts.size() - 1)]))
+			if found["countryside"] == Vector2.INF and route["road"] and t == w.GRASS \
+					and cell.distance_to(w.spawn_cell) > 70.0 and _land_around(cell, 8) >= 0.95:
+				found["countryside"] = at
+				found["countryside_ahead"] = ahead
+			if found["forest_trail"] == Vector2.INF and not route["road"] and t == w.FOREST and _land_around(cell, 6) >= 0.95 \
+					and net.mask.get_pixel(cell.x, cell.y).g == 0.0:  # only a trail here, no road alongside
+				found["forest_trail"] = at
+				found["forest_trail_ahead"] = ahead
+			if found["near_water"] == Vector2.INF and w.is_land(cell) and _water_near(cell, 3):
+				found["near_water"] = at
+				found["near_water_ahead"] = ahead
+	return found
 
 
 ## The water scenes (?waterbench=1): shallow and deep "rivers" (channels),

@@ -4,14 +4,15 @@
 ## Worked out from the world itself, the same way on every machine (only the
 ## island's seed goes in): the start, where the village grows, is joined to
 ## every place to discover by the shortest network linking them all (a minimum
-## spanning tree). Each link is routed over the ground on a 4 m grid, keeping
+## spanning tree; places on islets are left out, there's no road over the
+## sea). Each link is routed over the ground on a 4 m grid (A*), keeping
 ## to easy going: open grass and sand, around steep slopes and rock, through
 ## forest when it must, wading shallow water where there is no way round
 ## (fords), never across deep water. Later routes are drawn to roads already
 ## laid, so they merge into a network.
 ##
 ## A link that many places' traffic to the start runs along becomes a dirt
-## road (3.2 m wide, with wheel ruts); the rest are walking trails (1.4 m),
+## road (3.2 m wide, with wheel ruts); the rest are walking trails (under 1 m),
 ## fainter the less they are used.
 ##
 ## The result is `mask`: an image of the island at one pixel per tile.
@@ -26,7 +27,7 @@ extends RefCounted
 
 const STEP := 4                 # tiles per routing grid cell
 const ROAD_HALF := 1.6          # half width of a dirt road, in tiles (metres)
-const TRAIL_HALF := 0.7         # half width of a walking trail
+const TRAIL_HALF := 0.35        # half width of a walking trail
 const ROAD_TRAFFIC := 3         # places whose way to the start runs along a link, for it to be a road
 
 var mask: Image
@@ -36,16 +37,24 @@ var build_ms := 0.0
 
 var _world
 var _n := 0
-var _cost := PackedFloat32Array()   # per grid cell: cost to cross, INF = impassable
-var _comp := PackedInt32Array()     # per grid cell: which piece of land (-1 = deep water)
+var _cost := PackedFloat32Array()   # per grid cell: cost to cross, INF = impassable, -1 = not worked out yet
+var _height := PackedFloat32Array() # per grid cell: ground height, NAN = not worked out yet
+var _type := PackedByteArray()      # per grid cell: terrain type, once worked out
+const MAX_SEARCH := 30000           # grid cells a route may search before giving up
 var _used := PackedByteArray()      # per grid cell: a road already runs here
+# A* working arrays, reused for every link.
+var _g := PackedFloat32Array()
+var _from := PackedInt32Array()
+var _closed := PackedByteArray()
+var _heap_f := PackedFloat32Array()
+var _heap_i := PackedInt32Array()
 
 
 func build(world) -> void:
 	var t0 := Time.get_ticks_usec()
 	_world = world
 	_n = world.SIZE / STEP
-	_grid()
+	_prepare()
 	var nodes: Array = [world.spawn_cell]
 	for poi in world.pois:
 		nodes.append(poi["cell"])
@@ -74,67 +83,65 @@ func build(world) -> void:
 	build_ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 
-## The routing grid: what each 4 m cell costs to cross, and the pieces of land.
-func _grid() -> void:
+## The routing grid: what each 4 m cell costs to cross. Worked out only for
+## the cells the routes search (from the same noise as the terrain itself).
+func _prepare() -> void:
 	_cost.resize(_n * _n)
-	var heights := PackedFloat32Array()
-	heights.resize(_n * _n)
-	for gz in _n:
-		for gx in _n:
-			var x := gx * STEP + STEP / 2
-			var z := gz * STEP + STEP / 2
-			var s: Array = _world._sample(x, z)
-			var t: int = s[0]
-			heights[gz * _n + gx] = _world._height_for(t, s[1])
-			var c := 1.0
-			if t == _world.DEEP:
-				c = INF
-			elif t == _world.WATER:
-				c = 14.0   # a ford: only where there is no way round
-			elif t == _world.SAND:
-				c = 1.3
-			elif t == _world.FOREST:
-				c = 2.2
-			elif t == _world.ROCK:
-				c = 9.0
-			_cost[gz * _n + gx] = c
-	# Steep ground is hard going: add the height change to the neighbours.
-	for gz in _n:
-		for gx in _n:
-			var i := gz * _n + gx
-			if _cost[i] == INF:
-				continue
-			var h := heights[i]
-			var steep := 0.0
-			if gx + 1 < _n:
-				steep = maxf(steep, absf(heights[i + 1] - h))
-			if gz + 1 < _n:
-				steep = maxf(steep, absf(heights[i + _n] - h))
-			_cost[i] += steep * 2.5
-	# Pieces of land (shallow water counts: fords), so nothing is routed between
-	# them (an islet can't be reached by road).
-	_comp.resize(_n * _n)
-	_comp.fill(-1)
-	var label := 0
-	for i in _n * _n:
-		if _comp[i] != -1 or _cost[i] == INF:
-			continue
-		var todo := [i]
-		_comp[i] = label
-		while not todo.is_empty():
-			var j: int = todo.pop_back()
-			var jx := j % _n
-			var jz := j / _n
-			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var nx: int = jx + d.x
-				var nz: int = jz + d.y
-				if nx < 0 or nz < 0 or nx >= _n or nz >= _n:
-					continue
-				var k := nz * _n + nx
-				if _comp[k] == -1 and _cost[k] != INF:
-					_comp[k] = label
-					todo.append(k)
-		label += 1
+	_cost.fill(-1.0)
+	_height.resize(_n * _n)
+	_height.fill(NAN)
+	_type.resize(_n * _n)
+
+
+func _sample_cell(i: int) -> void:
+	var s: Array = _world._sample((i % _n) * STEP + STEP / 2, (i / _n) * STEP + STEP / 2)
+	_type[i] = s[0]
+	_height[i] = _world._height_for(s[0], s[1])
+
+
+func _height_of(i: int) -> float:
+	if is_nan(_height[i]):
+		_sample_cell(i)
+	return _height[i]
+
+
+## What crossing a grid cell costs: easy on grass, more on sand, forest and
+## rock, a lot to wade shallow water; deep water can't be crossed. Steep
+## ground costs more (the height change to the next cells).
+func _cell_cost(i: int) -> float:
+	var c: float = _cost[i]
+	if c >= 0.0:
+		return c
+	var h := _height_of(i)
+	var t: int = _type[i]
+	c = 1.0
+	if t == _world.DEEP:
+		c = INF
+	elif t == _world.WATER:
+		c = 14.0   # a ford: only where there is no way round
+	elif t == _world.SAND:
+		c = 1.3
+	elif t == _world.FOREST:
+		c = 2.2
+	elif t == _world.ROCK:
+		c = 9.0
+	if c != INF:
+		var gx := i % _n
+		var gz := i / _n
+		var steep := 0.0
+		if gx + 1 < _n:
+			steep = maxf(steep, absf(_height_of(i + 1) - h))
+		if gz + 1 < _n:
+			steep = maxf(steep, absf(_height_of(i + _n) - h))
+		c += steep * 2.5
+	_cost[i] = c
+	return c
+
+
+## Which piece of land a place is on: the main island (-1) or an islet
+## (its number). Places on different pieces aren't joined by road.
+func _piece(cell: Vector2i) -> int:
+	return _world.islet_at(cell) if not _world.islets.is_empty() else -1
 
 
 func _grid_of(cell: Vector2i) -> Vector2i:
@@ -147,11 +154,10 @@ func _tree(nodes: Array) -> Array:
 	var links := []
 	var comp := []
 	for c in nodes:
-		var g := _grid_of(c)
-		comp.append(_comp[g.y * _n + g.x])
+		comp.append(_piece(c))
 	var done := {}
 	for start in nodes.size():
-		if done.has(start) or comp[start] == -1:
+		if done.has(start):
 			continue
 		done[start] = true
 		var inside := [start]
@@ -208,94 +214,119 @@ func _traffic(count: int, links: Array) -> Array:
 
 
 ## The cheapest way from grid cell a to b (A*; diagonal steps allowed). Cells
-## where a road already runs are cheaper, so routes share them.
+## where a road already runs are cheaper, so routes share them. Flat typed
+## arrays and a typed binary heap: this runs for every link at world start.
 func _route(a: Vector2i, b: Vector2i) -> Array:
 	var ia := a.y * _n + a.x
 	var ib := b.y * _n + b.x
-	if _comp[ia] == -1 or _comp[ia] != _comp[ib]:
+	if _cell_cost(ia) == INF or _cell_cost(ib) == INF:
 		return []
-	var g := {ia: 0.0}
-	var from := {}
-	var heap := [[_h(a, b), ia]]
-	var closed := {}
-	while not heap.is_empty():
-		var top: Array = _pop(heap)
-		var i: int = top[1]
+	var count := _n * _n
+	if _g.size() != count:
+		_g.resize(count)
+		_from.resize(count)
+		_closed.resize(count)
+	_g.fill(INF)
+	_closed.fill(0)
+	_g[ia] = 0.0
+	_from[ia] = -1
+	_heap_f.clear()
+	_heap_i.clear()
+	_push(_h(a.x, a.y, b), ia)
+	var found := false
+	var searched := 0
+	while _heap_i.size() > 0:
+		var i := _pop()
 		if i == ib:
+			found = true
 			break
-		if closed.has(i):
+		if _closed[i]:
 			continue
-		closed[i] = true
+		_closed[i] = 1
+		searched += 1
+		if searched > MAX_SEARCH:
+			break  # no way there (cut off by deep water): give up on this link
 		var ix := i % _n
 		var iz := i / _n
+		var gi: float = _g[i]
 		for dz in range(-1, 2):
+			var nz := iz + dz
+			if nz < 0 or nz >= _n:
+				continue
 			for dx in range(-1, 2):
-				if dx == 0 and dz == 0:
-					continue
 				var nx := ix + dx
-				var nz := iz + dz
-				if nx < 0 or nz < 0 or nx >= _n or nz >= _n:
+				if (dx == 0 and dz == 0) or nx < 0 or nx >= _n:
 					continue
 				var j := nz * _n + nx
-				var c := _cost[j]
-				if c == INF or closed.has(j):
+				if _closed[j]:
+					continue
+				var c: float = _cell_cost(j)
+				if c == INF:
 					continue
 				if _used[j]:
 					c = minf(c, 1.0) * 0.45
-				var ng: float = g[i] + c * (1.4142 if dx != 0 and dz != 0 else 1.0)
-				if ng < g.get(j, INF):
-					g[j] = ng
-					from[j] = i
-					_push(heap, [ng + _h(Vector2i(nx, nz), b), j])
-	if not from.has(ib):
+				var ng := gi + (c * 1.4142 if dx != 0 and dz != 0 else c)
+				if ng < _g[j]:
+					_g[j] = ng
+					_from[j] = i
+					_push(ng + _h(nx, nz, b), j)
+	if not found:
 		return []
 	var cells := []
-	var i := ib
-	while i != ia:
-		cells.append(Vector2i(i % _n, i / _n))
-		i = from[i]
-	cells.append(a)
+	var k := ib
+	while k != -1:
+		cells.append(Vector2i(k % _n, k / _n))
+		k = _from[k]
 	cells.reverse()
 	return cells
 
 
-func _h(p: Vector2i, b: Vector2i) -> float:
-	return Vector2(p).distance_to(Vector2(b)) * 0.45  # admissible: the cheapest step is a shared road
+func _h(x: int, z: int, b: Vector2i) -> float:
+	var dx := float(x - b.x)
+	var dz := float(z - b.y)
+	return sqrt(dx * dx + dz * dz) * 0.9  # a little under the cost of open grass: quick, and close to the best way
 
 
-func _push(heap: Array, item: Array) -> void:
-	heap.append(item)
-	var k := heap.size() - 1
+func _push(f: float, i: int) -> void:
+	_heap_f.append(f)
+	_heap_i.append(i)
+	var k := _heap_f.size() - 1
 	while k > 0:
-		var p := (k - 1) / 2
-		if heap[p][0] <= heap[k][0]:
+		var p := (k - 1) >> 1
+		if _heap_f[p] <= _heap_f[k]:
 			break
-		var tmp: Array = heap[p]
-		heap[p] = heap[k]
-		heap[k] = tmp
+		var tf := _heap_f[p]
+		_heap_f[p] = _heap_f[k]
+		_heap_f[k] = tf
+		var ti := _heap_i[p]
+		_heap_i[p] = _heap_i[k]
+		_heap_i[k] = ti
 		k = p
 
 
-func _pop(heap: Array) -> Array:
-	var top: Array = heap[0]
-	var last: Array = heap.pop_back()
-	if heap.is_empty():
-		return top
-	heap[0] = last
+func _pop() -> int:
+	var top := _heap_i[0]
+	var last := _heap_f.size() - 1
+	_heap_f[0] = _heap_f[last]
+	_heap_i[0] = _heap_i[last]
+	_heap_f.resize(last)
+	_heap_i.resize(last)
 	var k := 0
 	while true:
 		var l := k * 2 + 1
-		var r := l + 1
-		var m := k
-		if l < heap.size() and heap[l][0] < heap[m][0]:
-			m = l
-		if r < heap.size() and heap[r][0] < heap[m][0]:
-			m = r
-		if m == k:
+		if l >= last:
 			break
-		var tmp: Array = heap[m]
-		heap[m] = heap[k]
-		heap[k] = tmp
+		var m := l
+		if l + 1 < last and _heap_f[l + 1] < _heap_f[l]:
+			m = l + 1
+		if _heap_f[k] <= _heap_f[m]:
+			break
+		var tf := _heap_f[m]
+		_heap_f[m] = _heap_f[k]
+		_heap_f[k] = tf
+		var ti := _heap_i[m]
+		_heap_i[m] = _heap_i[k]
+		_heap_i[k] = ti
 		k = m
 	return top
 
@@ -322,20 +353,19 @@ func _smooth(pts: PackedVector2Array) -> PackedVector2Array:
 	return out
 
 
-## Draws every route into the mask.
+## Draws every route into the mask (straight into its bytes: R, G per tile).
 func _rasterize() -> void:
 	var size: int = _world.SIZE
-	var r_buf := PackedFloat32Array()
-	r_buf.resize(size * size)
-	var g_buf := PackedFloat32Array()
-	g_buf.resize(size * size)
+	var bytes := PackedByteArray()
+	bytes.resize(size * size * 2)
 	for route in routes:
 		var pts: PackedVector2Array = route["points"]
 		var road: bool = route["road"]
 		var half := ROAD_HALF if road else TRAIL_HALF
+		var soft := 1.0 if road else 0.7
 		# A trail used by one place is faint; by more, more worn.
 		var strength := 1.0 if road else clampf(0.6 + 0.15 * (int(route["traffic"]) - 1), 0.6, 0.9)
-		var reach := half + 1.0
+		var reach := half + soft
 		for k in pts.size() - 1:
 			var p: Vector2 = pts[k]
 			var q: Vector2 = pts[k + 1]
@@ -352,19 +382,14 @@ func _rasterize() -> void:
 					var d := c.distance_to(p + seg * tt)
 					if d > reach:
 						continue
-					var i := z * size + x
-					var v := clampf((reach - d) / 1.0, 0.0, 1.0) * strength
-					if v > r_buf[i]:
-						r_buf[i] = v
+					var i := (z * size + x) * 2
+					var v := int(clampf((reach - d) / soft, 0.0, 1.0) * strength * 255.0)
+					if v > bytes[i]:
+						bytes[i] = v
 					if road:
-						var centre := clampf(1.0 - d / (half + 0.5), 0.0, 1.0)
-						if centre > g_buf[i]:
-							g_buf[i] = centre
-	var bytes := PackedByteArray()
-	bytes.resize(size * size * 2)
-	for i in size * size:
-		bytes[i * 2] = int(r_buf[i] * 255.0)
-		bytes[i * 2 + 1] = int(g_buf[i] * 255.0)
+						var centre := int(clampf(1.0 - d / (half + 0.5), 0.0, 1.0) * 255.0)
+						if centre > bytes[i + 1]:
+							bytes[i + 1] = centre
 	mask = Image.create_from_data(size, size, false, Image.FORMAT_RG8, bytes)
 
 
