@@ -308,6 +308,13 @@ func _ready() -> void:
 		if arg.begins_with("--waterDepth="):
 			depth_look = arg.trim_prefix("--waterDepth=")
 	world.water_depth = depth_look != "0"
+	# Phase 5B.2: the shoreline (GRAPHICS_PHASE_5B2_SHORELINE.md). Developers:
+	# ?shore=0 turns off only the swash and surf, for comparing.
+	var shore_look := PerfOverlay.url_value("shore")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shore="):
+			shore_look = arg.trim_prefix("--shore=")
+	world.shore_fx = shore_look != "0"
 	world.generate(world_seed)
 	var prop_chunk_override := prop_chunk_size_override()
 	if prop_chunk_override > 0:

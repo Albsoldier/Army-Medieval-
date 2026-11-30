@@ -157,6 +157,13 @@ var water_detail := true
 ## (it is off with ?terrain=0 or ?water=0). Only the look: water level,
 ## terrain, boats and everything that walks or sails are the same either way.
 var water_depth := true
+## Phase 5B.2 (GRAPHICS_PHASE_5B2_SHORELINE.md): the shoreline: waves washing
+## up the shore and back (a band of wet, glossier ground) and surf rolling in,
+## strong on shores facing open deep water. Off with ?shore=0 (set before
+## generate()). Needs the textured terrain and the upgraded water. Only the
+## look: the water level, terrain and everything that walks or sails are the
+## same either way.
+var shore_fx := true
 var islets: Array = []  # [{"cell": Vector2i, "r": float, "name": String}]
 var _islets_on := false
 var season := "spring"  # spring, summer, autumn or winter (main.gd sets it)
@@ -204,6 +211,7 @@ func generate(p_seed: int) -> void:
 		_terrain_mat.set_shader_parameter("ground", load("res://textures/terrain/ground_albedo.png"))
 		_terrain_mat.set_shader_parameter("ground_normal", load("res://textures/terrain/ground_normal.png"))
 		_terrain_mat.set_shader_parameter("underwater", 1.0 if _depth_effects() else 0.0)
+		_terrain_mat.set_shader_parameter("shore", 1.0 if _shore_effects() else 0.0)
 		_terrain_mat.set_shader_parameter("water_level", WATER_LEVEL)
 
 	_islets_on = false
@@ -967,6 +975,11 @@ func _depth_effects() -> bool:
 	return water_depth and water_detail and terrain_detail
 
 
+## Whether the phase 5B.2 shoreline effects are on (see shore_fx).
+func _shore_effects() -> bool:
+	return shore_fx and water_detail and terrain_detail
+
+
 func _build_water() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(640, 640)
@@ -978,6 +991,7 @@ func _build_water() -> void:
 		mat.shader = load("res://shaders/water_detail.gdshader")
 		mat.set_shader_parameter("ripples", load("res://textures/water/ripples_normal.png"))
 		mat.set_shader_parameter("depth_mode", 1.0 if _depth_effects() else 0.0)
+		mat.set_shader_parameter("shore", 1.0 if _shore_effects() else 0.0)
 	_water = MeshInstance3D.new()
 	_water.name = "Water"
 	_water.mesh = plane

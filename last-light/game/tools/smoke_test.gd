@@ -1442,6 +1442,16 @@ func _run_game() -> void:
 	if world.water_detail:
 		_check(float(wt_mat.get_shader_parameter("depth_mode")) == (1.0 if dp_on else 0.0),
 			"the water's depth mode follows the water depth effects (%s)" % dp_on)
+	# Phase 5B.2 (GRAPHICS_PHASE_5B2_SHORELINE.md): the swash and surf are shader
+	# settings only, on with the textured terrain and the upgraded water, off
+	# with --shore=0.
+	var sh_on: bool = world.shore_fx and world.water_detail and world.terrain_detail
+	if world.terrain_detail:
+		_check(float(world._terrain_mat.get_shader_parameter("shore")) == (1.0 if sh_on else 0.0),
+			"the swash on the shore follows the shoreline effects (%s)" % sh_on)
+	if world.water_detail:
+		_check(float(wt_mat.get_shader_parameter("shore")) == (1.0 if sh_on else 0.0),
+			"the surf follows the shoreline effects (%s)" % sh_on)
 	var bed_mat: StandardMaterial3D = world._bed.material_override
 	_check(bed_mat.albedo_color == (world.DEEP_FLOOR if dp_on else Color("1b3540")) and (world._bed.mesh as PlaneMesh).size == Vector2(640, 640),
 		"the open-sea floor plane is where it was, in the matching colour")

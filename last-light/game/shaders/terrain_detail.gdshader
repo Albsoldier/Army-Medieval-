@@ -41,6 +41,10 @@ uniform float relief = 0.7;         // normal map strength
 // Phase 5B.3 (GRAPHICS_PHASE_5B3_WATER_DEPTH.md): ground under the water, tinted
 // by its depth. 0 = off (?waterDepth=0): the shader is then exactly phase 5A's.
 uniform float underwater = 0.0;
+// Phase 5B.2 (GRAPHICS_PHASE_5B2_SHORELINE.md): waves washing up the shore and
+// back, leaving a band of freshly wet, darker and glossier ground that dries
+// as it recedes. 0 = off (?shore=0).
+uniform float shore = 0.0;
 uniform float water_level = 0.0;
 // How fast each colour of light is lost per metre of water (red first).
 uniform vec3 absorb = vec3(0.95, 0.42, 0.33);
@@ -153,6 +157,20 @@ void fragment() {
 	float wet = smoothstep(0.35, -0.15, world_pos.y);
 	col *= mix(1.0, 0.72, wet);
 
+	// Phase 5B.2: the swash. Each stretch of shore has its own rhythm (about
+	// every 6 s); the last wave's reach is ragged, and what it wetted dries
+	// over a couple of seconds. None in winter (the water is frozen).
+	float swash = 0.0;
+	if (shore > 0.5) {
+		float along = vnoise(p * 0.3 + 11.0);
+		float cycle = fract(TIME * 0.16 + along * 2.0);
+		float reach = 0.03 + 0.09 * smoothstep(0.0, 0.35, cycle) + (vnoise(p * 2.3 + 3.0) - 0.5) * 0.035;
+		float fresh = 1.0 - smoothstep(0.35, 1.0, cycle) * 0.7;   // drying after the wave
+		swash = (1.0 - smoothstep(reach - 0.02, reach + 0.05, world_pos.y)) * smoothstep(-0.3, -0.02, world_pos.y);
+		swash *= fresh * (1.0 - snow) * (1.0 - smoothstep(40.0, 120.0, dist));
+		col *= mix(1.0, 0.86, swash);
+	}
+
 	// Phase 5B.3: under the water, the ground loses its colour with depth (red
 	// first, so sand turns green-turquoise and then blue-green), takes on the
 	// water's own colour, and loses detail, as if seen through the water;
@@ -189,6 +207,6 @@ void fragment() {
 
 	ALBEDO = col;
 	float r_type = mix(mix(mix(0.92, 0.95, forest_w), 0.88, sand_w), 0.82, rock_w);
-	ROUGHNESS = mix(r_type + (0.5 - dot(col, vec3(0.33))) * 0.1, 0.55, wet);
+	ROUGHNESS = mix(mix(r_type + (0.5 - dot(col, vec3(0.33))) * 0.1, 0.55, wet), 0.32, swash);
 	SPECULAR = 0.25;
 }
