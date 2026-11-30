@@ -164,13 +164,13 @@ void fragment() {
 		vec3 through = exp(-absorb * uw_depth);
 		col = col * through + water_glow * (1.0 - dot(through, vec3(0.333)));
 		// Light patterns: where two drifting noises meet, fading out by 1.6 m and far away.
-		vec2 cq = p * 0.9;
-		float ca = vnoise(cq + vec2(TIME * 0.31, TIME * 0.17));
-		float cb = vnoise(cq * 1.23 + vec2(-TIME * 0.23, TIME * 0.27) + 7.3);
-		float caustic = smoothstep(0.86, 1.0, 1.0 - abs(ca - cb));
-		caustic *= smoothstep(0.05, 0.3, uw_depth) * (1.0 - smoothstep(0.6, 1.6, uw_depth));
-		caustic *= 1.0 - smoothstep(25.0, 60.0, dist);
-		col *= 1.0 + caustic * 0.55;
+		vec2 cq = p * 2.4;
+		float ca = vnoise(cq + vec2(TIME * 0.42, TIME * 0.23));
+		float cb = vnoise(cq * 1.31 + vec2(-TIME * 0.31, TIME * 0.36) + 7.3);
+		float caustic = smoothstep(0.94, 1.0, 1.0 - abs(ca - cb));
+		caustic *= smoothstep(0.05, 0.3, uw_depth) * (1.0 - smoothstep(0.5, 1.3, uw_depth));
+		caustic *= (1.0 - smoothstep(12.0, 30.0, dist)) * (0.6 + 0.4 * vnoise(p * 0.3 + TIME * 0.05));
+		col *= 1.0 + caustic * 0.22;
 	}
 
 	// Relief from the dominant ground type's normal map, in world space.
