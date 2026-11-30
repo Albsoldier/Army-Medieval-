@@ -44,10 +44,10 @@ func _run() -> void:
 	var w = main.world
 	var spots: Dictionary = bench._find_water_spots()
 	var places := {}
-	for k in ["small_channel", "large_channel", "lake", "shore", "village_shore"]:
+	for k in ["small_channel", "deep_channel", "large_channel", "lake", "shallow_lake", "deep_lake", "shore", "rocky_shore", "village_shore"]:
 		if spots[k] != Vector2.INF:
 			places[k] = spots[k]
-	print("water: ", "new" if w.water_detail else "old", " places ", places)
+	print("water: ", "new" if w.water_detail else "old", " depth effects: ", w._depth_effects(), " places ", places)
 	for so in main.soldiers.duplicate():
 		main.soldiers.erase(so)
 		so.queue_free()
@@ -85,6 +85,11 @@ func _run() -> void:
 		cam.make_current()
 		await _frames(4)
 		_save("%s-close" % place)
+		# Looking down into the water from a few metres up (phase 5B.3: the ground under it).
+		cam.global_position = target + Vector3(0, 4.5, 2.6)
+		cam.look_at(target + Vector3(0, 0, -0.5))
+		await _frames(4)
+		_save("%s-down" % place)
 		cam.current = false
 		main.player.visible = true
 		main.camera.make_current()

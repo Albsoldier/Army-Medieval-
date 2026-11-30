@@ -25,6 +25,17 @@ uniform sampler2D ripples : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float ripple_strength = 0.55;
 uniform float clarity = 0.75;        // metres of water before it is mostly opaque
+// Phase 5B.3 (GRAPHICS_PHASE_5B3_WATER_DEPTH.md): 1 when the ground under the
+// water is tinted by its depth (terrain_detail.gdshader). The water's own
+// layer is then clearer over the shallows, since the ground carries the
+// colour, and closes in more slowly and evenly towards the deep. 0 = phase 5B.1.
+uniform float depth_mode = 0.0;
+uniform float clarity_deep = 1.9;
+// Phase 5B.2 (GRAPHICS_PHASE_5B2_SHORELINE.md): surf. Soft lines of foam roll in
+// towards the shore and break up as they reach it: gentle everywhere, stronger
+// where deep water comes close to the shore. 0 = off (?shore=0).
+uniform float shore = 0.0;
+uniform vec3 foam : source_color = vec3(0.80, 0.84, 0.82);    // with depth_mode: metres before mostly opaque
 
 varying vec3 world_pos;
 
@@ -95,10 +106,67 @@ void fragment() {
 	float lap_w = edge * broken * 0.35 * smoothstep(0.004, 0.03, depth);
 	col = mix(col, lap, lap_w);
 
+	// Phase 5B.2: surf near the shore.
+	float foam_w = 0.0;
+	if (shore > 0.5 && depth < 1.3 && depth > 0.0) {
+		// Which way is out to sea: down the slope of the ground under the water
+		// (from how the ground's height changes across the screen), then looks
+		// at the scene depth further that way: open deep water out there means
+		// an exposed shore.
+		vec3 bx = dFdx(behind_world);
+		vec3 by = dFdy(behind_world);
+		float det = bx.x * by.z - bx.z * by.x;
+		float open = 0.0;
+		if (abs(det) > 1e-6) {
+			vec2 g = vec2(bx.y * by.z - by.y * bx.z, bx.x * by.y - by.x * bx.y) / det;
+			float gl = length(g);
+			if (gl > 0.03) {
+				vec2 seaward = -g / gl;
+				// Two looks out to sea, 8 m and 22 m: the deeper one counts.
+				float deepest = 0.0;
+				for (int k = 0; k < 2; k++) {
+					float reach_m = k == 0 ? 8.0 : 22.0;
+					vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world_pos.x + seaward.x * reach_m, 0.0, world_pos.z + seaward.y * reach_m, 1.0);
+					vec2 puv = clip.xy / clip.w * 0.5 + 0.5;
+					if (clip.w > 0.0 && puv.x > 0.0 && puv.y > 0.0 && puv.x < 1.0 && puv.y < 1.0) {
+						float pd = texture(depth_tex, puv).r;
+						vec4 pb = INV_PROJECTION_MATRIX * vec4(puv * 2.0 - 1.0, pd * 2.0 - 1.0, 1.0);
+						pb.xyz /= pb.w;
+						deepest = max(deepest, -(INV_VIEW_MATRIX * vec4(pb.xyz, 1.0)).y);
+					}
+				}
+				open = smoothstep(1.3, 2.3, deepest);
+			}
+		}
+		// A wave every few seconds, in step with the swash on the ground
+		// (terrain_detail.gdshader uses the same rhythm): its foamy crest runs
+		// in from about half a metre deep to the waterline, leaving fading whitewash
+		// behind it, then the foam dies away until the next one. Noise bends the
+		// crest so it doesn't follow the depth contours exactly.
+		float along = vnoise(p * 0.3 + 11.0);
+		float cycle = fract(t * 0.16 + along * 2.0);
+		float run = smoothstep(0.0, 0.35, cycle);
+		float front = mix(0.55, 0.0, run) + (vnoise(p * 0.8 + 2.0) - 0.5) * 0.18;
+		float crest = 1.0 - smoothstep(0.0, 0.2, abs(depth - front));
+		float wash = step(depth, front) * exp(-(front - depth) * 4.0);
+		float tatter = smoothstep(0.05, 0.6, vnoise(p * vec2(1.3, 2.1) + vec2(t * 0.35, -t * 0.1)) + r.y * 0.5);
+		float fade = 1.0 - smoothstep(0.35, 0.8, cycle);
+		foam_w = (crest * 0.55 + wash * 0.35) * tatter * fade * smoothstep(0.0, 0.04, depth) * smoothstep(0.75, 0.5, depth);
+		foam_w *= mix(0.6, 1.0, open) * mix(1.0, 0.5, smoothstep(60.0, 200.0, dist));
+		col = mix(col, foam, foam_w);
+	}
+
 	ALBEDO = col;
 	// Clear in the shallows (the seabed shows), fading in at the waterline.
 	float opacity = 1.0 - exp(-shade_depth / clarity);
-	ALPHA = clamp(mix(0.18, 0.94, opacity) + fresnel * 0.3 + lap_w * 0.5, 0.0, 0.96) * smoothstep(0.0, 0.06, depth);
+	float alpha_min = 0.18;
+	float alpha_max = 0.94;
+	if (depth_mode > 0.5) {
+		opacity = 1.0 - exp(-shade_depth / clarity_deep);
+		alpha_min = 0.06;
+		alpha_max = 0.9;
+	}
+	ALPHA = clamp(mix(alpha_min, alpha_max, opacity) + fresnel * 0.3 + lap_w * 0.5 + foam_w * 0.7, 0.0, 0.96) * smoothstep(0.0, 0.06, depth);
 	ROUGHNESS = mix(0.1, 0.16, near * clamp(length(r) * 2.0, 0.0, 1.0));
 	SPECULAR = 0.5;
 }

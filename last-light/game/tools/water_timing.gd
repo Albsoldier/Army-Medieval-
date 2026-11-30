@@ -3,6 +3,9 @@
 ## shader (so nothing is cached) is put on a sheet of water in front of the
 ## camera, and the frame that first draws it is timed against the frames
 ## around it. That frame's extra time is the shader's compile and first-render cost.
+## Phase 5B.3: the terrain shader too (its underwater part is new), and any
+## other shader files named in $EXTRA_SHADERS (comma-separated paths, e.g. an
+## earlier version of a shader saved outside the project, to compare with).
 ##   xvfb-run godot --path last-light/game --rendering-driver opengl3 \
 ##       --resolution 1280x720 --script res://tools/water_timing.gd
 extends SceneTree
@@ -27,12 +30,19 @@ func _run() -> void:
 	await _frames(30)
 	var out := {}
 	for rep in 3:
-		for path in ["res://shaders/water.gdshader", "res://shaders/water_detail.gdshader"]:
+		var paths := ["res://shaders/water.gdshader", "res://shaders/water_detail.gdshader", "res://shaders/terrain_detail.gdshader"]
+		for extra in OS.get_environment("EXTRA_SHADERS").split(",", false):
+			paths.append(extra)
+		for path: String in paths:
 			var sh := Shader.new()
-			sh.code = (load(path) as Shader).code + "\n// fresh copy %d %d\n" % [rep, Time.get_ticks_usec()]
+			var code: String = (load(path) as Shader).code if path.begins_with("res://") else FileAccess.get_file_as_string(path)
+			sh.code = code + "\n// fresh copy %d %d\n" % [rep, Time.get_ticks_usec()]
 			var mat := ShaderMaterial.new()
 			mat.shader = sh
 			mat.set_shader_parameter("ripples", load("res://textures/water/ripples_normal.png"))
+			mat.set_shader_parameter("ground", load("res://textures/terrain/ground_albedo.png"))
+			mat.set_shader_parameter("ground_normal", load("res://textures/terrain/ground_normal.png"))
+			mat.set_shader_parameter("underwater", 1.0)
 			var plane := PlaneMesh.new()
 			plane.size = Vector2(40, 40)
 			var mi := MeshInstance3D.new()

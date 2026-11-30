@@ -38,6 +38,18 @@ uniform sampler2DArray ground_normal : filter_linear_mipmap, repeat_enable;
 uniform float tile = 3.5;           // metres per texture repeat (the near scale)
 uniform float detail = 0.9;         // how much of the textures' detail shows
 uniform float relief = 0.7;         // normal map strength
+// Phase 5B.3 (GRAPHICS_PHASE_5B3_WATER_DEPTH.md): ground under the water, tinted
+// by its depth. 0 = off (?waterDepth=0): the shader is then exactly phase 5A's.
+uniform float underwater = 0.0;
+// Phase 5B.2 (GRAPHICS_PHASE_5B2_SHORELINE.md): waves washing up the shore and
+// back, leaving a band of freshly wet, darker and glossier ground that dries
+// as it recedes. 0 = off (?shore=0).
+uniform float shore = 0.0;
+uniform float water_level = 0.0;
+// How fast each colour of light is lost per metre of water (red first).
+uniform vec3 absorb = vec3(0.95, 0.42, 0.33);
+// The colour the water itself gives off as it deepens (light scattered back).
+uniform vec3 water_glow : source_color = vec3(0.05, 0.17, 0.19);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -145,6 +157,40 @@ void fragment() {
 	float wet = smoothstep(0.35, -0.15, world_pos.y);
 	col *= mix(1.0, 0.72, wet);
 
+	// Phase 5B.2: the swash. Each stretch of shore has its own rhythm (about
+	// every 6 s); the last wave's reach is ragged, and what it wetted dries
+	// over a couple of seconds. None in winter (the water is frozen).
+	float swash = 0.0;
+	if (shore > 0.5) {
+		float along = vnoise(p * 0.3 + 11.0);
+		float cycle = fract(TIME * 0.16 + along * 2.0);
+		float reach = 0.03 + 0.09 * smoothstep(0.0, 0.35, cycle) + (vnoise(p * 2.3 + 3.0) - 0.5) * 0.035;
+		float fresh = 1.0 - smoothstep(0.35, 1.0, cycle) * 0.7;   // drying after the wave
+		swash = (1.0 - smoothstep(reach - 0.02, reach + 0.05, world_pos.y)) * smoothstep(-0.3, -0.02, world_pos.y);
+		swash *= fresh * (1.0 - snow) * (1.0 - smoothstep(40.0, 120.0, dist));
+		col *= mix(1.0, 0.86, swash);
+	}
+
+	// Phase 5B.3: under the water, the ground loses its colour with depth (red
+	// first, so sand turns green-turquoise and then blue-green), takes on the
+	// water's own colour, and loses detail, as if seen through the water;
+	// soft moving light patterns play over the shallows.
+	float uw_depth = 0.0;
+	if (underwater > 0.5) {
+		uw_depth = max(water_level - world_pos.y, 0.0) * smoothstep(0.0, 0.15, water_level - world_pos.y);
+		col = mix(col, plain * mix(1.0, 0.72, wet), smoothstep(0.6, 2.6, uw_depth) * 0.75);
+		vec3 through = exp(-absorb * uw_depth);
+		col = col * through + water_glow * (1.0 - dot(through, vec3(0.333)));
+		// Light patterns: where two drifting noises meet, fading out by 1.6 m and far away.
+		vec2 cq = p * 2.4;
+		float ca = vnoise(cq + vec2(TIME * 0.42, TIME * 0.23));
+		float cb = vnoise(cq * 1.31 + vec2(-TIME * 0.31, TIME * 0.36) + 7.3);
+		float caustic = smoothstep(0.94, 1.0, 1.0 - abs(ca - cb));
+		caustic *= smoothstep(0.05, 0.3, uw_depth) * (1.0 - smoothstep(0.5, 1.3, uw_depth));
+		caustic *= (1.0 - smoothstep(12.0, 30.0, dist)) * (0.6 + 0.4 * vnoise(p * 0.3 + TIME * 0.05));
+		col *= 1.0 + caustic * 0.22;
+	}
+
 	// Relief from the dominant ground type's normal map, in world space.
 	int top = GRASS;
 	float best = (1.0 - forest_w) * (1.0 - sand_w) * (1.0 - rock_w);
@@ -152,7 +198,7 @@ void fragment() {
 	if (sand_w * (1.0 - rock_w) > best) { top = SAND; best = sand_w * (1.0 - rock_w); }
 	if (rock_w > best) { top = ROCK; }
 	vec3 nt = texture(ground_normal, vec3(p / tile, float(top))).rgb * 2.0 - 1.0;
-	float strength = relief * (1.0 - snow_w) * mix(1.0, 0.0, smoothstep(30.0, 80.0, dist));
+	float strength = relief * (1.0 - snow_w) * mix(1.0, 0.0, smoothstep(30.0, 80.0, dist)) * (1.0 - smoothstep(0.3, 2.0, uw_depth));
 	vec3 n_world = normalize(world_normal + vec3(nt.x, 0.0, -nt.y) * strength);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 	if (!FRONT_FACING) {
@@ -161,6 +207,6 @@ void fragment() {
 
 	ALBEDO = col;
 	float r_type = mix(mix(mix(0.92, 0.95, forest_w), 0.88, sand_w), 0.82, rock_w);
-	ROUGHNESS = mix(r_type + (0.5 - dot(col, vec3(0.33))) * 0.1, 0.55, wet);
+	ROUGHNESS = mix(mix(r_type + (0.5 - dot(col, vec3(0.33))) * 0.1, 0.55, wet), 0.32, swash);
 	SPECULAR = 0.25;
 }
