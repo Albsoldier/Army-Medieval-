@@ -7,6 +7,8 @@ Branch `claude/water-depth-5b3`, from `main` at `d10cb1c`. The branch has not be
 - **Phase 5B.1** (water surface and winter ice): merged in #47.
 - **Phase 5B.2** (shoreline): **does not exist.** There is no branch, commit or report for it, so this phase builds on 5A + 5B.1 only. Where the brief asks to keep 5B.2 working, there was nothing to keep.
 
+> **Update:** the shoreline (Phase 5B.2) was done afterwards, on request, on top of this branch. See `GRAPHICS_PHASE_5B2_SHORELINE.md`. Both are delivered together.
+
 **In short:** the ground under the water is now coloured by how deep it lies.
 - **Ground tint:** light is absorbed with depth, red first. Shallow sand turns a soft green-turquoise, and the ground fades to a dark blue-green further down.
 - **Ground detail:** it gets less textured and loses its relief with depth, as if seen through the water.
