@@ -1560,6 +1560,44 @@ func _run_game() -> void:
 			and (not world.terrain_detail or world._terrain_mat.get_shader_parameter("roads") == null
 				or float(world._terrain_mat.get_shader_parameter("roads")) == 0.0),
 			"--roads=0: no roads")
+	# Phase 5D.1 (GRAPHICS_PHASE_5D1_ROCKS_CLIFFS.md): decorative rocks, the same
+	# every time, never on or near a road, path, building, place or the start,
+	# never on water, a prop or a roadside detail; not props, nothing blocks.
+	if world.rocks_on:
+		var rk_again = load("res://scripts/rock_scatter.gd").new()
+		var rk_kinds := {}
+		var rk_n := 0
+		var rk_bad := 0
+		var rk_same := true
+		var rk_c0: Vector2i = world.spawn_cell
+		for dz in range(-200, 201):
+			for dx in range(-200, 201):
+				var c: Vector2i = rk_c0 + Vector2i(dx, dz)
+				var k: String = world.rock_scatter.kind_at(world, c)
+				if rk_again.kind_at(world, c) != k:
+					rk_same = false
+				if k == "":
+					continue
+				rk_n += 1
+				rk_kinds[k] = true
+				if world.road_at(c) > 0.0 or world.path_at(c) > 0.0 or world.structures.has(c) or world._poi_cells.has(c) \
+						or not world.is_land(c) or world.prop_type(c) != "" or c.distance_to(world.spawn_cell) < 14.0 \
+						or (world.roadside != null and world.roadside.shoulder.has(c)):
+					rk_bad += 1
+		_check(rk_same and rk_n > 300 and rk_bad == 0 and rk_kinds.size() >= 5,
+			"decorative rocks are the same every time, %d kinds, %d within 200 tiles of the start, none on a road, path, building, place, prop, roadside detail or water (%d bad)" % [rk_kinds.size(), rk_n, rk_bad])
+		var rk_drawn := 0
+		for pck in world._prop_chunks:
+			rk_drawn += int(world._prop_chunks[pck].get("rocks", 0))
+		_check(rk_drawn > 0 and world._merged_props.has("rk_outcrop") and world._merged_props.has("rk_formation")
+			and (world._merged_props["rk_boulder_a"] as ArrayMesh).surface_get_material(0) == (world._merged_props["rk_outcrop"] as ArrayMesh).surface_get_material(0),
+			"rocks are drawn with the props (%d near the start), every rock mesh on one shared material" % rk_drawn)
+		if world.terrain_detail:
+			_check(float(world._terrain_mat.get_shader_parameter("rock_layers")) == 1.0, "the terrain draws layered stone on rock ground")
+	else:
+		_check(world.rock_scatter == null and world.rock_meshes == null
+			and (not world.terrain_detail or float(world._terrain_mat.get_shader_parameter("rock_layers")) == 0.0),
+			"--rocks=0: no decorative rocks, no layered stone")
 	# Phase 5B.2 (GRAPHICS_PHASE_5B2_SHORELINE.md): the swash and surf are shader
 	# settings only, on with the textured terrain and the upgraded water, off
 	# with --shore=0.

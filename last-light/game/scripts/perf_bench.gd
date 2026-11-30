@@ -138,6 +138,10 @@ func _run() -> void:
 	# --roadbench): the roads and trails, last, so the other scenes are as before.
 	if "--roadbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("roadbench"):
 		await _road_scenes(spots)
+	# Phase 5D.1 (GRAPHICS_PHASE_5D1_ROCKS_CLIFFS.md), only with ?rockbench=1 (or
+	# --rockbench): rocky places, last, so the other scenes are as before.
+	if "--rockbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("rockbench"):
+		await _rock_scenes(spots)
 
 	print("PERF_DONE")
 	if OS.has_feature("web"):
@@ -239,7 +243,8 @@ func _road_scenes(spots: Dictionary) -> void:
 	var w = main.world
 	_note("road_build", {"build_ms": w.roads.build_ms if w.roads != null else 0.0,
 		"routes": w.roads.routes.size() if w.roads != null else 0,
-		"roadside_ms": w.roadside.build_ms if w.roadside != null else 0.0})
+		"roadside_ms": w.roadside.build_ms if w.roadside != null else 0.0,
+		"rock_meshes": w.rock_meshes != null})
 	main.zoom = 1.0
 	_day()
 	for k in ["countryside", "forest_trail", "near_water", "junction"]:
@@ -273,6 +278,87 @@ func _road_scenes(spots: Dictionary) -> void:
 	for s in main.soldiers.duplicate():
 		main.soldiers.erase(s)
 		s.queue_free()
+
+
+## The rock scenes (?rockbench=1): the starting village, open countryside, dense
+## forest, the rocky shore, cliffs and steep ground, the village with 30
+## soldiers, and the farthest zoom over the cliffs.
+func _rock_scenes(spots: Dictionary) -> void:
+	var rs := _find_rock_spots()
+	_note("rock_spots", rs)
+	main.zoom = 1.0
+	_day()
+	_go(spots["empty"])
+	await _measure("rock_countryside_field")
+	_go(spots["forest"])
+	await _measure("rock_dense_forest")
+	for k in ["countryside", "forest", "shore", "cliffs", "rock_ground"]:
+		if rs[k] != Vector2.INF:
+			_go(rs[k])
+			await _measure("rock_" + k)
+	if rs["cliffs"] != Vector2.INF:
+		_go(rs["cliffs"])
+		main.zoom = 3.2
+		await _measure("rock_max_zoom")
+		main.zoom = 1.0
+	_go(spots["village"])
+	if main.buildings.size() < 10:
+		_build_village(spots["village"])
+	await _measure("rock_village")
+	_recruit(30)
+	await _wait(1.0)
+	await _measure("rock_village_30_soldiers")
+	for s in main.soldiers.duplicate():
+		main.soldiers.erase(s)
+		s.queue_free()
+
+
+## Phase 5D.1: places with rocks, the same with or without ?rocks=0 (worked out
+## here with rock_scatter.gd on its own): "cliffs" (an outcrop on steep
+## ground), "rock_ground" (a large formation), "shore" (stones by the water),
+## "forest" (a boulder in the forest), "countryside" (a boulder in open grass),
+## "village" (beside the start).
+func _find_rock_spots() -> Dictionary:
+	var w = main.world
+	var sc = load("res://scripts/rock_scatter.gd").new()
+	var found := {"cliffs": Vector2.INF, "rock_ground": Vector2.INF, "shore": Vector2.INF, "forest": Vector2.INF,
+		"countryside": Vector2.INF, "village": w.cell_center(w.spawn_cell + Vector2i(0, 10))}
+	var start: Vector2i = w.spawn_cell
+	for r in range(16, 420, 2):
+		var steps := maxi(24, r * 2)
+		for i in steps:
+			var c: Vector2i = start + Vector2i(roundi(cos(i * TAU / steps) * r), roundi(sin(i * TAU / steps) * r))
+			var k: String = sc.kind_at(w, c)
+			if k == "":
+				continue
+			var t: int = w.terrain_at(c)
+			var at: Vector2 = w.cell_center(c)
+			if found["cliffs"] == Vector2.INF and k.begins_with("rk_outcrop"):
+				found["cliffs"] = at
+			elif found["rock_ground"] == Vector2.INF and k == "rk_formation":
+				found["rock_ground"] = at
+			elif found["shore"] == Vector2.INF and k == "rk_stones" and _water_near(c, 3):
+				found["shore"] = at
+			elif found["forest"] == Vector2.INF and k.begins_with("rk_boulder") and t == w.FOREST and _trees_near(c, 3) <= 3:
+				found["forest"] = at
+			elif found["countryside"] == Vector2.INF and k.begins_with("rk_boulder") and t == w.GRASS and _land_around(c, 6) >= 0.98:
+				found["countryside"] = at
+		var done := true
+		for key in found:
+			done = done and found[key] != Vector2.INF
+		if done:
+			break
+	return found
+
+
+## How many trees stand within `r` tiles of `cell`.
+func _trees_near(cell: Vector2i, r: int) -> int:
+	var n := 0
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if main.world.prop_type(cell + Vector2i(dx, dz)) == "tree":
+				n += 1
+	return n
 
 
 ## Phase 5C.2: a few buildings around `centre`, 9-23 tiles out and off the

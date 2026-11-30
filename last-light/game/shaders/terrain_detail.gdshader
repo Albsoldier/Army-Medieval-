@@ -67,6 +67,10 @@ uniform float road_surface = 0.0;
 // water, and forest trails that show against the forest floor. 0 = off
 // (?roadside=0: the 5C.2 look).
 uniform float roadside = 0.0;
+// Phase 5D.1 (GRAPHICS_PHASE_5D1_ROCKS_CLIFFS.md): rock ground and steep slopes
+// as layered stone: bands along the height, warmer and cooler layers, darker
+// seams, and a softer, earthier edge where rock meets turf. 0 = off (?rocks=0).
+uniform float rock_layers = 0.0;
 uniform vec3 paved[16];
 uniform vec3 cobble_a : source_color = vec3(0.50, 0.48, 0.44);
 uniform vec3 cobble_b : source_color = vec3(0.45, 0.40, 0.33);
@@ -192,7 +196,20 @@ void fragment() {
 	vec3 col = col_grass;
 	col = mix(col, forest * t_forest * 2.0, forest_w);
 	col = mix(col, sand * t_sand * 2.0, sand_w);
-	col = mix(col, rock * t_rock * 2.0, rock_w);
+	vec3 rock_col = rock * t_rock * 2.0;
+	float rock_edge = rock_w;
+	if (rock_layers > 0.5) {
+		// Bands follow the height (strata), bent a little by noise.
+		float strata = world_pos.y * 1.7 + vnoise(p * 0.35) * 1.2;
+		float band = fract(strata);
+		rock_col *= mix(0.84, 1.05, smoothstep(0.05, 0.35, band));
+		rock_col *= mix(vec3(0.95, 0.97, 1.02), vec3(1.06, 1.0, 0.9), step(0.5, fract(strata * 0.5 + 0.13)));
+		rock_col *= mix(0.92, 1.06, vnoise(p * 0.9 + 17.0));
+		// The edge: earth and grit before turf, not a sharp change.
+		rock_edge = smoothstep(0.08, 0.9, rock_w + (h_rock - 0.5) * 0.3);
+		rock_col = mix(dirt * t_dirt * 1.8, rock_col, smoothstep(0.15, 0.55, rock_w));
+	}
+	col = mix(col, rock_col, rock_edge);
 
 	// Phase 5C.1: roads and trails. The edge is broken up by noise and by the
 	// ground's own texture, so grass and forest floor creep in irregularly.
