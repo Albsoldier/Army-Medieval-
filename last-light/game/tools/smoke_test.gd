@@ -156,7 +156,7 @@ func _run_game() -> void:
 	# Building on grass clears it there; taking the building down brings it back.
 	var gcell := Vector2i(-1, -1)
 	for gc in _free_cells(tw0, tw0.cell_of(main.player.pos), 12, []):
-		if tw0.terrain_at(gc) == tw0.GRASS and gc != tw0.cell_of(main.player.pos):
+		if tw0.terrain_at(gc) == tw0.GRASS and gc != tw0.cell_of(main.player.pos) and tw0.road_at(gc) == 0.0:
 			gcell = gc
 			break
 	if gcell.x >= 0:
@@ -1442,6 +1442,35 @@ func _run_game() -> void:
 	if world.water_detail:
 		_check(float(wt_mat.get_shader_parameter("depth_mode")) == (1.0 if dp_on else 0.0),
 			"the water's depth mode follows the water depth effects (%s)" % dp_on)
+	# Phase 5C.1 (GRAPHICS_PHASE_5C1_ROADS_PATHS.md): dirt roads and trails, worked
+	# out from the seed the same way every time; nothing grows on them; the
+	# terrain shader draws them. Off with --roads=0.
+	if world.roads_on:
+		var rd_again = load("res://scripts/roads.gd").new()
+		rd_again.build(world)
+		_check(world.roads != null and world.roads.routes.size() >= 10
+			and rd_again.mask.get_data() == world.roads.mask.get_data() and rd_again.routes.size() == world.roads.routes.size(),
+			"the roads are the same every time they're worked out (%d routes)" % world.roads.routes.size())
+		var rd_blocked := 0
+		var rd_cells := 0
+		for rck in [world._chunk_of_cell(world.spawn_cell), world._chunk_of_cell(world.spawn_cell) + Vector2i(1, 0), world._chunk_of_cell(world.spawn_cell) + Vector2i(0, 1)]:
+			var base: Dictionary = world._chunk_props(rck)
+			for lz in world.CHUNK:
+				for lx in world.CHUNK:
+					var rc: Vector2i = rck * world.CHUNK + Vector2i(lx, lz)
+					if world.road_at(rc) > 0.3:
+						rd_cells += 1
+						if base.has(rc):
+							rd_blocked += 1
+		_check(rd_cells > 0 and rd_blocked == 0, "nothing grows on the roads by the start (%d road tiles, %d with a prop)" % [rd_cells, rd_blocked])
+		if world.terrain_detail:
+			_check(float(world._terrain_mat.get_shader_parameter("roads")) == 1.0 and world._terrain_mat.get_shader_parameter("road_mask") is Texture2D,
+				"the terrain draws the roads")
+	else:
+		_check(world.roads == null and world.road_at(world.spawn_cell) == 0.0
+			and (not world.terrain_detail or world._terrain_mat.get_shader_parameter("roads") == null
+				or float(world._terrain_mat.get_shader_parameter("roads")) == 0.0),
+			"--roads=0: no roads")
 	# Phase 5B.2 (GRAPHICS_PHASE_5B2_SHORELINE.md): the swash and surf are shader
 	# settings only, on with the textured terrain and the upgraded water, off
 	# with --shore=0.
@@ -1671,6 +1700,8 @@ func _old_grass(w) -> Array:
 				continue
 			if w.structures.has(cell) or w._poi_cells.has(cell):
 				continue
+			if w.road_at(cell) > 0.45:
+				continue  # phase 5C.1: no grass on roads and well-trodden trails
 			for c in (3 if t == w.GRASS else 1):
 				var jx: float = w._hash01(cell.x, cell.y, 20 + c)
 				var jz: float = w._hash01(cell.x, cell.y, 30 + c)
