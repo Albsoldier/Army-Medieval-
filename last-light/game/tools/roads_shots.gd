@@ -91,6 +91,47 @@ func _run() -> void:
 			main.cam_yaw = 0.6
 			await _frames(25)
 			_save("%s-z%.2f" % [place, z])
+	# Phase 5C.4: each kind of roadside detail close up (the nearest one to the
+	# start), at the same tiles with --roadside=0, for comparing.
+	var rs = w.roadside
+	if rs == null and w.roads != null:
+		rs = load("res://scripts/roadside.gd").new()
+		rs.build(w, w.roads)
+	if rs != null:
+		var near := []
+		for cell in rs.shoulder:
+			if Vector2(cell).distance_to(Vector2(w.spawn_cell)) < 260.0:
+				near.append(cell)
+		near.sort_custom(func(a, b): return Vector2(a).distance_squared_to(Vector2(w.spawn_cell)) < Vector2(b).distance_squared_to(Vector2(w.spawn_cell)))
+		var seen := {}
+		var was_on: bool = w.roadside != null
+		for cell in near:
+			if seen.size() >= rs.KINDS.size():
+				break
+			# The world's own decision with roadside on; the same rule otherwise.
+			var k: String = rs.kind_at(w, cell)
+			if k == "" or seen.has(k):
+				continue
+			seen[k] = cell
+		for k in rs.KINDS:
+			if not seen.has(k):
+				continue
+			var at: Vector2 = w.cell_center(seen[k])
+			bench._go(at + Vector2(0, 2.5 * w.TILE))
+			await _frames(25)
+			main.hud.visible = false
+			main.player.visible = false
+			var g: Vector3 = w.to_3d(at)
+			var size := 2.4 if k == "rs_signpost" or k == "rs_stonework" else (1.6 if k == "rs_post" or k == "rs_log" else 1.1)
+			cam.global_position = g + Vector3(size * 0.45, size * (1.0 if k != "rs_signpost" else 0.7), size * 0.9)
+			cam.look_at(g + Vector3(0, 0.1 if k != "rs_signpost" else 0.85, 0))
+			cam.make_current()
+			await _frames(6)
+			_save("detail-%s" % k.trim_prefix("rs_"))
+			cam.current = false
+			main.player.visible = true
+			main.camera.make_current()
+		print("details: ", seen, " (roadside ", "on" if was_on else "off", ")")
 	# Phase 5C.2: the village from above (its footpaths), and the cart tracks
 	# through snow at the start.
 	bench._go(places["village"])

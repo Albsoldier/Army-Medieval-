@@ -1504,6 +1504,53 @@ func _run_game() -> void:
 				_check(float(world._terrain_mat.get_shader_parameter("road_surface")) == 1.0
 					and (world._terrain_mat.get_shader_parameter("paved") as PackedVector3Array).size() == world.roads.MAX_PAVED,
 					"the terrain draws the road surfaces and the cobbled places")
+			# Phase 5C.4 (GRAPHICS_PHASE_5C4_ROADSIDE_DETAILS.md): roadside details,
+			# the same every time, never on a road, path, building, prop or water.
+			if world.roadside_on:
+				var rs_again = load("res://scripts/roadside.gd").new()
+				rs_again.build(world, world.roads)
+				var rs_same: bool = rs_again.shoulder.size() == world.roadside.shoulder.size() and rs_again.signposts == world.roadside.signposts
+				var rs_count := 0
+				var rs_bad := 0
+				var rs_kinds := {}
+				for cell in world.roadside.shoulder:
+					var k: String = world.roadside.kind_at(world, cell)
+					if k == "":
+						continue
+					rs_count += 1
+					rs_kinds[k] = true
+					if rs_again.kind_at(world, cell) != k:
+						rs_same = false
+					if world.road_at(cell) > 0.25 or world.path_at(cell) > 0.3 or world.structures.has(cell) \
+							or world._poi_cells.has(cell) or world.prop_type(cell) != "" or not world.is_land(cell):
+						rs_bad += 1
+				_check(rs_same and rs_count > 300 and rs_bad == 0 and rs_kinds.size() == world.roadside.KINDS.size()
+					and world.roadside.signposts.size() >= 3,
+					"roadside details are the same every time, all %d kinds, %d of them, none on a road, path, building, prop or water (%d bad), %d signposts" % [rs_kinds.size(), rs_count, rs_bad, world.roadside.signposts.size()])
+				var rs_drawn := 0
+				var rs_props := 0
+				for pck in world._prop_chunks:
+					rs_drawn += int(world._prop_chunks[pck].get("details", 0))
+					rs_props += int(world._prop_chunks[pck]["props"])
+				_check(rs_drawn > 0 and world.props_in_view(main.camera)["props_drawn"] <= rs_props,
+					"roadside details are drawn with the props (%d near the start) but aren't props" % rs_drawn)
+				# A building on a roadside detail's tile clears it; taking it down brings it back.
+				var rs_cell := Vector2i(-1, -1)
+				for cell in world.roadside.shoulder:
+					if world.roadside.kind_at(world, cell) != "" and world.can_build(cell) and cell.distance_to(world.spawn_cell) < 40:
+						rs_cell = cell
+						break
+				if rs_cell.x >= 0:
+					var rs_k: String = str(world.roadside.kind_at(world, rs_cell))
+					main.player.add_item("wood", 40)
+					main._add_structure("wood_wall", rs_cell)
+					var rs_with: String = world.roadside.kind_at(world, rs_cell)
+					main._remove_structure(rs_cell)
+					_check(rs_with == "" and world.roadside.kind_at(world, rs_cell) == rs_k,
+						"building over a roadside detail clears it, and it's back when the building goes (%s)" % rs_k)
+			else:
+				_check(world.roadside == null and (not world.terrain_detail or float(world._terrain_mat.get_shader_parameter("roadside")) == 0.0),
+					"--roadside=0: no roadside details")
 		else:
 			_check(world.village_paths == null and world.path_at(world.spawn_cell) == world.road_at(world.spawn_cell)
 				and (not world.terrain_detail or float(world._terrain_mat.get_shader_parameter("road_surface")) == 0.0),
@@ -1744,6 +1791,9 @@ func _old_grass(w) -> Array:
 				continue
 			if w.path_at(cell) > 0.45:
 				continue  # phase 5C.1/5C.2: no grass on roads, well-trodden trails and village paths
+			if w.roadside != null and t == w.FOREST and w.roadside.shoulder.has(cell) and w.roadside.shoulder[cell].x < 1.2 \
+					and w._hash01(cell.x, cell.y, 146) < 0.65:
+				continue  # phase 5C.4: sparser undergrowth beside forest trails
 			for c in (3 if t == w.GRASS else 1):
 				var jx: float = w._hash01(cell.x, cell.y, 20 + c)
 				var jz: float = w._hash01(cell.x, cell.y, 30 + c)

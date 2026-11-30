@@ -62,6 +62,11 @@ uniform vec3 road_dirt : source_color = vec3(0.45, 0.39, 0.30);
 // the 5C.1 look (?roadSurface=0). `paved`: where roads are cobbled, as
 // (x, z, radius) in metres (scripts/roads.gd); unused entries far away.
 uniform float road_surface = 0.0;
+// Phase 5C.4 (GRAPHICS_PHASE_5C4_ROADSIDE_DETAILS.md): the ground beside the
+// roads (trampled, uneven, leaf litter in autumn), mud on low ground near
+// water, and forest trails that show against the forest floor. 0 = off
+// (?roadside=0: the 5C.2 look).
+uniform float roadside = 0.0;
 uniform vec3 paved[16];
 uniform vec3 cobble_a : source_color = vec3(0.50, 0.48, 0.44);
 uniform vec3 cobble_b : source_color = vec3(0.45, 0.40, 0.33);
@@ -256,6 +261,12 @@ void fragment() {
 			float stones = smoothstep(0.86, 0.94, vnoise(p * 4.3 + 9.0)) * mix(0.3, 0.8, is_road) * loose;
 			earth = mix(earth, rock * t_rock * 1.5, stones * 0.5);
 			earth = mix(earth * 1.05, earth, is_road);   // trails: paler, patchier
+			// Phase 5C.4: trails through forest stand out a little from the dark
+			// forest floor; low ground by the water turns to mud in places.
+			earth *= mix(1.0, 1.14, forest_w * (1.0 - is_road) * roadside);
+			float low = roadside * smoothstep(0.5, 0.08, world_pos.y) * smoothstep(-0.4, 0.0, world_pos.y);
+			float low_mud = low * smoothstep(0.45, 0.72, vnoise(p * 0.5 + 60.0) + rut * 0.2);
+			earth = mix(earth, earth * vec3(0.68, 0.62, 0.55), low_mud * 0.85);
 			// Seasons: spring mud in patches and in the ruts, damp earth; dry,
 			// dusty roads in summer; fallen leaves at the sides in autumn.
 			float mud = spring * smoothstep(0.66, 0.86, vnoise(p * 0.45 + 40.0) + rut * 0.3);
@@ -264,7 +275,18 @@ void fragment() {
 			earth = mix(earth, earth * vec3(1.06, 1.05, 1.02), summer * 0.6);
 			float leaves = autumn * smoothstep(0.74, 0.9, vnoise(p * 3.1 + 70.0)) * (1.0 - driven * 0.7);
 			earth = mix(earth, mix(vec3(0.55, 0.28, 0.10), vec3(0.62, 0.45, 0.16), hash(floor(p * 3.1))), leaves * 0.7);
-			road_rough = mix(0.92 - driven * 0.05 - rut * 0.1, 0.62, mud);
+			road_rough = mix(0.92 - driven * 0.05 - rut * 0.1, 0.62, max(mud, low_mud));
+			// Phase 5C.4: the ground beside the way: trampled and uneven, grass a
+			// little paler where people step off the road, the same mud on low
+			// ground by the water, and leaf litter gathered there in autumn.
+			if (roadside > 0.5) {
+				float side = smoothstep(0.01, 0.22, rm.r) * (1.0 - road_w);
+				col *= mix(1.0, mix(0.88, 1.03, vnoise(p * 1.3 + 50.0)), side * 0.8);
+				col = mix(col, col * vec3(1.05, 1.01, 0.88), side * 0.3);
+				col = mix(col, col * vec3(0.7, 0.64, 0.56), side * low_mud * 0.7);
+				float litter = autumn * side * smoothstep(0.66, 0.86, vnoise(p * 2.6 + 90.0));
+				col = mix(col, mix(vec3(0.52, 0.27, 0.10), vec3(0.6, 0.43, 0.15), hash(floor(p * 2.6))), litter * 0.75);
+			}
 			// Cobbles: where the roads are paved, on the road itself; their
 			// edge breaks up into dirt with stones missing.
 			if (is_road > 0.5) {

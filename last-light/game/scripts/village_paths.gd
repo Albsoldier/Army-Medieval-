@@ -24,6 +24,13 @@ const STRENGTH := 0.95        # how worn (a trail's mask strength)
 const ROAD_SEARCH := 40       # tiles to look for a road to join
 const MAX_LINK := 70.0        # tiles: buildings further apart than this aren't joined
 
+## Phase 5C.4 (GRAPHICS_PHASE_5C4_ROADSIDE_DETAILS.md): also wear the ground
+## around each building people walk to and around gates, and lead paths out
+## to the gates. Off with ?roadside=0 (the 5C.2 paths).
+var worn_ground := false
+const WORN_RADIUS := 1.7     # tiles of worn ground around a building
+const WORN_STRENGTH := 0.55  # fainter than a path
+
 ## The links drawn: [[from: Vector2, to: Vector2]] in tiles.
 var links: Array = []
 var build_ms := 0.0
@@ -35,7 +42,8 @@ func build(world, base: Image) -> Image:
 	links.clear()
 	var spots: Array = []
 	for cell in world.structures:
-		if str(world.structures[cell]) in DESTINATIONS:
+		var k := str(world.structures[cell])
+		if k in DESTINATIONS or (worn_ground and k == "gate"):
 			spots.append(cell)
 	spots.sort()  # the same order every time for the same buildings
 	var img: Image = base.duplicate()
@@ -79,6 +87,9 @@ func build(world, base: Image) -> Image:
 	var size := img.get_width()
 	for l in links:
 		_draw_curve(bytes, size, l[0], l[1])
+	if worn_ground:
+		for c in spots:
+			_draw_worn(bytes, size, Vector2(c) + Vector2(0.5, 0.5))
 	img = Image.create_from_data(size, size, false, Image.FORMAT_RG8, bytes)
 	build_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	return img
@@ -106,6 +117,22 @@ func _nearest_road(base: Image, c: Vector2i) -> Vector2i:
 		if best.x >= 0:
 			return best
 	return Vector2i(-1, -1)
+
+
+## Worn, trodden ground around a building: a soft, ragged patch.
+func _draw_worn(bytes: PackedByteArray, size: int, at: Vector2) -> void:
+	var reach := WORN_RADIUS + 1.0
+	for z in range(maxi(0, floori(at.y - reach)), mini(size, ceili(at.y + reach) + 1)):
+		for x in range(maxi(0, floori(at.x - reach)), mini(size, ceili(at.x + reach) + 1)):
+			var c := Vector2(x + 0.5, z + 0.5)
+			var wobble := fposmod(sin(x * 12.9898 + z * 78.233) * 43758.5453, 1.0) * 0.8
+			var d := c.distance_to(at) + wobble
+			if d > reach:
+				continue
+			var i := (z * size + x) * 2
+			var v := int(clampf((reach - d) / 1.2, 0.0, 1.0) * WORN_STRENGTH * 255.0)
+			if v > bytes[i]:
+				bytes[i] = v
 
 
 ## A gently curved path from a to b (a quadratic curve, bent to one side by an

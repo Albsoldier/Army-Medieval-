@@ -74,7 +74,11 @@ const MAP_COLORS := [
 	Color("9c9383"),  # rock
 ]
 ## What the props are drawn as. Trees come in two kinds.
-const DRAW_TYPES := ["tree_pine", "tree_oak", "stump", "rock", "iron_rock", "rubble", "bush", "bush_empty", "gold_rock"]
+## Phase 5C.4: how much bigger the small roadside details are drawn than their parts.
+const DETAIL_SCALE := {"rs_pebbles": 1.6, "rs_rock": 1.3, "rs_flowers": 1.7, "rs_branch": 1.3, "rs_cairn": 1.25}
+const DRAW_TYPES := ["tree_pine", "tree_oak", "stump", "rock", "iron_rock", "rubble", "bush", "bush_empty", "gold_rock",
+	# Phase 5C.4: roadside details (scripts/roadside.gd), drawn with the props but not props.
+	"rs_pebbles", "rs_rock", "rs_flowers", "rs_branch", "rs_log", "rs_post", "rs_cairn", "rs_stonework", "rs_signpost"]
 ## Rocks you can't walk through, and props you can hit for materials.
 const SOLID_PROPS := ["tree", "rock", "iron_rock", "gold_rock"]
 const HARVESTABLE := ["tree", "rock", "iron_rock", "gold_rock", "bush"]
@@ -179,6 +183,12 @@ const MAP_ROAD := Color("b39a6e")
 ## (scripts/village_paths.gd), drawn from the same roads. Off with
 ## ?roadSurface=0 (set before generate()): the 5C.1 look.
 var road_surface := true
+## Phase 5C.4 (GRAPHICS_PHASE_5C4_ROADSIDE_DETAILS.md): details along the roads
+## and trails (scripts/roadside.gd), the ground beside them, forest trails,
+## and worn ground around the village. Off with ?roadside=0 (set before
+## generate()): the 5C.2 look.
+var roadside_on := true
+var roadside: RefCounted = null   # scripts/roadside.gd, or null
 var village_paths: RefCounted = null   # scripts/village_paths.gd, when roads and road_surface are on
 var _road_tex: ImageTexture = null
 var _path_mask: Image = null           # the road mask with the village paths in (for grass)
@@ -195,6 +205,7 @@ var _bed: MeshInstance3D
 func generate(p_seed: int) -> void:
 	seed_value = p_seed
 	roads = null
+	roadside = null
 	village_paths = null
 	_path_mask = null
 	_road_tex = null
@@ -268,6 +279,12 @@ func generate(p_seed: int) -> void:
 			_terrain_mat.set_shader_parameter("paved", paved)
 		if road_surface:
 			village_paths = load("res://scripts/village_paths.gd").new()
+			village_paths.worn_ground = roadside_on
+		if roadside_on and road_surface:
+			roadside = load("res://scripts/roadside.gd").new()
+			roadside.build(self, roads)
+		if terrain_detail:
+			_terrain_mat.set_shader_parameter("roadside", 1.0 if roadside != null else 0.0)
 	_place_hoards()
 	var ice_std := StandardMaterial3D.new()
 	ice_std.albedo_color = Color(0.78, 0.86, 0.92)
@@ -425,6 +442,8 @@ func can_build(cell: Vector2i) -> bool:
 func add_structure(cell: Vector2i, kind: String) -> void:
 	structures[cell] = kind
 	_paths_dirty = village_paths != null
+	if roadside != null:
+		_mark_props_dirty(cell)  # roadside details keep off buildings (phase 5C.4)
 	_grass_changed(cell)
 	if prop_type(cell) != "" and prop_type(cell) != "cleared":
 		prop_changes[cell] = {"type": "cleared", "hp": 0, "regrow_day": 0}
@@ -434,6 +453,8 @@ func add_structure(cell: Vector2i, kind: String) -> void:
 func remove_structure(cell: Vector2i) -> void:
 	structures.erase(cell)
 	_paths_dirty = village_paths != null
+	if roadside != null:
+		_mark_props_dirty(cell)
 	_grass_changed(cell)
 
 
@@ -1170,6 +1191,62 @@ func _prop_parts() -> Dictionary:
 			_part(_sphere(0.45, 5, 9), Color("4c6a3a"), Vector3(0, 0.3, 0), Vector3(1.0, 0.75, 1.0), 0.03),
 			_part(_sphere(0.3, 5, 8), Color("557040"), Vector3(0.3, 0.24, 0.2), Vector3(1.0, 0.75, 1.0), 0.03),
 		],
+		# Phase 5C.4 (GRAPHICS_PHASE_5C4_ROADSIDE_DETAILS.md): roadside details,
+		# small and low-poly, in muted earth and stone colours.
+		"rs_pebbles": [
+			_part(_sphere(0.09, 3, 5), Color("5e584d"), Vector3(0.0, 0.02, 0.0), Vector3(1.0, 0.55, 0.8)),
+			_part(_sphere(0.07, 3, 5), Color("544e44"), Vector3(0.16, 0.01, 0.07), Vector3(1.0, 0.6, 0.9)),
+			_part(_sphere(0.06, 3, 5), Color("666054"), Vector3(-0.12, 0.01, 0.12), Vector3(0.9, 0.6, 1.0)),
+			_part(_sphere(0.05, 3, 5), Color("4a443b"), Vector3(0.05, 0.01, -0.15), Vector3(1.0, 0.6, 1.0)),
+			_part(_sphere(0.045, 3, 5), Color("5a5347"), Vector3(-0.2, 0.0, -0.05), Vector3(1.0, 0.55, 1.0)),
+		],
+		"rs_rock": [
+			_part(_sphere(0.24, 4, 6), Color("5b554a"), Vector3(0, 0.06, 0), Vector3(1.0, 0.55, 0.85)),
+			_part(_sphere(0.12, 3, 5), Color("514b41"), Vector3(0.26, 0.02, 0.1), Vector3(1.0, 0.6, 0.9)),
+		],
+		"rs_flowers": [
+			_part(_sphere(0.13, 3, 6), Color("4a6a30"), Vector3(0, 0.05, 0), Vector3(1.0, 0.5, 1.0), 0.04),
+			_part(_cylinder(0.006, 0.01, 0.26, 3), Color("4d6d2e"), Vector3(0.05, 0.13, 0.02), Vector3.ONE, 0.05),
+			_part(_cylinder(0.006, 0.01, 0.22, 3), Color("4d6d2e"), Vector3(-0.06, 0.11, 0.04), Vector3.ONE, 0.05),
+			_part(_cylinder(0.006, 0.01, 0.3, 3), Color("4d6d2e"), Vector3(0.0, 0.15, -0.07), Vector3.ONE, 0.05),
+			_part(_sphere(0.05, 3, 5), Color("f2ead0"), Vector3(0.05, 0.27, 0.02)),
+			_part(_sphere(0.048, 3, 5), Color("e8c23a"), Vector3(-0.06, 0.23, 0.04)),
+			_part(_sphere(0.05, 3, 5), Color("9b6fc4"), Vector3(0.0, 0.31, -0.07)),
+		],
+		"rs_branch": [
+			_part(BoxMesh.new(), Color("4a3826"), Vector3(0, 0.03, 0), Vector3(1.1, 0.05, 0.05)),
+			_part(BoxMesh.new(), Color("53402b"), Vector3(0.25, 0.03, 0.12), Vector3(0.45, 0.035, 0.035)),
+			_part(BoxMesh.new(), Color("3f3021"), Vector3(-0.2, 0.025, -0.1), Vector3(0.35, 0.03, 0.03)),
+		],
+		"rs_log": [
+			_part(BoxMesh.new(), Color("4f3a28"), Vector3(0, 0.11, 0), Vector3(1.0, 0.2, 0.22)),
+			_part(BoxMesh.new(), Color("45331f"), Vector3(0, 0.2, 0), Vector3(0.96, 0.05, 0.16)),
+			_part(BoxMesh.new(), Color("8a7152"), Vector3(0.505, 0.11, 0), Vector3(0.02, 0.17, 0.18)),
+			_part(BoxMesh.new(), Color("8a7152"), Vector3(-0.505, 0.11, 0), Vector3(0.02, 0.17, 0.18)),
+		],
+		"rs_post": [
+			_part(BoxMesh.new(), Color("5a4530"), Vector3(0, 0.42, 0), Vector3(0.12, 0.85, 0.12)),
+			_part(BoxMesh.new(), Color("4b3a28"), Vector3(0, 0.86, 0), Vector3(0.15, 0.05, 0.15)),
+		],
+		"rs_cairn": [
+			_part(_sphere(0.2, 3, 6), Color("605a4f"), Vector3(0, 0.08, 0), Vector3(1.0, 0.45, 0.9)),
+			_part(_sphere(0.15, 3, 6), Color("554f45"), Vector3(0.02, 0.22, 0.0), Vector3(1.0, 0.5, 0.9)),
+			_part(_sphere(0.11, 3, 5), Color("676155"), Vector3(-0.01, 0.33, 0.01), Vector3(1.0, 0.55, 0.9)),
+			_part(_sphere(0.07, 3, 5), Color("5b554a"), Vector3(0.0, 0.42, 0.0), Vector3(1.0, 0.6, 1.0)),
+		],
+		"rs_stonework": [
+			_part(BoxMesh.new(), Color("625d54"), Vector3(-0.45, 0.14, 0), Vector3(0.5, 0.28, 0.34)),
+			_part(BoxMesh.new(), Color("57534b"), Vector3(0.08, 0.13, 0.02), Vector3(0.48, 0.26, 0.32)),
+			_part(BoxMesh.new(), Color("6a655b"), Vector3(-0.2, 0.39, 0.0), Vector3(0.44, 0.24, 0.3)),
+			_part(BoxMesh.new(), Color("524e47"), Vector3(0.55, 0.1, 0.08), Vector3(0.34, 0.2, 0.28)),
+			_part(BoxMesh.new(), Color("5a6050"), Vector3(0.62, 0.04, -0.35), Vector3(0.3, 0.08, 0.26)),
+		],
+		"rs_signpost": [
+			_part(BoxMesh.new(), Color("5a4530"), Vector3(0, 0.8, 0), Vector3(0.1, 1.6, 0.1)),
+			_part(BoxMesh.new(), Color("8b7352"), Vector3(0.3, 1.36, 0.0), Vector3(0.62, 0.17, 0.05)),
+			_part(BoxMesh.new(), Color("7d6646"), Vector3(0.04, 1.1, -0.27), Vector3(0.05, 0.16, 0.56)),   # the other way
+			_part(BoxMesh.new(), Color("4b3a28"), Vector3(0, 1.62, 0), Vector3(0.13, 0.04, 0.13)),
+		],
 	}
 
 
@@ -1337,7 +1414,7 @@ func _merge_parts(kind: String, kind_parts: Array, rigid_mat: Material, leaf_mat
 			var offset: Vector3 = p["offset"]
 			var base: Color = p["color"]
 			var sway := float(p["sway"])
-			var part := sway if sway > 0.0 else (-1.0 if kind == "bush" else 0.0)  # a bush's rigid parts are its berries
+			var part := sway if sway > 0.0 else (-1.0 if kind == "bush" or kind == "rs_flowers" else 0.0)  # a bush's rigid parts are its berries (and flower heads)
 			var first := verts.size()
 			for i in pv.size():
 				verts.append(pv[i] * scale + offset)
@@ -1377,7 +1454,7 @@ func _prop_instance_params(kind: String, cell: Vector2i) -> Array:
 				var turn := _hash01(cell.x, cell.y, 71)
 				tint = Color("b4561e") if turn < 0.4 else (Color("c98a24") if turn < 0.75 else Color("8e3a1c"))
 				tint.a = 0.75
-			elif kind == "bush":
+			elif kind == "bush" or kind == "rs_flowers":
 				tint = Color("7a5a2a")
 				tint.a = 0.45
 		"winter":
@@ -1385,10 +1462,12 @@ func _prop_instance_params(kind: String, cell: Vector2i) -> Array:
 				hide_leaves = 1.0
 			else:
 				tint = Color(0.9, 0.93, 0.96, 0.55)
-			if kind == "bush":
+			if kind == "bush" or kind == "rs_flowers":
 				hide_berries = 1.0
 			if kind in ["rock", "iron_rock", "gold_rock", "stump"]:
 				frost = 0.3
+			elif roadside != null and kind in roadside.SOLID:
+				frost = 0.45  # roadside stones and wood under snow (phase 5C.4)
 	if kind == "bush_empty" and nature_models:
 		hide_berries = 1.0  # a picked bush is the bush model without its flowers
 	var shade := (_hash01(cell.x, cell.y, 6) - 0.5) * 0.22
@@ -1528,6 +1607,22 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 				cells_by_kind[kind] = []
 			cells_by_kind[kind].append(cell)
 			total += 1
+	# Phase 5C.4: the roadside details in this chunk, drawn the same way (but
+	# not props, so not counted with them).
+	var details := 0
+	if roadside != null:
+		var drect := _prop_chunk_rect(ck)
+		for dz in range(drect.position.y, drect.end.y):
+			for dx in range(drect.position.x, drect.end.x):
+				var cell := Vector2i(dx, dz)
+				if not roadside.shoulder.has(cell):
+					continue
+				var dkind: String = roadside.kind_at(self, cell)
+				if dkind != "":
+					if not cells_by_kind.has(dkind):
+						cells_by_kind[dkind] = []
+					cells_by_kind[dkind].append(cell)
+					details += 1
 	for kind in cells_by_kind:
 		var cells: Array = cells_by_kind[kind]
 		# Work out each prop's place, turn and size once, then use it for every part.
@@ -1538,6 +1633,7 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 			var origin := Vector3(cell.x + 0.5, 0, cell.y + 0.5) + jitter
 			origin.y = height_at(Vector2(origin.x, origin.z) * TILE) - 0.05
 			var s := 0.8 + _hash01(cell.x, cell.y, 3) * 0.45
+			s *= float(DETAIL_SCALE.get(kind, 1.0))
 			origins.append(origin)
 			turns.append(Basis(Vector3.UP, _hash01(cell.x, cell.y, 2) * TAU) * Basis.from_scale(Vector3.ONE * s))
 			var box := AABB(origin - Vector3(2.0, 0.5, 2.0), Vector3(4.0, 7.0, 4.0))  # the tallest pine, scaled up
@@ -1606,7 +1702,7 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 				inst.extra_cull_margin = 0.5  # leaves sway a little outside their resting bounds
 			node.add_child(inst)
 	node.visible = _prop_chunk_rect(ck).intersects(_prop_window(0))
-	_prop_chunks[ck] = {"node": node, "props": total, "tris": tris, "bounds": bounds if has_bounds else null}
+	_prop_chunks[ck] = {"node": node, "props": total, "tris": tris, "bounds": bounds if has_bounds else null, "details": details}
 
 
 ## Another MultiMeshInstance3D drawing the same props as `source` (same
@@ -1795,6 +1891,9 @@ func _grass_row(ck: Vector2i, lz: int) -> Array:
 			continue
 		if roads != null and path_at(cell) > 0.45:
 			continue  # no grass on roads, well-trodden trails (phase 5C.1) or village paths (5C.2)
+		if roadside != null and t == FOREST and roadside.shoulder.has(cell) and roadside.shoulder[cell].x < 1.2 \
+				and _hash01(cell.x, cell.y, 146) < 0.65:
+			continue  # sparser undergrowth beside forest trails, so they show (phase 5C.4)
 		var clumps := 3 if t == GRASS else 1
 		for c in clumps:
 			var jx := _hash01(cell.x, cell.y, 20 + c)
