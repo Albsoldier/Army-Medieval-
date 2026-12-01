@@ -1562,7 +1562,7 @@ func _run_game() -> void:
 			"--roads=0: no roads")
 	# Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md): the details, rocks and
 	# plants of a prop chunk are drawn by at most six MultiMeshes, holding every
-	# one of them (with --scatterBatch=0, one per kind as before).
+	# one of them, with --scatterBatch=1 (by default, one per kind as before).
 	var sb_batches := 0
 	var sb_instances := 0
 	var sb_kind_nodes := 0
@@ -1588,7 +1588,7 @@ func _run_game() -> void:
 		_check(sb_batches > 0 and sb_kind_nodes == 0 and per_chunk_ok and sb_instances >= sb_expected,
 			"details, rocks and plants are drawn in shared batches: %d batches, at most 6 per chunk, %d instances, no per-kind MultiMeshes" % [sb_batches, sb_instances])
 	else:
-		_check(sb_batches == 0, "--scatterBatch=0: one MultiMesh per kind (%d)" % sb_kind_nodes)
+		_check(sb_batches == 0, "by default (no --scatterBatch=1): one MultiMesh per kind (%d)" % sb_kind_nodes)
 	# Phase 5D.2 (GRAPHICS_PHASE_5D2_FOREST_FLOOR.md): ground vegetation, the same
 	# every time, never on or beside a road, path or building, never on the worn
 	# edge of the way, a place, the start, water, a prop, a roadside detail or a

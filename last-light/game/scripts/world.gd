@@ -214,8 +214,10 @@ const VEG_RANGE := 50.0               # metres: ferns and ground cover are drawn
 ## the vertex shader over the other shapes in its batch: kinds are grouped
 ## with others of a similar size, and the plentiful small ones kept apart from
 ## the big ones, so that cost stays small. The same places, sizes, colours and
-## seasons. Off with ?scatterBatch=0 (set before generate()): one per kind.
-var scatter_batch := true
+## seasons. OFF by default: on the software renderer the extra vertex work
+## outweighs the saved draw calls (GRAPHICS_SCATTER_BATCHING.md); turn on with
+## ?scatterBatch=1 (set before generate()) to measure on a real GPU.
+var scatter_batch := false
 ## batch -> [its kinds, draw distance in metres (0 = as far as props), casts shadows]
 const SCATTER_BATCHES := {
 	"sc_plants": [["gv_fern", "gv_cover"], 50.0, false],
