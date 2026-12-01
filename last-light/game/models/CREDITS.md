@@ -164,5 +164,7 @@ normal maps at 256²) are 5-layer texture arrays built by `game/tools/build_terr
 The abandoned props (carts, barrels and crates, fences, timber, campfire remains, debris) and small ruins (a well,
 broken walls, foundations, an arch, a wayside shrine, a watch-post stump, fragments) are original work, built in
 code by `game/scripts/env_meshes.gd` from Godot primitive meshes and chipped stone blocks. No third-party assets.
-The ruins use the existing rock texture (`nature/rock.png`, Quaternius Stylized Nature MegaKit, CC0, above).
+The ruins use the existing rock texture (`nature/rock.png`, Quaternius Stylized Nature MegaKit, CC0, above), and the
+wooden props' grain (`game/shaders/prop_wood.gdshader`) uses the existing village wood-trim texture (layer 0 of
+`village/village_textures.png`, Quaternius Medieval Village MegaKit, CC0, above).
 See `last-light/GRAPHICS_PHASE_5D3_ENVIRONMENTAL_PROPS.md`.

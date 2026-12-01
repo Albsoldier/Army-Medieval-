@@ -3,8 +3,10 @@
 Branch `claude/env-props-5d3`, from `main` at `3386d23`. Everything through 5D.2 and the optional scatter batching (#53) is merged. Phase 5C.3 (bridges) was skipped at your request, and none were added. The branch has not been merged and there is no pull request; it is waiting for review.
 
 **In short:**
-- **Props and ruins:** about 440 abandoned props and small ruins across the island, in 13 kinds, all made in code.
-- **24 old sites:** small clusters of foundations, broken walls, an arch, fragments and debris, as if a hamlet once stood there.
+> **Update after review:** you asked for denser props and real wood. The props are now about 2.7 times as many (about 1,180), with more wells, fences and wayside shrines. The wooden props now have **wood grain**, from the village kit's plank texture already in the game, toned to look weathered. All numbers and screenshots below are for this version.
+
+- **Props and ruins:** about 1,180 abandoned props and small ruins across the island, in 13 kinds, all made in code.
+- **35 old sites:** small clusters of foundations, broken walls, an arch, fragments and debris, as if a hamlet once stood there.
 - **Where they lie, by surroundings:**
   - **Forest:** carts, fallen timber, fragments, old campfires.
   - **Beside roads:** fences, barrels, debris.
@@ -35,7 +37,11 @@ How it's built:
 
 ### Props and ruins: `game/scripts/env_meshes.gd` (new, original work)
 
-**Wood:** in the props' merged format, drawn with the shared `prop_rigid` material. Weathered greys and browns, broken silhouettes, frosted in winter like other props.
+**Wood:** in the props' merged format, drawn with one shared **`prop_wood.gdshader`** material. It works like the props' rigid material (part colours, winter frost, per-prop shade, batch slots) plus **wood grain**:
+- **Grain source:** the plank band of the village kit's wood trim (Quaternius Medieval Village MegaKit, CC0, layer 0 of `models/village/village_textures.png`, already in the game).
+- **Projection:** projected along each part's faces in object space.
+- **Colour:** laid over the part's weathered colour and greyed a little, so the props keep their worn greys and browns.
+- **Only on wood:** the non-wood parts (campfire stones and ash, pottery, the pail and pick head) stay plain. Each part is marked in its mesh data (UV2.y = −0.5).
 
 | Kind | What | Triangles |
 |---|---|---|
@@ -60,7 +66,7 @@ How it's built:
 
 ### Placement: `game/scripts/env_props.gd` (new)
 
-**Old sites:** 24 on this seed. The island is split into 40-tile blocks, and about 1 in 7 holds a site on open land (grass, rock or forest from the noise). Each site is at least 60 tiles from the start and 22 from any place to discover, with none on islets.
+**Old sites:** 35 on this seed. The island is split into 40-tile blocks, and about 1 in 5 holds a site within a 9-tile radius on open land (grass, rock or forest from the noise). Each site is at least 60 tiles from the start and 22 from any place to discover, with none on islets.
 
 **Other props:** everything else is decided tile by tile when a prop chunk is drawn (a hash of the tile, surroundings, and loose grouping).
 
@@ -75,22 +81,25 @@ How it's built:
 | Sand by the water | Barrels, timber, fragments |
 | Open grass | Rare fragments, campfire remains, debris |
 
-**On this seed:** about 440 props and ruins:
+**On this seed:** about 1,180 props and ruins:
 
 | Kind | Count |
 |---|---|
-| Fragments | 160 |
-| Debris | 69 |
-| Campfires | 68 |
-| Timber | 43 |
-| Carts | 23 |
-| Barrels | 23 |
-| Foundations | 23 |
-| Walls | 21 |
-| Arches | 7 |
-| Fences, wells and the shrine | the rest |
+| Fragments | 412 |
+| Debris | 168 |
+| Campfires | 158 |
+| Timber | 108 |
+| Barrels | 96 |
+| Walls | 74 |
+| Carts | 54 |
+| Foundations | 52 |
+| Fences | 22 |
+| Arches | 20 |
+| Wells | 6 |
+| Wayside shrines | 6 |
+| Watch-post stump | 1 |
 
-Restrained, with room between them. Fences, wells and shrines are rare because the clearance rules leave little room near the village and the shrines.
+Fences, wells and wayside shrines need less room than in the first version.
 
 **Kept clear:**
 - **Routes and landmarks:** nothing on or within one tile of a road, trail or village path; nothing within two tiles of the roadside shoulder; no building, place to discover or the start.
@@ -114,7 +123,8 @@ Restrained, with room between them. Fences, wells and shrines are rare because t
 ### Files
 | File | Change |
 |---|---|
-| `game/scripts/env_meshes.gd` | **New.** The props and ruins. |
+| `game/scripts/env_meshes.gd` | **New.** The props and ruins (wood parts marked for grain). |
+| `game/shaders/prop_wood.gdshader` | **New.** The wooden props' material: wood grain on the props' rigid look. |
 | `game/scripts/env_props.gd` | **New.** Old sites, and where everything lies. |
 | `game/scripts/world.gd` | `env_props_on`; meshes on shared materials; props drawn in chunks; their instance data and seasons; chunks rebuilt around building changes; seventh scatter batch |
 | `game/shaders/prop_rock.gdshader` | Autumn leaves gathered on stone (custom.y = −1) |
@@ -127,7 +137,9 @@ Restrained, with room between them. Fences, wells and shrines are rare because t
 
 ## 3. Assets and licences
 
-**No new assets.** All props and ruins are made in code (original work), recorded in `game/models/CREDITS.md`. The ruins use the existing rock texture (Quaternius Stylized Nature MegaKit, **CC0**). No texture sets were added.
+**No new assets.** All props and ruins are made in code (original work), recorded in `game/models/CREDITS.md`. Two existing textures are reused, so no texture sets were added and no textures were downloaded:
+- **Ruins:** the existing rock texture (Quaternius Stylized Nature MegaKit, **CC0**).
+- **Wood grain:** the existing village wood-trim texture (Quaternius Medieval Village MegaKit, **CC0**).
 
 ## 4. Screenshots
 
@@ -151,35 +163,35 @@ The browser build was run with `?bench=1&perf=1&envbench=1`, once with `&envProp
 
 | Scene | Draw calls (old → new) | Triangles (old → new) | p50 ms (old → new) | p95 ms (old → new) |
 |---|---|---|---|---|
-| Starting village | 733 → 753 | 2.15 M → 2.18 M | 928 → 974 | 1227 → 1428 |
-| Dense forest | 498 → 514 | 2.58 M → 2.57 M | 1219 → 1425 | 1522 → 1567 |
-| Open countryside | 432 → 445 | 2.19 M → 2.20 M | 726 → 767 | 1174 → 1218 |
-| Shore | 283 → 288 | 617 k → 621 k | 468 → 452 | 565 → 536 |
-| Beside a shrine | 530 → 545 | 2.24 M → 2.26 M | 853 → 897 | 1270 → 1209 |
-| Near a lighthouse | 223 → 229 | 416 k → 418 k | 407 → 424 | 444 → 473 |
-| Old site (most ruins) | 473 → 492 | 2.32 M → 2.32 M | 733 → 742 | 1484 → 1317 |
-| Forest prop | 562 → 587 | 2.24 M → 2.26 M | 942 → 949 | 1034 → 1076 |
-| Roadside | 633 → 644 | 2.43 M → 2.44 M | 1067 → 1034 | 1591 → 1448 |
-| Maximum zoom (old site) | 507 → 527 | 2.48 M → 2.50 M | 1055 → 1006 | 1138 → 1156 |
-| Village + 30 soldiers | 774 → 786 | 2.30 M → 2.31 M | 1039 → 960 | 1153 → 1016 |
+| Starting village | 726 → 761 | 2.12 M → 2.18 M | 787 → 811 | 984 → 1170 |
+| Dense forest | 495 → 535 | 2.56 M → 2.60 M | 1257 → 1359 | 1575 → 1564 |
+| Open countryside | 432 → 468 | 2.20 M → 2.24 M | 790 → 722 | 1048 → 1077 |
+| Shore | 460 → 490 | 1.95 M → 1.98 M | 799 → 711 | 869 → 771 |
+| Beside a shrine | 539 → 572 | 2.05 M → 2.08 M | 882 → 827 | 1499 → 1173 |
+| Near a lighthouse | 224 → 232 | 421 k → 427 k | 379 → 369 | 411 → 475 |
+| Old site (most ruins) | 470 → 517 | 2.34 M → 2.36 M | 779 → 728 | 1525 → 1293 |
+| Forest prop | 630 → 688 | 2.40 M → 2.45 M | 1084 → 967 | 1147 → 1054 |
+| Roadside | 499 → 531 | 2.21 M → 2.21 M | 917 → 860 | 1415 → 1409 |
+| Maximum zoom (old site) | 498 → 567 | 2.48 M → 2.57 M | 944 → 952 | 1067 → 1042 |
+| Village + 30 soldiers | 774 → 795 | 2.30 M → 2.32 M | 866 → 926 | 904 → 968 |
 
 **Memory, size and loading:**
 
 | Measure | `?envProps=0` | 5D.3 | Change |
 |---|---|---|---|
-| Draw calls | | | **+5 to +25** (+1.5% to +5%) |
-| Triangles | | | **under +1.5%** |
-| Texture memory | 16.5–17.9 MB | 16.5–17.9 MB | **identical** (no textures) |
-| Video memory | | | **+1.3–1.4 MB** (the props' meshes: the watch post, well and foundation are the largest, and instance buffers) |
-| `index.pck` raw | 10,068,864 B (`main`) | 10,087,072 B | **+18.2 KB** |
-| `index.pck` gzipped | 8,216,149 B | 8,234,259 B | **+18.1 KB** |
+| Draw calls | | | **+8 to +69** (+3% to +14%) |
+| Triangles | | | **+0.2% to +3.5%** |
+| Texture memory | 16.5–17.9 MB | 16.5–17.9 MB | about the same (+0.4 MB in two scenes: the village texture array, already in the game, loads earlier) |
+| Video memory | | | **+1.3–1.7 MB** (prop meshes and instance buffers) |
+| `index.pck` raw | 10,068,864 B (`main`) | 10,089,632 B | **+20.8 KB** |
+| `index.pck` gzipped | 8,216,149 B | 8,235,269 B | **+19.1 KB** |
 | Old-site planning at world start | | | **under 1 ms** |
 | Prop placement | | | per prop chunk as it's built, a few ms per chunk (most tiles exit early) |
-| Browser load to first frame | 17.3 s | 17.2 s | unchanged |
+| Browser load to first frame | 15.6 s | 16.4 s | within run-to-run variation |
 
 **Reading it:**
-- **Cost:** small (a few draw calls and well under 2% more triangles) because the props are sparse.
-- **Frame time:** p50 changes are −8% to +17%, both ways and mostly within noise. The dense forest scene (+17%) has few props in view, so that's run-to-run variation.
+- **Cost:** modest: about +7% draw calls in the middle of the range and up to 3.5% more triangles, even with 2.7 times the props.
+- **Frame time:** p50 changes are −11% to +8%, both ways and within noise. The forest scenes swing most between runs.
 
 ## 6. Regression tests
 
@@ -187,13 +199,13 @@ The browser build was run with `?bench=1&perf=1&envbench=1`, once with `&envProp
 
 | Run | Result |
 |---|---|
-| Default (5D.3) | **351 ok, 0 FAIL — "Smoke test passed."** |
+| Default (5D.3, denser, wood grain) | **351 ok, 0 FAIL — "Smoke test passed."** |
 | `--envProps=0` | **350 ok, 0 FAIL — passed** |
-| `--scatterBatch=1` | **351 ok, 0 FAIL — passed** (205 batches, at most 7 per chunk) |
+| `--scatterBatch=1` | **351 ok, 0 FAIL — passed** (218 batches, at most 7 per chunk) |
 
 New checks:
-- **Deterministic and clear:** abandoned props and ruins are the same every time, in 12 kinds, 335 within 260 tiles of the start, and none is on a route, building, place, prop, rock, plant, detail, water or islet (0 bad).
-- **Shared materials:** props are drawn with the props' shared materials, ruins with the shared stone (56 near the start).
+- **Deterministic and clear:** abandoned props and ruins are the same every time, in all 13 kinds, 869 within 260 tiles of the start, and none is on a route, building, place, prop, rock, plant, detail, water or islet (0 bad).
+- **Shared materials:** wooden props share one wood-grain material, and ruins share the stone material (134 near the start).
 - **Off:** with `--envProps=0` there are no abandoned props or ruins.
 - **Places unchanged:** the places-to-discover hash (id, type and cell of all 31) is `120632883` with and without the props.
 
@@ -215,8 +227,8 @@ New checks:
 ## 7. Known limitations
 
 1. **Props don't block.** You can walk through a cart or a wall if you step off the paths. That's why they're kept away from routes; making them solid would change collision.
-2. **Simple, flat-coloured wood.** The wooden props use flat colours (like the existing procedural props), not textures, so they read as stylised rather than detailed up close.
-3. **Rare kinds are rare.** Wells, fences near the village and wayside shrines need room that the clearance rules seldom leave, so there are only a handful on the island.
+2. **The wood grain is projected, not unwrapped.** It follows each face's main direction, so on round barrels and wheels the grain can run across rather than around. That's subtle at game distance.
+3. **Still small near routes and the village.** Props keep clear of roads, paths and buildings, so the busiest areas get fewer than the wilds.
 4. **Old sites appear where the noise puts them,** sometimes beside a rock field, so a site can look like ruins among boulders rather than a clear hamlet.
 5. **Under thick canopy,** forest props are mostly hidden from the game camera.
 6. **Software-renderer numbers only.**
