@@ -350,6 +350,13 @@ func _ready() -> void:
 		if arg.begins_with("--forestFloor="):
 			floor_look = arg.trim_prefix("--forestFloor=")
 	world.forest_floor_on = floor_look != "0"
+	# Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md). Developers:
+	# ?scatterBatch=0 draws each detail, rock and plant kind on its own, for comparing.
+	var batch_look := PerfOverlay.url_value("scatterBatch")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--scatterBatch="):
+			batch_look = arg.trim_prefix("--scatterBatch=")
+	world.scatter_batch = batch_look != "0"
 	world.generate(world_seed)
 	var prop_chunk_override := prop_chunk_size_override()
 	if prop_chunk_override > 0:

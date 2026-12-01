@@ -206,6 +206,17 @@ const ROCK_SMALL_RANGE := 70.0        # metres: small stones are drawn this far 
 var forest_floor_on := true
 var ground_veg: RefCounted = null     # scripts/ground_veg.gd, or null
 const VEG_RANGE := 50.0               # metres: ferns and ground cover are drawn this far from the camera
+## Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md): the roadside details
+## (5C.4), rocks (5D.1) and ground vegetation (5D.2) are drawn per prop chunk
+## as three MultiMeshes (one for the small details and plants, one for small
+## stones, one for boulders and formations) instead of one per kind. Each
+## batch's mesh holds every kind's shape; each instance shows only its own
+## (the vertex shaders drop the others). The same places, sizes, colours and
+## seasons. Off with ?scatterBatch=0 (set before generate()): one per kind.
+var scatter_batch := true
+const SCATTER_BATCHES := {"sc_props": 80.0, "sc_rocks_small": 70.0, "sc_rocks_big": 0.0}  # batch -> draw distance (0 = as far as props)
+var _batch_of := {}       # kind -> [batch, slot]
+var _batch_mesh := {}     # batch -> ArrayMesh
 var village_paths: RefCounted = null   # scripts/village_paths.gd, when roads and road_surface are on
 var _road_tex: ImageTexture = null
 var _path_mask: Image = null           # the road mask with the village paths in (for grass)
@@ -1332,6 +1343,7 @@ func _build_prop_layers() -> void:
 			_merged_props[vk] = veg.meshes[vk]
 			_prop_defs[vk] = []
 		ground_veg = load("res://scripts/ground_veg.gd").new()
+	# (The scatter batches are built below, once every kind's mesh is ready.)
 	# Phase 5D.1: the rock meshes, one shared material.
 	rock_meshes = null
 	rock_scatter = null
@@ -1347,6 +1359,7 @@ func _build_prop_layers() -> void:
 			rmesh.surface_set_material(0, rmat)
 			_merged_props[rk] = rmesh
 			_prop_defs[rk] = []
+	_build_scatter_batches(rigid_mat, leaf_mat)
 	# Grass clumps around the player.
 	_grass = MultiMeshInstance3D.new()
 	_grass.name = "Grass"
@@ -1360,6 +1373,83 @@ func _build_prop_layers() -> void:
 	_grass.material_override = gmat
 	_grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_grass)
+
+
+## The shared scatter batches: for each, one mesh holding the shapes of all its
+## kinds, each kind's vertices tagged with its slot (UV2.y + 8 * slot; the
+## shaders read it back, see props.gdshaderinc and prop_rock.gdshader), one
+## surface per material.
+func _build_scatter_batches(rigid_mat: Material, leaf_mat: Material) -> void:
+	_batch_of.clear()
+	_batch_mesh.clear()
+	if not scatter_batch:
+		return
+	var members := {"sc_props": [], "sc_rocks_small": [], "sc_rocks_big": []}
+	for kind in _merged_props:
+		var k: String = kind
+		if k.begins_with("rs_") or k.begins_with("gv_"):
+			members["sc_props"].append(k)
+		elif k == "rk_stones" or k == "rk_stone":
+			members["sc_rocks_small"].append(k)
+		elif k.begins_with("rk_"):
+			members["sc_rocks_big"].append(k)
+	for batch in members:
+		var kinds: Array = members[batch]
+		kinds.sort()
+		if kinds.is_empty():
+			continue
+		var by_mat := {}  # material -> [arrays..., material]
+		var order := []
+		for i in kinds.size():
+			var kind: String = kinds[i]
+			var slot := i + 2
+			_batch_of[kind] = [batch, slot]
+			var mesh: ArrayMesh = _merged_props[kind]
+			for sidx in mesh.get_surface_count():
+				var mat := mesh.surface_get_material(sidx)
+				if not by_mat.has(mat):
+					by_mat[mat] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
+					order.append(mat)
+				var acc: Array = by_mat[mat]
+				var a := mesh.surface_get_arrays(sidx)
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var first: int = (acc[0] as PackedVector3Array).size()
+				acc[0].append_array(v)
+				acc[1].append_array(a[Mesh.ARRAY_NORMAL])
+				acc[2].append_array(a[Mesh.ARRAY_TEX_UV] if a[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array())
+				var uv2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2] if a[Mesh.ARRAY_TEX_UV2] != null else PackedVector2Array()
+				if uv2.size() != v.size():
+					uv2.resize(v.size())
+				for j in uv2.size():
+					uv2[j].y += 8.0 * slot
+				acc[3].append_array(uv2)
+				var col: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+				if col.size() != v.size():
+					col.resize(v.size())
+					col.fill(Color.WHITE)
+				acc[4].append_array(col)
+				var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+				if idx.is_empty():
+					for j in v.size():
+						acc[5].append(first + j)
+				else:
+					for j in idx:
+						acc[5].append(first + j)
+		var out := ArrayMesh.new()
+		for mat in order:
+			var acc: Array = by_mat[mat]
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = acc[0]
+			arrays[Mesh.ARRAY_NORMAL] = acc[1]
+			if (acc[2] as PackedVector2Array).size() == (acc[0] as PackedVector3Array).size():
+				arrays[Mesh.ARRAY_TEX_UV] = acc[2]
+			arrays[Mesh.ARRAY_TEX_UV2] = acc[3]
+			arrays[Mesh.ARRAY_COLOR] = acc[4]
+			arrays[Mesh.ARRAY_INDEX] = acc[5]
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			out.surface_set_material(out.get_surface_count() - 1, mat)
+		_batch_mesh[batch] = out
 
 
 ## Swaps the merged meshes of NATURE_MODELS' prop types for the textured
@@ -1732,6 +1822,7 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 				cells_by_kind[got[0]].append(vcell)
 				veg_scale[vcell] = got[1]
 				veg += 1
+	var batched := {}  # batch -> [[Transform3D, Color, Color], ...]
 	for kind in cells_by_kind:
 		var cells: Array = cells_by_kind[kind]
 		# Work out each prop's place, turn and size once, then use it for every part.
@@ -1774,6 +1865,22 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 			var box := AABB(origin - Vector3(2.0, 0.5, 2.0), Vector3(4.0, 7.0, 4.0))  # the tallest pine, scaled up
 			bounds = box if not has_bounds else bounds.merge(box)
 			has_bounds = true
+		if prop_grouping and _batch_of.has(kind):
+			# A scatter kind: into its shared batch, tagged with its slot.
+			var bslot: Array = _batch_of[kind]
+			if not batched.has(bslot[0]):
+				batched[bslot[0]] = []
+			for n in cells.size():
+				var params := _prop_instance_params(kind, cells[n])
+				var tint: Color = params[0]
+				var custom: Color = params[1]
+				if kind.begins_with("rk_"):
+					tint = Color(1, 1, 1, float(bslot[1]))  # rocks: the slot in the instance colour's alpha
+				else:
+					custom.b = float(bslot[1])  # details and plants: the slot in custom.z (never "bare branches" here)
+				batched[bslot[0]].append([Transform3D(turns[n], origins[n]), tint, custom])
+			tris += cells.size() * _mesh_triangles(_merged_props[kind])
+			continue
 		if prop_grouping:
 			var gm := MultiMesh.new()
 			gm.transform_format = MultiMesh.TRANSFORM_3D
@@ -1842,6 +1949,28 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 			if float(layer["sway"]) > 0.0:
 				inst.extra_cull_margin = 0.5  # leaves sway a little outside their resting bounds
 			node.add_child(inst)
+	for batch in batched:
+		var list: Array = batched[batch]
+		var bm := MultiMesh.new()
+		bm.transform_format = MultiMesh.TRANSFORM_3D
+		bm.use_colors = true
+		bm.use_custom_data = true
+		bm.mesh = _batch_mesh[batch]
+		bm.instance_count = list.size()
+		for n in list.size():
+			bm.set_instance_transform(n, list[n][0])
+			bm.set_instance_color(n, list[n][1])
+			bm.set_instance_custom_data(n, list[n][2])
+		var binst := MultiMeshInstance3D.new()
+		binst.name = batch
+		binst.multimesh = bm
+		binst.extra_cull_margin = 0.5
+		var reach: float = SCATTER_BATCHES[batch]
+		if reach > 0.0:
+			binst.visibility_range_end = reach
+		if batch == "sc_rocks_small":
+			binst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(binst)
 	node.visible = _prop_chunk_rect(ck).intersects(_prop_window(0))
 	_prop_chunks[ck] = {"node": node, "props": total, "tris": tris, "bounds": bounds if has_bounds else null, "details": details, "rocks": rocks, "veg": veg}
 

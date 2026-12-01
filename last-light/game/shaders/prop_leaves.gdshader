@@ -9,8 +9,9 @@ render_mode cull_disabled;
 varying vec3 part_color;
 
 void vertex() {
-	float sway = UV2.y;
-	if (prop_hidden(sway, INSTANCE_CUSTOM)) {
+	float vslot = prop_slot(UV2.y);
+	float sway = UV2.y - 8.0 * vslot;
+	if (prop_hidden(sway, INSTANCE_CUSTOM) || prop_other_slot(vslot, INSTANCE_CUSTOM)) {
 		VERTEX = vec3(0.0);
 	}
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
