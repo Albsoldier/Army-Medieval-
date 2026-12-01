@@ -1600,8 +1600,9 @@ func _run_game() -> void:
 			ep_drawn += int(world._prop_chunks[pck].get("env", 0))
 		_check(world._merged_props.has("ru_wall") and world._merged_props.has("ep_cart")
 			and (world._merged_props["ru_wall"] as ArrayMesh).surface_get_material(0).shader.resource_path == "res://shaders/prop_rock.gdshader"
-			and (world._merged_props["ep_cart"] as ArrayMesh).surface_get_material(0).shader.resource_path == "res://shaders/prop_rigid.gdshader",
-			"props are drawn with the props' shared materials, ruins with the shared stone (%d near the start)" % ep_drawn)
+			and (world._merged_props["ep_cart"] as ArrayMesh).surface_get_material(0).shader.resource_path == "res://shaders/prop_wood.gdshader"
+			and (world._merged_props["ep_cart"] as ArrayMesh).surface_get_material(0) == (world._merged_props["ep_fence"] as ArrayMesh).surface_get_material(0),
+			"wooden props share one wood-grain material, ruins the shared stone (%d near the start)" % ep_drawn)
 	else:
 		_check(world.env_props == null and not world._merged_props.has("ru_wall"), "--envProps=0: no abandoned props or ruins")
 	# Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md): the details, rocks and

@@ -47,8 +47,9 @@ void fragment() {
 		vec3 t = texture(wood_tex, vec3(uv, 0.0)).rgb;
 		float lum = dot(t, vec3(0.333));
 		// Grain and a little of the texture's own colour over the weathered tone.
-		col *= mix(0.62, 1.32, smoothstep(0.12, 0.5, lum));
-		col = mix(col, col * (t / max(lum, 0.05)), 0.25);
+		col *= mix(0.66, 1.22, smoothstep(0.12, 0.5, lum));
+		col = mix(col, col * (t / max(lum, 0.05)), 0.1);
+		col = mix(col, vec3(dot(col, vec3(0.333))), 0.25);   // weathered: a little greyer
 	}
 	ALBEDO = col;
 	ROUGHNESS = 0.92;
