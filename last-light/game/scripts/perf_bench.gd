@@ -987,6 +987,8 @@ func _audit_group(gi: GeometryInstance3D) -> String:
 			var k := String(gi.name)
 			if k.ends_with("_shadow"):
 				return "props_nature_shadow_proxy"
+			if k.ends_with("_shadowfar"):
+				return "props_nature_shadow_proxy_far"
 			if k.ends_with("_far"):
 				return "props_nature_far"
 			if k.begins_with("tree") or k.begins_with("bush") or k in ["stump", "rock", "iron_rock", "rubble", "gold_rock"]:

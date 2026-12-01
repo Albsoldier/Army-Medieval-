@@ -228,6 +228,21 @@ var env_polish := true
 ## shadow, and the terrain shader skipping what a pixel can't show.
 ## Off (?renderOpt=0 / --renderOpt=0): the 5D.5 rendering.
 var render_opt := true
+## Phase 5E.2 (GRAPHICS_PHASE_5E2_LOD_DISTANCE_OPTIMIZATION.md): level of
+## detail by distance. Off (?lod=0 / --lod=0): the 5E.1 rendering.
+var lod_on := true
+## Developers: single 5E.2 changes turned off, to measure each on its own
+## (?lodOff=shadow,far,hlod,terrain).
+var lod_off: PackedStringArray = []
+
+
+func _lod(part: String) -> bool:
+	return lod_on and not part in lod_off
+## Tree and bush shadows: past this distance (a prop chunk's centre from the
+## camera) the shadow proxies are the same shapes with fewer sides
+## (_nature_shadow_far); nearer, the full proxies as before.
+const SHADOW_LOD := 45.0
+var _nature_shadow_far: Dictionary = {}
 var _scatter_memo := {}
 const MEMO_LIMIT := 250000            # tiles remembered before the memory is cleared
 ## Small scatter kinds: no shadows, and the distance (m) they are drawn to.
@@ -1387,6 +1402,10 @@ func _build_prop_layers() -> void:
 	leaf_mat.shader = preload("res://shaders/prop_leaves.gdshader")
 	for kind in DRAW_TYPES:
 		_merged_props[kind] = _merge_parts(kind, parts[kind], rigid_mat, leaf_mat)
+	# Phase 5E.2: the same trees and bushes with fewer sides, for far shadows.
+	_lod_parts.clear()
+	for kind in ["tree_pine", "tree_oak", "bush", "bush_empty"]:
+		_lod_parts[kind] = _fewer_sides(parts[kind])
 	if nature_models:
 		_use_nature_models()
 	# Phase 5D.2: ferns and ground cover, on the props' two shared materials.
@@ -1536,12 +1555,16 @@ func _use_nature_models() -> void:
 	var meshes := {}
 	_nature_far.clear()
 	_nature_shadow.clear()
+	_nature_shadow_far.clear()
 	for kind in NATURE_MODELS:
 		var file: String = NATURE_MODELS[kind]
 		if kind != "rock":  # rocks are solid: they cast their own shadow
 			_nature_shadow[kind] = _merged_props[kind]  # the procedural mesh, before it's swapped
 			if render_opt:
 				_nature_shadow[kind] = _one_surface_shadow(_merged_props[kind])
+			if _lod("shadow") and render_opt and _lod_parts.has(kind):
+				_nature_shadow_far[kind] = _one_surface_shadow(_merge_parts(kind, _lod_parts[kind],
+					_merged_props[kind].surface_get_material(0), _merged_props[kind].surface_get_material(_merged_props[kind].get_surface_count() - 1)))
 		for variant in [file, file + "_far"]:
 			if meshes.has(variant) or not ResourceLoader.exists("res://models/nature/%s.glb" % variant):
 				continue
@@ -1563,6 +1586,206 @@ func _use_nature_models() -> void:
 		_merged_props[kind] = meshes[file]
 		if meshes.has(file + "_far"):
 			_nature_far[kind] = meshes[file + "_far"]
+			if _lod("far"):
+				var one := _one_surface_far(meshes[file + "_far"])
+				if one != null:
+					_nature_far[kind] = one
+
+
+## Phase 5E.2: the far tree and bush models as one surface each, drawn with
+## prop_tex_far.gdshader and one texture array: one draw call per far kind
+## per chunk instead of two. Each vertex keeps its part (bark, leaves or
+## flowers) and gains its texture's layer (UV2.x = part + 4 * layer). Shared by
+## every chunk; null if the textures can't be read (the two surfaces then stay).
+const FAR_LAYERS := ["bark", "pine_needles", "leaves", "flowers"]
+const FAR_TEXTURE_SIZE := 256
+var _far_material: ShaderMaterial = null
+var _far_one: Dictionary = {}
+
+
+func _one_surface_far(mesh: ArrayMesh) -> ArrayMesh:
+	if mesh.get_surface_count() < 2:
+		return null
+	if _far_one.has(mesh.get_instance_id()):
+		return _far_one[mesh.get_instance_id()]
+	if _far_material == null:
+		var arr_tex := _far_texture_array()
+		if arr_tex == null:
+			push_warning("far models: texture array not made, two surfaces kept")
+			return null
+		_far_material = ShaderMaterial.new()
+		_far_material.shader = preload("res://shaders/prop_tex_far.gdshader")
+		_far_material.set_shader_parameter("albedo", arr_tex)
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	var index := PackedInt32Array()
+	var surface_lods: Array = []  # per surface: [[edge length, PackedInt32Array], ...]
+	for si in mesh.get_surface_count():
+		surface_lods.append(_surface_lods(mesh, si))
+	for si in mesh.get_surface_count():
+		var mat := mesh.surface_get_material(si) as ShaderMaterial
+		var tex := mat.get_shader_parameter("albedo") as Texture2D if mat else null
+		var layer := FAR_LAYERS.find(tex.resource_path.get_file().get_basename()) if tex else -1
+		if layer < 0:
+			push_warning("far models: unknown texture, two surfaces kept")
+			return null
+		var arr := mesh.surface_get_arrays(si)
+		var first := verts.size()
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		verts.append_array(v)
+		normals.append_array(arr[Mesh.ARRAY_NORMAL])
+		uvs.append_array(arr[Mesh.ARRAY_TEX_UV])
+		var rigid: bool = mat.shader.resource_path.ends_with("prop_tex_rigid.gdshader")
+		for u2 in (arr[Mesh.ARRAY_TEX_UV2] as PackedVector2Array):
+			uv2s.append(Vector2((0.0 if rigid else u2.x) + 4.0 * layer, u2.y))
+		var idx: Variant = arr[Mesh.ARRAY_INDEX]
+		if idx == null:
+			for i in v.size():
+				index.append(first + i)
+		else:
+			for i in (idx as PackedInt32Array):
+				index.append(first + i)
+		for lod in surface_lods[si]:
+			var shifted := PackedInt32Array()
+			for i in (lod[1] as PackedInt32Array):
+				shifted.append(first + i)
+			lod[1] = shifted
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+	arrays[Mesh.ARRAY_INDEX] = index
+	# The imported models' detail levels (LODs), kept: at each level's edge
+	# length, every part uses the level it would have picked on its own.
+	var edges: Array = []
+	for sl in surface_lods:
+		for lod in sl:
+			if not lod[0] in edges:
+				edges.append(lod[0])
+	edges.sort()
+	var lods := {}
+	for e in edges:
+		var joined := PackedInt32Array()
+		for si in surface_lods.size():
+			var pick: Variant = null
+			for lod in surface_lods[si]:
+				if float(lod[0]) <= float(e):
+					pick = lod[1]
+			if pick == null:
+				# This part has no level that coarse yet: its full detail.
+				var arr := mesh.surface_get_arrays(si)
+				var base := 0
+				for sj in si:
+					base += (mesh.surface_get_arrays(sj)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+				for i in (arr[Mesh.ARRAY_INDEX] as PackedInt32Array):
+					joined.append(base + i)
+			else:
+				joined.append_array(pick)
+		lods[e] = joined
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
+	out.surface_set_material(0, _far_material)
+	_far_one[mesh.get_instance_id()] = out
+	return out
+
+
+## A surface's detail levels (LODs) as made on import: [[edge length, indices], ...].
+func _surface_lods(mesh: Mesh, si: int) -> Array:
+	# (Read from the mesh's stored surfaces: [edge, index bytes, edge, ...].)
+	var out: Array = []
+	var surfaces: Variant = mesh.get("_surfaces")
+	if typeof(surfaces) != TYPE_ARRAY or si >= (surfaces as Array).size():
+		return out
+	var flat: Array = (surfaces as Array)[si].get("lods", [])
+	var nverts: int = int((surfaces as Array)[si].get("vertex_count", 0))
+	for k in range(0, flat.size() - 1, 2):
+		var bytes: PackedByteArray = flat[k + 1]
+		var ints := PackedInt32Array()
+		if nverts <= 65535:
+			for i in bytes.size() / 2:
+				ints.append(bytes.decode_u16(i * 2))
+		else:
+			ints = bytes.to_int32_array()
+		out.append([float(flat[k]), ints])
+	return out
+
+
+## The far models' four textures as one array, FAR_TEXTURE_SIZE square. Each
+## layer is the texture's own (decompressed) mipmaps from that size down, so
+## at the distances far models are drawn (their texels much smaller than a
+## pixel) the same texels are sampled. A smaller texture (the flowers) gets a
+## larger top level made from it, above its own mipmaps.
+func _far_texture_array() -> Texture2DArray:
+	var images: Array[Image] = []
+	for tname in FAR_LAYERS:
+		var tex := load("res://models/nature/%s.png" % tname) as Texture2D
+		if tex == null:
+			return null
+		var img := tex.get_image()
+		if img == null:
+			return null
+		img = img.duplicate()
+		if img.is_compressed() and img.decompress() != OK:
+			return null
+		img.convert(Image.FORMAT_RGBA8)
+		if not img.has_mipmaps():
+			img.generate_mipmaps()
+		var w := img.get_width()
+		var data := img.get_data()
+		var layer_img: Image
+		if w == FAR_TEXTURE_SIZE:
+			layer_img = img
+		elif w > FAR_TEXTURE_SIZE:
+			# Its mipmaps from FAR_TEXTURE_SIZE down.
+			var level := int(round(log(float(w) / FAR_TEXTURE_SIZE) / log(2.0)))
+			layer_img = Image.create_from_data(FAR_TEXTURE_SIZE, FAR_TEXTURE_SIZE, true, Image.FORMAT_RGBA8,
+				data.slice(img.get_mipmap_offset(level)))
+		else:
+			# A larger top level, then its own mipmaps.
+			var top := img.duplicate()
+			top.clear_mipmaps()
+			top.resize(FAR_TEXTURE_SIZE, FAR_TEXTURE_SIZE, Image.INTERPOLATE_BILINEAR)
+			var chain: PackedByteArray = top.get_data()
+			chain.append_array(data)
+			layer_img = Image.create_from_data(FAR_TEXTURE_SIZE, FAR_TEXTURE_SIZE, true, Image.FORMAT_RGBA8, chain)
+		images.append(layer_img)
+	var arr := Texture2DArray.new()
+	var err := arr.create_from_images(images)
+	if err != OK:
+		push_warning("far models: texture array failed (%d)" % err)
+		return null
+	return arr
+
+
+## Phase 5E.2: a prop's parts with fewer sides: the same shapes, places and
+## sizes, about half the triangles. Berries (too small to show in a far
+## shadow) are left out.
+var _lod_parts: Dictionary = {}
+
+
+func _fewer_sides(kind_parts: Array) -> Array:
+	var out := []
+	for p in kind_parts:
+		var m: PrimitiveMesh = p["mesh"]
+		var low: PrimitiveMesh
+		if m is SphereMesh:
+			var sm := m as SphereMesh
+			if sm.radius < 0.1:
+				continue  # a berry
+			low = _sphere(sm.radius, maxi(3, sm.rings / 2), maxi(6, int(sm.radial_segments * 0.6)))
+		elif m is CylinderMesh:
+			var cm := m as CylinderMesh
+			low = _cylinder(cm.top_radius, cm.bottom_radius, cm.height, maxi(5, int(cm.radial_segments * 0.6)))
+		else:
+			low = m
+		var q: Dictionary = p.duplicate()
+		q["mesh"] = low
+		out.append(q)
+	return out
 
 
 ## Phase 5E.1: a merged prop mesh (trunk and leaves surfaces) as one surface
@@ -2069,7 +2292,15 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 				ginst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if _nature_shadow.has(kind):
 				ginst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				node.add_child(_prop_copy(kind + "_shadow", _nature_shadow[kind], gm, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY))
+				var sh := _prop_copy(kind + "_shadow", _nature_shadow[kind], gm, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+				node.add_child(sh)
+				if _nature_shadow_far.has(kind):
+					# Phase 5E.2: the full proxy near, fewer sides further out;
+					# only one of the two is ever drawn.
+					sh.visibility_range_end = SHADOW_LOD
+					var shf := _prop_copy(kind + "_shadowfar", _nature_shadow_far[kind], gm, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+					shf.visibility_range_begin = SHADOW_LOD
+					node.add_child(shf)
 			if _nature_far.has(kind):
 				# The same props drawn with the far model once the chunk is
 				# NATURE_NEAR from the camera; only one of the two is ever drawn.

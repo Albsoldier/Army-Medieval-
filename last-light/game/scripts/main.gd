@@ -373,6 +373,18 @@ func _ready() -> void:
 			opt_look = arg.trim_prefix("--renderOpt=")
 	world.render_opt = opt_look != "0"
 	Poi.bake_parts = world.render_opt
+	# Phase 5E.2: level of detail by distance (GRAPHICS_PHASE_5E2_LOD_DISTANCE_OPTIMIZATION.md).
+	# Developers: ?lod=0 gives the 5E.1 rendering, for comparing.
+	var lod_look := PerfOverlay.url_value("lod")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--lod="):
+			lod_look = arg.trim_prefix("--lod=")
+	world.lod_on = lod_look != "0"
+	var lod_off := PerfOverlay.url_value("lodOff")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--lodOff="):
+			lod_off = arg.trim_prefix("--lodOff=")
+	world.lod_off = lod_off.split(",", false)
 	StaticBatcher.enabled = world.render_opt
 	# Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md). Off by default;
 	# developers: ?scatterBatch=1 draws the details, rocks and plants in shared

@@ -56,6 +56,29 @@ func _run() -> void:
 		for si in sm.get_surface_count():
 			var mt = sm.surface_get_material(si)
 			print("PROBE   surf ", si, " ", mt.shader.resource_path if mt is ShaderMaterial else mt, " tris ", sm.surface_get_array_index_len(si) / 3)
+	for kind in w._nature_shadow_far:
+		print("PROBE farproxy ", kind, " tris ", w._mesh_triangles(w._nature_shadow_far[kind]), " (near ", w._mesh_triangles(w._nature_shadow[kind]), ")")
+	for kind in w._nature_far:
+		print("PROBE fartris ", kind, " ", w._mesh_triangles(w._nature_far[kind]), " surfaces ", w._nature_far[kind].get_surface_count(), " lods ", w._surface_lods(w._nature_far[kind], 0).map(func(l): return [snappedf(l[0], 0.001), l[1].size() / 3]))
+	for kind in w._nature_far:
+		var fm: Mesh = w._nature_far[kind]
+		for si in fm.get_surface_count():
+			var arr := fm.surface_get_arrays(si)
+			var u2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
+			var u: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+			var mn := Vector2(INF, INF)
+			var mx := -mn
+			var umn := Vector2(INF, INF)
+			var umx := -umn
+			for v in u2:
+				mn = mn.min(v)
+				mx = mx.max(v)
+			for v in u:
+				umn = umn.min(v)
+				umx = umx.max(v)
+			var mt := fm.surface_get_material(si) as ShaderMaterial
+			print("PROBE far ", kind, " surf ", si, " ", mt.shader.resource_path.get_file(), " tex ", str(mt.get_shader_parameter("albedo").resource_path.get_file() if mt.get_shader_parameter("albedo") is Texture2D else mt.get_shader_parameter("albedo")),
+				" verts ", u2.size(), " uv2 ", mn, "..", mx, " uv ", umn, "..", umx, " color ", arr[Mesh.ARRAY_COLOR] != null)
 	if "--meshes" in OS.get_cmdline_user_args():
 		quit(0)
 		return
@@ -123,6 +146,41 @@ func _run() -> void:
 				if round == 0:
 					print("PROBE abproxy split=", split, " draws ", dc)
 		print("PROBE abproxy one-surface ", res[0], " two-surface ", res[1])
+		quit(0)
+		return
+	if "--lodsweep" in OS.get_cmdline_user_args():
+		# Phase 5E.2: the shadow proxies' switch distance, tried at several values.
+		var near_n: Array = []
+		var far_n: Array = []
+		for ck in w._prop_chunks:
+			for k in (w._prop_chunks[ck]["node"] as Node).get_children():
+				if String(k.name).ends_with("_shadow"):
+					near_n.append(k)
+				elif String(k.name).ends_with("_shadowfar"):
+					far_n.append(k)
+		for d in [0.0, 30.0, 45.0, 60.0, 75.0, 1000.0]:
+			for k in near_n:
+				k.visibility_range_end = d if d > 0.0 else 0.001
+			for k in far_n:
+				k.visibility_range_begin = d
+			print("PROBE lodsweep ", d, " ", await _m())
+		quit(0)
+		return
+	if "--farcount" in OS.get_cmdline_user_args():
+		if "--nolod" in OS.get_cmdline_user_args():
+			root.mesh_lod_threshold = 0.0
+		var base0 := await _m()
+		for kind in ["tree_pine", "tree_oak", "bush", "bush_empty"]:
+			var nodes: Array = []
+			for ck in w._prop_chunks:
+				var n = (w._prop_chunks[ck]["node"] as Node).get_node_or_null(kind + "_far")
+				if n and n.is_visible_in_tree():
+					nodes.append(n)
+			for n in nodes:
+				n.visible = false
+			print("PROBE farcount ", kind, " nodes ", nodes.size(), " ", _d(base0, await _m()))
+			for n in nodes:
+				n.visible = true
 		quit(0)
 		return
 	if "--nolod" in OS.get_cmdline_user_args():
