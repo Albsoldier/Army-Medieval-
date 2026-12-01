@@ -98,6 +98,24 @@ func _run() -> void:
 			print("PROBE struct ", k, " x", seen[k][0], " surfaces ", seen[k][1], " shadow ", seen[k][2], " ", seen[k][3], " ", seen[k][4])
 		quit(0)
 		return
+	if "--abfar" in OS.get_cmdline_user_args():
+		# Phase 5E.2: the terrain's far shading on and off, in first person.
+		main.set_first_person(true, false)
+		main.fp_pitch = -0.08
+		var tm2: ShaderMaterial = w._terrain_mat
+		var res2 := {0: [], 1: []}
+		for round in 4:
+			for on in [0, 1]:
+				tm2.set_shader_parameter("far_detail", float(on))
+				for i in 5:
+					await process_frame
+				var t1 := Time.get_ticks_usec()
+				for i in 20:
+					await process_frame
+				res2[on].append(snappedf((Time.get_ticks_usec() - t1) / 20000.0, 0.1))
+		print("PROBE abfar off ", res2[0], " on ", res2[1])
+		quit(0)
+		return
 	if "--abterrain" in OS.get_cmdline_user_args():
 		# The terrain shader's fast paths on and off, in turns, timing frames.
 		var tm: ShaderMaterial = w._terrain_mat
@@ -164,6 +182,28 @@ func _run() -> void:
 			for k in far_n:
 				k.visibility_range_begin = d
 			print("PROBE lodsweep ", d, " ", await _m())
+		quit(0)
+		return
+	if "--farchunks" in OS.get_cmdline_user_args():
+		# Phase 5E.2: what the prop chunks past a distance cost.
+		var cam: Camera3D = main.camera
+		var base1 := await _m()
+		for reach in [40.0, 50.0, 60.0, 70.0]:
+			var hid: Array = []
+			var kinds := 0
+			for ck in w._prop_chunks:
+				var node: Node3D = w._prop_chunks[ck]["node"]
+				if not node.visible:
+					continue
+				var r: Rect2 = w._prop_chunk_rect(ck)
+				var c := Vector3(r.get_center().x, 0.0, r.get_center().y)
+				if cam.global_position.distance_to(c) > reach:
+					node.visible = false
+					hid.append(node)
+					kinds += node.get_child_count()
+			print("PROBE farchunks beyond ", reach, " m: ", hid.size(), " chunks, ", kinds, " nodes, cost ", _d(base1, await _m()))
+			for n in hid:
+				n.visible = true
 		quit(0)
 		return
 	if "--farcount" in OS.get_cmdline_user_args():

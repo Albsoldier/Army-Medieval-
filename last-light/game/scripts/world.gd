@@ -232,7 +232,7 @@ var render_opt := true
 ## detail by distance. Off (?lod=0 / --lod=0): the 5E.1 rendering.
 var lod_on := true
 ## Developers: single 5E.2 changes turned off, to measure each on its own
-## (?lodOff=shadow,far,hlod,terrain).
+## (?lodOff=shadow,far,terrain).
 var lod_off: PackedStringArray = []
 
 
@@ -341,6 +341,7 @@ func generate(p_seed: int) -> void:
 		_terrain_mat.set_shader_parameter("shore", 1.0 if _shore_effects() else 0.0)
 		_terrain_mat.set_shader_parameter("water_level", WATER_LEVEL)
 		_terrain_mat.set_shader_parameter("fast_paths", 1.0 if render_opt else 0.0)
+		_terrain_mat.set_shader_parameter("far_detail", 1.0 if _lod("terrain") else 0.0)  # phase 5E.2
 
 	_islets_on = false
 	_find_spawn()

@@ -379,7 +379,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--lod="):
 			lod_look = arg.trim_prefix("--lod=")
-	world.lod_on = lod_look != "0"
+	world.lod_on = lod_look != "0" and world.render_opt  # builds on 5E.1: ?renderOpt=0 turns it off too
 	var lod_off := PerfOverlay.url_value("lodOff")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--lodOff="):

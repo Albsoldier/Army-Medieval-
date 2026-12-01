@@ -85,6 +85,17 @@ uniform vec3 paved[16];
 // gradients so their mipmaps match. 0 = off (?renderOpt=0): everything is
 // worked out for every pixel, as before.
 uniform float fast_paths = 0.0;
+// Phase 5E.2 (GRAPHICS_PHASE_5E2_LOD_DISTANCE_OPTIMIZATION.md): far ground is
+// shaded cheaply. The textures' detail already fades with distance (to 55%
+// at 90 m); from far_start it fades the rest of the way, and past far_end
+// only the ground's plain colours are worked out (the palette, its broad
+// variation, roads, snow, wet ground, the shore and the water), with no
+// texture reads, forest-floor patches, rock layers or road surface detail.
+// By then the fog hides most of the colour (60% at 85 m, 77% at 100 m).
+// 0 = off (?lodOff=terrain, ?lod=0).
+uniform float far_detail = 0.0;
+uniform float far_start = 85.0;
+uniform float far_end = 100.0;
 uniform vec3 cobble_a : source_color = vec3(0.50, 0.48, 0.44);
 uniform vec3 cobble_b : source_color = vec3(0.45, 0.40, 0.33);
 
@@ -183,11 +194,16 @@ void vertex() {
 
 void fragment() {
 	vec2 p = world_pos.xz;
+	float dist = length(world_pos - CAMERA_POSITION_WORLD);
+	bool fast = fast_paths > 0.5;
+	// Phase 5E.2: how far into the cheap far shading this pixel is.
+	float far_w = (fast && far_detail > 0.5) ? smoothstep(far_start, far_end, dist) : 0.0;
+	bool far_only = far_w >= 1.0;
 	float broad = fbm(p * 0.035);
 	float mid = fbm(p * 0.25);
 	float fine = vnoise(p * 2.7);
 	float edge = vnoise(p * 1.3) - 0.5;   // breaks up the tile-grid edges of the blend
-	float mixer = smoothstep(0.35, 0.65, fbm(p * 0.09 + 31.0));
+	float mixer = far_only ? 0.5 : smoothstep(0.35, 0.65, fbm(p * 0.09 + 31.0));
 
 	// The original palette colours, unchanged.
 	vec3 grass = mix(grass_a, grass_b, smoothstep(0.3, 0.7, broad));
@@ -202,12 +218,20 @@ void fragment() {
 	vec3 rock = mix(rock_a, rock_b, mid);
 
 	// Texture detail for each ground type.
-	vec3 t_grass = layer(GRASS, p, mixer);
-	vec3 t_dirt = layer(DIRT, p, 1.0 - mixer);
-	vec3 t_rock = layer(ROCK, p * 0.8, mixer);
 	vec2 p_dx = dFdx(p);
 	vec2 p_dy = dFdy(p);
-	bool fast = fast_paths > 0.5;
+	vec3 t_grass = vec3(0.5);   // (far: the textures' average)
+	vec3 t_dirt = vec3(0.5);
+	vec3 t_rock = vec3(0.5);
+	if (!fast) {
+		t_grass = layer(GRASS, p, mixer);
+		t_dirt = layer(DIRT, p, 1.0 - mixer);
+		t_rock = layer(ROCK, p * 0.8, mixer);
+	} else if (!far_only) {
+		t_grass = layer_g(GRASS, p, mixer, p_dx, p_dy);
+		t_dirt = layer_g(DIRT, p, 1.0 - mixer, p_dx, p_dy);
+		t_rock = layer_g(ROCK, p * 0.8, mixer, p_dx, p_dy);
+	}
 	float h_grass = dot(t_grass, vec3(0.33));
 	float h_rock = dot(t_rock, vec3(0.33));
 
@@ -224,14 +248,14 @@ void fragment() {
 	// Phase 5E.1: the forest floor and sand only where they show.
 	vec3 t_forest = vec3(0.5);
 	vec3 t_sand = vec3(0.5);
-	if (!fast || forest_w > 0.0) {
+	if (!far_only && (!fast || forest_w > 0.0)) {
 		t_forest = fast ? layer_g(FOREST, p, mixer, p_dx, p_dy) : layer(FOREST, p, mixer);
 	}
-	if (!fast || sand_w > 0.0) {
+	if (!far_only && (!fast || sand_w > 0.0)) {
 		t_sand = fast ? layer_g(SAND, p, mixer, p_dx, p_dy) : layer(SAND, p, mixer);
 	}
 	vec3 forest_col = forest * t_forest * 2.0;
-	if (forest_floor > 0.5 && (!fast || forest_w > 0.0)) {
+	if (forest_floor > 0.5 && !far_only && (!fast || forest_w > 0.0)) {
 		float f1 = vnoise(p * 0.21 + 33.0);
 		float f2 = vnoise(p * 0.47 + 71.0);
 		float f3 = vnoise(p * 1.1 + 5.0);
@@ -252,7 +276,7 @@ void fragment() {
 	col = mix(col, sand * t_sand * 2.0, sand_w);
 	vec3 rock_col = rock * t_rock * 2.0;
 	float rock_edge = rock_w;
-	if (rock_layers > 0.5) {
+	if (rock_layers > 0.5 && !far_only) {
 		// Bands follow the height (strata), bent a little by noise.
 		float strata = world_pos.y * 1.7 + vnoise(p * 0.35) * 1.2;
 		float band = fract(strata);
@@ -306,6 +330,7 @@ void fragment() {
 			float ragged = (vnoise(p * 0.85 + 21.0) - 0.5) * mix(0.55, 0.4, is_road) + (vnoise(p * 2.9 + 5.0) - 0.5) * 0.25 + (h_grass - 0.5) * 0.6;
 			road_w = smoothstep(0.3, 0.62, wear + ragged);
 			road_w *= mix(smoothstep(0.25, 0.6, vnoise(p * 1.7 + 4.0) + wear * 0.55), 1.0, is_road);
+			if (!far_only) {   // (Phase 5E.2: far away, only where the road is)
 			// Earth that changes along the way: patches of darker and paler
 			// dirt, and a slow change in tone from one stretch to the next.
 			float along = vnoise(p * 0.07 + 13.0);
@@ -387,12 +412,12 @@ void fragment() {
 				road_rough = mix(road_rough, mix(0.7, 0.95, gap), pave * present);
 			}
 			col = mix(col, earth, road_w);
+			}
 		}
 	}
 
 	// The detail fades a little far from the camera (no shimmer, no visible repeat).
-	float dist = length(world_pos - CAMERA_POSITION_WORLD);
-	float keep = detail * mix(1.0, 0.55, smoothstep(25.0, 90.0, dist));
+	float keep = detail * mix(1.0, 0.55, smoothstep(25.0, 90.0, dist)) * (1.0 - far_w);
 	vec3 plain = mix(mix(mix(grass * (1.0 - dirt_w) + dirt * dirt_w, forest, forest_w), sand, sand_w), rock, rock_w);
 	plain = mix(plain, road_dirt * mix(0.88, 1.06, mid), road_w);
 	col = mix(plain, col, keep);

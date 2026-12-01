@@ -46,7 +46,8 @@ func _run() -> void:
 	bench._build_village(spots["village"])
 	var views := {"village": [spots["village"], 1.0, "spring"], "forest": [spots["forest"], 1.0, "spring"],
 		"field_zoom": [spots["empty"], 3.2, "spring"], "shore": [water["shore"], 1.0, "summer"],
-		"rocky": [rock["shore"], 1.0, "autumn"], "winter": [spots["empty"], 1.0, "winter"]}
+		"rocky": [rock["shore"], 1.0, "autumn"], "winter": [spots["empty"], 1.0, "winter"],
+		"first_person": [spots["empty"], 1.0, "spring"]}
 	var only := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--views="):
@@ -61,11 +62,15 @@ func _run() -> void:
 		w.set_season(views[v][2])
 		main.zoom = views[v][1]
 		main.cam_yaw = 0.0
+		if main.first_person != (v == "first_person"):
+			main.set_first_person(v == "first_person", false)
 		bench._go(at)
 		main.clock = main.DAY_LENGTH * 0.3
 		main._update_lighting()
 		for i in 60:
 			main.clock = main.DAY_LENGTH * 0.3
+			if v == "first_person":
+				main.fp_pitch = -0.08  # looking out towards the horizon
 			await process_frame
 		Engine.time_scale = 0.0
 		# Torches and fires flicker at random: switched off in both runs, so

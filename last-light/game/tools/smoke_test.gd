@@ -1879,6 +1879,42 @@ func _run_game() -> void:
 	main._remove_structure(ro_walls[0].cell)
 	main._remove_structure(ro_walls[1].cell)
 	await process_frame
+	# Phase 5E.2 (GRAPHICS_PHASE_5E2_LOD_DISTANCE_OPTIMIZATION.md): tree and bush
+	# shadows with fewer sides past SHADOW_LOD; far trees and bushes as one
+	# surface; the terrain's cheap far shading. Off with --lod=0.
+	var l2_near := 0
+	var l2_far := 0
+	var l2_bad := 0
+	var l2_far_models := 0
+	var l2_far_one := 0
+	for pck in world._prop_chunks:
+		for ch in (world._prop_chunks[pck]["node"] as Node3D).get_children():
+			var nm := String(ch.name)
+			var gi := ch as GeometryInstance3D
+			if nm.ends_with("_shadow"):
+				l2_near += 1
+				if world.lod_on and gi.visibility_range_end != world.SHADOW_LOD:
+					l2_bad += 1
+			elif nm.ends_with("_shadowfar"):
+				l2_far += 1
+				if gi.visibility_range_begin != world.SHADOW_LOD or gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY \
+						or world._mesh_triangles((gi as MultiMeshInstance3D).multimesh.mesh) >= world._mesh_triangles(world._nature_shadow[nm.trim_suffix("_shadowfar")]):
+					l2_bad += 1
+			elif nm.ends_with("_far"):
+				l2_far_models += 1
+				var fm: Mesh = (gi as MultiMeshInstance3D).multimesh.mesh
+				if fm.get_surface_count() == 1 and (fm.surface_get_material(0) as ShaderMaterial).shader.resource_path.ends_with("prop_tex_far.gdshader"):
+					l2_far_one += 1
+	if world.lod_on and world.render_opt:
+		_check(l2_near > 0 and l2_far == l2_near and l2_bad == 0,
+			"tree and bush shadows: full proxies nearer than %d m, fewer sides beyond (%d chunks' kinds)" % [int(world.SHADOW_LOD), l2_far])
+		_check(world.nature_models == false or (l2_far_models > 0 and l2_far_one == l2_far_models),
+			"far trees and bushes are one surface each, one texture array (%d)" % l2_far_models)
+		_check(not world.terrain_detail or float(world._terrain_mat.get_shader_parameter("far_detail")) == 1.0,
+			"the terrain's cheap far shading is on")
+	else:
+		_check(l2_far == 0 and l2_far_one == 0 and (not world.terrain_detail or float(world._terrain_mat.get_shader_parameter("far_detail")) == 0.0),
+			"--lod=0: the 5E.1 rendering")
 	main._mount(wild)
 	main.player.pos = home_pos
 	main.save_game()

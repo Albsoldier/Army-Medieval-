@@ -117,6 +117,10 @@ func _run() -> void:
 		await _measure("village_max_zoom")
 		_go(spots["empty"])
 		await _measure("field_max_zoom")
+		# Phase 5E.2: and the nearest zoom, over the village.
+		main.zoom = 0.55
+		_go(spots["village"])
+		await _measure("village_min_zoom")
 		main.zoom = 1.0
 		_go(spots["village"])
 		main.clock = main.DAY_LENGTH * 0.85
