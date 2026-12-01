@@ -206,6 +206,15 @@ const ROCK_SMALL_RANGE := 70.0        # metres: small stones are drawn this far 
 var forest_floor_on := true
 var ground_veg: RefCounted = null     # scripts/ground_veg.gd, or null
 const VEG_RANGE := 50.0               # metres: ferns and ground cover are drawn this far from the camera
+## Phase 5D.3 (GRAPHICS_PHASE_5D3_ENVIRONMENTAL_PROPS.md): abandoned props and
+## small ruins (scripts/env_meshes.gd, env_props.gd): carts, barrels, fences,
+## timber, old campfires, debris, wells, broken walls, foundations, arches,
+## wayside shrines, watch-post stumps and fragments, placed from the world.
+## Off with ?envProps=0 (set before generate()): the 5D.2 look.
+var env_props_on := true
+var env_props: RefCounted = null      # scripts/env_props.gd, or null
+const ENV_SMALL := ["ep_barrels", "ep_debris", "ep_campfire"]
+const ENV_SMALL_RANGE := 90.0
 ## Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md): the roadside details
 ## (5C.4), rocks (5D.1) and ground vegetation (5D.2) are drawn per prop chunk
 ## in at most six shared MultiMeshes instead of one per kind (eighteen kinds).
@@ -226,6 +235,7 @@ const SCATTER_BATCHES := {
 	"sc_stones": [["rk_stones", "rk_stone"], 70.0, false],
 	"sc_boulders": [["rk_boulder_a", "rk_boulder_b"], 0.0, true],
 	"sc_formations": [["rk_formation", "rk_outcrop", "rk_outcrop_b"], 0.0, true],
+	"sc_env_wood": [["ep_cart", "ep_barrels", "ep_fence", "ep_timber", "ep_campfire", "ep_debris"], 0.0, true],
 }
 var _batch_of := {}       # kind -> [batch, slot]
 var _batch_mesh := {}     # batch -> ArrayMesh
@@ -485,8 +495,8 @@ func can_build(cell: Vector2i) -> bool:
 func add_structure(cell: Vector2i, kind: String) -> void:
 	structures[cell] = kind
 	_paths_dirty = village_paths != null
-	if roadside != null or rock_scatter != null or forest_floor_on:
-		_mark_props_dirty(cell)  # roadside details, rocks and plants keep off buildings (phases 5C.4, 5D.1, 5D.2)
+	if roadside != null or rock_scatter != null or forest_floor_on or env_props != null:
+		_mark_props_dirty(cell)  # roadside details, rocks, plants and props keep off buildings (5C.4, 5D.1-5D.3)
 		for o in [Vector2i(3, 3), Vector2i(-3, -3), Vector2i(3, -3), Vector2i(-3, 3)]:
 			_mark_props_dirty(cell + o)  # rocks keep room around buildings, maybe in the next chunk
 	_grass_changed(cell)
@@ -498,7 +508,7 @@ func add_structure(cell: Vector2i, kind: String) -> void:
 func remove_structure(cell: Vector2i) -> void:
 	structures.erase(cell)
 	_paths_dirty = village_paths != null
-	if roadside != null or rock_scatter != null or forest_floor_on:
+	if roadside != null or rock_scatter != null or forest_floor_on or env_props != null:
 		_mark_props_dirty(cell)
 		for o in [Vector2i(3, 3), Vector2i(-3, -3), Vector2i(3, -3), Vector2i(-3, 3)]:
 			_mark_props_dirty(cell + o)
@@ -1371,6 +1381,31 @@ func _build_prop_layers() -> void:
 			rmesh.surface_set_material(0, rmat)
 			_merged_props[rk] = rmesh
 			_prop_defs[rk] = []
+	# Phase 5D.3: abandoned props (the props' rigid material) and ruins (the
+	# shared rock material).
+	env_props = null
+	if env_props_on:
+		var env = load("res://scripts/env_meshes.gd").new()
+		env.build()
+		var stone_mat: Material = null
+		if _merged_props.has("rk_boulder_a"):
+			stone_mat = (_merged_props["rk_boulder_a"] as ArrayMesh).surface_get_material(0)
+		if stone_mat == null:
+			var smat := ShaderMaterial.new()
+			smat.shader = load("res://shaders/prop_rock.gdshader")
+			smat.set_shader_parameter("albedo", load("res://models/nature/rock.png"))
+			stone_mat = smat
+		# Wood grain on the wooden props (the village kit's wood trim, already in the game).
+		var wood_mat := ShaderMaterial.new()
+		wood_mat.shader = load("res://shaders/prop_wood.gdshader")
+		wood_mat.set_shader_parameter("wood_tex", load("res://models/village/village_textures.png"))
+		for ek in env.meshes:
+			var emesh: ArrayMesh = env.meshes[ek]
+			emesh.surface_set_material(0, stone_mat if env.stone.has(ek) else wood_mat)
+			_merged_props[ek] = emesh
+			_prop_defs[ek] = []
+		env_props = load("res://scripts/env_props.gd").new()
+		env_props.build(self)
 	_build_scatter_batches(rigid_mat, leaf_mat)
 	# Grass clumps around the player.
 	_grass = MultiMeshInstance3D.new()
@@ -1584,11 +1619,15 @@ func _merge_parts(kind: String, kind_parts: Array, rigid_mat: Material, leaf_mat
 ## (shade, frost on rocks and stumps, hide leaves, hide berries)]. The same
 ## rules as _season_color, worked out once per prop instead of once per part.
 func _prop_instance_params(kind: String, cell: Vector2i) -> Array:
-	if kind.begins_with("rk_"):
-		# Phase 5D.1: (shade, winter snow, moss, lichen) for prop_rock.gdshader.
+	if kind.begins_with("rk_") or kind.begins_with("ru_") or kind == "ep_well":
+		# Phase 5D.1: (shade, winter snow / autumn leaves (-1), moss, lichen) for
+		# prop_rock.gdshader. Phase 5D.3: ruins are mossier.
 		var wth: Vector2 = rock_scatter.weathering(self, cell) if rock_scatter != null else Vector2(0.2, 0.4)
+		if not kind.begins_with("rk_"):
+			wth = Vector2(clampf(wth.x + 0.3, 0.0, 0.85), 0.6)
 		var rshade := (_hash01(cell.x, cell.y, 6) - 0.5) * 0.22
-		return [Color(1, 1, 1, 0), Color(rshade, 1.0 if season == "winter" else 0.0, wth.x, wth.y)]
+		var weather := 1.0 if season == "winter" else (-1.0 if season == "autumn" and env_props != null else 0.0)
+		return [Color(1, 1, 1, 0), Color(rshade, weather, wth.x, wth.y)]
 	var tint := Color(0, 0, 0, 0)
 	var frost := 0.0
 	var hide_leaves := 0.0
@@ -1627,6 +1666,8 @@ func _prop_instance_params(kind: String, cell: Vector2i) -> Array:
 				frost = 0.3
 			elif roadside != null and kind in roadside.SOLID:
 				frost = 0.45  # roadside stones and wood under snow (phase 5C.4)
+			elif kind.begins_with("ep_"):
+				frost = 0.5  # abandoned wood under snow (phase 5D.3)
 	if kind == "bush_empty" and nature_models:
 		hide_berries = 1.0  # a picked bush is the bush model without its flowers
 	var shade := (_hash01(cell.x, cell.y, 6) - 0.5) * 0.22
@@ -1827,6 +1868,20 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 				cells_by_kind[got[0]].append(vcell)
 				veg_scale[vcell] = got[1]
 				veg += 1
+	# Phase 5D.3: abandoned props and ruins (not props either).
+	var env := 0
+	if env_props != null:
+		var erect := _prop_chunk_rect(ck)
+		for ez in range(erect.position.y, erect.end.y):
+			for ex in range(erect.position.x, erect.end.x):
+				var ecell := Vector2i(ex, ez)
+				var ekind: String = env_props.kind_at(self, ecell)
+				if ekind == "":
+					continue
+				if not cells_by_kind.has(ekind):
+					cells_by_kind[ekind] = []
+				cells_by_kind[ekind].append(ecell)
+				env += 1
 	var batched := {}  # batch -> [[Transform3D, Color, Color], ...]
 	for kind in cells_by_kind:
 		var cells: Array = cells_by_kind[kind]
@@ -1857,6 +1912,10 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 					if absf(hx) + absf(hz) > 0.05:
 						turn = Basis(Vector3.UP, atan2(hx, hz)) * Basis(Vector3.RIGHT, -0.08)
 					origin.y -= 0.25 * s
+			if kind.begins_with("ru_") or kind.begins_with("ep_"):
+				# Phase 5D.3: near their made size, set a little into the ground.
+				s = 0.9 + _hash01(cell.x, cell.y, 3) * 0.2
+				origin.y -= 0.06 * s if kind.begins_with("ep_") and kind != "ep_well" else 0.12 * s
 			var squash := 1.0
 			if veg_scale.has(cell):
 				# Phase 5D.2: ground vegetation at its own size; in winter, low
@@ -1907,6 +1966,8 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 			if rock_scatter != null and kind in rock_scatter.SMALL:
 				ginst.visibility_range_end = ROCK_SMALL_RANGE
 				ginst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if kind in ENV_SMALL:
+				ginst.visibility_range_end = ENV_SMALL_RANGE
 			if ground_veg != null and kind in ground_veg.NEW_KINDS:
 				ginst.visibility_range_end = VEG_RANGE
 				ginst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1977,7 +2038,7 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 			binst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(binst)
 	node.visible = _prop_chunk_rect(ck).intersects(_prop_window(0))
-	_prop_chunks[ck] = {"node": node, "props": total, "tris": tris, "bounds": bounds if has_bounds else null, "details": details, "rocks": rocks, "veg": veg}
+	_prop_chunks[ck] = {"node": node, "props": total, "tris": tris, "bounds": bounds if has_bounds else null, "details": details, "rocks": rocks, "veg": veg, "env": env}
 
 
 ## Another MultiMeshInstance3D drawing the same props as `source` (same

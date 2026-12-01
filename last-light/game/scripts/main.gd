@@ -350,6 +350,13 @@ func _ready() -> void:
 		if arg.begins_with("--forestFloor="):
 			floor_look = arg.trim_prefix("--forestFloor=")
 	world.forest_floor_on = floor_look != "0"
+	# Phase 5D.3: abandoned props and ruins (GRAPHICS_PHASE_5D3_ENVIRONMENTAL_PROPS.md).
+	# Developers: ?envProps=0 gives the 5D.2 look, for comparing.
+	var env_look := PerfOverlay.url_value("envProps")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--envProps="):
+			env_look = arg.trim_prefix("--envProps=")
+	world.env_props_on = env_look != "0"
 	# Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md). Off by default;
 	# developers: ?scatterBatch=1 draws the details, rocks and plants in shared
 	# batches, to measure on a real GPU (the look is the same either way).
