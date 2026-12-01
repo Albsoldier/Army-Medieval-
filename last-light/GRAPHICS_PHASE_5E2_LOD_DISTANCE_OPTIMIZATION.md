@@ -11,7 +11,7 @@
 - **Status:** not merged, and there's no pull request. It's waiting for your review.
 
 **Summary**
-- **Tree and bush shadows:** the shadow stand-ins past 45 m use the same shapes with fewer sides. That's **16–29% fewer triangles per frame** in every scene with trees, with no visible change.
+- **Tree and bush shadows:** the shadow stand-ins past 45 m use the same shapes with fewer sides. That's **16–29% fewer triangles per frame** in every scene with trees, with no visible change. Natively on the software renderer, every benchmark scene is **8–22% faster** (p50).
 - **Far trees and bushes:** drawn as **one surface instead of two**, with a texture array. That's 9–21 fewer draw calls per scene. The look is the same (under 1% of pixels differ, almost all by 1–2/255), and texture memory rises by 1.4 MB.
 - **Distant terrain:** shaded cheaply past 85–100 m. The picture is unchanged, but that ground only appears in first-person view, so the measured gain is negligible.
 - **Distant props in 2×2 groups:** tried and **rejected**. They saved at most 15 draw calls, made two scenes worse, and added triangles everywhere.
@@ -205,7 +205,22 @@ The shadows of trees and bushes come from proxies: simple shapes cast instead of
 > - **Now:** the merged far oak has LODs, so the counter drops by about 150 k in tree scenes although **exactly the same triangles are drawn** (proved with LOD off: 3,317,845 both ways).
 > - **The real reduction** is the shadow LOD's, from section 2: **−16% to −29%**. The counter's −25% median overstates it by a few points.
 
-**Native desktop (llvmpipe, alternating runs): results being added.**
+**Native desktop: Linux, OpenGL 4.5 core on llvmpipe (software), Compatibility renderer, 1280×720.**
+- **Order:** four runs, alternating `--lod=0`, default, `--lod=0`, default.
+- **Frame times:** both runs of each are shown.
+- **Data:** `perf/lod_distance/native-*.jsonl`.
+
+| Scene | Draw calls | Triangles (counter) | p50 ms, old runs → new runs | p95 ms (mean) | Video MB | Texture MB |
+|---|---|---|---|---|---|---|
+| Open countryside | 335 → 321 | 2.21 M → 1.68 M | 580 / 559 → 526 / 517 (-8.4%) | 700 → 599 (-14.5%) | 33.9 → 35.5 | 16.5 → 17.8 |
+| Dense forest | 376 → 344 | 2.50 M → 1.78 M | 780 / 691 → 653 / 611 (-14.1%) | 985 → 886 (-10.1%) | 33.7 → 35.4 | 16.7 → 18.1 |
+| Starting village | 561 → 546 | 2.10 M → 1.68 M | 663 / 546 → 514 / 537 (-13.0%) | 680 → 604 (-11.3%) | 42.2 → 43.8 | 16.8 → 18.2 |
+| Village + 30 soldiers | 616 → 598 | 2.29 M → 1.89 M | 703 / 586 → 600 / 571 (-9.1%) | 716 → 651 (-9.1%) | 54.1 → 55.8 | 17.6 → 19.0 |
+| Night village + 30 soldiers | 709 → 692 | 2.85 M → 2.27 M | 793 / 644 → 603 / 616 (-15.1%) | 807 → 654 (-19.0%) | 54.1 → 55.8 | 17.6 → 19.0 |
+| Maximum zoom (village) | 617 → 598 | 2.20 M → 1.62 M | 907 / 740 → 657 / 624 (-22.2%) | 901 → 742 (-17.6%) | 54.1 → 55.8 | 17.6 → 19.0 |
+| Maximum zoom (open field) | 399 → 370 | 2.40 M → 1.57 M | 791 / 717 → 674 / 612 (-14.7%) | 841 → 715 (-14.9%) | 53.7 → 55.3 | 17.6 → 18.9 |
+| Minimum zoom (village) | 653 → 638 | 2.37 M → 1.97 M | 589 / 517 → 518 / 496 (-8.4%) | 635 → 575 (-9.5%) | 54.1 → 55.8 | 17.6 → 19.0 |
+| Chunk crossings (travelling) | 345 → 349 | 1.70 M → 1.47 M | 739 / 745 → 671 / 656 (-10.6%) | 874 → 781 (-10.6%) | 43.8 → 45.4 | 17.0 → 18.3 |
 
 **Size, generation and loading:**
 
@@ -221,7 +236,9 @@ The shadows of trees and bushes come from proxies: simple shapes cast instead of
 **Reading it**
 - **The clear, exact win:** triangles, 16–29% fewer per frame wherever there are trees. These were almost all shadow-pass triangles, from the proxies. On a real GPU, shadow passes are pure vertex and depth work, so this is the kind of saving that shows.
 - **Draw calls:** 3–9% fewer, from the far trees.
-- **Frame time:** on llvmpipe it improves by 6.7% (median) in the browser, but varies run to run.
+- **Frame time:** on llvmpipe, natively, **every scene is faster: p50 −8% to −22%, p95 −9% to −19%.** Each new run beats its matching old run, except one starting-village pair (old 546 ms vs new 537 ms), where the two overlap. In the browser the median is −6.7%, with more noise.
+  - **Why:** llvmpipe draws every triangle on the CPU, and the shadow proxies were most of them.
+  - **Real GPUs:** expect the same direction, but measure before relying on the size.
 - **Memory:** +1.4 MB texture memory, the price of the far-tree merge.
 
 ## 7. Regression tests
