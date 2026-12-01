@@ -23,10 +23,10 @@ extends RefCounted
 const KINDS := ["ep_cart", "ep_barrels", "ep_fence", "ep_timber", "ep_campfire", "ep_debris",
 	"ep_well", "ru_wall", "ru_foundation", "ru_arch", "ru_shrine", "ru_watch", "ru_fragments"]
 ## Room each kind needs around it (tiles kept clear of everything above).
-const ROOM := {"ep_cart": 2, "ep_barrels": 1, "ep_fence": 2, "ep_timber": 2, "ep_campfire": 1, "ep_debris": 1,
-	"ep_well": 2, "ru_wall": 2, "ru_foundation": 3, "ru_arch": 2, "ru_shrine": 1, "ru_watch": 3, "ru_fragments": 1}
+const ROOM := {"ep_cart": 2, "ep_barrels": 1, "ep_fence": 1, "ep_timber": 2, "ep_campfire": 1, "ep_debris": 1,
+	"ep_well": 1, "ru_wall": 2, "ru_foundation": 3, "ru_arch": 2, "ru_shrine": 0, "ru_watch": 3, "ru_fragments": 1}
 const SITE_BLOCK := 40       # tiles: the island is split into blocks; a few hold an old site
-const SITE_RADIUS := 7.0
+const SITE_RADIUS := 9.0
 
 var _shrines: Array = []     # cells of the shrines (places to discover)
 var _sites: Array = []       # Vector2i: centres of the old sites
@@ -44,7 +44,7 @@ func build(world) -> void:
 	var n: int = world.SIZE / SITE_BLOCK
 	for bz in n:
 		for bx in n:
-			if world._hash01(bx, bz, 180) > 0.14:
+			if world._hash01(bx, bz, 180) > 0.2:
 				continue
 			var c := Vector2i(bx * SITE_BLOCK + int(world._hash01(bx, bz, 181) * SITE_BLOCK),
 				bz * SITE_BLOCK + int(world._hash01(bx, bz, 182) * SITE_BLOCK))
@@ -67,7 +67,7 @@ func sites() -> Array:
 ## What lies on `cell`, or "".
 func kind_at(world, cell: Vector2i) -> String:
 	var h: float = world._hash01(cell.x, cell.y, 183)
-	if h > 0.04:
+	if h > 0.08:
 		return ""  # most tiles: nothing (cheap early out)
 	var t: int = world.terrain_at(cell)
 	if t == world.DEEP or t == world.WATER:
@@ -88,30 +88,30 @@ func kind_at(world, cell: Vector2i) -> String:
 	if world.roadside != null and world.roadside.shoulder.has(cell):
 		shoulder = world.roadside.shoulder[cell]
 	if site_d < SITE_RADIUS:
-		if h < 0.04:
+		if h < 0.07:
 			kind = "ru_foundation" if pick < 0.18 else ("ru_wall" if pick < 0.42 else ("ru_fragments" if pick < 0.68 else ("ru_arch" if pick < 0.76 else ("ep_debris" if pick < 0.9 else "ep_barrels"))))
 	elif shrine_d > 4.5 and shrine_d < 9.0:
-		if h < 0.03:
-			kind = "ru_fragments" if pick < 0.6 else "ru_shrine"
+		if h < 0.05:
+			kind = "ru_fragments" if pick < 0.5 else "ru_shrine"
 	elif d_start > 16.0 and d_start < 42.0:
-		if h < 0.008:
+		if h < 0.02:
 			kind = "ep_well" if pick < 0.22 else ("ep_fence" if pick < 0.62 else "ep_barrels")
 	elif shoulder.x > 2.2 and shoulder.x < 3.0:
 		pass  # beside the way: decided below, on the shoulder's outer edge only
 	elif t == world.FOREST:
-		if h < 0.008:
+		if h < 0.018:
 			kind = "ep_timber" if pick < 0.35 else ("ru_fragments" if pick < 0.6 else ("ep_cart" if pick < 0.8 else "ep_campfire"))
 	elif t == world.ROCK:
-		if h < 0.016:
+		if h < 0.03:
 			kind = "ru_wall" if pick < 0.4 else ("ru_fragments" if pick < 0.8 else ("ru_watch" if pick < 0.9 else "ru_arch"))
 	elif t == world.SAND and _water_within(world, cell, 4):
-		if h < 0.004:
+		if h < 0.012:
 			kind = "ep_barrels" if pick < 0.4 else ("ep_timber" if pick < 0.75 else "ru_fragments")
 	elif t == world.GRASS:
-		if h < 0.002:
+		if h < 0.005:
 			kind = "ru_fragments" if pick < 0.5 else ("ep_campfire" if pick < 0.75 else "ep_debris")
 	# Beside roads and trails: just beyond the shoulder (it is kept clear).
-	if kind == "" and shoulder.x == INF and _beside_way(world, cell) and h < 0.012:
+	if kind == "" and shoulder.x == INF and _beside_way(world, cell) and h < 0.03:
 		kind = "ep_fence" if pick < 0.45 else ("ep_barrels" if pick < 0.7 else "ep_debris")
 	if kind == "" or not _clear(world, cell, int(ROOM[kind])):
 		return ""

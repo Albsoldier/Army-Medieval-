@@ -22,6 +22,7 @@ var _v: PackedVector3Array
 var _n: PackedVector3Array
 var _uv: PackedVector2Array
 var _uv2: PackedVector2Array
+var _grain := true   # the parts being added are wood (grain in prop_wood.gdshader)
 
 
 func build() -> void:
@@ -32,9 +33,9 @@ func build() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 53031
 	# ---- Wood ----
-	var wood := Color("6b5a46")
-	var dark := Color("4d4033")
-	var grey := Color("7a7268")
+	var wood := Color("7a654c")
+	var dark := Color("5a4a3a")
+	var grey := Color("857b6e")
 	# An abandoned cart, tipped on one broken wheel.
 	_begin()
 	var tilt := Basis(Vector3.FORWARD, 0.22)
@@ -75,21 +76,27 @@ func build() -> void:
 	_finish("ep_timber", false)
 	# Campfire remains: a ring of stones, charred logs, ash.
 	_begin()
+	_grain = false
 	for k in 7:
 		var a := k * TAU / 7.0
 		_sphere(Vector3(cos(a) * 0.42, 0.05, sin(a) * 0.42), Vector3(0.13, 0.09, 0.11), Color("6f6a62").lerp(Color("5a5650"), rng.randf()))
 	_box(Vector3(0, 0.05, 0), Vector3(0.6, 0.06, 0.09), Color("2b2622"), Basis(Vector3.UP, 0.5))
 	_box(Vector3(0.02, 0.07, 0.02), Vector3(0.55, 0.06, 0.08), Color("3a302a"), Basis(Vector3.UP, -0.7))
 	_cyl(Vector3(0, 0.01, 0), 0.3, 0.32, 0.02, Color("5c5852"), Basis.IDENTITY, 8)  # ash
+	_grain = true
 	_finish("ep_campfire", false)
 	# Debris: broken pottery, a pick handle, a rusted pail.
 	_begin()
+	_grain = false
 	_sphere(Vector3(0, 0.06, 0), Vector3(0.14, 0.1, 0.12), Color("9a6a48"))
 	_box(Vector3(0.22, 0.02, 0.1), Vector3(0.12, 0.03, 0.09), Color("a6744f"), Basis(Vector3.UP, 0.7))
 	_box(Vector3(-0.18, 0.02, 0.16), Vector3(0.09, 0.03, 0.07), Color("8e6243"), Basis(Vector3.UP, 1.9))
-	_box(Vector3(0.05, 0.03, -0.3), Vector3(0.7, 0.04, 0.04), wood, Basis(Vector3.UP, 0.3))
+	_grain = true
+	_box(Vector3(0.05, 0.03, -0.3), Vector3(0.7, 0.04, 0.04), wood, Basis(Vector3.UP, 0.3))  # the pick handle
+	_grain = false
 	_box(Vector3(0.32, 0.04, -0.22), Vector3(0.05, 0.05, 0.22), Color("5e5852"), Basis(Vector3.UP, 0.3))
 	_cyl(Vector3(-0.35, 0.1, -0.1), 0.11, 0.09, 0.2, Color("6a5a48"), Basis(Vector3.FORWARD, 1.2), 8)
+	_grain = true
 	_finish("ep_debris", false)
 	# ---- Stone ----
 	# A stone well: a ring of blocks, two posts and a lintel.
@@ -181,7 +188,7 @@ func _add(prim: PrimitiveMesh, at: Vector3, rot: Basis, col: Color) -> void:
 		_v.append(rot * pv[i] + at)
 		_n.append((rot * pn[i]).normalized())
 		_uv.append(Vector2(col.r, col.g))
-		_uv2.append(Vector2(col.b, 0.0))
+		_uv2.append(Vector2(col.b, -0.5 if _grain else 0.0))
 
 
 func _box(at: Vector3, size: Vector3, col: Color, rot: Basis) -> void:

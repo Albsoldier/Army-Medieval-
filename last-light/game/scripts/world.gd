@@ -1395,9 +1395,13 @@ func _build_prop_layers() -> void:
 			smat.shader = load("res://shaders/prop_rock.gdshader")
 			smat.set_shader_parameter("albedo", load("res://models/nature/rock.png"))
 			stone_mat = smat
+		# Wood grain on the wooden props (the village kit's wood trim, already in the game).
+		var wood_mat := ShaderMaterial.new()
+		wood_mat.shader = load("res://shaders/prop_wood.gdshader")
+		wood_mat.set_shader_parameter("wood_tex", load("res://models/village/village_textures.png"))
 		for ek in env.meshes:
 			var emesh: ArrayMesh = env.meshes[ek]
-			emesh.surface_set_material(0, stone_mat if env.stone.has(ek) else rigid_mat)
+			emesh.surface_set_material(0, stone_mat if env.stone.has(ek) else wood_mat)
 			_merged_props[ek] = emesh
 			_prop_defs[ek] = []
 		env_props = load("res://scripts/env_props.gd").new()
