@@ -28,7 +28,23 @@ const SIZES := {"gv_fern": Vector2(1.0, 1.6), "gv_cover": Vector2(0.9, 1.5), "rs
 
 
 ## [kind, scale] for what grows on `cell`, or [] for nothing.
+## [kind, scale] for what grows on `cell`, or [].
+## Phase 5D.5: remembered per tile while prop chunks are built (world.gd
+## _scatter_memo): the other scatter systems ask about the same tiles again and
+## again when they keep clear of each other.
 func at(world, cell: Vector2i) -> Array:
+	var memo: Dictionary = world._scatter_memo
+	if world.env_polish:
+		var key := Vector3i(cell.x, cell.y, 3)
+		if memo.has(key):
+			return memo[key]
+		var got := _at_raw(world, cell)
+		memo[key] = got
+		return got
+	return _at_raw(world, cell)
+
+
+func _at_raw(world, cell: Vector2i) -> Array:
 	var h: float = world._hash01(cell.x, cell.y, 170)
 	if h > 0.24:
 		return []  # most tiles: nothing (cheap early out)

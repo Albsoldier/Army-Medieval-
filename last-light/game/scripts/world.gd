@@ -215,6 +215,25 @@ var env_props_on := true
 var env_props: RefCounted = null      # scripts/env_props.gd, or null
 const ENV_SMALL := ["ep_barrels", "ep_debris", "ep_campfire"]
 const ENV_SMALL_RANGE := 90.0
+## Phase 5D.5 (GRAPHICS_PHASE_5D5_ENVIRONMENTAL_FINAL.md): the final polish and
+## optimisation pass. Small scatter objects (flowers, twigs, pebbles, debris,
+## fragments...) cast no shadows (they are lower than the grass, so their
+## shadows hardly show) and are drawn only out to a set distance; the scatter
+## systems' per-tile answers are remembered while prop chunks are built.
+## Off with ?envPolish=0 (set before generate()): the 5D.3 behaviour.
+var env_polish := true
+var _scatter_memo := {}
+const MEMO_LIMIT := 250000            # tiles remembered before the memory is cleared
+## Small scatter kinds: no shadows, and the distance (m) they are drawn to.
+const SMALL_SCATTER := {"rs_flowers": 80.0, "rs_branch": 70.0, "rs_pebbles": 70.0, "rs_rock": 80.0, "rs_log": 80.0,
+	"rs_post": 90.0, "rs_cairn": 90.0, "ep_debris": 70.0, "ep_campfire": 80.0, "ep_timber": 90.0, "ru_fragments": 90.0,
+	"rk_stones": 70.0, "rk_stone": 70.0, "gv_fern": 50.0, "gv_cover": 50.0}
+## Phase 5D.5: the footprint radius (m, before scaling) of the larger scatter
+## objects: on a slope they sit down to the lowest ground under them, so the
+## downhill side doesn't float.
+const FOOTPRINT := {"ru_foundation": 1.6, "ru_watch": 1.4, "ru_wall": 1.3, "ru_arch": 1.0, "ep_well": 0.8,
+	"ep_cart": 1.0, "ep_timber": 1.0, "rk_formation": 1.3, "rk_outcrop": 1.2, "rk_outcrop_b": 1.2,
+	"rk_boulder_a": 0.7, "rk_boulder_b": 0.7, "ep_fence": 1.1}
 ## Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md): the roadside details
 ## (5C.4), rocks (5D.1) and ground vegetation (5D.2) are drawn per prop chunk
 ## in at most six shared MultiMeshes instead of one per kind (eighteen kinds).
@@ -255,6 +274,7 @@ var _bed: MeshInstance3D
 func generate(p_seed: int) -> void:
 	seed_value = p_seed
 	roads = null
+	_scatter_memo.clear()
 	roadside = null
 	village_paths = null
 	_path_mask = null
@@ -674,6 +694,7 @@ func import_changes(data: Dictionary) -> void:
 		prop_changes[Vector2i(parts[0].to_int(), parts[1].to_int())] = {
 			"type": kind, "hp": int(v[1]), "regrow_day": int(v[2]),
 		}
+	_scatter_memo.clear()  # phase 5D.5: a loaded game's felled trees and buildings
 	_props_dirty = true
 
 
@@ -827,6 +848,7 @@ func _rebuild_village_paths() -> void:
 	_paths_timer = 0.0
 	if village_paths == null or roads == null:
 		return
+	_scatter_memo.clear()  # phase 5D.5: the paths changed, so may what lies beside them
 	var old_links: Array = village_paths.links.duplicate()
 	_path_mask = village_paths.build(self, roads.mask)
 	if _road_tex != null:
@@ -1677,6 +1699,7 @@ func _prop_instance_params(kind: String, cell: Vector2i) -> Array:
 ## A change to the prop on `cell` (felled, picked, regrown, built over):
 ## only its chunk is rebuilt.
 func _mark_props_dirty(cell: Vector2i) -> void:
+	_scatter_memo.clear()  # phase 5D.5: something changed on the ground
 	var ck := _prop_chunk_of_cell(cell)
 	if _prop_chunks.has(ck):
 		_dirty_prop_chunks[ck] = true
@@ -1788,6 +1811,8 @@ func _update_props(immediate: bool, moved: bool) -> void:
 ## (Re)builds one chunk's props: one small MultiMesh per layer of each prop
 ## type found there, so Godot can cull the chunk as a whole.
 func _build_prop_chunk(ck: Vector2i) -> void:
+	if _scatter_memo.size() > MEMO_LIMIT:
+		_scatter_memo.clear()
 	if _prop_chunks.has(ck):
 		(_prop_chunks[ck]["node"] as Node3D).queue_free()
 	var node := Node3D.new()
@@ -1916,6 +1941,12 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 				# Phase 5D.3: near their made size, set a little into the ground.
 				s = 0.9 + _hash01(cell.x, cell.y, 3) * 0.2
 				origin.y -= 0.06 * s if kind.begins_with("ep_") and kind != "ep_well" else 0.12 * s
+			if env_polish and FOOTPRINT.has(kind):
+				var fr: float = FOOTPRINT[kind] * s
+				var low := origin.y
+				for o in [Vector2(fr, 0), Vector2(-fr, 0), Vector2(0, fr), Vector2(0, -fr)]:
+					low = minf(low, height_at(Vector2(origin.x + o.x, origin.z + o.y) * TILE) - 0.05)
+				origin.y = low
 			var squash := 1.0
 			if veg_scale.has(cell):
 				# Phase 5D.2: ground vegetation at its own size; in winter, low
@@ -1968,6 +1999,9 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 				ginst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if kind in ENV_SMALL:
 				ginst.visibility_range_end = ENV_SMALL_RANGE
+			if env_polish and SMALL_SCATTER.has(kind):
+				ginst.visibility_range_end = SMALL_SCATTER[kind]
+				ginst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if ground_veg != null and kind in ground_veg.NEW_KINDS:
 				ginst.visibility_range_end = VEG_RANGE
 				ginst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
