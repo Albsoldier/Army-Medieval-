@@ -99,7 +99,7 @@ func _run() -> void:
 		main.hud.visible = false
 		main.player.visible = false
 		var ground: Vector3 = w.to_3d(at)
-		cam.global_position = ground + Vector3(0, 1.5, 3.5)
+		cam.global_position = ground + _eye(place)
 		cam.look_at(ground + Vector3(0, 0.0, -2.5))
 		cam.make_current()
 		await _frames(4)
@@ -125,7 +125,7 @@ func _run() -> void:
 			await _frames(25)
 			main.hud.visible = false
 			main.player.visible = false
-			cam.global_position = ground + Vector3(0, 1.5, 3.5)
+			cam.global_position = ground + _eye(place)
 			cam.look_at(ground + Vector3(0, 0.0, -2.5))
 			cam.make_current()
 			await _frames(4)
@@ -136,6 +136,12 @@ func _run() -> void:
 	w.set_season("spring")
 	print("FOREST_SHOTS_DONE ", _dir)
 	quit(0)
+
+
+## Where the close-up camera stands: under the branches inside the forest
+## (about knee height), at eye height elsewhere.
+func _eye(place: String) -> Vector3:
+	return Vector3(0, 0.7, 1.6) if place == "interior" else Vector3(0, 1.5, 3.5)
 
 
 func _frames(n: int) -> void:
