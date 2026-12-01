@@ -90,7 +90,7 @@ func _run() -> void:
 		cam.current = false
 		main.player.visible = true
 		main.camera.make_current()
-	for place: String in ["dense_forest", "woodland", "forest_path", "outskirts", "rocky"]:
+	for place: String in ["interior", "dense_forest", "woodland", "forest_path", "outskirts", "rocky"]:
 		if places[place] == Vector2.INF:
 			continue
 		var at: Vector2 = places[place]
@@ -113,7 +113,7 @@ func _run() -> void:
 			await _frames(25)
 			_save("%s-z%.2f" % [place, z])
 	# The dense forest and the woodland in every season.
-	for place: String in ["dense_forest", "woodland"]:
+	for place: String in ["interior", "woodland"]:
 		if places[place] == Vector2.INF:
 			continue
 		bench._go(places[place])

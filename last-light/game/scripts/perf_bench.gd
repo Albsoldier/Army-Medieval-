@@ -325,7 +325,7 @@ func _veg_scenes(spots: Dictionary) -> void:
 	_note("veg_spots", vs)
 	main.zoom = 1.0
 	_day()
-	for k in ["dense_forest", "woodland", "forest_path", "outskirts", "rocky"]:
+	for k in ["dense_forest", "interior", "woodland", "forest_path", "outskirts", "rocky"]:
 		if vs[k] != Vector2.INF:
 			_go(vs[k])
 			await _measure("veg_" + k)
@@ -350,7 +350,7 @@ func _veg_scenes(spots: Dictionary) -> void:
 ## "outskirts" (just beyond the village), "rocky" (rock ground).
 func _find_veg_spots(spots: Dictionary) -> Dictionary:
 	var w = main.world
-	var found := {"dense_forest": spots["forest"], "woodland": Vector2.INF, "forest_path": Vector2.INF,
+	var found := {"dense_forest": spots["forest"], "interior": Vector2.INF, "woodland": Vector2.INF, "forest_path": Vector2.INF,
 		"outskirts": w.cell_center(w.spawn_cell + Vector2i(30, 12)), "rocky": Vector2.INF}
 	var rd: Dictionary = _find_road_spots()
 	found["forest_path"] = rd["forest_trail"]
@@ -368,6 +368,18 @@ func _find_veg_spots(spots: Dictionary) -> Dictionary:
 				got = true
 				break
 		if got:
+			break
+	# Inside the forest: forest ground ringed by trees, the tile itself clear.
+	for r in range(20, 300, 3):
+		var steps := maxi(24, r * 2)
+		var got_i := false
+		for i in steps:
+			var c: Vector2i = start + Vector2i(roundi(cos(i * TAU / steps) * r), roundi(sin(i * TAU / steps) * r))
+			if w.terrain_at(c) == w.FOREST and _trees_near(c, 4) >= 18 and _trees_near(c, 1) == 0 and w.road_at(c) == 0.0:
+				found["interior"] = w.cell_center(c)
+				got_i = true
+				break
+		if got_i:
 			break
 	for r in range(20, 300, 3):
 		var steps := maxi(24, r * 2)
