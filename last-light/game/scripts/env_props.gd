@@ -65,7 +65,23 @@ func sites() -> Array:
 
 
 ## What lies on `cell`, or "".
+## What lies on `cell`, or "".
+## Phase 5D.5: remembered per tile while prop chunks are built (world.gd
+## _scatter_memo): the other scatter systems ask about the same tiles again and
+## again when they keep clear of each other.
 func kind_at(world, cell: Vector2i) -> String:
+	var memo: Dictionary = world._scatter_memo
+	if world.env_polish:
+		var key := Vector3i(cell.x, cell.y, 4)
+		if memo.has(key):
+			return memo[key]
+		var got := _kind_at_raw(world, cell)
+		memo[key] = got
+		return got
+	return _kind_at_raw(world, cell)
+
+
+func _kind_at_raw(world, cell: Vector2i) -> String:
 	var h: float = world._hash01(cell.x, cell.y, 183)
 	if h > 0.08:
 		return ""  # most tiles: nothing (cheap early out)

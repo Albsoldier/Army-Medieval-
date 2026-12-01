@@ -357,6 +357,13 @@ func _ready() -> void:
 		if arg.begins_with("--envProps="):
 			env_look = arg.trim_prefix("--envProps=")
 	world.env_props_on = env_look != "0"
+	# Phase 5D.5: the final polish and optimisation pass (GRAPHICS_PHASE_5D5_ENVIRONMENTAL_FINAL.md).
+	# Developers: ?envPolish=0 gives the 5D.3 behaviour, for comparing.
+	var polish_look := PerfOverlay.url_value("envPolish")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--envPolish="):
+			polish_look = arg.trim_prefix("--envPolish=")
+	world.env_polish = polish_look != "0"
 	# Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md). Off by default;
 	# developers: ?scatterBatch=1 draws the details, rocks and plants in shared
 	# batches, to measure on a real GPU (the look is the same either way).

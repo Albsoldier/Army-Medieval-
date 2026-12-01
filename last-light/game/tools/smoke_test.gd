@@ -1605,6 +1605,36 @@ func _run_game() -> void:
 			"wooden props share one wood-grain material, ruins the shared stone (%d near the start)" % ep_drawn)
 	else:
 		_check(world.env_props == null and not world._merged_props.has("ru_wall"), "--envProps=0: no abandoned props or ruins")
+	# Phase 5D.5 (GRAPHICS_PHASE_5D5_ENVIRONMENTAL_FINAL.md): small scatter objects
+	# cast no shadows and are drawn to a set distance; the remembered placement
+	# answers are the same as working them out afresh.
+	if world.env_polish:
+		var pl_bad := 0
+		var pl_small := 0
+		for pck in world._prop_chunks:
+			for child in (world._prop_chunks[pck]["node"] as Node3D).get_children():
+				if world.SMALL_SCATTER.has(String(child.name)):
+					pl_small += 1
+					var gi := child as GeometryInstance3D
+					if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or gi.visibility_range_end <= 0.0:
+						pl_bad += 1
+		var memo_same := true
+		var pl_c0: Vector2i = world.spawn_cell
+		for dz in range(-60, 61, 3):
+			for dx in range(-60, 61, 3):
+				var c: Vector2i = pl_c0 + Vector2i(dx, dz)
+				if world.rock_scatter != null and world.rock_scatter.kind_at(world, c) != world.rock_scatter._kind_at_raw(world, c):
+					memo_same = false
+				if world.roadside != null and world.roadside.kind_at(world, c) != world.roadside._kind_at_raw(world, c):
+					memo_same = false
+				if world.ground_veg != null and world.ground_veg.at(world, c) != world.ground_veg._at_raw(world, c):
+					memo_same = false
+				if world.env_props != null and world.env_props.kind_at(world, c) != world.env_props._kind_at_raw(world, c):
+					memo_same = false
+		_check(pl_small > 0 and pl_bad == 0 and memo_same,
+			"small scatter casts no shadow and has a draw distance (%d MultiMeshes), and remembered placement matches fresh" % pl_small)
+	else:
+		_check(world._scatter_memo.is_empty(), "--envPolish=0: nothing remembered, the 5D.3 behaviour")
 	# Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md): the details, rocks and
 	# plants (and 5D.3 wooden props) of a prop chunk are drawn by at most seven MultiMeshes, holding every
 	# one of them, with --scatterBatch=1 (by default, one per kind as before).
