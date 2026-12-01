@@ -4,6 +4,7 @@ extends Node3D
 
 const World = preload("res://scripts/world.gd")
 const Art = preload("res://scripts/art.gd")
+const StaticBatcher = preload("res://scripts/static_batcher.gd")
 
 ## Everything that can be built, in build-menu order.
 ## blocks: "all" (nobody passes), "wolves" (only wolves are stopped) or "none".
@@ -250,6 +251,7 @@ func line_up(structures: Dictionary) -> void:
 	var east_west := _joins(structures, Vector2i(1, 0)) or _joins(structures, Vector2i(-1, 0))
 	var north_south := _joins(structures, Vector2i(0, 1)) or _joins(structures, Vector2i(0, -1))
 	rotation.y = PI / 2 if north_south and not east_west else 0.0
+	StaticBatcher.touch(self)  # phase 5E.1: redraw its batches
 
 
 func _joins(structures: Dictionary, offset: Vector2i) -> bool:
@@ -260,6 +262,7 @@ func _process(delta: float) -> void:
 	if _flash > 0.0:
 		_flash = maxf(_flash - delta, 0.0)
 		scale = Vector3.ONE * (1.0 - _flash * 0.3)
+		StaticBatcher.touch(self)
 
 
 func _update_wear() -> void:
@@ -267,6 +270,7 @@ func _update_wear() -> void:
 	var wear := 1.0 - clampf(hp / max_hp(kind), 0.0, 1.0)
 	rotation.z = wear * 0.12
 	rotation.x = wear * 0.06
+	StaticBatcher.touch(self)
 
 
 func _add(mesh: Mesh, color: Color, offset: Vector3, rot: Vector3 = Vector3.ZERO,

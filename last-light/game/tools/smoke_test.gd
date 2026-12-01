@@ -1823,6 +1823,98 @@ func _run_game() -> void:
 	main._remove_structure(bp_house2.cell)
 	await process_frame
 	_check(not is_instance_valid(bp_house2) and not main.buildings.values().has(bp_house2), "taking a new cottage down removes it")
+	# Phase 5E.1 (GRAPHICS_PHASE_5E1_RENDERING_OPTIMIZATION.md): the same picture
+	# for less work. Tree and bush shadow proxies are one surface each; the
+	# seabed casts no shadow; the terrain shader skips what can't show; places
+	# to discover are baked; buildings' shadows are cast in batches (each
+	# building still drawn, and lit, on its own). Off with --renderOpt=0.
+	var ro_walls: Array = []
+	for c in _free_cells(world, world.cell_of(home_pos) + Vector2i(7, 7), 3, cells + bp_cells):
+		ro_walls.append(main._add_structure("wood_wall", c))
+	await process_frame
+	await process_frame
+	var ro_batcher = main.get_node_or_null("StaticBatcher")
+	var ro_own_shadow := 0
+	for b in ro_walls:
+		for ch in b.get_children():
+			if ch is MeshInstance3D and (ch as MeshInstance3D).visible and (ch as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				ro_own_shadow += 1
+	var ro_batch: MultiMeshInstance3D = null
+	if ro_batcher:
+		for g in ro_batcher._groups.values():
+			if (g["items"] as Array).has(ro_walls[0]._parts[0]):
+				ro_batch = g["mmi"]
+	var ro_proxies := 0
+	var ro_proxy_bad := 0
+	for pck in world._prop_chunks:
+		for ch in (world._prop_chunks[pck]["node"] as Node3D).get_children():
+			if String(ch.name).ends_with("_shadow"):
+				ro_proxies += 1
+				var pm: Mesh = (ch as MultiMeshInstance3D).multimesh.mesh
+				if pm.get_surface_count() != 1:
+					ro_proxy_bad += 1
+	var ro_poi_parts := 0
+	for pn in main.poi_nodes.values():
+		ro_poi_parts += (pn as Node).get_children().filter(func(c): return c is MeshInstance3D).size()
+	if world.render_opt:
+		var ro_before: int = ro_batch.multimesh.instance_count if ro_batch else -1
+		main._remove_structure(ro_walls[2].cell)
+		await process_frame
+		await process_frame
+		var ro_after: int = ro_batch.multimesh.instance_count if ro_batch and is_instance_valid(ro_batch) else -1
+		_check(ro_own_shadow == 0 and ro_batch != null and ro_batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			and ro_before >= 3 and ro_after == ro_before - 1 and ro_walls[0]._parts[0].visible,
+			"walls are still drawn one by one, their shadow cast by one batch (%d, then %d once one is taken down)" % [ro_before, ro_after])
+		_check(ro_proxies > 0 and ro_proxy_bad == 0 and world._bed.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			and (not world.terrain_detail or float(world._terrain_mat.get_shader_parameter("fast_paths")) == 1.0),
+			"tree and bush shadow proxies are one surface each (%d), the seabed casts no shadow, the terrain's fast paths are on" % ro_proxies)
+		_check(main.poi_nodes.is_empty() or main.poi_nodes.values().all(func(pn): return (pn as Node).get_node_or_null("Baked") != null),
+			"places to discover are baked: %d places, %d mesh nodes" % [main.poi_nodes.size(), ro_poi_parts])
+	else:
+		_check(ro_own_shadow >= 3 and (ro_batcher == null or ro_batcher._groups.is_empty()) and ro_proxy_bad > 0
+			and world._bed.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			and (not world.terrain_detail or float(world._terrain_mat.get_shader_parameter("fast_paths")) == 0.0),
+			"--renderOpt=0: the 5D.5 rendering (%d places, %d mesh nodes)" % [main.poi_nodes.size(), ro_poi_parts])
+		main._remove_structure(ro_walls[2].cell)
+	main._remove_structure(ro_walls[0].cell)
+	main._remove_structure(ro_walls[1].cell)
+	await process_frame
+	# Phase 5E.2 (GRAPHICS_PHASE_5E2_LOD_DISTANCE_OPTIMIZATION.md): tree and bush
+	# shadows with fewer sides past SHADOW_LOD; far trees and bushes as one
+	# surface; the terrain's cheap far shading. Off with --lod=0.
+	var l2_near := 0
+	var l2_far := 0
+	var l2_bad := 0
+	var l2_far_models := 0
+	var l2_far_one := 0
+	for pck in world._prop_chunks:
+		for ch in (world._prop_chunks[pck]["node"] as Node3D).get_children():
+			var nm := String(ch.name)
+			var gi := ch as GeometryInstance3D
+			if nm.ends_with("_shadow"):
+				l2_near += 1
+				if world.lod_on and gi.visibility_range_end != world.SHADOW_LOD:
+					l2_bad += 1
+			elif nm.ends_with("_shadowfar"):
+				l2_far += 1
+				if gi.visibility_range_begin != world.SHADOW_LOD or gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY \
+						or world._mesh_triangles((gi as MultiMeshInstance3D).multimesh.mesh) >= world._mesh_triangles(world._nature_shadow[nm.trim_suffix("_shadowfar")]):
+					l2_bad += 1
+			elif nm.ends_with("_far"):
+				l2_far_models += 1
+				var fm: Mesh = (gi as MultiMeshInstance3D).multimesh.mesh
+				if fm.get_surface_count() == 1 and (fm.surface_get_material(0) as ShaderMaterial).shader.resource_path.ends_with("prop_tex_far.gdshader"):
+					l2_far_one += 1
+	if world.lod_on and world.render_opt:
+		_check(l2_near > 0 and l2_far == l2_near and l2_bad == 0,
+			"tree and bush shadows: full proxies nearer than %d m, fewer sides beyond (%d chunks' kinds)" % [int(world.SHADOW_LOD), l2_far])
+		_check(world.nature_models == false or (l2_far_models > 0 and l2_far_one == l2_far_models),
+			"far trees and bushes are one surface each, one texture array (%d)" % l2_far_models)
+		_check(not world.terrain_detail or float(world._terrain_mat.get_shader_parameter("far_detail")) == 1.0,
+			"the terrain's cheap far shading is on")
+	else:
+		_check(l2_far == 0 and l2_far_one == 0 and (not world.terrain_detail or float(world._terrain_mat.get_shader_parameter("far_detail")) == 0.0),
+			"--lod=0: the 5E.1 rendering")
 	main._mount(wild)
 	main.player.pos = home_pos
 	main.save_game()
