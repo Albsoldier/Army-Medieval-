@@ -142,6 +142,10 @@ func _run() -> void:
 	# --rockbench): rocky places, last, so the other scenes are as before.
 	if "--rockbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("rockbench"):
 		await _rock_scenes(spots)
+	# Phase 5D.2 (GRAPHICS_PHASE_5D2_FOREST_FLOOR.md), only with ?vegbench=1 (or
+	# --vegbench): forests and ground vegetation, last.
+	if "--vegbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("vegbench"):
+		await _veg_scenes(spots)
 
 	print("PERF_DONE")
 	if OS.has_feature("web"):
@@ -311,6 +315,82 @@ func _rock_scenes(spots: Dictionary) -> void:
 	for s in main.soldiers.duplicate():
 		main.soldiers.erase(s)
 		s.queue_free()
+
+
+## The vegetation scenes (?vegbench=1): dense forest, open woodland, a forest
+## path, the village outskirts, rocky ground, the forest in winter, and the
+## village with 30 soldiers.
+func _veg_scenes(spots: Dictionary) -> void:
+	var vs := _find_veg_spots(spots)
+	_note("veg_spots", vs)
+	main.zoom = 1.0
+	_day()
+	for k in ["dense_forest", "interior", "woodland", "forest_path", "outskirts", "rocky"]:
+		if vs[k] != Vector2.INF:
+			_go(vs[k])
+			await _measure("veg_" + k)
+	main.world.set_season("winter")
+	_go(vs["dense_forest"])
+	await _measure("veg_winter_forest")
+	main.world.set_season("spring")
+	_go(spots["village"])
+	if main.buildings.size() < 10:
+		_build_village(spots["village"])
+	_recruit(30)
+	await _wait(1.0)
+	await _measure("veg_village_30_soldiers")
+	for s in main.soldiers.duplicate():
+		main.soldiers.erase(s)
+		s.queue_free()
+
+
+## Phase 5D.2: places to look at the ground vegetation, the same with or without
+## ?forestFloor=0: "dense_forest" (open ground in the thickest forest),
+## "woodland" (grass at the edge of trees), "forest_path" (a forest trail),
+## "outskirts" (just beyond the village), "rocky" (rock ground).
+func _find_veg_spots(spots: Dictionary) -> Dictionary:
+	var w = main.world
+	var found := {"dense_forest": spots["forest"], "interior": Vector2.INF, "woodland": Vector2.INF, "forest_path": Vector2.INF,
+		"outskirts": w.cell_center(w.spawn_cell + Vector2i(30, 12)), "rocky": Vector2.INF}
+	var rd: Dictionary = _find_road_spots()
+	found["forest_path"] = rd["forest_trail"]
+	var rk: Dictionary = _find_rock_spots()
+	found["rocky"] = rk["rock_ground"]
+	var start: Vector2i = w.spawn_cell
+	# The outskirts: open grass a little beyond the village.
+	for r in range(26, 60, 2):
+		var steps := maxi(24, r * 2)
+		var got := false
+		for i in steps:
+			var c: Vector2i = start + Vector2i(roundi(cos(i * TAU / steps) * r), roundi(sin(i * TAU / steps) * r))
+			if w.terrain_at(c) == w.GRASS and _trees_near(c, 2) == 0 and w.road_at(c) == 0.0 and _land_around(c, 6) >= 0.98:
+				found["outskirts"] = w.cell_center(c)
+				got = true
+				break
+		if got:
+			break
+	# Inside the forest: forest ground ringed by trees, the tile itself clear.
+	for r in range(20, 300, 3):
+		var steps := maxi(24, r * 2)
+		var got_i := false
+		for i in steps:
+			var c: Vector2i = start + Vector2i(roundi(cos(i * TAU / steps) * r), roundi(sin(i * TAU / steps) * r))
+			if w.terrain_at(c) == w.FOREST and _trees_near(c, 4) >= 18 and _trees_near(c, 1) == 0 and w.road_at(c) == 0.0:
+				found["interior"] = w.cell_center(c)
+				got_i = true
+				break
+		if got_i:
+			break
+	for r in range(20, 300, 3):
+		var steps := maxi(24, r * 2)
+		for i in steps:
+			var c: Vector2i = start + Vector2i(roundi(cos(i * TAU / steps) * r), roundi(sin(i * TAU / steps) * r))
+			if w.terrain_at(c) == w.GRASS and _trees_near(c, 3) >= 4 and _trees_near(c, 1) == 0 and w.road_at(c) == 0.0:
+				found["woodland"] = w.cell_center(c)
+				break
+		if found["woodland"] != Vector2.INF:
+			break
+	return found
 
 
 ## Phase 5D.1: places with rocks, the same with or without ?rocks=0 (worked out

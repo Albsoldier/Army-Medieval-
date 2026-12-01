@@ -23,6 +23,18 @@ vec3 prop_color(vec3 base, float part, vec4 tint, vec4 custom) {
 }
 
 // True if this part is hidden this season (bare oaks, no berries in winter).
+// custom.z: 1 = bare branches; 2 and up = a scatter batch's slot (see below).
 bool prop_hidden(float part, vec4 custom) {
-	return (part > 0.0 && custom.z > 0.5) || (part < 0.0 && custom.w > 0.5);
+	return (part > 0.0 && custom.z > 0.5 && custom.z < 1.5) || (part < 0.0 && custom.w > 0.5);
+}
+
+// Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md): a batch mesh holds the
+// shapes of several kinds, each vertex's UV2.y = part + 8 * slot (slot 0 =
+// an ordinary prop mesh). An instance (slot in custom.z) shows only its own.
+float prop_slot(float uv2y) {
+	return floor(uv2y / 8.0 + 0.5);
+}
+
+bool prop_other_slot(float vslot, vec4 custom) {
+	return vslot > 0.5 && abs(vslot - custom.z) > 0.5;
 }

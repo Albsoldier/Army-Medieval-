@@ -8,8 +8,9 @@ shader_type spatial;
 varying vec3 part_color;
 
 void vertex() {
-	float part = UV2.y;
-	if (prop_hidden(part, INSTANCE_CUSTOM)) {
+	float vslot = prop_slot(UV2.y);
+	float part = UV2.y - 8.0 * vslot;
+	if (prop_hidden(part, INSTANCE_CUSTOM) || prop_other_slot(vslot, INSTANCE_CUSTOM)) {
 		VERTEX = vec3(0.0);
 	}
 	part_color = prop_color(vec3(UV.x, UV.y, UV2.x), part, COLOR, INSTANCE_CUSTOM);

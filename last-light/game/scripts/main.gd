@@ -343,6 +343,21 @@ func _ready() -> void:
 		if arg.begins_with("--rocks="):
 			rocks_look = arg.trim_prefix("--rocks=")
 	world.rocks_on = rocks_look != "0"
+	# Phase 5D.2: forest floor and ground vegetation (GRAPHICS_PHASE_5D2_FOREST_FLOOR.md).
+	# Developers: ?forestFloor=0 gives the 5D.1 look, for comparing.
+	var floor_look := PerfOverlay.url_value("forestFloor")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--forestFloor="):
+			floor_look = arg.trim_prefix("--forestFloor=")
+	world.forest_floor_on = floor_look != "0"
+	# Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md). Off by default;
+	# developers: ?scatterBatch=1 draws the details, rocks and plants in shared
+	# batches, to measure on a real GPU (the look is the same either way).
+	var batch_look := PerfOverlay.url_value("scatterBatch")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--scatterBatch="):
+			batch_look = arg.trim_prefix("--scatterBatch=")
+	world.scatter_batch = batch_look == "1"
 	world.generate(world_seed)
 	var prop_chunk_override := prop_chunk_size_override()
 	if prop_chunk_override > 0:

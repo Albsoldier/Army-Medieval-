@@ -198,6 +198,37 @@ var rocks_on := true
 var rock_scatter: RefCounted = null   # scripts/rock_scatter.gd, or null
 var rock_meshes: RefCounted = null    # scripts/rock_meshes.gd, or null
 const ROCK_SMALL_RANGE := 70.0        # metres: small stones are drawn this far from the camera
+## Phase 5D.2 (GRAPHICS_PHASE_5D2_FOREST_FLOOR.md): the forest floor and ground
+## vegetation (scripts/ground_veg.gd, veg_meshes.gd): ferns, moss and low
+## plants, wildflowers, small shrubs, twigs and stones, and litter, moss and
+## soil on the forest floor itself. Off with ?forestFloor=0 (set before
+## generate()): the 5D.1 look.
+var forest_floor_on := true
+var ground_veg: RefCounted = null     # scripts/ground_veg.gd, or null
+const VEG_RANGE := 50.0               # metres: ferns and ground cover are drawn this far from the camera
+## Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md): the roadside details
+## (5C.4), rocks (5D.1) and ground vegetation (5D.2) are drawn per prop chunk
+## in at most six shared MultiMeshes instead of one per kind (eighteen kinds).
+## Each batch's mesh holds the shapes of its kinds; each instance shows only
+## its own (the vertex shaders drop the others), so every instance also runs
+## the vertex shader over the other shapes in its batch: kinds are grouped
+## with others of a similar size, and the plentiful small ones kept apart from
+## the big ones, so that cost stays small. The same places, sizes, colours and
+## seasons. OFF by default: on the software renderer the extra vertex work
+## outweighs the saved draw calls (GRAPHICS_SCATTER_BATCHING.md); turn on with
+## ?scatterBatch=1 (set before generate()) to measure on a real GPU.
+var scatter_batch := false
+## batch -> [its kinds, draw distance in metres (0 = as far as props), casts shadows]
+const SCATTER_BATCHES := {
+	"sc_plants": [["gv_fern", "gv_cover"], 50.0, false],
+	"sc_flowers": [["rs_flowers"], 80.0, true],
+	"sc_details": [["rs_pebbles", "rs_rock", "rs_branch", "rs_log", "rs_post", "rs_cairn", "rs_stonework", "rs_signpost"], 0.0, true],
+	"sc_stones": [["rk_stones", "rk_stone"], 70.0, false],
+	"sc_boulders": [["rk_boulder_a", "rk_boulder_b"], 0.0, true],
+	"sc_formations": [["rk_formation", "rk_outcrop", "rk_outcrop_b"], 0.0, true],
+}
+var _batch_of := {}       # kind -> [batch, slot]
+var _batch_mesh := {}     # batch -> ArrayMesh
 var village_paths: RefCounted = null   # scripts/village_paths.gd, when roads and road_surface are on
 var _road_tex: ImageTexture = null
 var _path_mask: Image = null           # the road mask with the village paths in (for grass)
@@ -296,6 +327,7 @@ func generate(p_seed: int) -> void:
 			_terrain_mat.set_shader_parameter("roadside", 1.0 if roadside != null else 0.0)
 	if terrain_detail:
 		_terrain_mat.set_shader_parameter("rock_layers", 1.0 if rocks_on else 0.0)
+		_terrain_mat.set_shader_parameter("forest_floor", 1.0 if forest_floor_on else 0.0)
 	_place_hoards()
 	var ice_std := StandardMaterial3D.new()
 	ice_std.albedo_color = Color(0.78, 0.86, 0.92)
@@ -453,8 +485,8 @@ func can_build(cell: Vector2i) -> bool:
 func add_structure(cell: Vector2i, kind: String) -> void:
 	structures[cell] = kind
 	_paths_dirty = village_paths != null
-	if roadside != null or rock_scatter != null:
-		_mark_props_dirty(cell)  # roadside details and rocks keep off buildings (phases 5C.4, 5D.1)
+	if roadside != null or rock_scatter != null or forest_floor_on:
+		_mark_props_dirty(cell)  # roadside details, rocks and plants keep off buildings (phases 5C.4, 5D.1, 5D.2)
 		for o in [Vector2i(3, 3), Vector2i(-3, -3), Vector2i(3, -3), Vector2i(-3, 3)]:
 			_mark_props_dirty(cell + o)  # rocks keep room around buildings, maybe in the next chunk
 	_grass_changed(cell)
@@ -466,7 +498,7 @@ func add_structure(cell: Vector2i, kind: String) -> void:
 func remove_structure(cell: Vector2i) -> void:
 	structures.erase(cell)
 	_paths_dirty = village_paths != null
-	if roadside != null or rock_scatter != null:
+	if roadside != null or rock_scatter != null or forest_floor_on:
 		_mark_props_dirty(cell)
 		for o in [Vector2i(3, 3), Vector2i(-3, -3), Vector2i(3, -3), Vector2i(-3, 3)]:
 			_mark_props_dirty(cell + o)
@@ -1314,6 +1346,16 @@ func _build_prop_layers() -> void:
 		_merged_props[kind] = _merge_parts(kind, parts[kind], rigid_mat, leaf_mat)
 	if nature_models:
 		_use_nature_models()
+	# Phase 5D.2: ferns and ground cover, on the props' two shared materials.
+	ground_veg = null
+	if forest_floor_on:
+		var veg = load("res://scripts/veg_meshes.gd").new()
+		veg.build(rigid_mat, leaf_mat)
+		for vk in veg.meshes:
+			_merged_props[vk] = veg.meshes[vk]
+			_prop_defs[vk] = []
+		ground_veg = load("res://scripts/ground_veg.gd").new()
+	# (The scatter batches are built below, once every kind's mesh is ready.)
 	# Phase 5D.1: the rock meshes, one shared material.
 	rock_meshes = null
 	rock_scatter = null
@@ -1329,6 +1371,7 @@ func _build_prop_layers() -> void:
 			rmesh.surface_set_material(0, rmat)
 			_merged_props[rk] = rmesh
 			_prop_defs[rk] = []
+	_build_scatter_batches(rigid_mat, leaf_mat)
 	# Grass clumps around the player.
 	_grass = MultiMeshInstance3D.new()
 	_grass.name = "Grass"
@@ -1342,6 +1385,76 @@ func _build_prop_layers() -> void:
 	_grass.material_override = gmat
 	_grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_grass)
+
+
+## The shared scatter batches: for each, one mesh holding the shapes of all its
+## kinds, each kind's vertices tagged with its slot (UV2.y + 8 * slot; the
+## shaders read it back, see props.gdshaderinc and prop_rock.gdshader), one
+## surface per material.
+func _build_scatter_batches(rigid_mat: Material, leaf_mat: Material) -> void:
+	_batch_of.clear()
+	_batch_mesh.clear()
+	if not scatter_batch:
+		return
+	for batch in SCATTER_BATCHES:
+		var kinds := []
+		for k in SCATTER_BATCHES[batch][0]:
+			if _merged_props.has(k):
+				kinds.append(k)
+		if kinds.is_empty():
+			continue
+		var by_mat := {}  # material -> [arrays..., material]
+		var order := []
+		for i in kinds.size():
+			var kind: String = kinds[i]
+			var slot := i + 2
+			_batch_of[kind] = [batch, slot]
+			var mesh: ArrayMesh = _merged_props[kind]
+			for sidx in mesh.get_surface_count():
+				var mat := mesh.surface_get_material(sidx)
+				if not by_mat.has(mat):
+					by_mat[mat] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
+					order.append(mat)
+				var acc: Array = by_mat[mat]
+				var a := mesh.surface_get_arrays(sidx)
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var first: int = (acc[0] as PackedVector3Array).size()
+				acc[0].append_array(v)
+				acc[1].append_array(a[Mesh.ARRAY_NORMAL])
+				acc[2].append_array(a[Mesh.ARRAY_TEX_UV] if a[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array())
+				var uv2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2] if a[Mesh.ARRAY_TEX_UV2] != null else PackedVector2Array()
+				if uv2.size() != v.size():
+					uv2.resize(v.size())
+				for j in uv2.size():
+					uv2[j].y += 8.0 * slot
+				acc[3].append_array(uv2)
+				var col: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR] != null else PackedColorArray()
+				if col.size() != v.size():
+					col.resize(v.size())
+					col.fill(Color.WHITE)
+				acc[4].append_array(col)
+				var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+				if idx.is_empty():
+					for j in v.size():
+						acc[5].append(first + j)
+				else:
+					for j in idx:
+						acc[5].append(first + j)
+		var out := ArrayMesh.new()
+		for mat in order:
+			var acc: Array = by_mat[mat]
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = acc[0]
+			arrays[Mesh.ARRAY_NORMAL] = acc[1]
+			if (acc[2] as PackedVector2Array).size() == (acc[0] as PackedVector3Array).size():
+				arrays[Mesh.ARRAY_TEX_UV] = acc[2]
+			arrays[Mesh.ARRAY_TEX_UV2] = acc[3]
+			arrays[Mesh.ARRAY_COLOR] = acc[4]
+			arrays[Mesh.ARRAY_INDEX] = acc[5]
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			out.surface_set_material(out.get_surface_count() - 1, mat)
+		_batch_mesh[batch] = out
 
 
 ## Swaps the merged meshes of NATURE_MODELS' prop types for the textured
@@ -1484,6 +1597,9 @@ func _prop_instance_params(kind: String, cell: Vector2i) -> Array:
 		"summer":
 			tint = Color("6f7d34")
 			tint.a = 0.15
+			if kind.begins_with("gv_"):
+				tint = Color("3e7a26")
+				tint.a = 0.2  # richer green ground cover in summer (phase 5D.2)
 		"autumn":
 			if kind == "tree_oak":
 				var turn := _hash01(cell.x, cell.y, 71)
@@ -1492,6 +1608,14 @@ func _prop_instance_params(kind: String, cell: Vector2i) -> Array:
 			elif kind == "bush" or kind == "rs_flowers":
 				tint = Color("7a5a2a")
 				tint.a = 0.45
+				if kind == "rs_flowers" and _hash01(cell.x, cell.y, 174) < 0.6:
+					hide_berries = 1.0  # most flowers are over by autumn (phase 5D.2)
+			elif kind == "gv_fern":
+				tint = Color("a8762e") if _hash01(cell.x, cell.y, 175) < 0.6 else Color("8a6a2a")
+				tint.a = 0.65  # bracken turning gold and brown
+			elif kind == "gv_cover":
+				tint = Color("8a7a3a")
+				tint.a = 0.4
 		"winter":
 			if kind == "tree_oak":
 				hide_leaves = 1.0
@@ -1686,6 +1810,24 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 			cells_by_kind["rock"] = keep
 			if keep.is_empty():
 				cells_by_kind.erase("rock")
+	# Phase 5D.2: ground vegetation (not props), some in the kinds already
+	# drawn here (flowers, twigs, stones, the picked bush as a small shrub).
+	var veg := 0
+	var veg_scale := {}
+	if ground_veg != null:
+		var vrect := _prop_chunk_rect(ck)
+		for vz in range(vrect.position.y, vrect.end.y):
+			for vx in range(vrect.position.x, vrect.end.x):
+				var vcell := Vector2i(vx, vz)
+				var got: Array = ground_veg.at(self, vcell)
+				if got.is_empty() or not _merged_props.has(got[0]):
+					continue
+				if not cells_by_kind.has(got[0]):
+					cells_by_kind[got[0]] = []
+				cells_by_kind[got[0]].append(vcell)
+				veg_scale[vcell] = got[1]
+				veg += 1
+	var batched := {}  # batch -> [[Transform3D, Color, Color], ...]
 	for kind in cells_by_kind:
 		var cells: Array = cells_by_kind[kind]
 		# Work out each prop's place, turn and size once, then use it for every part.
@@ -1715,11 +1857,35 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 					if absf(hx) + absf(hz) > 0.05:
 						turn = Basis(Vector3.UP, atan2(hx, hz)) * Basis(Vector3.RIGHT, -0.08)
 					origin.y -= 0.25 * s
+			var squash := 1.0
+			if veg_scale.has(cell):
+				# Phase 5D.2: ground vegetation at its own size; in winter, low
+				# plants lie flattened and half under the snow.
+				s = veg_scale[cell]
+				if season == "winter" and kind.begins_with("gv_"):
+					squash = 0.4
+					origin.y -= 0.03
 			origins.append(origin)
-			turns.append(turn * Basis.from_scale(Vector3.ONE * s))
+			turns.append(turn * Basis.from_scale(Vector3(s, s * squash, s)))
 			var box := AABB(origin - Vector3(2.0, 0.5, 2.0), Vector3(4.0, 7.0, 4.0))  # the tallest pine, scaled up
 			bounds = box if not has_bounds else bounds.merge(box)
 			has_bounds = true
+		if prop_grouping and _batch_of.has(kind):
+			# A scatter kind: into its shared batch, tagged with its slot.
+			var bslot: Array = _batch_of[kind]
+			if not batched.has(bslot[0]):
+				batched[bslot[0]] = []
+			for n in cells.size():
+				var params := _prop_instance_params(kind, cells[n])
+				var tint: Color = params[0]
+				var custom: Color = params[1]
+				if kind.begins_with("rk_"):
+					tint = Color(1, 1, 1, float(bslot[1]))  # rocks: the slot in the instance colour's alpha
+				else:
+					custom.b = float(bslot[1])  # details and plants: the slot in custom.z (never "bare branches" here)
+				batched[bslot[0]].append([Transform3D(turns[n], origins[n]), tint, custom])
+			tris += cells.size() * _mesh_triangles(_merged_props[kind])
+			continue
 		if prop_grouping:
 			var gm := MultiMesh.new()
 			gm.transform_format = MultiMesh.TRANSFORM_3D
@@ -1740,6 +1906,9 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 			node.add_child(ginst)
 			if rock_scatter != null and kind in rock_scatter.SMALL:
 				ginst.visibility_range_end = ROCK_SMALL_RANGE
+				ginst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if ground_veg != null and kind in ground_veg.NEW_KINDS:
+				ginst.visibility_range_end = VEG_RANGE
 				ginst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if _nature_shadow.has(kind):
 				ginst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1785,8 +1954,30 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 			if float(layer["sway"]) > 0.0:
 				inst.extra_cull_margin = 0.5  # leaves sway a little outside their resting bounds
 			node.add_child(inst)
+	for batch in batched:
+		var list: Array = batched[batch]
+		var bm := MultiMesh.new()
+		bm.transform_format = MultiMesh.TRANSFORM_3D
+		bm.use_colors = true
+		bm.use_custom_data = true
+		bm.mesh = _batch_mesh[batch]
+		bm.instance_count = list.size()
+		for n in list.size():
+			bm.set_instance_transform(n, list[n][0])
+			bm.set_instance_color(n, list[n][1])
+			bm.set_instance_custom_data(n, list[n][2])
+		var binst := MultiMeshInstance3D.new()
+		binst.name = batch
+		binst.multimesh = bm
+		binst.extra_cull_margin = 0.5
+		var reach: float = SCATTER_BATCHES[batch][1]
+		if reach > 0.0:
+			binst.visibility_range_end = reach
+		if not SCATTER_BATCHES[batch][2]:
+			binst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(binst)
 	node.visible = _prop_chunk_rect(ck).intersects(_prop_window(0))
-	_prop_chunks[ck] = {"node": node, "props": total, "tris": tris, "bounds": bounds if has_bounds else null, "details": details, "rocks": rocks}
+	_prop_chunks[ck] = {"node": node, "props": total, "tris": tris, "bounds": bounds if has_bounds else null, "details": details, "rocks": rocks, "veg": veg}
 
 
 ## Another MultiMeshInstance3D drawing the same props as `source` (same
@@ -1978,6 +2169,8 @@ func _grass_row(ck: Vector2i, lz: int) -> Array:
 		if roadside != null and t == FOREST and roadside.shoulder.has(cell) and roadside.shoulder[cell].x < 1.2 \
 				and _hash01(cell.x, cell.y, 146) < 0.65:
 			continue  # sparser undergrowth beside forest trails, so they show (phase 5C.4)
+		if forest_floor_on and t == FOREST and _hash01(cell.x, cell.y, 176) < 0.45:
+			continue  # thinner grass on the forest floor, so its litter and moss show (phase 5D.2)
 		var clumps := 3 if t == GRASS else 1
 		for c in clumps:
 			var jx := _hash01(cell.x, cell.y, 20 + c)

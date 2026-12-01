@@ -36,6 +36,12 @@ float vnoise(vec2 p) {
 }
 
 void vertex() {
+	// Shared scatter batches: this vertex's kind is UV2.y / 8, the instance's is the
+	// instance colour's alpha (COLOR.a); other kinds' vertices are dropped.
+	float vslot = floor(UV2.y / 8.0 + 0.5);
+	if (vslot > 0.5 && abs(vslot - COLOR.a) > 0.5) {
+		VERTEX = vec3(0.0);
+	}
 	custom = INSTANCE_CUSTOM;
 	tint = COLOR.rgb;
 	obj_pos = VERTEX;
