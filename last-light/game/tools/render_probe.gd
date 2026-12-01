@@ -75,6 +75,56 @@ func _run() -> void:
 			print("PROBE struct ", k, " x", seen[k][0], " surfaces ", seen[k][1], " shadow ", seen[k][2], " ", seen[k][3], " ", seen[k][4])
 		quit(0)
 		return
+	if "--abterrain" in OS.get_cmdline_user_args():
+		# The terrain shader's fast paths on and off, in turns, timing frames.
+		var tm: ShaderMaterial = w._terrain_mat
+		var res := {0: [], 1: []}
+		for round in 4:
+			for on in [0, 1]:
+				tm.set_shader_parameter("fast_paths", float(on))
+				for i in 5:
+					await process_frame
+				var t0 := Time.get_ticks_usec()
+				for i in 20:
+					await process_frame
+				res[on].append((Time.get_ticks_usec() - t0) / 20000.0)
+		print("PROBE abterrain off ", res[0], " on ", res[1])
+		quit(0)
+		return
+	if "--abproxy" in OS.get_cmdline_user_args():
+		# The one-surface shadow proxies against the same geometry split back
+		# into trunk (prop_rigid) and leaves (prop_leaves) surfaces, in turns.
+		var two := {}
+		var nodes: Array = []
+		for ck in w._prop_chunks:
+			for k in (w._prop_chunks[ck]["node"] as Node).get_children():
+				if String(k.name).ends_with("_shadow"):
+					nodes.append(k)
+					var one: Mesh = (k as MultiMeshInstance3D).multimesh.mesh
+					if not two.has(one) and one.get_surface_count() == 1 and one.surface_get_material(0).shader.resource_path.ends_with("prop_shadow.gdshader"):
+						two[one] = _split(one)
+		var res := {0: [], 1: []}
+		for round in 4:
+			for split in [1, 0]:
+				for k in nodes:
+					var mm: MultiMesh = (k as MultiMeshInstance3D).multimesh
+					for one in two:
+						if split == 1 and mm.mesh == one:
+							mm.mesh = two[one]
+						elif split == 0 and mm.mesh == two[one]:
+							mm.mesh = one
+				for i in 5:
+					await process_frame
+				var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+				var t0 := Time.get_ticks_usec()
+				for i in 20:
+					await process_frame
+				res[split].append(snappedf((Time.get_ticks_usec() - t0) / 20000.0, 0.1))
+				if round == 0:
+					print("PROBE abproxy split=", split, " draws ", dc)
+		print("PROBE abproxy one-surface ", res[0], " two-surface ", res[1])
+		quit(0)
+		return
 	if "--nolod" in OS.get_cmdline_user_args():
 		root.mesh_lod_threshold = 0.0
 	var base := await _m()
@@ -135,6 +185,30 @@ func _run() -> void:
 		var centre := Vector3(r.get_center().x, 0, r.get_center().y)
 		print("PROBE chunk ", ck, " d=", snappedf(Vector2(cam.global_position.x, cam.global_position.z).distance_to(r.get_center()), 1.0), " kids ", node.get_child_count())
 	quit(0)
+
+
+## A one-surface shadow proxy split back into its trunk and leaves surfaces.
+func _split(one: Mesh) -> ArrayMesh:
+	var arr := one.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var uv2: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV2]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var out := ArrayMesh.new()
+	for leaves in [false, true]:
+		var keep := PackedInt32Array()
+		for t in idx.size() / 3:
+			var part := uv2[idx[t * 3]].y
+			if (part > 0.0) == leaves:
+				keep.append_array([idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]])
+		if keep.is_empty():
+			continue
+		var a2 := arr.duplicate()
+		a2[Mesh.ARRAY_INDEX] = keep
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2)
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://shaders/prop_leaves.gdshader" if leaves else "res://shaders/prop_rigid.gdshader")
+		out.surface_set_material(out.get_surface_count() - 1, mat)
+	return out
 
 
 func _d(a: Array, b: Array) -> Array:
