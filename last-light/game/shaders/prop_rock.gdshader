@@ -77,8 +77,14 @@ void fragment() {
 	// Per-rock shade (as props).
 	float shade = custom.x;
 	col = shade > 0.0 ? col + (vec3(1.0) - col) * shade : col * (1.0 + shade);
+	// Autumn (custom.y = -1, phase 5D.3): fallen leaves gathered on the upward
+	// faces and in the hollows.
+	vec2 lq = obj_pos.xz * 9.0;
+	float leaves = step(custom.y, -0.5) * smoothstep(0.55, 0.8, up)
+		* smoothstep(0.72, 0.86, vnoise(lq + 30.0)) * smoothstep(0.35, 0.6, vnoise(obj_pos.xz * 1.5 + 7.0));
+	col = mix(col, mix(vec3(0.5, 0.26, 0.1), vec3(0.6, 0.42, 0.15), vnoise(lq * 0.7)), leaves * 0.65);
 	// Winter: snow on the upward faces.
-	float snow = custom.y * max(smoothstep(0.15, 0.55, up + (vnoise(q * 1.3) - 0.5) * 0.3), 0.3);
+	float snow = max(custom.y, 0.0) * max(smoothstep(0.15, 0.55, up + (vnoise(q * 1.3) - 0.5) * 0.3), 0.3);
 	col = mix(col, snow_col, snow);
 	ALBEDO = col;
 	ROUGHNESS = mix(0.9, 0.96, m);

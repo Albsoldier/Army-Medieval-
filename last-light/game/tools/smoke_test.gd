@@ -1560,8 +1560,52 @@ func _run_game() -> void:
 			and (not world.terrain_detail or world._terrain_mat.get_shader_parameter("roads") == null
 				or float(world._terrain_mat.get_shader_parameter("roads")) == 0.0),
 			"--roads=0: no roads")
+	# Phase 5D.3 (GRAPHICS_PHASE_5D3_ENVIRONMENTAL_PROPS.md): abandoned props and
+	# ruins, the same every time, never on or near a road, path, building or
+	# place, never on water, a prop, a decorative rock, a plant or a roadside
+	# detail, nothing on the islets; the places to discover themselves unchanged
+	# (this hash is the same with --envProps=0).
+	var poi_sig := []
+	for poi in world.pois:
+		poi_sig.append([poi["id"], poi["type"], poi["cell"]])
+	print("places to discover hash: ", hash(poi_sig), " (", world.pois.size(), ")")
+	if world.env_props_on:
+		var ep_again = load("res://scripts/env_props.gd").new()
+		ep_again.build(world)
+		var ep_kinds := {}
+		var ep_n := 0
+		var ep_bad := 0
+		var ep_same: bool = ep_again.sites() == world.env_props.sites()
+		for dz in range(-260, 261):
+			for dx in range(-260, 261):
+				var c: Vector2i = world.spawn_cell + Vector2i(dx, dz)
+				var k: String = world.env_props.kind_at(world, c)
+				if ep_again.kind_at(world, c) != k:
+					ep_same = false
+				if k == "":
+					continue
+				ep_n += 1
+				ep_kinds[k] = true
+				if world.road_at(c) > 0.0 or world.path_at(c) > 0.0 or world.structures.has(c) or world._poi_cells.has(c) \
+						or not world.is_land(c) or world.prop_type(c) != "" or c.distance_to(world.spawn_cell) < 14.0 \
+						or (world.roadside != null and world.roadside.shoulder.has(c)) \
+						or (world.rock_scatter != null and world.rock_scatter.kind_at(world, c) != "") \
+						or (world.ground_veg != null and not world.ground_veg.at(world, c).is_empty()) \
+						or (not world.islets.is_empty() and world.islet_at(c) >= 0):
+					ep_bad += 1
+		_check(ep_same and ep_n > 50 and ep_bad == 0 and ep_kinds.size() >= 8,
+			"abandoned props and ruins are the same every time, %d kinds, %d within 260 tiles of the start, none on a route, building, place, prop, rock, plant, detail, water or islet (%d bad)" % [ep_kinds.size(), ep_n, ep_bad])
+		var ep_drawn := 0
+		for pck in world._prop_chunks:
+			ep_drawn += int(world._prop_chunks[pck].get("env", 0))
+		_check(world._merged_props.has("ru_wall") and world._merged_props.has("ep_cart")
+			and (world._merged_props["ru_wall"] as ArrayMesh).surface_get_material(0).shader.resource_path == "res://shaders/prop_rock.gdshader"
+			and (world._merged_props["ep_cart"] as ArrayMesh).surface_get_material(0).shader.resource_path == "res://shaders/prop_rigid.gdshader",
+			"props are drawn with the props' shared materials, ruins with the shared stone (%d near the start)" % ep_drawn)
+	else:
+		_check(world.env_props == null and not world._merged_props.has("ru_wall"), "--envProps=0: no abandoned props or ruins")
 	# Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md): the details, rocks and
-	# plants of a prop chunk are drawn by at most six MultiMeshes, holding every
+	# plants (and 5D.3 wooden props) of a prop chunk are drawn by at most seven MultiMeshes, holding every
 	# one of them, with --scatterBatch=1 (by default, one per kind as before).
 	var sb_batches := 0
 	var sb_instances := 0
@@ -1584,9 +1628,9 @@ func _run_game() -> void:
 			for child in (world._prop_chunks[pck]["node"] as Node3D).get_children():
 				if String(child.name).begins_with("sc_"):
 					n += 1
-			per_chunk_ok = per_chunk_ok and n <= 6
+			per_chunk_ok = per_chunk_ok and n <= 7
 		_check(sb_batches > 0 and sb_kind_nodes == 0 and per_chunk_ok and sb_instances >= sb_expected,
-			"details, rocks and plants are drawn in shared batches: %d batches, at most 6 per chunk, %d instances, no per-kind MultiMeshes" % [sb_batches, sb_instances])
+			"details, rocks and plants are drawn in shared batches: %d batches, at most 7 per chunk, %d instances, no per-kind MultiMeshes" % [sb_batches, sb_instances])
 	else:
 		_check(sb_batches == 0, "by default (no --scatterBatch=1): one MultiMesh per kind (%d)" % sb_kind_nodes)
 	# Phase 5D.2 (GRAPHICS_PHASE_5D2_FOREST_FLOOR.md): ground vegetation, the same

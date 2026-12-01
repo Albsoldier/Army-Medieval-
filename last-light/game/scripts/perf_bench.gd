@@ -146,6 +146,10 @@ func _run() -> void:
 	# --vegbench): forests and ground vegetation, last.
 	if "--vegbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("vegbench"):
 		await _veg_scenes(spots)
+	# Phase 5D.3 (GRAPHICS_PHASE_5D3_ENVIRONMENTAL_PROPS.md), only with ?envbench=1
+	# (or --envbench): abandoned props and ruins, last.
+	if "--envbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("envbench"):
+		await _env_scenes(spots)
 
 	print("PERF_DONE")
 	if OS.has_feature("web"):
@@ -342,6 +346,96 @@ func _veg_scenes(spots: Dictionary) -> void:
 	for s in main.soldiers.duplicate():
 		main.soldiers.erase(s)
 		s.queue_free()
+
+
+## The props scenes (?envbench=1): the starting village, dense forest, open
+## countryside, the rocky shore, a shrine and a lighthouse, an old site (the
+## most ruins), the village with 30 soldiers, and the farthest zoom.
+func _env_scenes(spots: Dictionary) -> void:
+	var es := _find_env_spots()
+	_note("env_spots", es)
+	main.zoom = 1.0
+	_day()
+	_go(spots["forest"])
+	await _measure("env_dense_forest")
+	_go(spots["empty"])
+	await _measure("env_countryside")
+	for k in ["shore", "shrine", "lighthouse", "site", "forest_prop", "roadside"]:
+		if es[k] != Vector2.INF:
+			_go(es[k])
+			await _measure("env_" + k)
+	if es["site"] != Vector2.INF:
+		_go(es["site"])
+		main.zoom = 3.2
+		await _measure("env_max_zoom")
+		main.zoom = 1.0
+	_go(spots["village"])
+	if main.buildings.size() < 10:
+		_build_village(spots["village"])
+	await _measure("env_village")
+	_recruit(30)
+	await _wait(1.0)
+	await _measure("env_village_30_soldiers")
+	for s in main.soldiers.duplicate():
+		main.soldiers.erase(s)
+		s.queue_free()
+
+
+## Phase 5D.3: places to see the props, the same with or without ?envProps=0
+## (worked out with env_props.gd on its own): "site" (the old site nearest the
+## start), "shrine" / "lighthouse" (beside the nearest of each), "shore" (a
+## prop on the shore), "forest_prop" (a cart or timber in the forest),
+## "roadside" (a fence or barrels beside a road), "well" (near the village).
+func _find_env_spots() -> Dictionary:
+	var w = main.world
+	var ep = load("res://scripts/env_props.gd").new()
+	ep.build(w)
+	var found := {"site": Vector2.INF, "shrine": Vector2.INF, "lighthouse": Vector2.INF, "shore": Vector2.INF,
+		"forest_prop": Vector2.INF, "roadside": Vector2.INF, "well": Vector2.INF}
+	var best := INF
+	for s in ep.sites():
+		var d := Vector2(s).distance_to(Vector2(w.spawn_cell))
+		if d < best:
+			best = d
+			found["site"] = w.cell_center(s)
+	for kind in ["shrine", "lighthouse"]:
+		var bd := INF
+		for poi in w.pois:
+			if poi["type"] == kind and (w.islets.is_empty() or w.islet_at(poi["cell"]) < 0):
+				var d := Vector2(poi["cell"]).distance_to(Vector2(w.spawn_cell))
+				if d < bd:
+					bd = d
+					found[kind] = w.cell_center(poi["cell"] + Vector2i(0, 6))
+	var start: Vector2i = w.spawn_cell
+	# The roadside and the well: every tile in a square around the start (rare
+	# kinds the ring search below can step over).
+	for dz in range(-160, 161):
+		for dx in range(-160, 161):
+			var c: Vector2i = start + Vector2i(dx, dz)
+			var k: String = ep.kind_at(w, c)
+			if k == "":
+				continue
+			if found["roadside"] == Vector2.INF and (k == "ep_fence" or k == "ep_barrels") and ep._beside_way(w, c):
+				found["roadside"] = w.cell_center(c)
+			elif found["well"] == Vector2.INF and k == "ep_well":
+				found["well"] = w.cell_center(c)
+		if found["roadside"] != Vector2.INF and found["well"] != Vector2.INF:
+			break
+	for r in range(14, 420, 2):
+		var steps := maxi(24, r * 2)
+		for i in steps:
+			var c: Vector2i = start + Vector2i(roundi(cos(i * TAU / steps) * r), roundi(sin(i * TAU / steps) * r))
+			var k: String = ep.kind_at(w, c)
+			if k == "":
+				continue
+			var t: int = w.terrain_at(c)
+			if found["shore"] == Vector2.INF and t == w.SAND:
+				found["shore"] = w.cell_center(c)
+			elif found["forest_prop"] == Vector2.INF and t == w.FOREST and (k == "ep_cart" or k == "ep_timber"):
+				found["forest_prop"] = w.cell_center(c)
+		if found["shore"] != Vector2.INF and found["forest_prop"] != Vector2.INF:
+			break
+	return found
 
 
 ## Phase 5D.2: places to look at the ground vegetation, the same with or without
