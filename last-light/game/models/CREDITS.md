@@ -158,3 +158,11 @@ assets are all licensed as CC0"). Attribution is not required; given here for th
 normal maps at 256²) are 5-layer texture arrays built by `game/tools/build_terrain_textures.gd`, used by
 `game/shaders/terrain_detail.gdshader`. The original files are not in the repository. See
 `last-light/GRAPHICS_PHASE_5A_TERRAIN.md`.
+
+## Environmental props and ruins (phase 5D.3, made in code)
+
+The abandoned props (carts, barrels and crates, fences, timber, campfire remains, debris) and small ruins (a well,
+broken walls, foundations, an arch, a wayside shrine, a watch-post stump, fragments) are original work, built in
+code by `game/scripts/env_meshes.gd` from Godot primitive meshes and chipped stone blocks. No third-party assets.
+The ruins use the existing rock texture (`nature/rock.png`, Quaternius Stylized Nature MegaKit, CC0, above).
+See `last-light/GRAPHICS_PHASE_5D3_ENVIRONMENTAL_PROPS.md`.
