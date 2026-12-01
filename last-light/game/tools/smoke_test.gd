@@ -1560,6 +1560,35 @@ func _run_game() -> void:
 			and (not world.terrain_detail or world._terrain_mat.get_shader_parameter("roads") == null
 				or float(world._terrain_mat.get_shader_parameter("roads")) == 0.0),
 			"--roads=0: no roads")
+	# Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md): the details, rocks and
+	# plants of a prop chunk are drawn by at most three MultiMeshes, holding every
+	# one of them (with --scatterBatch=0, one per kind as before).
+	var sb_batches := 0
+	var sb_instances := 0
+	var sb_kind_nodes := 0
+	var sb_expected := 0
+	for pck in world._prop_chunks:
+		var info: Dictionary = world._prop_chunks[pck]
+		for child in (info["node"] as Node3D).get_children():
+			var nm := String(child.name)
+			if nm.begins_with("sc_"):
+				sb_batches += 1
+				sb_instances += (child as MultiMeshInstance3D).multimesh.instance_count
+			elif nm.begins_with("rs_") or nm.begins_with("rk_") or nm.begins_with("gv_"):
+				sb_kind_nodes += 1
+		sb_expected += int(info.get("details", 0)) + int(info.get("rocks", 0))
+	if world.scatter_batch:
+		var per_chunk_ok := true
+		for pck in world._prop_chunks:
+			var n := 0
+			for child in (world._prop_chunks[pck]["node"] as Node3D).get_children():
+				if String(child.name).begins_with("sc_"):
+					n += 1
+			per_chunk_ok = per_chunk_ok and n <= 3
+		_check(sb_batches > 0 and sb_kind_nodes == 0 and per_chunk_ok and sb_instances >= sb_expected,
+			"details, rocks and plants are drawn in shared batches: %d batches, at most 3 per chunk, %d instances, no per-kind MultiMeshes" % [sb_batches, sb_instances])
+	else:
+		_check(sb_batches == 0, "--scatterBatch=0: one MultiMesh per kind (%d)" % sb_kind_nodes)
 	# Phase 5D.2 (GRAPHICS_PHASE_5D2_FOREST_FLOOR.md): ground vegetation, the same
 	# every time, never on or beside a road, path or building, never on the worn
 	# edge of the way, a place, the start, water, a prop, a roadside detail or a
