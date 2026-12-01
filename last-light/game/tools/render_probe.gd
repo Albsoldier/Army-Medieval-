@@ -1,0 +1,153 @@
+## Phase 5E.1 (GRAPHICS_PHASE_5E1_RENDERING_OPTIMIZATION.md): a quick probe of
+## where a scene's draw calls come from, used while auditing. Stands in open
+## countryside (or --probe=forest / village / zoom) and reports the draw calls
+## and triangles with single things hidden in turn.
+##   xvfb-run godot --path last-light/game --rendering-driver opengl3 \
+##       --resolution 1280x720 --script res://tools/render_probe.gd [-- --probe=forest]
+extends SceneTree
+
+const PerfBench = preload("res://scripts/perf_bench.gd")
+
+var main: Node
+
+
+func _initialize() -> void:
+	create_timer(900.0).timeout.connect(func(): quit(1))
+	_run.call_deferred()
+
+
+func _run() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _frames(5)
+	if main.hud.is_modal():
+		main.hud._choose(0)
+	main.hud.toggle_help()
+	main.bench_mode = true
+	main.world.set_season("spring")
+	main.rng.seed = 20261124
+	var bench = PerfBench.new()
+	bench.main = main
+	var spots: Dictionary = bench._find_spots()
+	var where := "empty"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--probe="):
+			where = a.trim_prefix("--probe=")
+	for wolf in main.wolves.duplicate():
+		wolf.queue_free()
+	main.wolves.clear()
+	main.clock = main.DAY_LENGTH * 0.25
+	main._update_lighting()
+	if where == "village" or where == "zoom":
+		bench._go(spots["village"])
+		bench._build_village(spots["village"])
+		if where == "zoom":
+			main.zoom = 3.2
+	else:
+		bench._go(spots[where])
+	for i in 40:
+		await process_frame
+	var w = main.world
+	for kind in w._nature_shadow:
+		var sm: Mesh = w._nature_shadow[kind]
+		print("PROBE mesh ", kind, " proxy tris ", w._mesh_triangles(sm), " surfaces ", sm.get_surface_count(),
+			" near ", w._mesh_triangles(w._merged_props[kind]), "/", w._merged_props[kind].get_surface_count(),
+			" far ", w._mesh_triangles(w._nature_far[kind]) if w._nature_far.has(kind) else -1)
+		for si in sm.get_surface_count():
+			var mt = sm.surface_get_material(si)
+			print("PROBE   surf ", si, " ", mt.shader.resource_path if mt is ShaderMaterial else mt, " tris ", sm.surface_get_array_index_len(si) / 3)
+	if "--meshes" in OS.get_cmdline_user_args():
+		quit(0)
+		return
+	if "--structures" in OS.get_cmdline_user_args():
+		var seen := {}
+		for b in main.buildings.values():
+			for n in b.find_children("*", "GeometryInstance3D", true, false):
+				var gi := n as GeometryInstance3D
+				if not gi.is_visible_in_tree():
+					continue
+				var mesh: Mesh = gi.mesh if gi is MeshInstance3D else ((gi as MultiMeshInstance3D).multimesh.mesh if gi is MultiMeshInstance3D else null)
+				var key := "%s/%s" % [b.kind, gi.name]
+				if not seen.has(key):
+					seen[key] = [0, mesh.get_surface_count() if mesh else -1, gi.cast_shadow, mesh.resource_path if mesh else "", gi.material_override]
+				seen[key][0] += 1
+		for k in seen:
+			print("PROBE struct ", k, " x", seen[k][0], " surfaces ", seen[k][1], " shadow ", seen[k][2], " ", seen[k][3], " ", seen[k][4])
+		quit(0)
+		return
+	if "--nolod" in OS.get_cmdline_user_args():
+		root.mesh_lod_threshold = 0.0
+	var base := await _m()
+	print("PROBE base ", base)
+	var hide_b: Array = []
+	for b in main.buildings.values():
+		hide_b.append(b)
+	var sb = main.get_node_or_null("StaticBatcher")
+	if sb:
+		hide_b.append(sb)
+	for n in hide_b:
+		n.visible = false
+	print("PROBE -buildings ", _d(base, await _m()))
+	for n in hide_b:
+		n.visible = true
+	var tests := {
+		"water": [w._water], "bed": [w._bed], "grass": [w._grass],
+		"terrain": w._meshes.values(),
+	}
+	for t in tests:
+		for n in tests[t]:
+			n.visible = false
+		print("PROBE -", t, " ", _d(base, await _m()))
+		for n in tests[t]:
+			n.visible = true
+	w._bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	print("PROBE bed_noshadow ", _d(base, await _m()))
+	w._bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	main.sun.shadow_enabled = false
+	print("PROBE -sun_shadows ", _d(base, await _m()))
+	main.sun.shadow_enabled = true
+	# Shadow proxies: drawn only so far from the camera.
+	var proxies: Array = []
+	for ck in w._prop_chunks:
+		for k in (w._prop_chunks[ck]["node"] as Node).get_children():
+			if String(k.name).ends_with("_shadow"):
+				proxies.append(k)
+	for reach in [0.0, 60.0, 70.0, 80.0, 90.0, 100.0, 110.0]:
+		for k in proxies:
+			k.visibility_range_end = reach
+			if reach > 0.0:
+				k.visibility_range_end_margin = 0.0
+		print("PROBE proxies_reach_", reach, " ", _d(base, await _m()))
+	for k in proxies:
+		k.visible = false
+	print("PROBE -proxies ", _d(base, await _m()))
+	for k in proxies:
+		k.visible = true
+		k.visibility_range_end = 0.0
+	# Prop chunks: how far away, what they hold.
+	var cam: Camera3D = main.camera
+	print("PROBE camera ", cam.global_position, " far ", cam.far, " zoom ", main.zoom)
+	for ck in w._prop_chunks:
+		var node: Node3D = w._prop_chunks[ck]["node"]
+		if not node.visible:
+			continue
+		var r: Rect2 = w._prop_chunk_rect(ck)
+		var centre := Vector3(r.get_center().x, 0, r.get_center().y)
+		print("PROBE chunk ", ck, " d=", snappedf(Vector2(cam.global_position.x, cam.global_position.z).distance_to(r.get_center()), 1.0), " kids ", node.get_child_count())
+	quit(0)
+
+
+func _d(a: Array, b: Array) -> Array:
+	return [a[0] - b[0], a[1] - b[1]]
+
+
+func _m() -> Array:
+	for i in 4:
+		await process_frame
+	return [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame

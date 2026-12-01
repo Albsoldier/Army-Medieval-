@@ -9,6 +9,12 @@ const Art = preload("res://scripts/art.gd")
 ## the sand, with the old broken mast and torn sail. Off with ?ships=0.
 const WRECK_MODEL := "res://models/ships/ship_hull.res"  # the galley's hull
 static var use_new_ship := true
+## Phase 5E.1 (GRAPHICS_PHASE_5E1_RENDERING_OPTIMIZATION.md): the still parts
+## merged into one mesh with one shared material (Art.bake, as the buildings
+## are), so a place costs a few draw calls instead of one per part. The glowing
+## lamp and crystal, the chest and its lid, the marker and the ship model stay
+## as they are. Off with ?renderOpt=0.
+static var bake_parts := true
 
 const TITLES := {
 	"lighthouse": "Lighthouse", "shipwreck": "Shipwreck", "ruins": "Ruins",
@@ -118,6 +124,8 @@ func _ready() -> void:
 			_build_camp()
 		"hoard":
 			_build_hoard()
+	if bake_parts:
+		Art.bake(self, Art.parts_of(self))
 	_marker = Art.part(self, Art.sphere(0.12, 3, 6), Color(1.0, 0.85, 0.4), Vector3(0, 3.2, 0), Vector3.ZERO, 3.0, true)
 	refresh()
 

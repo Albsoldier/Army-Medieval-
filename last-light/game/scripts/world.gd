@@ -222,6 +222,12 @@ const ENV_SMALL_RANGE := 90.0
 ## systems' per-tile answers are remembered while prop chunks are built.
 ## Off with ?envPolish=0 (set before generate()): the 5D.3 behaviour.
 var env_polish := true
+## Phase 5E.1 (GRAPHICS_PHASE_5E1_RENDERING_OPTIMIZATION.md): the same picture
+## for less work: each tree's and bush's shadow proxy drawn as one surface
+## (one draw call per shadow pass instead of two), the seabed casting no
+## shadow, and the terrain shader skipping what a pixel can't show.
+## Off (?renderOpt=0 / --renderOpt=0): the 5D.5 rendering.
+var render_opt := true
 var _scatter_memo := {}
 const MEMO_LIMIT := 250000            # tiles remembered before the memory is cleared
 ## Small scatter kinds: no shadows, and the distance (m) they are drawn to.
@@ -319,6 +325,7 @@ func generate(p_seed: int) -> void:
 		_terrain_mat.set_shader_parameter("underwater", 1.0 if _depth_effects() else 0.0)
 		_terrain_mat.set_shader_parameter("shore", 1.0 if _shore_effects() else 0.0)
 		_terrain_mat.set_shader_parameter("water_level", WATER_LEVEL)
+		_terrain_mat.set_shader_parameter("fast_paths", 1.0 if render_opt else 0.0)
 
 	_islets_on = false
 	_find_spawn()
@@ -1203,6 +1210,10 @@ func _build_water() -> void:
 	_bed = MeshInstance3D.new()
 	_bed.mesh = bed_plane
 	_bed.material_override = bed_mat
+	if render_opt:
+		# Phase 5E.1: a flat floor three metres down, under everything: its
+		# shadow never falls on anything.
+		_bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_bed)
 
 
@@ -1529,6 +1540,8 @@ func _use_nature_models() -> void:
 		var file: String = NATURE_MODELS[kind]
 		if kind != "rock":  # rocks are solid: they cast their own shadow
 			_nature_shadow[kind] = _merged_props[kind]  # the procedural mesh, before it's swapped
+			if render_opt:
+				_nature_shadow[kind] = _one_surface_shadow(_merged_props[kind])
 		for variant in [file, file + "_far"]:
 			if meshes.has(variant) or not ResourceLoader.exists("res://models/nature/%s.glb" % variant):
 				continue
@@ -1550,6 +1563,55 @@ func _use_nature_models() -> void:
 		_merged_props[kind] = meshes[file]
 		if meshes.has(file + "_far"):
 			_nature_far[kind] = meshes[file + "_far"]
+
+
+## Phase 5E.1: a merged prop mesh (trunk and leaves surfaces) as one surface
+## for its shadow proxy, drawn with prop_shadow.gdshader: the leaves sway and
+## the bare and berry parts hide exactly as with the two materials, so the
+## shadow is the same, for one draw call per shadow pass instead of two.
+## Shared by every chunk (one copy per prop type).
+var _one_surface: Dictionary = {}
+
+
+func _one_surface_shadow(mesh: ArrayMesh) -> ArrayMesh:
+	if mesh.get_surface_count() < 2:
+		return mesh
+	if _one_surface.has(mesh.get_instance_id()):
+		return _one_surface[mesh.get_instance_id()]
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
+	var index := PackedInt32Array()
+	for si in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(si)
+		var first := verts.size()
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		verts.append_array(v)
+		normals.append_array(arr[Mesh.ARRAY_NORMAL])
+		uvs.append_array(arr[Mesh.ARRAY_TEX_UV])
+		uv2s.append_array(arr[Mesh.ARRAY_TEX_UV2])
+		var idx: Variant = arr[Mesh.ARRAY_INDEX]
+		if idx == null:
+			for i in v.size():
+				index.append(first + i)
+		else:
+			for i in (idx as PackedInt32Array):
+				index.append(first + i)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+	arrays[Mesh.ARRAY_INDEX] = index
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/prop_shadow.gdshader")
+	out.surface_set_material(0, mat)
+	_one_surface[mesh.get_instance_id()] = out
+	return out
 
 
 ## Five thin blades leaning out from one root.

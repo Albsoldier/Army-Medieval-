@@ -1,0 +1,230 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:360)
+OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.4 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)
+ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+ALSA lib conf.c:5208:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5731:(snd_config_expand) Evaluate error: No such file or directory
+ALSA lib pcm.c:2721:(snd_pcm_open_noupdate) Unknown PCM default
+ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
+   at: init_output_device (drivers/alsa/audio_driver_alsa.cpp:90)
+WARNING: All audio drivers failed, falling back to the dummy driver.
+     at: initialize (servers/audio_server.cpp:246)
+
+PERF_RESULT {"adapter":"llvmpipe (LLVM 20.1.2, 256 bits)","api":"4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.4","empty":"(11528.0, 7432.0)","forest":"(7410.524, 5391.034)","label":"environment","renderer":"gl_compatibility","vendor":"Mesa","viewport":"(1280.0, 720.0)","village":"(8200.0, 8200.0)"}
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+PERF_RESULT {"buffer_mem_mb":17.4,"buildings":0,"cpu_process_ms_avg":550.05,"draw_calls_avg":399,"draw_calls_max":423,"fps_1pct_low":1.4,"fps_avg":1.9,"frame_ms_avg":526.78,"frame_ms_max":697.59,"frame_ms_p50":519.86,"frame_ms_p95":697.59,"frame_ms_p99":697.59,"frames":12,"frames_over_33ms":12,"frames_over_50ms":12,"grass_clumps":7861,"label":"empty_area","night":false,"nodes":800,"objects_avg":933,"primitives_avg":2211513,"primitives_max":2244663,"process_ms":484.44,"prop_view":{"chunk_m":32,"chunks_built":25,"chunks_drawn":25,"chunks_in_view":6,"grouped":true,"multimeshes":563,"props_built":4037,"props_drawn":4037,"props_in_view":894,"tris_drawn":8325988,"tris_in_view":1852724},"props_drawn":4037,"render_cpu_ms_avg":639.02,"render_gpu_ms_avg":643.35,"scene":"empty_area","scene_meshes":634,"scene_surfaces":932,"seconds":6.32,"settlers":0,"shadow_atlas":2048,"shadow_mode":1,"shadow_preset":"C","soldiers":0,"static_mem_mb":93.4,"texture_mem_mb":16.5,"video_mem_mb":33.9}
+PERF_RESULT {"entity:poi":{"casters":11,"draws":9,"instances":0,"nodes":11,"tris":18340},"grass":{"casters":0,"draws":13,"instances":7861,"nodes":1,"tris":84847},"label":"audit_empty_area","other:@CPUParticles3D@66":{"casters":1,"draws":5,"instances":0,"nodes":1,"tris":18020},"other:Body":{"casters":1,"draws":11,"instances":0,"nodes":1,"tris":49224},"props_nature_far":{"casters":0,"draws":40,"instances":3955,"nodes":99,"tris":126108},"props_nature_near":{"casters":34,"draws":67,"instances":4037,"nodes":133,"tris":473834},"props_nature_shadow_proxy":{"casters":99,"draws":150,"instances":3955,"nodes":99,"tris":1531357},"scatter_env_props":{"casters":12,"draws":26,"instances":80,"nodes":49,"tris":68598},"scatter_ground_veg":{"casters":0,"draws":31,"instances":826,"nodes":50,"tris":140154},"scatter_roadside":{"casters":0,"draws":37,"instances":351,"nodes":48,"tris":130850},"scatter_rocks":{"casters":43,"draws":60,"instances":268,"nodes":85,"tris":150769},"sun_shadows":{"draws":221,"tris":1637783},"terrain":{"casters":56,"draws":36,"instances":0,"nodes":56,"tris":73348},"total_draws":391,"total_tris":2210276,"water":{"casters":1,"draws":26,"instances":0,"nodes":2,"tris":124153}}
+PERF_RESULT {"buffer_mem_mb":17.0,"buildings":0,"cpu_process_ms_avg":686.44,"draw_calls_avg":413,"draw_calls_max":445,"fps_1pct_low":1.1,"fps_avg":1.5,"frame_ms_avg":677.15,"frame_ms_max":910.6,"frame_ms_p50":611.44,"frame_ms_p95":910.6,"frame_ms_p99":910.6,"frames":9,"frames_over_33ms":9,"frames_over_50ms":9,"grass_clumps":6493,"label":"forest","night":false,"nodes":800,"objects_avg":816,"primitives_avg":2388835,"primitives_max":2490398,"process_ms":600.84,"prop_view":{"chunk_m":32,"chunks_built":25,"chunks_drawn":25,"chunks_in_view":6,"grouped":true,"multimeshes":575,"props_built":4704,"props_drawn":4704,"props_in_view":1133,"tris_drawn":9764294,"tris_in_view":2386206},"props_drawn":4704,"render_cpu_ms_avg":790.99,"render_gpu_ms_avg":794.78,"scene":"forest","scene_meshes":641,"scene_surfaces":941,"seconds":6.09,"settlers":0,"shadow_atlas":2048,"shadow_mode":1,"shadow_preset":"C","soldiers":0,"static_mem_mb":101.2,"texture_mem_mb":16.7,"video_mem_mb":33.7}
+PERF_RESULT {"entity:poi":{"casters":11,"draws":1,"instances":0,"nodes":11,"tris":2048},"grass":{"casters":0,"draws":2,"instances":6493,"nodes":1,"tris":47499},"label":"audit_forest","other:@CPUParticles3D@66":{"casters":1,"draws":1,"instances":0,"nodes":1,"tris":2048},"other:Body":{"casters":1,"draws":3,"instances":0,"nodes":1,"tris":32932},"props_nature_far":{"casters":0,"draws":59,"instances":4613,"nodes":100,"tris":572982},"props_nature_near":{"casters":36,"draws":69,"instances":4687,"nodes":136,"tris":735826},"props_nature_shadow_proxy":{"casters":100,"draws":130,"instances":4613,"nodes":100,"tris":1693724},"scatter_env_props":{"casters":7,"draws":13,"instances":80,"nodes":52,"tris":24962},"scatter_ground_veg":{"casters":0,"draws":21,"instances":972,"nodes":50,"tris":305028},"scatter_roadside":{"casters":0,"draws":24,"instances":405,"nodes":50,"tris":223006},"scatter_rocks":{"casters":46,"draws":64,"instances":297,"nodes":87,"tris":481230},"sun_shadows":{"draws":201,"tris":1788618},"terrain":{"casters":51,"draws":25,"instances":0,"nodes":51,"tris":51200},"total_draws":400,"total_tris":2451117,"water":{"casters":1,"draws":25,"instances":0,"nodes":2,"tris":452610}}
+PERF_RESULT {"buffer_mem_mb":17.0,"buildings":0,"cpu_process_ms_avg":759.83,"draw_calls_avg":199,"draw_calls_max":199,"fps_1pct_low":1.1,"fps_avg":1.3,"frame_ms_avg":764.04,"frame_ms_max":919.35,"frame_ms_p50":756.84,"frame_ms_p95":919.35,"frame_ms_p99":919.35,"frames":9,"frames_over_33ms":9,"frames_over_50ms":9,"grass_clumps":6493,"label":"diag_forest_no_sun_shadows","night":false,"nodes":800,"objects_avg":600,"primitives_avg":662501,"primitives_max":662505,"process_ms":919.06,"prop_view":{"chunk_m":32,"chunks_built":25,"chunks_drawn":25,"chunks_in_view":6,"grouped":true,"multimeshes":575,"props_built":4704,"props_drawn":4704,"props_in_view":1133,"tris_drawn":9764294,"tris_in_view":2386206},"props_drawn":4704,"render_cpu_ms_avg":714.34,"render_gpu_ms_avg":713.04,"scene":"diag_forest_no_sun_shadows","scene_meshes":641,"scene_surfaces":941,"seconds":6.88,"settlers":0,"shadow_atlas":2048,"shadow_mode":1,"shadow_preset":"C","soldiers":0,"static_mem_mb":106.2,"texture_mem_mb":16.7,"video_mem_mb":33.7}
+PERF_RESULT {"entity:poi":{"casters":11,"draws":0,"instances":0,"nodes":11,"tris":0},"grass":{"casters":0,"draws":1,"instances":6493,"nodes":1,"tris":45451},"label":"audit_diag_forest_no_sun_shadows","other:@CPUParticles3D@66":{"casters":1,"draws":0,"instances":0,"nodes":1,"tris":0},"other:Body":{"casters":1,"draws":1,"instances":0,"nodes":1,"tris":15442},"props_nature_far":{"casters":0,"draws":42,"instances":4613,"nodes":100,"tris":204740},"props_nature_near":{"casters":36,"draws":29,"instances":4687,"nodes":136,"tris":295030},"props_nature_shadow_proxy":{"casters":100,"draws":0,"instances":4613,"nodes":100,"tris":2},"scatter_env_props":{"casters":7,"draws":9,"instances":80,"nodes":52,"tris":13254},"scatter_ground_veg":{"casters":0,"draws":8,"instances":972,"nodes":50,"tris":14876},"scatter_roadside":{"casters":0,"draws":15,"instances":405,"nodes":50,"tris":15134},"scatter_rocks":{"casters":46,"draws":15,"instances":297,"nodes":87,"tris":21522},"sun_shadows":{"draws":0,"tris":2},"terrain":{"casters":51,"draws":6,"instances":0,"nodes":51,"tris":12288},"total_draws":199,"total_tris":662499,"water":{"casters":1,"draws":2,"instances":0,"nodes":2,"tris":18822}}
+PERF_RESULT {"buffer_mem_mb":17.0,"buildings":0,"cpu_process_ms_avg":499.41,"draw_calls_avg":100,"draw_calls_max":100,"fps_1pct_low":1.9,"fps_avg":2.1,"frame_ms_avg":470.57,"frame_ms_max":528.05,"frame_ms_p50":472.88,"frame_ms_p95":528.05,"frame_ms_p99":528.05,"frames":13,"frames_over_33ms":13,"frames_over_50ms":13,"grass_clumps":6493,"label":"diag_forest_no_props","night":false,"nodes":800,"objects_avg":500,"primitives_avg":146169,"primitives_max":146169,"process_ms":502.38,"prop_view":{"chunk_m":32,"chunks_built":25,"chunks_drawn":25,"chunks_in_view":6,"grouped":true,"multimeshes":575,"props_built":4704,"props_drawn":4704,"props_in_view":1133,"tris_drawn":9764294,"tris_in_view":2386206},"props_drawn":4704,"render_cpu_ms_avg":425.33,"render_gpu_ms_avg":432.27,"scene":"diag_forest_no_props","scene_meshes":66,"scene_surfaces":66,"seconds":6.12,"settlers":0,"shadow_atlas":2048,"shadow_mode":1,"shadow_preset":"C","soldiers":0,"static_mem_mb":108.3,"texture_mem_mb":16.7,"video_mem_mb":33.7}
+PERF_RESULT {"entity:poi":{"casters":11,"draws":0,"instances":0,"nodes":11,"tris":0},"grass":{"casters":0,"draws":1,"instances":6493,"nodes":1,"tris":45453},"label":"audit_diag_forest_no_props","other:@CPUParticles3D@66":{"casters":1,"draws":0,"instances":0,"nodes":1,"tris":0},"other:Body":{"casters":1,"draws":2,"instances":0,"nodes":1,"tris":30886},"sun_shadows":{"draws":19,"tris":48222},"terrain":{"casters":51,"draws":22,"instances":0,"nodes":51,"tris":45058},"total_draws":100,"total_tris":146169,"water":{"casters":1,"draws":4,"instances":0,"nodes":2,"tris":18828}}
+PERF_RESULT {"label":"village_built","settlers":4,"structures":46}
+PERF_RESULT {"buffer_mem_mb":25.4,"buildings":46,"cpu_process_ms_avg":900.31,"draw_calls_avg":669,"draw_calls_max":823,"fps_1pct_low":1.0,"fps_avg":1.1,"frame_ms_avg":901.39,"frame_ms_max":1020.91,"frame_ms_p50":908.05,"frame_ms_p95":1020.91,"frame_ms_p99":1020.91,"frames":7,"frames_over_33ms":7,"frames_over_50ms":7,"grass_clumps":5464,"label":"village","night":false,"nodes":1169,"objects_avg":1400,"primitives_avg":2171964,"primitives_max":3026826,"process_ms":912.5,"prop_view":{"chunk_m":32,"chunks_built":25,"chunks_drawn":25,"chunks_in_view":10,"grouped":true,"multimeshes":634,"props_built":4666,"props_drawn":4666,"props_in_view":1844,"tris_drawn":8466494,"tris_in_view":3161543},"props_drawn":4666,"render_cpu_ms_avg":936.47,"render_gpu_ms_avg":948.37,"scene":"village","scene_meshes":847,"scene_surfaces":1142,"seconds":6.31,"settlers":4,"shadow_atlas":2048,"shadow_mode":1,"shadow_preset":"C","soldiers":0,"static_mem_mb":89.9,"texture_mem_mb":16.8,"video_mem_mb":42.2}
+PERF_RESULT {"entity:campfire":{"casters":14,"draws":35,"instances":0,"nodes":14,"tris":8472},"entity:horse":{"casters":3,"draws":6,"instances":0,"nodes":3,"tris":2582},"entity:poi":{"casters":63,"draws":64,"instances":0,"nodes":63,"tris":4457},"entity:settler":{"casters":7,"draws":22,"instances":0,"nodes":7,"tris":88906},"entity:structure":{"casters":68,"draws":160,"instances":120,"nodes":68,"tris":86056},"grass":{"casters":0,"draws":5,"instances":5464,"nodes":1,"tris":38734},"label":"audit_village","other:@CPUParticles3D@66":{"casters":1,"draws":1,"instances":0,"nodes":1,"tris":50},"other:Body":{"casters":1,"draws":2,"instances":0,"nodes":1,"tris":30886},"props_nature_far":{"casters":0,"draws":32,"instances":3884,"nodes":95,"tris":82032},"props_nature_near":{"casters":46,"draws":64,"instances":4249,"nodes":141,"tris":329896},"props_nature_shadow_proxy":{"casters":95,"draws":99,"instances":3884,"nodes":95,"tris":963355},"scatter_env_props":{"casters":33,"draws":19,"instances":93,"nodes":65,"tris":12510},"scatter_ground_veg":{"casters":0,"draws":6,"instances":748,"nodes":49,"tris":-4170},"scatter_roadside":{"casters":3,"draws":33,"instances":360,"nodes":76,"tris":14272},"scatter_rocks":{"casters":70,"draws":61,"instances":695,"nodes":113,"tris":219054},"sun_shadows":{"draws":338,"tris":1263932},"terrain":{"casters":56,"draws":31,"instances":0,"nodes":56,"tris":53784},"total_draws":661,"total_tris":1982205,"water":{"casters":1,"draws":0,"instances":0,"nodes":2,"tris":-48567}}
+PERF_RESULT {"buffer_mem_mb":31.0,"buildings":46,"cpu_process_ms_avg":1003.4,"draw_calls_avg":695,"draw_calls_max":697,"fps_1pct_low":0.9,"fps_avg":1.0,"frame_ms_avg":1004.65,"frame_ms_max":1093.28,"frame_ms_p50":981.21,"frame_ms_p95":1093.28,"frame_ms_p99":1093.28,"frames":6,"frames_over_33ms":6,"frames_over_50ms":6,"grass_clumps":5464,"label":"village_10_soldiers","night":false,"nodes":1389,"objects_avg":1188,"primitives_avg":2189779,"primitives_max":2216616,"process_ms":1092.92,"prop_view":{"chunk_m":32,"chunks_built":25,"chunks_drawn":25,"chunks_in_view":10,"grouped":true,"multimeshes":634,"props_built":4666,"props_drawn":4666,"props_in_view":1844,"tris_drawn":8466494,"tris_in_view":3161543},"props_drawn":4666,"render_cpu_ms_avg":907.58,"render_gpu_ms_avg":915.0,"scene":"village_10_soldiers","scene_meshes":872,"scene_surfaces":1167,"seconds":6.03,"settlers":4,"shadow_atlas":2048,"shadow_mode":1,"shadow_preset":"C","soldiers":10,"static_mem_mb":98.9,"texture_mem_mb":17.4,"video_mem_mb":48.4}
+PERF_RESULT {"entity:campfire":{"casters":14,"draws":24,"instances":0,"nodes":14,"tris":-17560},"entity:horse":{"casters":3,"draws":-4,"instances":0,"nodes":3,"tris":-19406},"entity:poi":{"casters":63,"draws":53,"instances":0,"nodes":63,"tris":-17807},"entity:settler":{"casters":7,"draws":10,"instances":0,"nodes":7,"tris":62826},"entity:soldier":{"casters":0,"draws":15,"instances":0,"nodes":16,"tris":71985},"entity:structure":{"casters":68,"draws":148,"instances":120,"nodes":68,"tris":59994},"grass":{"casters":0,"draws":-16,"instances":5464,"nodes":1,"tris":-21124},"label":"audit_village_10_soldiers","other:@CPUParticles3D@66":{"casters":1,"draws":1,"instances":0,"nodes":1,"tris":48},"other:Body":{"casters":1,"draws":2,"instances":0,"nodes":1,"tris":30886},"other:Kit0":{"casters":0,"draws":-13,"instances":16,"nodes":1,"tris":-53812},"other:Kit1":{"casters":0,"draws":-14,"instances":16,"nodes":1,"tris":-53860},"other:Kit2":{"casters":0,"draws":-14,"instances":16,"nodes":1,"tris":-64010},"other:Kit3":{"casters":0,"draws":-12,"instances":16,"nodes":1,"tris":-52698},"other:Kit4":{"casters":0,"draws":-10,"instances":16,"nodes":1,"tris":-45930},"other:Kit5":{"casters":0,"draws":-10,"instances":16,"nodes":1,"tris":-45932},"other:Kit6":{"casters":0,"draws":-8,"instances":16,"nodes":1,"tris":-35244},"other:Kit7":{"casters":0,"draws":-5,"instances":16,"nodes":1,"tris":-19680},"other:Kit8":{"casters":0,"draws":-6,"instances":16,"nodes":1,"tris":-19728},"props_nature_far":{"casters":0,"draws":8,"instances":3884,"nodes":95,"tris":21851},"props_nature_near":{"casters":46,"draws":45,"instances":4249,"nodes":141,"tris":256056},"props_nature_shadow_proxy":{"casters":95,"draws":87,"instances":3884,"nodes":95,"tris":1029843},"scatter_env_props":{"casters":33,"draws":-2,"instances":93,"nodes":65,"tris":-55548},"scatter_ground_veg":{"casters":0,"draws":-20,"instances":748,"nodes":49,"tris":-88006},"scatter_roadside":{"casters":3,"draws":9,"instances":360,"nodes":76,"tris":-59450},"scatter_rocks":{"casters":70,"draws":40,"instances":695,"nodes":113,"tris":174660},"sun_shadows":{"draws":349,"tris":1418550},"terrain":{"casters":56,"draws":15,"instances":0,"nodes":56,"tris":5860},"total_draws":698,"total_tris":2216664,"water":{"casters":1,"draws":-20,"instances":0,"nodes":2,"tris":-69218}}
+PERF_RESULT {"buffer_mem_mb":36.5,"buildings":46,"cpu_process_ms_avg":636.81,"draw_calls_avg":758,"draw_calls_max":758,"fps_1pct_low":1.3,"fps_avg":1.6,"frame_ms_avg":635.09,"frame_ms_max":749.38,"frame_ms_p50":613.45,"frame_ms_p95":749.38,"frame_ms_p99":749.38,"frames":10,"frames_over_33ms":10,"frames_over_50ms":10,"grass_clumps":5464,"label":"village_30_soldiers","night":false,"nodes":1815,"objects_avg":1251,"primitives_avg":2474912,"primitives_max":2474926,"process_ms":587.49,"prop_view":{"chunk_m":32,"chunks_built":25,"chunks_drawn":25,"chunks_in_view":10,"grouped":true,"multimeshes":634,"props_built":4666,"props_drawn":4666,"props_in_view":1844,"tris_drawn":8466494,"tris_in_view":3161543},"props_drawn":4666,"render_cpu_ms_avg":599.96,"render_gpu_ms_avg":603.04,"scene":"village_30_soldiers","scene_meshes":904,"scene_surfaces":1199,"seconds":6.35,"settlers":4,"shadow_atlas":2048,"shadow_mode":1,"shadow_preset":"C","soldiers":30,"static_mem_mb":102.8,"texture_mem_mb":17.6,"video_mem_mb":54.1}
+PERF_RESULT {"entity:campfire":{"casters":14,"draws":26,"instances":0,"nodes":14,"tris":8042},"entity:horse":{"casters":3,"draws":-1,"instances":0,"nodes":3,"tris":-1258},"entity:poi":{"casters":63,"draws":57,"instances":0,"nodes":63,"tris":8113},"entity:settler":{"casters":7,"draws":14,"instances":0,"nodes":7,"tris":98676},"entity:soldier":{"casters":0,"draws":47,"instances":0,"nodes":48,"tris":222657},"entity:structure":{"casters":68,"draws":154,"instances":120,"nodes":68,"tris":86236},"grass":{"casters":0,"draws":-8,"instances":5464,"nodes":1,"tris":39588},"label":"audit_village_30_soldiers","other:@CPUParticles3D@66":{"casters":1,"draws":1,"instances":0,"nodes":1,"tris":10258},"other:Body":{"casters":1,"draws":3,"instances":0,"nodes":1,"tris":41106},"other:Kit0":{"casters":0,"draws":-11,"instances":36,"nodes":1,"tris":-18832},"other:Kit1":{"casters":0,"draws":-8,"instances":36,"nodes":1,"tris":-8186},"other:Kit2":{"casters":0,"draws":-9,"instances":36,"nodes":1,"tris":-8234},"other:Kit3":{"casters":0,"draws":-7,"instances":16,"nodes":1,"tris":-7162},"other:Kit4":{"casters":0,"draws":-7,"instances":16,"nodes":1,"tris":-6874},"other:Kit5":{"casters":0,"draws":-5,"instances":16,"nodes":1,"tris":-4780},"other:Kit6":{"casters":0,"draws":-3,"instances":16,"nodes":1,"tris":5520},"other:Kit7":{"casters":0,"draws":-4,"instances":16,"nodes":1,"tris":5472},"other:Kit8":{"casters":0,"draws":-2,"instances":16,"nodes":1,"tris":5920},"props_nature_far":{"casters":0,"draws":17,"instances":3884,"nodes":95,"tris":88363},"props_nature_near":{"casters":46,"draws":58,"instances":4249,"nodes":141,"tris":333056},"props_nature_shadow_proxy":{"casters":95,"draws":100,"instances":3884,"nodes":95,"tris":1122387},"scatter_env_props":{"casters":33,"draws":10,"instances":93,"nodes":65,"tris":21422},"scatter_ground_veg":{"casters":0,"draws":-7,"instances":748,"nodes":49,"tris":-10936},"scatter_roadside":{"casters":3,"draws":21,"instances":360,"nodes":76,"tris":3794},"scatter_rocks":{"casters":70,"draws":61,"instances":695,"nodes":113,"tris":263776},"sun_shadows":{"draws":377,"tris":1517224},"terrain":{"casters":56,"draws":23,"instances":0,"nodes":56,"tris":58952},"total_draws":757,"total_tris":2474878,"water":{"casters":1,"draws":-15,"instances":0,"nodes":2,"tris":-13984}}
+PERF_RESULT {"buffer_mem_mb":36.5,"buildings":46,"cpu_process_ms_avg":664.15,"draw_calls_avg":858,"draw_calls_max":858,"fps_1pct_low":1.3,"fps_avg":1.5,"frame_ms_avg":661.46,"frame_ms_max":785.21,"frame_ms_p50":646.51,"frame_ms_p95":785.21,"frame_ms_p99":785.21,"frames":10,"frames_over_33ms":10,"frames_over_50ms":10,"grass_clumps":5464,"label":"night_village_30_soldiers","night":true,"nodes":1815,"objects_avg":1357,"primitives_avg":2858370,"primitives_max":2858370,"process_ms":635.49,"prop_view":{"chunk_m":32,"chunks_built":25,"chunks_drawn":25,"chunks_in_view":10,"grouped":true,"multimeshes":634,"props_built":4666,"props_drawn":4666,"props_in_view":1844,"tris_drawn":8466494,"tris_in_view":3161543},"props_drawn":4666,"render_cpu_ms_avg":616.77,"render_gpu_ms_avg":620.36,"scene":"night_village_30_soldiers","scene_meshes":906,"scene_surfaces":1201,"seconds":6.61,"settlers":4,"shadow_atlas":2048,"shadow_mode":1,"shadow_preset":"C","soldiers":30,"static_mem_mb":102.8,"texture_mem_mb":17.6,"video_mem_mb":54.1}
+PERF_RESULT {"entity:campfire":{"casters":14,"draws":30,"instances":0,"nodes":14,"tris":2224},"entity:horse":{"casters":3,"draws":5,"instances":0,"nodes":3,"tris":14540},"entity:poi":{"casters":63,"draws":60,"instances":0,"nodes":63,"tris":2013},"entity:settler":{"casters":7,"draws":19,"instances":0,"nodes":7,"tris":113038},"entity:soldier":{"casters":0,"draws":50,"instances":0,"nodes":48,"tris":232921},"entity:structure":{"casters":68,"draws":177,"instances":120,"nodes":68,"tris":94646},"grass":{"casters":0,"draws":1,"instances":5464,"nodes":1,"tris":38250},"label":"audit_night_village_30_soldiers","other:@CPUParticles3D@66":{"casters":1,"draws":1,"instances":0,"nodes":1,"tris":48},"other:@MeshInstance3D@55":{"casters":1,"draws":3,"instances":0,"nodes":1,"tris":108},"other:@MeshInstance3D@56":{"casters":1,"draws":2,"instances":0,"nodes":1,"tris":96},"other:Body":{"casters":1,"draws":4,"instances":0,"nodes":1,"tris":46368},"other:Kit0":{"casters":0,"draws":1,"instances":36,"nodes":1,"tris":50},"other:Kit1":{"casters":0,"draws":1,"instances":36,"nodes":1,"tris":50},"other:Kit2":{"casters":0,"draws":1,"instances":36,"nodes":1,"tris":50},"other:Kit3":{"casters":0,"draws":-1,"instances":16,"nodes":1,"tris":-10256},"other:Kit4":{"casters":0,"draws":1,"instances":16,"nodes":1,"tris":50},"other:Kit5":{"casters":0,"draws":0,"instances":16,"nodes":1,"tris":2},"other:Kit6":{"casters":0,"draws":1,"instances":16,"nodes":1,"tris":50},"other:Kit7":{"casters":0,"draws":1,"instances":16,"nodes":1,"tris":50},"other:Kit8":{"casters":0,"draws":1,"instances":16,"nodes":1,"tris":50},"props_nature_far":{"casters":0,"draws":35,"instances":3884,"nodes":95,"tris":122421},"props_nature_near":{"casters":46,"draws":76,"instances":4249,"nodes":141,"tris":358756},"props_nature_shadow_proxy":{"casters":95,"draws":145,"instances":3884,"nodes":95,"tris":1433292},"scatter_env_props":{"casters":33,"draws":30,"instances":93,"nodes":65,"tris":27781},"scatter_ground_veg":{"casters":0,"draws":7,"instances":748,"nodes":49,"tris":12570},"scatter_roadside":{"casters":3,"draws":32,"instances":360,"nodes":76,"tris":26164},"scatter_rocks":{"casters":70,"draws":83,"instances":695,"nodes":113,"tris":294276},"sun_shadows":{"draws":476,"tris":1900628},"terrain":{"casters":56,"draws":40,"instances":0,"nodes":56,"tris":79922},"total_draws":859,"total_tris":2858418,"water":{"casters":1,"draws":7,"instances":0,"nodes":2,"tris":29180}}
+PERF_RESULT {"buffer_mem_mb":36.5,"buildings":46,"cpu_process_ms_avg":1058.98,"draw_calls_avg":735,"draw_calls_max":736,"fps_1pct_low":0.9,"fps_avg":0.9,"frame_ms_avg":1059.97,"frame_ms_max":1092.44,"frame_ms_p50":1067.58,"frame_ms_p95":1092.44,"frame_ms_p99":1092.44,"frames":6,"frames_over_33ms":6,"frames_over_50ms":6,"grass_clumps":5464,"label":"village_max_zoom","night":false,"nodes":1815,"objects_avg":1231,"primitives_avg":2207162,"primitives_max":2212622,"process_ms":1056.55,"prop_view":{"chunk_m":32,"chunks_built":25,"chunks_drawn":25,"chunks_in_view":7,"grouped":true,"multimeshes":634,"props_built":4666,"props_drawn":4666,"props_in_view":1181,"tris_drawn":8466494,"tris_in_view":1916417},"props_drawn":4666,"render_cpu_ms_avg":1005.95,"render_gpu_ms_avg":1012.86,"scene":"village_max_zoom","scene_meshes":904,"scene_surfaces":1199,"seconds":6.36,"settlers":4,"shadow_atlas":2048,"shadow_mode":1,"shadow_preset":"C","soldiers":30,"static_mem_mb":102.8,"texture_mem_mb":17.6,"video_mem_mb":54.1}
+PERF_RESULT {"entity:campfire":{"casters":14,"draws":33,"instances":0,"nodes":14,"tris":15732},"entity:horse":{"casters":3,"draws":8,"instances":0,"nodes":3,"tris":15056},"entity:poi":{"casters":63,"draws":56,"instances":0,"nodes":63,"tris":18571},"entity:settler":{"casters":7,"draws":19,"instances":0,"nodes":7,"tris":92990},"entity:soldier":{"casters":0,"draws":51,"instances":0,"nodes":48,"tris":214849},"entity:structure":{"casters":68,"draws":151,"instances":120,"nodes":68,"tris":89136},"grass":{"casters":0,"draws":24,"instances":5464,"nodes":1,"tris":165429},"label":"audit_village_max_zoom","other:@CPUParticles3D@66":{"casters":1,"draws":3,"instances":0,"nodes":1,"tris":58},"other:Body":{"casters":1,"draws":6,"instances":0,"nodes":1,"tris":31230},"other:Kit0":{"casters":0,"draws":21,"instances":36,"nodes":1,"tris":123353},"other:Kit1":{"casters":0,"draws":18,"instances":36,"nodes":1,"tris":87877},"other:Kit2":{"casters":0,"draws":18,"instances":36,"nodes":1,"tris":87875},"other:Kit3":{"casters":0,"draws":17,"instances":16,"nodes":1,"tris":90759},"other:Kit4":{"casters":0,"draws":17,"instances":16,"nodes":1,"tris":90759},"other:Kit5":{"casters":0,"draws":17,"instances":16,"nodes":1,"tris":90515},"other:Kit6":{"casters":0,"draws":13,"instances":16,"nodes":1,"tris":74709},"other:Kit7":{"casters":0,"draws":12,"instances":16,"nodes":1,"tris":67987},"other:Kit8":{"casters":0,"draws":10,"instances":16,"nodes":1,"tris":44332},"props_nature_far":{"casters":0,"draws":64,"instances":3884,"nodes":95,"tris":224760},"props_nature_near":{"casters":46,"draws":74,"instances":4249,"nodes":141,"tris":301583},"props_nature_shadow_proxy":{"casters":95,"draws":127,"instances":3884,"nodes":95,"tris":1171247},"scatter_env_props":{"casters":33,"draws":52,"instances":93,"nodes":65,"tris":149911},"scatter_ground_veg":{"casters":0,"draws":26,"instances":748,"nodes":49,"tris":125381},"scatter_roadside":{"casters":3,"draws":48,"instances":360,"nodes":76,"tris":134963},"scatter_rocks":{"casters":70,"draws":90,"instances":695,"nodes":113,"tris":320861},"sun_shadows":{"draws":364,"tris":1468692},"terrain":{"casters":56,"draws":45,"instances":0,"nodes":56,"tris":169105},"total_draws":734,"total_tris":2206470,"water":{"casters":1,"draws":27,"instances":0,"nodes":2,"tris":146369}}
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+ERROR: Parameter "material" is null.
+   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)
+ERROR: Parameter "material" is null.
+   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)
+ERROR: Parameter "material" is null.
+   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)
+PERF_RESULT {"buffer_mem_mb":36.1,"buildings":46,"cpu_process_ms_avg":899.18,"draw_calls_avg":441,"draw_calls_max":526,"fps_1pct_low":1.0,"fps_avg":1.1,"frame_ms_avg":909.51,"frame_ms_max":987.01,"frame_ms_p50":919.09,"frame_ms_p95":987.01,"frame_ms_p99":987.01,"frames":7,"frames_over_33ms":7,"frames_over_50ms":7,"grass_clumps":7861,"label":"field_max_zoom","night":false,"nodes":1641,"objects_avg":890,"primitives_avg":2123880,"primitives_max":2766054,"process_ms":953.5,"prop_view":{"chunk_m":32,"chunks_built":25,"chunks_drawn":25,"chunks_in_view":11,"grouped":true,"multimeshes":563,"props_built":4037,"props_drawn":4037,"props_in_view":1561,"tris_drawn":8325988,"tris_in_view":3253990},"props_drawn":4037,"render_cpu_ms_avg":914.9,"render_gpu_ms_avg":924.67,"scene":"field_max_zoom","scene_meshes":778,"scene_surfaces":1081,"seconds":6.37,"settlers":4,"shadow_atlas":2048,"shadow_mode":1,"shadow_preset":"C","soldiers":30,"static_mem_mb":102.4,"texture_mem_mb":17.6,"video_mem_mb":53.7}

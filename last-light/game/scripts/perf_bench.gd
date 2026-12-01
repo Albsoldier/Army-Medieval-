@@ -920,6 +920,97 @@ func _wait(seconds: float) -> void:
 func _measure(scene: String) -> void:
 	await _wait(WARMUP)
 	await _sample(scene, Vector2.ZERO, Vector2.ZERO)
+	if "--renderaudit" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("renderaudit"):
+		await _audit(scene)
+
+
+## Phase 5E.1 (GRAPHICS_PHASE_5E1_RENDERING_OPTIMIZATION.md), only with
+## ?renderaudit=1 (or --renderaudit): where this scene's draw calls and
+## triangles come from. Each group of drawn things is hidden in turn and the
+## frame measured again; the difference is that group's share (colour pass,
+## shadow passes and lights together). Then the sun's shadows alone.
+func _audit(scene: String) -> void:
+	var groups := {}
+	var stack: Array = [main]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		var gi := n as GeometryInstance3D
+		if gi == null or not gi.visible or not gi.is_visible_in_tree():
+			continue
+		var g := _audit_group(gi)
+		if not groups.has(g):
+			groups[g] = {"nodes": [], "casters": 0, "instances": 0}
+		groups[g]["nodes"].append(gi)
+		if gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			groups[g]["casters"] += 1
+		if gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh:
+			groups[g]["instances"] += (gi as MultiMeshInstance3D).multimesh.instance_count
+	var base := await _audit_frames()
+	var out := {"total_draws": base[0], "total_tris": base[1]}
+	for g in groups:
+		var list: Array = groups[g]["nodes"]
+		for gi in list:
+			gi.visible = false
+		var less := await _audit_frames()
+		for gi in list:
+			gi.visible = true
+		out[g] = {"nodes": list.size(), "casters": groups[g]["casters"], "instances": groups[g]["instances"],
+			"draws": base[0] - less[0], "tris": base[1] - less[1]}
+	main.sun.shadow_enabled = false
+	var ns := await _audit_frames()
+	main.sun.shadow_enabled = true
+	out["sun_shadows"] = {"draws": base[0] - ns[0], "tris": base[1] - ns[1]}
+	await _audit_frames()
+	_note("audit_" + scene, out)
+
+
+## Draw calls and primitives, the median of a few frames.
+func _audit_frames() -> Array:
+	await _frames(3)
+	var d: Array = []
+	var t: Array = []
+	for i in 5:
+		await get_tree().process_frame
+		d.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		t.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	d.sort()
+	t.sort()
+	return [d[2], t[2]]
+
+
+func _audit_group(gi: GeometryInstance3D) -> String:
+	var w = main.world
+	var n: Node = gi
+	while n != null and n != main:
+		if n == w._props_root:
+			var k := String(gi.name)
+			if k.ends_with("_shadow"):
+				return "props_nature_shadow_proxy"
+			if k.ends_with("_far"):
+				return "props_nature_far"
+			if k.begins_with("tree") or k.begins_with("bush") or k in ["stump", "rock", "iron_rock", "rubble", "gold_rock"]:
+				return "props_nature_near"
+			if k.begins_with("rs_"):
+				return "scatter_roadside"
+			if k.begins_with("rk_"):
+				return "scatter_rocks"
+			if k.begins_with("gv_"):
+				return "scatter_ground_veg"
+			if k.begins_with("ep_") or k.begins_with("ru_"):
+				return "scatter_env_props"
+			return "props_other:" + k
+		if n == w._grass:
+			return "grass"
+		if n == w._water or n == w._bed:
+			return "water"
+		if n == w:
+			return "terrain" if gi is MeshInstance3D and w._meshes.values().has(gi) else "world_other:" + String(gi.name)
+		if n.get_parent() == main.entities:
+			var sc: Script = n.get_script()
+			return "entity:" + (sc.resource_path.get_file().get_basename() if sc else String(n.name))
+		n = n.get_parent()
+	return "other:" + String(gi.name)
 
 
 ## Moves at riding pace through new chunks and measures the hitches.

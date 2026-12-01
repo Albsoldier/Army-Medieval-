@@ -77,6 +77,14 @@ uniform float rock_layers = 0.0;
 // (?forestFloor=0).
 uniform float forest_floor = 0.0;
 uniform vec3 paved[16];
+// Phase 5E.1 (GRAPHICS_PHASE_5E1_RENDERING_OPTIMIZATION.md): skip the work a
+// pixel can't show: a ground type's textures where its weight is exactly 0,
+// the forest floor away from the forest, the swash away from the waterline,
+// the light patterns above the water and the relief where it has faded out.
+// The picture is the same; textures in those branches are read with explicit
+// gradients so their mipmaps match. 0 = off (?renderOpt=0): everything is
+// worked out for every pixel, as before.
+uniform float fast_paths = 0.0;
 uniform vec3 cobble_a : source_color = vec3(0.50, 0.48, 0.44);
 uniform vec3 cobble_b : source_color = vec3(0.45, 0.40, 0.33);
 
@@ -155,6 +163,19 @@ vec3 layer(int i, vec2 p, float mixer) {
 	return mix(a, b, mixer);
 }
 
+// Phase 5E.1: the same, with the gradients of `p` given (dx, dy), so it can be
+// read inside a branch.
+vec3 layer_g(int i, vec2 p, float mixer, vec2 dx, vec2 dy) {
+	vec2 uv1 = p / tile;
+	vec2 q = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
+	vec2 uv2 = q / (tile * 2.7) + vec2(0.37, 0.71);
+	vec2 qx = vec2(dx.x * 0.8 - dx.y * 0.6, dx.x * 0.6 + dx.y * 0.8) / (tile * 2.7);
+	vec2 qy = vec2(dy.x * 0.8 - dy.y * 0.6, dy.x * 0.6 + dy.y * 0.8) / (tile * 2.7);
+	vec3 a = textureGrad(ground, vec3(uv1, float(i)), dx / tile, dy / tile).rgb;
+	vec3 b = textureGrad(ground, vec3(uv2, float(i)), qx, qy).rgb;
+	return mix(a, b, mixer);
+}
+
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -182,10 +203,11 @@ void fragment() {
 
 	// Texture detail for each ground type.
 	vec3 t_grass = layer(GRASS, p, mixer);
-	vec3 t_forest = layer(FOREST, p, mixer);
 	vec3 t_dirt = layer(DIRT, p, 1.0 - mixer);
-	vec3 t_sand = layer(SAND, p, mixer);
 	vec3 t_rock = layer(ROCK, p * 0.8, mixer);
+	vec2 p_dx = dFdx(p);
+	vec2 p_dy = dFdy(p);
+	bool fast = fast_paths > 0.5;
 	float h_grass = dot(t_grass, vec3(0.33));
 	float h_rock = dot(t_rock, vec3(0.33));
 
@@ -199,8 +221,17 @@ void fragment() {
 	float sand_w = smoothstep(0.15, 0.85, COLOR.r + (mid - 0.5) * 0.25 + edge * 0.4);
 
 	vec3 col = col_grass;
+	// Phase 5E.1: the forest floor and sand only where they show.
+	vec3 t_forest = vec3(0.5);
+	vec3 t_sand = vec3(0.5);
+	if (!fast || forest_w > 0.0) {
+		t_forest = fast ? layer_g(FOREST, p, mixer, p_dx, p_dy) : layer(FOREST, p, mixer);
+	}
+	if (!fast || sand_w > 0.0) {
+		t_sand = fast ? layer_g(SAND, p, mixer, p_dx, p_dy) : layer(SAND, p, mixer);
+	}
 	vec3 forest_col = forest * t_forest * 2.0;
-	if (forest_floor > 0.5) {
+	if (forest_floor > 0.5 && (!fast || forest_w > 0.0)) {
 		float f1 = vnoise(p * 0.21 + 33.0);
 		float f2 = vnoise(p * 0.47 + 71.0);
 		float f3 = vnoise(p * 1.1 + 5.0);
@@ -382,7 +413,8 @@ void fragment() {
 	// every 6 s); the last wave's reach is ragged, and what it wetted dries
 	// over a couple of seconds. None in winter (the water is frozen).
 	float swash = 0.0;
-	if (shore > 0.5) {
+	// (Phase 5E.1: the wave never reaches above 0.2 m or wets below -0.3 m.)
+	if (shore > 0.5 && (!fast || (world_pos.y < 0.2 && world_pos.y > -0.3))) {
 		float along = vnoise(p * 0.3 + 11.0);
 		float cycle = fract(TIME * 0.16 + along * 2.0);
 		float reach = 0.03 + 0.09 * smoothstep(0.0, 0.35, cycle) + (vnoise(p * 2.3 + 3.0) - 0.5) * 0.035;
@@ -403,6 +435,8 @@ void fragment() {
 		vec3 through = exp(-absorb * uw_depth);
 		col = col * through + water_glow * (1.0 - dot(through, vec3(0.333)));
 		// Light patterns: where two drifting noises meet, fading out by 1.6 m and far away.
+		// (Phase 5E.1: none outside 0.05–1.3 m deep or beyond 30 m.)
+		if (!fast || (uw_depth > 0.05 && uw_depth < 1.3 && dist < 30.0)) {
 		vec2 cq = p * 2.4;
 		float ca = vnoise(cq + vec2(TIME * 0.42, TIME * 0.23));
 		float cb = vnoise(cq * 1.31 + vec2(-TIME * 0.31, TIME * 0.36) + 7.3);
@@ -410,6 +444,7 @@ void fragment() {
 		caustic *= smoothstep(0.05, 0.3, uw_depth) * (1.0 - smoothstep(0.5, 1.3, uw_depth));
 		caustic *= (1.0 - smoothstep(12.0, 30.0, dist)) * (0.6 + 0.4 * vnoise(p * 0.3 + TIME * 0.05));
 		col *= 1.0 + caustic * 0.22;
+		}
 	}
 
 	// Relief from the dominant ground type's normal map, in world space.
@@ -419,8 +454,14 @@ void fragment() {
 	if (sand_w * (1.0 - rock_w) > best) { top = SAND; best = sand_w * (1.0 - rock_w); }
 	if (rock_w > best) { top = ROCK; }
 	if (road_w > 0.5) { top = DIRT; }
-	vec3 nt = texture(ground_normal, vec3(p / tile, float(top))).rgb * 2.0 - 1.0;
 	float strength = relief * (1.0 - snow_w) * mix(1.0, 0.0, smoothstep(30.0, 80.0, dist)) * (1.0 - smoothstep(0.3, 2.0, uw_depth));
+	vec3 nt = vec3(0.0);
+	if (!fast) {
+		nt = texture(ground_normal, vec3(p / tile, float(top))).rgb * 2.0 - 1.0;
+	} else if (strength > 0.0) {
+		// Phase 5E.1: no relief left to show past 80 m, under deep snow or water.
+		nt = textureGrad(ground_normal, vec3(p / tile, float(top)), p_dx / tile, p_dy / tile).rgb * 2.0 - 1.0;
+	}
 	vec3 n_world = normalize(world_normal + vec3(nt.x, 0.0, -nt.y) * strength + vec3(cob_n.x, 0.0, cob_n.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 	if (!FRONT_FACING) {

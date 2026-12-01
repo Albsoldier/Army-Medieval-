@@ -19,6 +19,7 @@ const Settler = preload("res://scripts/settler.gd")
 const PerfOverlay = preload("res://scripts/perf_overlay.gd")
 const PerfBench = preload("res://scripts/perf_bench.gd")
 const KitBatcher = preload("res://scripts/kit_batcher.gd")
+const StaticBatcher = preload("res://scripts/static_batcher.gd")
 const GpuValidation = preload("res://scripts/gpu_validation.gd")
 ## The sun's shadow setups compared in GRAPHICS_SHADOWS.md: cascades (splits)
 ## and shadow-map atlas size. All keep the 70 m shadow distance.
@@ -364,6 +365,15 @@ func _ready() -> void:
 		if arg.begins_with("--envPolish="):
 			polish_look = arg.trim_prefix("--envPolish=")
 	world.env_polish = polish_look != "0"
+	# Phase 5E.1: rendering optimisation (GRAPHICS_PHASE_5E1_RENDERING_OPTIMIZATION.md).
+	# Developers: ?renderOpt=0 gives the 5D.5 rendering, for comparing.
+	var opt_look := PerfOverlay.url_value("renderOpt")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--renderOpt="):
+			opt_look = arg.trim_prefix("--renderOpt=")
+	world.render_opt = opt_look != "0"
+	Poi.bake_parts = world.render_opt
+	StaticBatcher.enabled = world.render_opt
 	# Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md). Off by default;
 	# developers: ?scatterBatch=1 draws the details, rocks and plants in shared
 	# batches, to measure on a real GPU (the look is the same either way).
@@ -403,6 +413,10 @@ func _ready() -> void:
 	var kit_batcher := KitBatcher.new()
 	kit_batcher.name = "KitBatcher"
 	add_child(kit_batcher)
+	# Phase 5E.1: the buildings' meshes drawn in batches (static_batcher.gd).
+	var static_batcher := StaticBatcher.new()
+	static_batcher.name = "StaticBatcher"
+	add_child(static_batcher)
 	entities = Node3D.new()
 	add_child(entities)
 
@@ -2137,6 +2151,7 @@ func _add_structure(kind: String, cell: Vector2i, hp: float = -1.0, items: Dicti
 		_fields.append(b)
 	_village_timer = 0.0
 	_line_up_around(cell)
+	StaticBatcher.adopt(b)  # phase 5E.1: drawn in batches, one per kind of mesh per area
 	if kind == "torch_post":
 		var crackle := audio.make_fire_player()
 		crackle.position = Vector3(0, 2.0, 0)
