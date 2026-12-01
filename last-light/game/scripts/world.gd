@@ -208,13 +208,23 @@ var ground_veg: RefCounted = null     # scripts/ground_veg.gd, or null
 const VEG_RANGE := 50.0               # metres: ferns and ground cover are drawn this far from the camera
 ## Shared scatter batches (GRAPHICS_SCATTER_BATCHING.md): the roadside details
 ## (5C.4), rocks (5D.1) and ground vegetation (5D.2) are drawn per prop chunk
-## as three MultiMeshes (one for the small details and plants, one for small
-## stones, one for boulders and formations) instead of one per kind. Each
-## batch's mesh holds every kind's shape; each instance shows only its own
-## (the vertex shaders drop the others). The same places, sizes, colours and
+## in at most six shared MultiMeshes instead of one per kind (eighteen kinds).
+## Each batch's mesh holds the shapes of its kinds; each instance shows only
+## its own (the vertex shaders drop the others), so every instance also runs
+## the vertex shader over the other shapes in its batch: kinds are grouped
+## with others of a similar size, and the plentiful small ones kept apart from
+## the big ones, so that cost stays small. The same places, sizes, colours and
 ## seasons. Off with ?scatterBatch=0 (set before generate()): one per kind.
 var scatter_batch := true
-const SCATTER_BATCHES := {"sc_props": 80.0, "sc_rocks_small": 70.0, "sc_rocks_big": 0.0}  # batch -> draw distance (0 = as far as props)
+## batch -> [its kinds, draw distance in metres (0 = as far as props), casts shadows]
+const SCATTER_BATCHES := {
+	"sc_plants": [["gv_fern", "gv_cover"], 50.0, false],
+	"sc_flowers": [["rs_flowers"], 80.0, true],
+	"sc_details": [["rs_pebbles", "rs_rock", "rs_branch", "rs_log", "rs_post", "rs_cairn", "rs_stonework", "rs_signpost"], 0.0, true],
+	"sc_stones": [["rk_stones", "rk_stone"], 70.0, false],
+	"sc_boulders": [["rk_boulder_a", "rk_boulder_b"], 0.0, true],
+	"sc_formations": [["rk_formation", "rk_outcrop", "rk_outcrop_b"], 0.0, true],
+}
 var _batch_of := {}       # kind -> [batch, slot]
 var _batch_mesh := {}     # batch -> ArrayMesh
 var village_paths: RefCounted = null   # scripts/village_paths.gd, when roads and road_surface are on
@@ -1384,18 +1394,11 @@ func _build_scatter_batches(rigid_mat: Material, leaf_mat: Material) -> void:
 	_batch_mesh.clear()
 	if not scatter_batch:
 		return
-	var members := {"sc_props": [], "sc_rocks_small": [], "sc_rocks_big": []}
-	for kind in _merged_props:
-		var k: String = kind
-		if k.begins_with("rs_") or k.begins_with("gv_"):
-			members["sc_props"].append(k)
-		elif k == "rk_stones" or k == "rk_stone":
-			members["sc_rocks_small"].append(k)
-		elif k.begins_with("rk_"):
-			members["sc_rocks_big"].append(k)
-	for batch in members:
-		var kinds: Array = members[batch]
-		kinds.sort()
+	for batch in SCATTER_BATCHES:
+		var kinds := []
+		for k in SCATTER_BATCHES[batch][0]:
+			if _merged_props.has(k):
+				kinds.append(k)
 		if kinds.is_empty():
 			continue
 		var by_mat := {}  # material -> [arrays..., material]
@@ -1965,10 +1968,10 @@ func _build_prop_chunk(ck: Vector2i) -> void:
 		binst.name = batch
 		binst.multimesh = bm
 		binst.extra_cull_margin = 0.5
-		var reach: float = SCATTER_BATCHES[batch]
+		var reach: float = SCATTER_BATCHES[batch][1]
 		if reach > 0.0:
 			binst.visibility_range_end = reach
-		if batch == "sc_rocks_small":
+		if not SCATTER_BATCHES[batch][2]:
 			binst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(binst)
 	node.visible = _prop_chunk_rect(ck).intersects(_prop_window(0))
