@@ -94,6 +94,16 @@ uniform float fast_paths = 0.0;
 // By then the fog hides most of the colour (60% at 85 m, 77% at 100 m).
 // 0 = off (?lodOff=terrain, ?lod=0).
 uniform float far_detail = 0.0;
+// Phase 6A (GRAPHICS_PHASE_6A_DYNAMIC_WEATHER.md): the weather (scripts/
+// weather.gd). Wet ground in the rain: darker, glossier, puddles in the ruts
+// and hollows of roads and bare earth, and drops splashing near the camera;
+// low mist over low ground and in the forest. All 0 with no weather (the
+// shader is then exactly as before).
+global uniform float weather_wet;
+global uniform float weather_rain;
+global uniform float weather_mist;
+global uniform float weather_mist_near;
+global uniform vec4 weather_mist_color;
 uniform float far_start = 85.0;
 uniform float far_end = 100.0;
 uniform vec3 cobble_a : source_color = vec3(0.50, 0.48, 0.44);
@@ -449,6 +459,30 @@ void fragment() {
 		col *= mix(1.0, 0.86, swash);
 	}
 
+	// Phase 6A: rain. Not under snow, and the sea floor is wet already.
+	float puddle = 0.0;
+	float rain_wet = weather_wet * (1.0 - snow_w) * (1.0 - wet);
+	if (rain_wet > 0.0) {
+		col *= mix(1.0, 0.78, rain_wet);
+		// Puddles: in the ruts and hollows of roads and trails, and of bare
+		// earth, where the ground is flat; they fill as it gets wetter.
+		float hollow = smoothstep(0.6, 0.8, vnoise(p * 0.42 + 300.0) + rut * 0.5);
+		float muddy = clamp(road_w * (0.6 + rut) + dirt_w * 0.8, 0.0, 1.0);
+		puddle = hollow * muddy * smoothstep(0.88, 0.97, world_normal.y) * smoothstep(0.45, 1.0, rain_wet);
+		col = mix(col, col * 0.5 + vec3(0.02, 0.025, 0.03), puddle * 0.85);
+		// Drops splashing: a small ring of spray where each lands, near the camera.
+		if (weather_rain > 0.0 && dist < 28.0) {
+			vec2 cell = floor(p / 0.5);
+			vec2 f = fract(p / 0.5);
+			float r0 = hash(cell + 11.0);
+			vec2 at = vec2(hash(cell + 1.7), hash(cell + 3.1)) * 0.6 + 0.2;
+			float ph = fract(TIME * 1.7 + r0 * 7.0);
+			float ring = 1.0 - smoothstep(0.0, 0.05, abs(length(f - at) - ph * 0.32));
+			float shown = step(r0, weather_rain * 0.8) * (1.0 - ph) * smoothstep(0.75, 0.9, world_normal.y) * (1.0 - smoothstep(16.0, 28.0, dist));
+			col = mix(col, col * 1.4 + vec3(0.05), ring * shown * 0.6);
+		}
+	}
+
 	// Phase 5B.3: under the water, the ground loses its colour with depth (red
 	// first, so sand turns green-turquoise and then blue-green), takes on the
 	// water's own colour, and loses detail, as if seen through the water;
@@ -487,14 +521,26 @@ void fragment() {
 		// Phase 5E.1: no relief left to show past 80 m, under deep snow or water.
 		nt = textureGrad(ground_normal, vec3(p / tile, float(top)), p_dx / tile, p_dy / tile).rgb * 2.0 - 1.0;
 	}
+	strength *= 1.0 - puddle;   // Phase 6A: standing water is smooth
 	vec3 n_world = normalize(world_normal + vec3(nt.x, 0.0, -nt.y) * strength + vec3(cob_n.x, 0.0, cob_n.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
 
-	ALBEDO = col;
+	// Phase 6A: low mist, in low ground by the water and in the forest, past
+	// what the camera looks at; it blends towards the fog's own colour, as fog
+	// does, after the lighting (so it is as bright by day and dark by night).
+	float mist = 0.0;
+	if (weather_mist > 0.0) {
+		float low = max(1.0 - smoothstep(0.4, 4.5, world_pos.y), forest_w * 0.6);
+		mist = weather_mist * low * smoothstep(weather_mist_near, weather_mist_near + 40.0, dist)
+			* mix(0.7, 1.0, vnoise(p * 0.05 + TIME * 0.02)) * 0.6;
+		EMISSION = weather_mist_color.rgb * mist;
+	}
+	ALBEDO = col * (1.0 - mist);
 	float r_type = mix(mix(mix(mix(0.92, 0.95, forest_w), 0.88, sand_w), 0.82, rock_w), road_surface > 0.5 ? road_rough : 0.9 - rut * 0.08, road_w);
 	ROUGHNESS = mix(mix(r_type + (0.5 - dot(col, vec3(0.33))) * 0.1, 0.55, wet), 0.32, swash);
+	ROUGHNESS = mix(mix(ROUGHNESS, ROUGHNESS * 0.62, rain_wet), 0.08, puddle);   // Phase 6A
 	SPECULAR = 0.25;
 }

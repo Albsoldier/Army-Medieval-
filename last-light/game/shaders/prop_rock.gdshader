@@ -11,6 +11,10 @@
 //  - Winter: snow settles on the upward faces.
 shader_type spatial;
 
+// Phase 6A (GRAPHICS_PHASE_6A_DYNAMIC_WEATHER.md): how wet things are in the
+// rain (0 = dry, as before).
+global uniform float weather_wet;
+
 uniform sampler2D albedo : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 stone : source_color = vec3(0.56, 0.55, 0.52);
 uniform vec3 moss_col : source_color = vec3(0.28, 0.36, 0.17);
@@ -88,4 +92,7 @@ void fragment() {
 	col = mix(col, snow_col, snow);
 	ALBEDO = col;
 	ROUGHNESS = mix(0.9, 0.96, m);
+	// Phase 6A: wet in the rain, a little darker and glossier.
+	ALBEDO *= 1.0 - 0.18 * weather_wet;
+	ROUGHNESS = mix(ROUGHNESS, ROUGHNESS * 0.55, weather_wet);
 }

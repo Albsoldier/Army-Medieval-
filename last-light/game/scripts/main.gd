@@ -20,6 +20,7 @@ const PerfOverlay = preload("res://scripts/perf_overlay.gd")
 const PerfBench = preload("res://scripts/perf_bench.gd")
 const KitBatcher = preload("res://scripts/kit_batcher.gd")
 const StaticBatcher = preload("res://scripts/static_batcher.gd")
+const Weather = preload("res://scripts/weather.gd")
 const GpuValidation = preload("res://scripts/gpu_validation.gd")
 ## The sun's shadow setups compared in GRAPHICS_SHADOWS.md: cascades (splits)
 ## and shadow-map atlas size. All keep the 70 m shadow distance.
@@ -115,6 +116,8 @@ var env: Environment
 var entities: Node3D
 var zoom := 1.0
 var weather: CPUParticles3D
+## Phase 6A: the weather (scripts/weather.gd), or null with ?weather=0.
+var weather_ctl: Node3D = null
 var cam_yaw := 0.0  # radians; hold the right mouse button and drag to turn the camera
 var first_person := false  # V switches between the strategy camera and first person
 var fp_pitch := -0.15  # first person: looking up (+) or down (-), in radians
@@ -447,6 +450,25 @@ func _ready() -> void:
 	camera.make_current()
 	_setup_environment()
 	_make_weather()
+	# Phase 6A: the weather (GRAPHICS_PHASE_6A_DYNAMIC_WEATHER.md). It follows
+	# the days and seasons; developers: ?weather=rain (clear, light_rain,
+	# heavy_rain, storm, fog, snow) holds one, ?weather=0 turns it off (the
+	# seasonal snowflakes and leaves only, as before); ?weatherFade=5 makes a
+	# change of weather take 5 seconds.
+	var weather_arg := PerfOverlay.url_value("weather")
+	var fade_arg := PerfOverlay.url_value("weatherFade")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--weather="):
+			weather_arg = arg.trim_prefix("--weather=")
+		elif arg.begins_with("--weatherFade="):
+			fade_arg = arg.trim_prefix("--weatherFade=")
+	if weather_arg != "0":
+		weather_ctl = Weather.new()
+		weather_ctl.name = "Weather"
+		add_child(weather_ctl)
+		weather_ctl.setup(self, "" if weather_arg == "auto" else weather_arg)
+		if fade_arg != "":
+			weather_ctl.transition = maxf(fade_arg.to_float(), 0.0)
 	_update_weather()
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK and bool(cfg.get_value("view", "first_person", false)):
@@ -843,9 +865,13 @@ static func season_of(d: int) -> String:
 	return SEASONS[((maxi(d, 1) - 1) / DAYS_PER_SEASON) % SEASONS.size()]
 
 
-## Snowflakes in winter, falling leaves in autumn.
+## Snowflakes in winter, falling leaves in autumn. (Phase 6A: with the
+## weather on, its snowfall replaces these snowflakes; the leaves stay.)
 func _update_weather() -> void:
 	if weather == null:
+		return
+	if weather_ctl != null and world.season == "winter":
+		weather.emitting = false
 		return
 	match world.season:
 		"winter":
@@ -864,6 +890,12 @@ func _update_weather() -> void:
 			weather.scale_amount_max = 2.0
 		_:
 			weather.emitting = false
+
+
+## Phase 6A: the buildings' shared plain materials (the weather darkens them
+## a little when wet; the village models' shader does it itself).
+func building_materials() -> Array:
+	return [Art.vertex_colour_material(), Structure._building_material()]
 
 
 func _make_weather() -> void:
@@ -980,6 +1012,8 @@ func _update_lighting() -> void:
 	env.fog_light_color = horizon
 	env.ambient_light_color = _sky_blend(Color(0.58, 0.64, 0.74), Color(0.55, 0.47, 0.5), Color(0.05, 0.06, 0.12), n)
 	env.ambient_light_energy = lerpf(0.45, 1.0, n)
+	if weather_ctl != null:
+		weather_ctl.apply_light()  # Phase 6A: overcast, fog and lightning on top
 
 
 func _update_camera(delta: float) -> void:

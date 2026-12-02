@@ -35,6 +35,10 @@ func _run() -> void:
 		main.hud._choose(0)  # "Begin", as a wanderer
 	main.hud.toggle_help()
 	main.world.set_season("spring")
+	# Phase 6A: the standard scenes in clear weather, so runs compare with
+	# ?weather=0 (the weather's own scenes are ?weatherbench=1).
+	if main.weather_ctl:
+		main.weather_ctl.set_weather("clear", true)
 	_day()
 	main.rng.seed = 20261124  # the same standing spots and soldiers every run, so runs compare fairly
 	var spots := _find_spots()
@@ -154,6 +158,11 @@ func _run() -> void:
 	# (or --envbench): abandoned props and ruins, last.
 	if "--envbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("envbench"):
 		await _env_scenes(spots)
+	# Phase 6A (GRAPHICS_PHASE_6A_DYNAMIC_WEATHER.md), only with ?weatherbench=1
+	# (or --weatherbench): every weather over the village, then the storm with
+	# an army, in the forest, on the coast and from the farthest zoom.
+	if "--weatherbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("weatherbench"):
+		await _weather_scenes(spots)
 
 	print("PERF_DONE")
 	if OS.has_feature("web"):
@@ -163,6 +172,50 @@ func _run() -> void:
 
 
 # ---------- Scenes ----------
+
+## Phase 6A: the weather scenes. With ?weather=0 they are the same places in
+## the game without weather, for comparing.
+func _weather_scenes(spots: Dictionary) -> void:
+	var w = main.weather_ctl
+	for s in main.soldiers.duplicate():
+		main.soldiers.erase(s)
+		s.queue_free()
+	main.player.torch_time = 0.0
+	main.zoom = 1.0
+	_day()
+	var water := _find_water_spots()
+	_go(spots["village"])
+	for st in ["clear", "light_rain", "heavy_rain", "storm", "fog"]:
+		if w:
+			w.set_weather(st, true)
+		await _measure("weather_" + st)
+	main.world.set_season("winter")
+	main._update_weather()
+	if w:
+		w.set_weather("snow", true)
+	await _wait(6.0)   # snow takes a few seconds to fill the air
+	await _measure("weather_snow")
+	main.world.set_season("spring")
+	main._update_weather()
+	if w:
+		w.set_weather("storm", true)
+	_recruit(30)
+	await _measure("weather_storm_village_30_soldiers")
+	for s in main.soldiers.duplicate():
+		main.soldiers.erase(s)
+		s.queue_free()
+	_go(spots["forest"])
+	await _measure("weather_storm_forest")
+	if water["shore"] != Vector2.INF:
+		_go(water["shore"])
+		await _measure("weather_storm_coast")
+	_go(spots["village"])
+	main.zoom = 3.2
+	await _measure("weather_storm_max_zoom")
+	main.zoom = 1.0
+	if w:
+		w.set_weather("clear", true)
+
 
 func _day() -> void:
 	main.clock = main.DAY_LENGTH * 0.25
@@ -1116,6 +1169,8 @@ func _sample(scene: String, from: Vector2, velocity: Vector2, seconds_to_run: fl
 		"buildings": main.buildings.size(),
 		"settlers": main.settlers.size(),
 		"night": main.is_night(),
+		"weather": main.weather_ctl.state if main.weather_ctl else "off",
+		"particles": main.weather_ctl.particle_counts() if main.weather_ctl else {},
 	}
 	if OS.has_feature("web"):
 		var heap: Variant = JavaScriptBridge.eval(PerfOverlay.JS_MEMORY, true)

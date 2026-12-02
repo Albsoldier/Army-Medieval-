@@ -8,6 +8,8 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform sampler2DArray textures : source_color, filter_linear_mipmap, repeat_enable;
+// Phase 6A (GRAPHICS_PHASE_6A_DYNAMIC_WEATHER.md): wet in the rain (0 = dry, as before).
+global uniform float weather_wet;
 
 void fragment() {
 	vec3 albedo = texture(textures, vec3(UV, floor(UV2.x + 0.5))).rgb;
@@ -15,6 +17,8 @@ void fragment() {
 	ROUGHNESS = 0.9;
 	METALLIC = 0.0;
 	SPECULAR = 0.3;
+	ALBEDO *= 1.0 - 0.16 * weather_wet;   // Phase 6A
+	ROUGHNESS = mix(ROUGHNESS, ROUGHNESS * 0.6, weather_wet);
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
