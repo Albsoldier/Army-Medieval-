@@ -128,9 +128,22 @@ Notes on the table:
 ## 4. Regression tests
 
 - **Smoke test:** `tools/smoke_test.gd` has a 6D check: "leaves in autumn only, dust in dry daylight only, embers on lit fires, and nothing piling up". It also checks that `--effects=0` makes no effects at all.
-- **Results by mode:** see the table below.
+- **Results by mode:**
 
-SMOKE_TABLE
+| Mode | Checks passed | Failed |
+|---|---|---|
+| Default | 361 | 0 |
+| `--effects=0` | 361 | 0 |
+| `--weather=0` | 361 | 0 |
+| `--ambience=0` | 361 | 0 |
+| `--lod=0` | 359 | 0 |
+| `--renderOpt=0` | 357 | 0 |
+| `--roads=0` | 353 | 0 |
+| `--terrain=0` | 355 | 0 |
+
+- **Why the counts differ:** some modes run a few different checks.
+- **Bug found and fixed (in the test):** with `--weather=0` the 6D check failed once. It expected no motes in heavy rain, but with weather off it never rains, so that condition can't be tested. It now applies only when there is weather. The game itself was fine.
+- **Separate runs:** each mode was also re-run alone. Two smoke tests at once share one save file and disturb each other's reload checks.
 
 - **Weather and ambience:** both read their own state as before. The effects only read 6A's wind and weather and 6C's forest measure. They change neither, and add no sound.
 
