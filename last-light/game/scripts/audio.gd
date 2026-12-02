@@ -113,6 +113,14 @@ func update_mix(night: float, delta: float) -> void:
 	_fade(_music_night, -14.0 - (1.0 - night) * 40.0, w)
 
 
+## Phase 6C (GRAPHICS_PHASE_6C_AMBIENT_AUDIO.md): with the ambient sound on, the
+## day and night ambience go through its Ambient bus (and so its volume).
+func use_ambient_bus() -> void:
+	if AudioServer.get_bus_index("Ambient") >= 0:
+		_day_amb.bus = "Ambient"
+		_night_amb.bus = "Ambient"
+
+
 func set_sound(on: bool) -> void:
 	sound_on = on
 	_apply_mute()

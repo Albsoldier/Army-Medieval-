@@ -21,6 +21,7 @@ const PerfBench = preload("res://scripts/perf_bench.gd")
 const KitBatcher = preload("res://scripts/kit_batcher.gd")
 const StaticBatcher = preload("res://scripts/static_batcher.gd")
 const Weather = preload("res://scripts/weather.gd")
+const Ambience = preload("res://scripts/ambience.gd")
 const GpuValidation = preload("res://scripts/gpu_validation.gd")
 ## The sun's shadow setups compared in GRAPHICS_SHADOWS.md: cascades (splits)
 ## and shadow-map atlas size. All keep the 70 m shadow distance.
@@ -118,6 +119,8 @@ var zoom := 1.0
 var weather: CPUParticles3D
 ## Phase 6A: the weather (scripts/weather.gd), or null with ?weather=0.
 var weather_ctl: Node3D = null
+## Phase 6C: the ambient sound (scripts/ambience.gd), or null with ?ambience=0.
+var ambience: Node = null
 var cam_yaw := 0.0  # radians; hold the right mouse button and drag to turn the camera
 var first_person := false  # V switches between the strategy camera and first person
 var fp_pitch := -0.15  # first person: looking up (+) or down (-), in radians
@@ -470,6 +473,25 @@ func _ready() -> void:
 		if fade_arg != "":
 			weather_ctl.transition = maxf(fade_arg.to_float(), 0.0)
 	_update_weather()
+	# Phase 6C: the island's ambient sound (GRAPHICS_PHASE_6C_AMBIENT_AUDIO.md).
+	# Developers: ?ambience=0 is the game without it; ?ambienceVolume=-6 sets
+	# its volume (dB) for this session. Players: Settings, Ambience on/off.
+	var amb_arg := PerfOverlay.url_value("ambience")
+	var amb_db := PerfOverlay.url_value("ambienceVolume")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--ambience="):
+			amb_arg = arg.trim_prefix("--ambience=")
+		elif arg.begins_with("--ambienceVolume="):
+			amb_db = arg.trim_prefix("--ambienceVolume=")
+	if amb_arg != "0":
+		ambience = Ambience.new()
+		ambience.name = "Ambience"
+		add_child(ambience)
+		ambience.setup(self)
+		audio.use_ambient_bus()
+		if amb_db != "":
+			ambience.volume_db = clampf(amb_db.to_float(), -40.0, 6.0)
+			ambience._apply_volume()
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK and bool(cfg.get_value("view", "first_person", false)):
 		set_first_person(true, false)
@@ -2041,10 +2063,14 @@ func _make_gear(kind: String, tier: int) -> bool:
 
 
 func _open_settings() -> void:
-	hud.open_dialog("Settings", "Sound effects are %s. Music is %s." % [
-		"on" if audio.sound_on else "off", "on" if audio.music_on else "off"],
-		PackedStringArray(["Sound: " + ("on" if audio.sound_on else "off"), "Music: " + ("on" if audio.music_on else "off"), "Close"]),
-		_on_settings_choice)
+	var options := PackedStringArray(["Sound: " + ("on" if audio.sound_on else "off"), "Music: " + ("on" if audio.music_on else "off")])
+	var text := "Sound effects are %s. Music is %s." % ["on" if audio.sound_on else "off", "on" if audio.music_on else "off"]
+	if ambience:
+		# Phase 6C: the island's ambient sound (wind, sea, rain, village).
+		options.append("Ambience: " + ("on" if ambience.enabled else "off"))
+		text += " Ambience is %s." % ("on" if ambience.enabled else "off")
+	options.append("Close")
+	hud.open_dialog("Settings", text, options, _on_settings_choice)
 
 
 func _on_settings_choice(choice: int, _text: String) -> void:
@@ -2053,6 +2079,9 @@ func _on_settings_choice(choice: int, _text: String) -> void:
 		_open_settings()
 	elif choice == 1:
 		audio.set_music(not audio.music_on)
+		_open_settings()
+	elif choice == 2 and ambience:
+		ambience.set_enabled(not ambience.enabled)
 		_open_settings()
 
 

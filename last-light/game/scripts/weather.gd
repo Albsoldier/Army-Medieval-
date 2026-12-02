@@ -26,6 +26,10 @@
 ##  - the buildings' few shared materials: darker and glossier when wet.
 extends Node3D
 
+## Phase 6C (GRAPHICS_PHASE_6C_AMBIENT_AUDIO.md): when lightning strikes, for the
+## thunder (ambience.gd). Sound only listens; nothing here changes for it.
+signal lightning_struck
+
 const TRANSITION := 25.0   # seconds for one weather to become another
 const PERIODS_PER_DAY := 4  # the weather can change four times a day
 
@@ -194,6 +198,7 @@ func _update_lightning(delta: float) -> void:
 	_next_strike -= delta
 	if _next_strike <= 0.0:
 		_next_strike = _rng.randf_range(7.0, 18.0)
+		lightning_struck.emit()
 		_flash = 1.0
 		_flash_t = _rng.randf_range(0.12, 0.22)
 		# Far off, low over the horizon, somewhere around the camera.
