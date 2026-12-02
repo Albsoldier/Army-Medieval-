@@ -181,9 +181,11 @@ func _update_particles() -> void:
 			# Phase 6D: light snow fuller (0.3 -> 0.4), and zoomed out the flakes
 			# start higher and deeper, filling the air between camera and ground.
 			_snow.amount_ratio = clampf(pow(snow, 0.75), 0.0, 1.0)
-			_snow.global_position = focus + Vector3(0, lerpf(9.0, 20.0, z), 0) - drift * 2.5
-			_snow_mat.emission_box_extents = Vector3(lerpf(18.0, 30.0, z), lerpf(1.5, 7.0, z), lerpf(18.0, 30.0, z))
-		_snow_mat.gravity = Vector3(drift.x * 0.35, -0.5, drift.z * 0.35)
+			# Flakes fall at a steady pace (no gravity pull) and reach the ground
+			# about when they die, so none spend their life hidden under it.
+			_snow.global_position = focus + Vector3(0, lerpf(11.0, 22.0, z), 0) - drift * 2.5
+			_snow_mat.emission_box_extents = Vector3(lerpf(18.0, 30.0, z), lerpf(2.0, 7.0, z), lerpf(18.0, 30.0, z))
+		_snow_mat.gravity = Vector3(drift.x * 0.35, 0.0 if _fx_snow else -0.5, drift.z * 0.35)
 
 
 ## Rain takes the colour of the light: pale grey by day, dim at night.
@@ -378,8 +380,9 @@ func _make_snow() -> void:
 		_snow.amount = SNOW_MAX_FX
 		_snow_mat.scale_min = 0.5
 		_snow_mat.scale_max = 1.8
-		_snow_mat.initial_velocity_min = 0.4
-		_snow_mat.initial_velocity_max = 1.8
+		_snow_mat.initial_velocity_min = 1.0
+		_snow_mat.initial_velocity_max = 1.7
+		_snow_mat.spread = 12.0
 		var sflake := QuadMesh.new()
 		sflake.size = Vector2(1.0, 1.0)
 		var smat := ShaderMaterial.new()
