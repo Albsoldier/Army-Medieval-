@@ -1,0 +1,12 @@
+FX autumn_leaves { "leaves": 168, "motes": 82, "road_dust": 0, "embers": 0, "fires_emitting": 0, "rain": 0, "snow": 0 }
+FX autumn_leaves_max_zoom { "leaves": 116, "motes": 57, "road_dust": 0, "embers": 0, "fires_emitting": 0, "rain": 0, "snow": 0 }
+FX autumn_wind_forest { "leaves": 309, "motes": 0, "road_dust": 0, "embers": 0, "fires_emitting": 0, "rain": 4000, "snow": 0 }
+FX snow_normal { "leaves": 0, "motes": 0, "road_dust": 0, "embers": 102, "fires_emitting": 7, "rain": 0, "snow": 2837 }
+FX snow_heavy { "leaves": 0, "motes": 0, "road_dust": 0, "embers": 102, "fires_emitting": 7, "rain": 0, "snow": 7000 }
+FX snow_heavy_max_zoom { "leaves": 0, "motes": 0, "road_dust": 0, "embers": 102, "fires_emitting": 7, "rain": 0, "snow": 7000 }
+FX dusty_road { "leaves": 0, "motes": 165, "road_dust": 6, "embers": 0, "fires_emitting": 0, "rain": 0, "snow": 0 }
+FX campfire_embers { "leaves": 0, "motes": 0, "road_dust": 3, "embers": 102, "fires_emitting": 7, "rain": 0, "snow": 0 }
+FX torch_embers { "leaves": 0, "motes": 0, "road_dust": 3, "embers": 102, "fires_emitting": 7, "rain": 0, "snow": 0 }
+FX storm_village { "leaves": 0, "motes": 0, "road_dust": 0, "embers": 102, "fires_emitting": 7, "rain": 4000, "snow": 0 }
+FX countryside_summer { "leaves": 0, "motes": 165, "road_dust": 0, "embers": 0, "fires_emitting": 0, "rain": 0, "snow": 0 }
+FX_DONE

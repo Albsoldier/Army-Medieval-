@@ -164,6 +164,12 @@ func _run() -> void:
 	if "--weatherbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("weatherbench"):
 		await _weather_scenes(spots)
 
+	# Phase 6D (GRAPHICS_PHASE_6D_ENVIRONMENTAL_EFFECTS.md), only with ?fxbench=1
+	# (or --fxbench): the environmental effects' scenes. With ?effects=0 they
+	# are the same places and weather without the effects, for comparing.
+	if "--fxbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("fxbench"):
+		await _fx_scenes(spots)
+
 	print("PERF_DONE")
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.perfDone = true;", true)
@@ -213,6 +219,51 @@ func _weather_scenes(spots: Dictionary) -> void:
 	main.zoom = 3.2
 	await _measure("weather_storm_max_zoom")
 	main.zoom = 1.0
+	if w:
+		w.set_weather("clear", true)
+
+
+## Phase 6D: the effects' scenes: the village, the forest in autumn,
+## countryside in summer, the coast, a campfire at night, the farthest zoom,
+## heavy snow, autumn wind in the forest and a storm over the village.
+func _fx_scenes(spots: Dictionary) -> void:
+	var w = main.weather_ctl
+	for s in main.soldiers.duplicate():
+		main.soldiers.erase(s)
+		s.queue_free()
+	main.player.torch_time = 0.0
+	var water := _find_water_spots()
+	var scenes := [
+		["fx_village", spots["village"], 1.0, "spring", "clear", false],
+		["fx_forest", spots["forest"], 1.0, "autumn", "clear", false],
+		["fx_countryside", spots["empty"], 1.0, "summer", "clear", false],
+		["fx_coast", water["shore"], 1.0, "summer", "clear", false],
+		["fx_campfire_night", spots["village"] + Vector2(0, 24), 0.55, "spring", "clear", true],
+		["fx_max_zoom", spots["forest"], 3.2, "autumn", "clear", false],
+		["fx_heavy_snow", spots["village"], 1.0, "winter", "snow", false],
+		["fx_autumn_wind", spots["forest"], 1.0, "autumn", "storm", false],
+		["fx_storm", spots["village"], 1.0, "spring", "storm", false],
+	]
+	for sc in scenes:
+		if sc[1] == Vector2.INF:
+			continue
+		main.world.set_season(sc[3])
+		main._update_weather()
+		main.zoom = sc[2]
+		if sc[5]:
+			main.clock = main.DAY_LENGTH * 0.8
+			main._update_lighting()
+		else:
+			_day()
+		_go(sc[1])
+		if w:
+			w.set_weather(sc[4], true)
+		await _wait(6.0)   # the air fills with leaves, snow and embers
+		await _measure(sc[0])
+	main.zoom = 1.0
+	main.world.set_season("spring")
+	main._update_weather()
+	_day()
 	if w:
 		w.set_weather("clear", true)
 
@@ -1171,6 +1222,9 @@ func _sample(scene: String, from: Vector2, velocity: Vector2, seconds_to_run: fl
 		"night": main.is_night(),
 		"weather": main.weather_ctl.state if main.weather_ctl else "off",
 		"particles": main.weather_ctl.particle_counts() if main.weather_ctl else {},
+		# Phase 6D: the environmental effects' particles (leaves, motes, road
+		# dust, embers) and how many fires are emitting.
+		"effects": main.effects.particle_counts() if main.effects else {},
 		# Phase 6C: the ambient sound: layers playing now (of 14 players), and which.
 		"ambience_playing": main.ambience.playing().size() if main.ambience else -1,
 		"ambience_layers": main.ambience.playing() if main.ambience else {},
