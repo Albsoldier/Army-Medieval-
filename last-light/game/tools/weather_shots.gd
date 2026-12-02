@@ -80,6 +80,31 @@ func _run() -> void:
 					main.clock = main.DAY_LENGTH * 0.3
 					await process_frame
 			print("WEATHER particles after ", pr, ": ", w.particle_counts())
+	elif mode == "lightning":
+		# A strike, in the storm: from the game camera, then in first person
+		# (where the bolt itself can be seen against the sky).
+		for fp in [false, true]:
+			await _place(spots["village"], 1.0, "spring")
+			if main.first_person != fp:
+				main.set_first_person(fp, false)
+			main.fp_pitch = 0.2
+			w.set_weather("storm", true)
+			await _settle(false)
+			await _save("lightning-%s-before" % ("fp" if fp else "game"))
+			for attempt in 12:
+				w._next_strike = 0.0
+				await process_frame
+				# Point the bolt where the camera looks, far off.
+				var cam: Camera3D = main.camera
+				var ahead := -cam.global_transform.basis.z
+				ahead.y = 0.0
+				ahead = ahead.normalized()
+				w._bolt.global_position = Vector3(cam.global_position.x, 0.0, cam.global_position.z) + ahead * 110.0
+				await process_frame
+				await _save("lightning-%s-flash" % ("fp" if fp else "game"))
+				break
+			for i in 30:
+				await process_frame
 	print("WEATHER_DONE")
 	quit(0)
 

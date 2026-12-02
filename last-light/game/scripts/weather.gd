@@ -240,9 +240,9 @@ func apply_light() -> void:
 	sun.light_energy *= 1.0 - 0.6 * day_cloud
 	sun.light_color = sun.light_color.lerp(Color(0.78, 0.8, 0.84), 0.6 * day_cloud)
 	sun.shadow_opacity = 1.0 - 0.55 * cloud
-	var grey := Color(0.5, 0.53, 0.57).lerp(Color(0.05, 0.06, 0.08), n)
-	sky.sky_top_color = sky.sky_top_color.lerp(grey.darkened(0.15), 0.8 * cloud)
-	sky.sky_horizon_color = sky.sky_horizon_color.lerp(grey.lightened(0.1), 0.75 * cloud)
+	var grey := Color(0.5, 0.53, 0.57).lerp(Color(0.05, 0.06, 0.08), n).darkened(0.35 * cloud)
+	sky.sky_top_color = sky.sky_top_color.lerp(grey.darkened(0.15), minf(1.1 * cloud, 1.0))
+	sky.sky_horizon_color = sky.sky_horizon_color.lerp(grey.lightened(0.1), minf(cloud, 1.0))
 	sky.ground_horizon_color = sky.sky_horizon_color
 	sky.ground_bottom_color = sky.sky_horizon_color.darkened(0.4)
 	env.fog_light_color = sky.sky_horizon_color
