@@ -198,7 +198,30 @@ All in `perf/weather/`, at 1280×720, with the Compatibility renderer and a fixe
   - **Real GPU:** 4,000 thin, unlit, alpha-blended streaks are cheap, but the fill cost at maximum zoom is the thing to check.
 - **GPU time:** not measurable here (llvmpipe's "GPU" time is the CPU).
 
-**Native desktop (llvmpipe): results being added.**
+**Native desktop: Linux, OpenGL 4.5 core on llvmpipe (software), Compatibility renderer, 1280×720.**
+- **Order:** one run with `--weather=0`, then one with weather.
+- **Data:** `perf/weather/native-*.jsonl`.
+
+| Scene | Particles | Draw calls | Triangles | p50 ms | p95 ms | Video MB |
+|---|---|---|---|---|---|---|
+| Village, clear | 0 | 545 → 545 | 1.67 M → 1.67 M | 465 → 460 (-1%) | 501 → 559 | 46.6 → 47.9 |
+| Village, light rain | 1,200 | 545 → 546 | 1.67 M → 1.68 M | 474 → 466 (-2%) | 527 → 537 | 46.6 → 47.9 |
+| Village, heavy rain | 3,200 | 540 → 541 | 1.65 M → 1.66 M | 489 → 488 (-0%) | 548 → 634 | 46.6 → 47.9 |
+| Village, storm | 4,000 | 540 → 542 | 1.66 M → 1.67 M | 490 → 484 (-1%) | 561 → 568 | 46.6 → 47.9 |
+| Village, fog | 0 | 541 → 541 | 1.67 M → 1.66 M | 480 → 489 (+2%) | 532 → 577 | 46.6 → 47.9 |
+| Village (winter), snow | 2,400 | 540 → 539 | 1.64 M → 1.64 M | 427 → 485 (+13%) | 498 → 530 | 46.4 → 48.3 |
+| Village + 30 soldiers, storm | 4,000 | 597 → 598 | 1.91 M → 1.92 M | 537 → 537 (+0%) | 605 → 602 | 56.1 → 58.1 |
+| Dense forest, storm | 4,000 | 338 → 340 | 1.64 M → 1.64 M | 578 → 668 (+16%) | 842 → 878 | 45.7 → 47.7 |
+| Coastline, storm | 4,000 | 255 → 256 | 0.71 M → 0.71 M | 395 → 414 (+5%) | 491 → 446 | 46.6 → 48.6 |
+| Maximum zoom, storm | 4,000 | 565 → 575 | 1.51 M → 1.53 M | 554 → 606 (+9%) | 625 → 743 | 46.1 → 48.0 |
+| Standard: dense forest (clear) | 0 | 340 → 340 | 1.79 M → 1.79 M | 595 → 594 (-0%) | 821 → 768 | 35.4 → 36.6 |
+| Standard: village + 30 soldiers (clear) | 0 | 598 → 598 | 1.89 M → 1.89 M | 512 → 539 (+5%) | 543 → 611 | 55.8 → 57.0 |
+| Standard: maximum zoom (clear) | 0 | 598 → 598 | 1.62 M → 1.62 M | 579 → 584 (+1%) | 636 → 635 | 55.8 → 57.0 |
+
+**Reading the native runs** (single runs, ±10% noise):
+- **The village:** the weather costs nothing measurable in clear, rain, storm or fog (−2% to +2%).
+- **The heaviest cases:** snowfall (+13%), the storm in the dense forest (+16%) and the storm at maximum zoom (+9%) may be real costs. On a CPU rasteriser, thousands of alpha-blended streaks and flakes, plus the splash and ring shading, add pixel work.
+- **Recommendation:** check these on real hardware before relying on them, and reduce `RAIN_MAX` / `SNOW_MAX` for low-end devices if needed.
 
 **Download and loading**
 
