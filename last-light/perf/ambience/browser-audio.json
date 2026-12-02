@@ -1,0 +1,84 @@
+{
+ "steps": [
+  {
+   "step": "loaded, no click yet",
+   "contexts": [
+    "suspended"
+   ],
+   "visibility": "visible",
+   "ambience": {
+    "enabled": true,
+    "players": 14,
+    "playing": {},
+    "volume_db": 0
+   }
+  },
+  {
+   "step": "after a click",
+   "contexts": [
+    "running"
+   ],
+   "visibility": "visible",
+   "ambience": {
+    "enabled": true,
+    "players": 14,
+    "playing": {
+     "forest": 0.02,
+     "wind_soft": 0.3
+    },
+    "volume_db": 0
+   }
+  },
+  {
+   "step": "tab hidden and frozen for 5 s, then back",
+   "contexts": [
+    "running"
+   ],
+   "visibility": "visible",
+   "ambience": {
+    "enabled": true,
+    "players": 14,
+    "playing": {
+     "forest": 0.04,
+     "wind_soft": 0.43
+    },
+    "volume_db": 0
+   }
+  },
+  {
+   "step": "back, after another click",
+   "contexts": [
+    "running"
+   ],
+   "visibility": "visible",
+   "ambience": {
+    "enabled": true,
+    "players": 14,
+    "playing": {
+     "forest": 0.04,
+     "wind_soft": 0.43
+    },
+    "volume_db": 0
+   }
+  },
+  {
+   "step": "storm, after a click",
+   "contexts": [
+    "running"
+   ],
+   "visibility": "visible",
+   "ambience": {
+    "enabled": true,
+    "players": 14,
+    "playing": {
+     "forest": 0.07,
+     "rain_heavy": 0.89,
+     "rain_leaves": 0.07,
+     "wind_strong": 0.89
+    },
+    "volume_db": 0
+   }
+  }
+ ],
+ "errors": []
+}

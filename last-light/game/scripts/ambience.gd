@@ -20,6 +20,8 @@
 ## don't line up and repeat audibly.
 extends Node
 
+const PerfOverlay = preload("res://scripts/perf_overlay.gd")
+
 const LOOK_EVERY := 0.5   # seconds between looking around
 const STEP_EVERY := 0.1   # seconds between volume steps
 const FADE := 1.6         # seconds for a volume to settle (about)
@@ -211,15 +213,20 @@ func _look() -> void:
 			elif t == w.WATER and r < shallow_d:
 				shallow_d = r
 				shallow_at = c
-	# Forest: how much of the ground around is forest.
+	# Forest: how much of the ground around is forest, and how many trees
+	# stand around (a wood on grassland counts too).
 	var forest := 0
+	var trees := 0
 	var samples := 0
-	for dz in range(-8, 9, 4):
-		for dx in range(-8, 9, 4):
+	for dz in range(-9, 10, 3):
+		for dx in range(-9, 10, 3):
 			samples += 1
-			if w.terrain_at(c0 + Vector2i(dx, dz)) == w.FOREST:
+			var c := c0 + Vector2i(dx, dz)
+			if w.terrain_at(c) == w.FOREST:
 				forest += 1
-	var forest_f := float(forest) / samples
+			if w.prop_type(c) == "tree":
+				trees += 1
+	var forest_f := clampf(maxf(float(forest) / samples, float(trees) / samples * 2.5), 0.0, 1.0)
 	# The village: buildings near, and the nearest forge.
 	var near := 0
 	var forge_d := 999.0
@@ -278,7 +285,8 @@ func _look() -> void:
 	_target["ocean"] = clampf(pow(coast, 1.4) * (0.75 + 0.25 * windy + 0.15 * storm), 0.0, 1.0)
 	var edge: float = minf(deep_d, shallow_d if winter == 0.0 else 999.0)
 	_target["shore"] = clampf(1.0 - edge / 9.0, 0.0, 1.0) * (1.0 - 0.5 * rain)
-	_target["river"] = clampf(1.0 - shallow_d / 14.0, 0.0, 1.0) * (1.0 - winter)
+	# (Shallow water by the sea is the sea's own edge: no river there.)
+	_target["river"] = clampf(1.0 - shallow_d / 14.0, 0.0, 1.0) * (1.0 - winter) * clampf((deep_d - 14.0) / 14.0, 0.0, 1.0)
 	# The village: work by day, quiet at night and in heavy rain; the forge
 	# nearby.
 	_target["village"] = village * (1.0 - n) * (1.0 - 0.5 * heavy)
@@ -288,6 +296,10 @@ func _look() -> void:
 	(_players["shore"] as Node3D).global_position = w.to_3d(w.cell_center(deep_at if deep_d <= shallow_d else shallow_at))
 	(_players["river"] as Node3D).global_position = w.to_3d(w.cell_center(shallow_at))
 	(_players["forge"] as Node3D).global_position = w.to_3d(w.cell_center(forge_at))
+	if OS.has_feature("web") and PerfOverlay.enabled():
+		# Developers (?perf=1): what plays, for the browser tests.
+		JavaScriptBridge.eval("window.llAmbience = %s;" % JSON.stringify({"playing": playing(), "players": player_count(),
+			"enabled": enabled, "volume_db": volume_db}), true)
 	context = {"sea_m": deep_d, "shallow_m": shallow_d, "forest": snappedf(forest_f, 0.01), "buildings_near": near,
 		"forge_m": forge_d, "rain": snappedf(rain, 0.01), "wind": snappedf(wind, 0.01), "night": snappedf(n, 0.01), "season": season}
 
