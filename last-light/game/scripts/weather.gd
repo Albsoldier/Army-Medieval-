@@ -58,7 +58,7 @@ const RAIN_MAX := 4000
 const SNOW_MAX := 2400
 ## Phase 6D: with the effects on, a denser, more visible snowfall (up to 5,000
 ## flakes; winter's ordinary light snow about 2,000).
-const SNOW_MAX_FX := 5000
+const SNOW_MAX_FX := 7000
 var _fx_snow := false
 const WIND_DIR := Vector2(0.8, 0.6)  # the way the wind blows (x, z)
 

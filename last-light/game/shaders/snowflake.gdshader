@@ -7,7 +7,7 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled;
 
-uniform float size = 0.11;
+uniform float size = 0.13;
 varying float fade;
 
 void vertex() {
