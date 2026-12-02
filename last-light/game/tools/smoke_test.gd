@@ -1897,7 +1897,7 @@ func _run_game() -> void:
 			await process_frame
 			var pc: Dictionary = wx.particle_counts()
 			wx_seen[st] = pc
-			var wet := float(RenderingServer.global_shader_parameter_get("weather_wet"))
+			var wet := float(wx.cur["wet"])
 			if st in ["light_rain", "heavy_rain", "storm"] and (pc["rain"] <= 0 or wet <= 0.0):
 				wx_ok = false
 			if st == "snow" and pc["snow"] <= 0:
@@ -1909,9 +1909,10 @@ func _run_game() -> void:
 				wx_seen["light_rain"]["rain"], wx_seen["storm"]["rain"], wx_seen["snow"]["snow"], wx_sched])
 		wx.forced = ""
 	else:
-		_check(float(RenderingServer.global_shader_parameter_get("weather_wind")) == 1.0
-			and float(RenderingServer.global_shader_parameter_get("weather_wet")) == 0.0,
-			"--weather=0: no weather, the shaders as before")
+		_check(main.get_node_or_null("Weather") == null
+			and float((ProjectSettings.get_setting("shader_globals/weather_wind") as Dictionary)["value"]) == 1.0
+			and float((ProjectSettings.get_setting("shader_globals/weather_wet") as Dictionary)["value"]) == 0.0,
+			"--weather=0: no weather, and the shaders' defaults leave them as before")
 	# Phase 5E.2 (GRAPHICS_PHASE_5E2_LOD_DISTANCE_OPTIMIZATION.md): tree and bush
 	# shadows with fewer sides past SHADOW_LOD; far trees and bushes as one
 	# surface; the terrain's cheap far shading. Off with --lod=0.

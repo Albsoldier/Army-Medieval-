@@ -252,8 +252,9 @@ func apply_light() -> void:
 	# beyond. 32-120 m with no fog weather.
 	var fog := float(cur["fog"])
 	var cam_dist: float = main.camera.global_position.distance_to(_focus())
-	env.fog_depth_begin = lerpf(32.0, cam_dist + 5.0, fog)
-	env.fog_depth_end = lerpf(120.0, cam_dist + 55.0, fog)
+	env.fog_depth_begin = lerpf(32.0, cam_dist + 3.0, fog)
+	env.fog_depth_end = lerpf(120.0, cam_dist + 34.0, fog)
+	env.fog_depth_curve = lerpf(1.0, 0.75, fog)   # thicker sooner, then levelling off
 	# Lightning: the whole scene lit for a moment, not a white screen.
 	if _flash > 0.0:
 		var f := _flash * float(cur["storm"])
@@ -335,6 +336,23 @@ func _make_snow() -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = Color(1, 1, 1, 0.9)
+	# Round and soft, and fading out right in front of the camera (a flake
+	# passing the lens would otherwise be a big white square).
+	var dot := GradientTexture2D.new()
+	dot.width = 32
+	dot.height = 32
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(1.0, 0.5)
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	g.add_point(0.45, Color(1, 1, 1, 0.85))
+	dot.gradient = g
+	mat.albedo_texture = dot
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	mat.distance_fade_min_distance = 0.6
+	mat.distance_fade_max_distance = 2.5
 	flake.material = mat
 	_snow.draw_pass_1 = flake
 	add_child(_snow)

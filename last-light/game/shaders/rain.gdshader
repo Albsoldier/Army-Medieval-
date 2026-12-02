@@ -28,5 +28,7 @@ void fragment() {
 	float across = 1.0 - abs(UV.x * 2.0 - 1.0);
 	float along = smoothstep(0.0, 0.35, UV.y) * smoothstep(1.0, 0.55, UV.y);
 	ALBEDO = tint.rgb;
-	ALPHA = tint.a * across * along * COLOR.a;
+	// Fading out right in front of the camera, like the snow.
+	float near_fade = smoothstep(0.8, 3.0, length(VERTEX));
+	ALPHA = tint.a * across * along * COLOR.a * near_fade;
 }

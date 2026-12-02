@@ -939,6 +939,7 @@ func _setup_environment() -> void:
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_depth_begin = 32.0
 	env.fog_depth_end = 120.0
+	env.fog_depth_curve = 1.0
 	env.fog_density = 1.0
 	env.fog_sky_affect = 0.0
 	var world_env := WorldEnvironment.new()

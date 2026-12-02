@@ -534,8 +534,8 @@ void fragment() {
 	float mist = 0.0;
 	if (weather_mist > 0.0) {
 		float low = max(1.0 - smoothstep(0.4, 4.5, world_pos.y), forest_w * 0.6);
-		mist = weather_mist * low * smoothstep(weather_mist_near, weather_mist_near + 40.0, dist)
-			* mix(0.7, 1.0, vnoise(p * 0.05 + TIME * 0.02)) * 0.6;
+		mist = weather_mist * low * smoothstep(weather_mist_near, weather_mist_near + 30.0, dist)
+			* mix(0.7, 1.0, vnoise(p * 0.05 + TIME * 0.02)) * 0.75;
 		EMISSION = weather_mist_color.rgb * mist;
 	}
 	ALBEDO = col * (1.0 - mist);
