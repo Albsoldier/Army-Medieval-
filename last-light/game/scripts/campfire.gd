@@ -4,6 +4,7 @@ extends Node3D
 
 const World = preload("res://scripts/world.gd")
 const Art = preload("res://scripts/art.gd")
+const Effects = preload("res://scripts/effects.gd")
 
 const MAX_FUEL := 900.0
 
@@ -16,6 +17,7 @@ var _t := 0.0
 var _flame: Node3D
 var _light: OmniLight3D
 var _embers: CPUParticles3D
+var _fx_embers: Node3D  # Phase 6D: embers and sparks (effects.gd), instead of _embers
 var sound: AudioStreamPlayer3D  # set by main.gd: the crackle loop
 
 
@@ -38,6 +40,12 @@ func _ready() -> void:
 	_light.position = Vector3(0, 1.0, 0)
 	add_child(_light)
 
+	_fx_embers = Effects.make_embers("campfire")
+	if _fx_embers:
+		_fx_embers.position = Vector3(0, 0.4, 0)
+		add_child(_fx_embers)
+		_update_visuals()
+		return
 	_embers = CPUParticles3D.new()
 	var spark := Art.sphere(0.025, 2, 4)
 	spark.material = Art.material(Color(1.0, 0.6, 0.2), 4.0, true)
@@ -81,7 +89,10 @@ func _update_visuals() -> void:
 			sound.stop()
 	_flame.visible = lit
 	_light.visible = lit
-	_embers.emitting = lit
+	if _embers:
+		_embers.emitting = lit
+	if _fx_embers:
+		_fx_embers.set_meta("lit", lit)
 	if lit:
 		# Fires shrink as they run low on fuel.
 		var strength := clampf(fuel / 60.0, 0.45, 1.0)

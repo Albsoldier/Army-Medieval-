@@ -5,6 +5,7 @@ extends Node3D
 const World = preload("res://scripts/world.gd")
 const Art = preload("res://scripts/art.gd")
 const StaticBatcher = preload("res://scripts/static_batcher.gd")
+const Effects = preload("res://scripts/effects.gd")
 
 ## Everything that can be built, in build-menu order.
 ## blocks: "all" (nobody passes), "wolves" (only wolves are stopped) or "none".
@@ -242,6 +243,8 @@ func make_ghost(valid: bool) -> void:
 		var light := child as Light3D
 		if light:
 			light.visible = false
+		if child.name == "Embers":
+			(child as Node3D).visible = false   # phase 6D: no embers on a preview
 
 
 ## Turns a wall or gate so it runs north-south when its neighbours do.
@@ -398,6 +401,10 @@ func _build_model() -> void:
 			var light := Art.omni(Color(1.0, 0.7, 0.4), TORCH_RADIUS / World.TILE * 1.4, 2.0)
 			light.position = Vector3(0, 2.1, 0)
 			add_child(light)
+			var embers := Effects.make_embers("torch_post")  # phase 6D
+			if embers:
+				embers.position = Vector3(0, 2.08, 0)
+				add_child(embers)
 		"chest":
 			_add(Art.box(Vector3(0.8, 0.5, 0.55)), Color("7a5230"), Vector3(0, 0.25, 0))
 			_add(Art.box(Vector3(0.84, 0.14, 0.59)), Color("8f6239"), Vector3(0, 0.56, 0))

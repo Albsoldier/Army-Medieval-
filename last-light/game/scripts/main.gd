@@ -22,6 +22,7 @@ const KitBatcher = preload("res://scripts/kit_batcher.gd")
 const StaticBatcher = preload("res://scripts/static_batcher.gd")
 const Weather = preload("res://scripts/weather.gd")
 const Ambience = preload("res://scripts/ambience.gd")
+const Effects = preload("res://scripts/effects.gd")
 const GpuValidation = preload("res://scripts/gpu_validation.gd")
 ## The sun's shadow setups compared in GRAPHICS_SHADOWS.md: cascades (splits)
 ## and shadow-map atlas size. All keep the 70 m shadow distance.
@@ -121,6 +122,8 @@ var weather: CPUParticles3D
 var weather_ctl: Node3D = null
 ## Phase 6C: the ambient sound (scripts/ambience.gd), or null with ?ambience=0.
 var ambience: Node = null
+## Phase 6D: environmental effects (scripts/effects.gd), or null with ?effects=0.
+var effects: Node3D = null
 var cam_yaw := 0.0  # radians; hold the right mouse button and drag to turn the camera
 var first_person := false  # V switches between the strategy camera and first person
 var fp_pitch := -0.15  # first person: looking up (+) or down (-), in radians
@@ -217,6 +220,16 @@ func _ready() -> void:
 	_setup_input()
 	audio = Audio.new()
 	add_child(audio)
+	# Phase 6D: environmental effects (GRAPHICS_PHASE_6D_ENVIRONMENTAL_EFFECTS.md):
+	# falling leaves, dust, embers, better snow. Developers: ?effects=0 is the
+	# game before this phase; ?effects=low halves every count. Read first: fires
+	# and your torch make their embers as they are built.
+	var fx_arg := PerfOverlay.url_value("effects")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--effects="):
+			fx_arg = arg.trim_prefix("--effects=")
+	Effects.enabled = fx_arg != "0"
+	Effects.quality = 0.5 if fx_arg == "low" else 1.0
 	rng.randomize()
 	seed_value = ISLAND_ID
 	var world_seed := seed_override() if seed_override() > 0 else WORLD_SEED
@@ -472,6 +485,11 @@ func _ready() -> void:
 		weather_ctl.setup(self, "" if weather_arg == "auto" else weather_arg)
 		if fade_arg != "":
 			weather_ctl.transition = maxf(fade_arg.to_float(), 0.0)
+	if Effects.enabled:
+		effects = Effects.new()
+		effects.name = "Effects"
+		add_child(effects)
+		effects.setup(self)
 	_update_weather()
 	# Phase 6C: the island's ambient sound (GRAPHICS_PHASE_6C_AMBIENT_AUDIO.md).
 	# Developers: ?ambience=0 is the game without it; ?ambienceVolume=-6 sets
@@ -894,6 +912,9 @@ func _update_weather() -> void:
 		return
 	if weather_ctl != null and world.season == "winter":
 		weather.emitting = false
+		return
+	if effects != null and world.season == "autumn":
+		weather.emitting = false  # Phase 6D: the effects' falling leaves instead
 		return
 	match world.season:
 		"winter":

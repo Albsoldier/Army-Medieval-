@@ -56,6 +56,10 @@ const ODDS := {
 }
 const RAIN_MAX := 4000
 const SNOW_MAX := 2400
+## Phase 6D: with the effects on, a denser, more visible snowfall (up to 5,000
+## flakes; winter's ordinary light snow about 2,000).
+const SNOW_MAX_FX := 7000
+var _fx_snow := false
 const WIND_DIR := Vector2(0.8, 0.6)  # the way the wind blows (x, z)
 
 var main: Node
@@ -173,7 +177,15 @@ func _update_particles() -> void:
 		_snow.amount_ratio = clampf(snow, 0.0, 1.0)
 		_snow.global_position = focus + Vector3(0, 9.0, 0) - drift * 2.5
 		_snow_mat.emission_box_extents = Vector3(lerpf(20.0, 32.0, z), 1.0, lerpf(20.0, 32.0, z))
-		_snow_mat.gravity = Vector3(drift.x * 0.35, -0.5, drift.z * 0.35)
+		if _fx_snow:
+			# Phase 6D: light snow fuller (0.3 -> 0.4), and zoomed out the flakes
+			# start higher and deeper, filling the air between camera and ground.
+			_snow.amount_ratio = clampf(pow(snow, 0.75), 0.0, 1.0)
+			# Flakes fall at a steady pace (no gravity pull) and reach the ground
+			# about when they die, so none spend their life hidden under it.
+			_snow.global_position = focus + Vector3(0, lerpf(11.0, 22.0, z), 0) - drift * 2.5
+			_snow_mat.emission_box_extents = Vector3(lerpf(18.0, 30.0, z), lerpf(2.0, 7.0, z), lerpf(18.0, 30.0, z))
+		_snow_mat.gravity = Vector3(drift.x * 0.35, 0.0 if _fx_snow else -0.5, drift.z * 0.35)
 
 
 ## Rain takes the colour of the light: pale grey by day, dim at night.
@@ -360,6 +372,23 @@ func _make_snow() -> void:
 	mat.distance_fade_max_distance = 2.5
 	flake.material = mat
 	_snow.draw_pass_1 = flake
+	# Phase 6D (GRAPHICS_PHASE_6D_ENVIRONMENTAL_EFFECTS.md): with the effects on,
+	# flakes of more different sizes and speeds, swaying as they fall and
+	# fading gently into the distance (shaders/snowflake.gdshader).
+	if load("res://scripts/effects.gd").enabled:
+		_fx_snow = true
+		_snow.amount = SNOW_MAX_FX
+		_snow_mat.scale_min = 0.5
+		_snow_mat.scale_max = 1.8
+		_snow_mat.initial_velocity_min = 1.0
+		_snow_mat.initial_velocity_max = 1.7
+		_snow_mat.spread = 12.0
+		var sflake := QuadMesh.new()
+		sflake.size = Vector2(1.0, 1.0)
+		var smat := ShaderMaterial.new()
+		smat.shader = preload("res://shaders/snowflake.gdshader")
+		sflake.material = smat
+		_snow.draw_pass_1 = sflake
 	add_child(_snow)
 
 

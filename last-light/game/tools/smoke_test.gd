@@ -1879,6 +1879,41 @@ func _run_game() -> void:
 	main._remove_structure(ro_walls[0].cell)
 	main._remove_structure(ro_walls[1].cell)
 	await process_frame
+	# Phase 6D (GRAPHICS_PHASE_6D_ENVIRONMENTAL_EFFECTS.md): environmental effects.
+	# Leaves only in autumn, dust motes only in dry daylight, embers on fires
+	# (instead of the old ones), nothing piling up, the game's random numbers
+	# untouched. Off with --effects=0 (the old embers and leaves).
+	var fx = main.effects
+	var fx_fire = main.campfires[0] if not main.campfires.is_empty() else null
+	if fx:
+		var fx_rng: int = main.rng.state
+		var fx_season: String = world.season
+		var fx_clock: float = main.clock
+		var fx_seen := {}
+		for st in [["autumn", "clear", 0.3], ["winter", "snow", 0.3], ["summer", "clear", 0.3], ["summer", "clear", 0.8], ["summer", "heavy_rain", 0.3]]:
+			world.season = st[0]
+			main.clock = main.DAY_LENGTH * float(st[2])
+			if main.weather_ctl:
+				main.weather_ctl.set_weather(st[1], true)
+			fx._decide(main.player.position, 0.0)
+			fx_seen["%s_%s_%s" % st] = fx.particle_counts()
+		world.season = fx_season
+		main.clock = fx_clock
+		if main.weather_ctl:
+			main.weather_ctl.set_weather("clear", true)
+			main.weather_ctl.forced = ""
+		var fx_emitters: int = fx._emitters.size()
+		fx._decide(main.player.position, 0.0)
+		var fx_ok: bool = fx_seen["autumn_clear_0.3"]["leaves"] > 0 and fx_seen["winter_snow_0.3"]["leaves"] == 0 \
+			and fx_seen["summer_clear_0.3"]["motes"] > 0 and fx_seen["summer_clear_0.8"]["motes"] == 0 \
+			and fx_seen["summer_heavy_rain_0.3"]["motes"] == 0 and fx_seen["summer_clear_0.3"]["leaves"] == 0
+		var fx_fire_ok: bool = fx_fire == null or (fx_fire._embers == null and fx_fire._fx_embers != null)
+		_check(fx_ok and fx_fire_ok and fx._emitters.size() == fx_emitters and main.rng.state == fx_rng,
+			"effects: leaves in autumn only (%d), dust in dry daylight only (%d), embers on fires (%d fires), nothing piling up" % [
+				fx_seen["autumn_clear_0.3"]["leaves"], fx_seen["summer_clear_0.3"]["motes"], fx_emitters])
+	else:
+		_check(main.get_node_or_null("Effects") == null and (fx_fire == null or (fx_fire._embers != null and fx_fire._fx_embers == null)),
+			"--effects=0: no effects, the old embers and leaves")
 	# Phase 6C (GRAPHICS_PHASE_6C_AMBIENT_AUDIO.md): the ambient sound. One player
 	# per sound, made once; its buses feed the Sound bus; it follows the rain;
 	# its switch mutes it; thunder follows the lightning; the game's random
