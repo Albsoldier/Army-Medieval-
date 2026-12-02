@@ -30,7 +30,7 @@ static var quality := 1.0
 static var current: Node3D
 
 const LOOK_EVERY := 0.5
-const LEAVES_MAX := 260
+const LEAVES_MAX := 320
 const MOTES_MAX := 220
 const DUST_MAX := 40
 const EMBER_RANGE := 55.0   # metres from the camera: fires further away stop emitting
@@ -155,12 +155,12 @@ static func make_embers(kind: String) -> Node3D:
 static func _ember_spec(kind: String) -> Array:
 	match kind:
 		"campfire":
-			return [{"name": "Embers", "amount": 26, "life": 2.4, "radius": 0.16, "speed": [0.5, 1.3], "lift": 0.55, "size": 0.045},
-				{"name": "Sparks", "amount": 5, "life": 0.7, "radius": 0.08, "speed": [2.0, 3.6], "lift": 0.0, "size": 0.03, "burst": 0.85}]
+			return [{"name": "Embers", "amount": 30, "life": 2.4, "radius": 0.16, "speed": [0.5, 1.3], "lift": 0.55, "size": 0.07},
+				{"name": "Sparks", "amount": 6, "life": 0.7, "radius": 0.08, "speed": [2.0, 3.6], "lift": 0.0, "size": 0.045, "burst": 0.85}]
 		"torch_post":
-			return [{"name": "Embers", "amount": 7, "life": 1.5, "radius": 0.06, "speed": [0.3, 0.8], "lift": 0.45, "size": 0.035}]
+			return [{"name": "Embers", "amount": 8, "life": 1.5, "radius": 0.06, "speed": [0.3, 0.8], "lift": 0.45, "size": 0.055}]
 		_:
-			return [{"name": "Embers", "amount": 5, "life": 1.1, "radius": 0.04, "speed": [0.25, 0.6], "lift": 0.4, "size": 0.03}]
+			return [{"name": "Embers", "amount": 6, "life": 1.1, "radius": 0.04, "speed": [0.25, 0.6], "lift": 0.4, "size": 0.045}]
 
 
 static func _shared_ember(key: String, part: Dictionary) -> Array:
@@ -210,8 +210,8 @@ func _make_leaves() -> void:
 	_leaves_mat.initial_velocity_max = 0.8
 	_leaves_mat.angular_velocity_min = -220.0
 	_leaves_mat.angular_velocity_max = 220.0
-	_leaves_mat.scale_min = 0.7
-	_leaves_mat.scale_max = 1.3
+	_leaves_mat.scale_min = 0.8
+	_leaves_mat.scale_max = 1.5
 	_leaves_mat.damping_min = 0.4
 	_leaves_mat.damping_max = 1.0
 	# Each leaf one of autumn's colours; fading in high up and out near the ground.
@@ -222,7 +222,7 @@ func _make_leaves() -> void:
 	_leaves_mat.color_ramp = _ramp([[0.0, Color(1, 1, 1, 0)], [0.08, Color(1, 1, 1, 1)], [0.86, Color(1, 1, 1, 1)], [1.0, Color(1, 1, 1, 0)]])
 	_leaves.process_material = _leaves_mat
 	var q := QuadMesh.new()
-	q.size = Vector2(0.09, 0.14)
+	q.size = Vector2(0.12, 0.19)
 	var sm := ShaderMaterial.new()
 	sm.shader = preload("res://shaders/leaf.gdshader")
 	q.material = sm
@@ -250,7 +250,7 @@ func _make_motes() -> void:
 	_motes_mat.scale_max = 1.4
 	_motes_mat.color_ramp = _ramp([[0.0, Color(1, 1, 1, 0)], [0.25, Color(1, 1, 1, 1)], [0.75, Color(1, 1, 1, 1)], [1.0, Color(1, 1, 1, 0)]])
 	_motes.process_material = _motes_mat
-	_motes.draw_pass_1 = _billboard(0.035, Color(1.0, 0.94, 0.78, 0.55), true, 2.0)
+	_motes.draw_pass_1 = _billboard(0.05, Color(1.0, 0.94, 0.78, 0.65), true, 2.0)
 	add_child(_motes)
 
 
@@ -277,7 +277,7 @@ func _make_dust() -> void:
 	_dust_mat.scale_curve = _curve_texture([[0.0, 0.4], [1.0, 1.6]])
 	_dust_mat.color_ramp = _ramp([[0.0, Color(1, 1, 1, 0)], [0.3, Color(1, 1, 1, 1)], [1.0, Color(1, 1, 1, 0)]])
 	_dust.process_material = _dust_mat
-	_dust.draw_pass_1 = _billboard(0.7, Color(0.74, 0.66, 0.52, 0.16), false, 3.0)
+	_dust.draw_pass_1 = _billboard(0.9, Color(0.74, 0.66, 0.52, 0.18), false, 3.0)
 	add_child(_dust)
 
 
@@ -340,7 +340,7 @@ func _decide(focus: Vector3, z: float) -> void:
 	# Leaves: autumn only; more near trees and in wind and rain.
 	var leaves := 0.0
 	if season == "autumn":
-		leaves = (0.25 + 0.45 * windy + 0.25 * rain) * (0.35 + 0.65 * forest)
+		leaves = (0.45 + 0.4 * windy + 0.2 * rain) * (0.4 + 0.6 * forest)
 	_set_ratio(_leaves, leaves * zoom_k)
 	if leaves > 0.0:
 		var ext := lerpf(12.0, 26.0, z)

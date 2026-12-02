@@ -7,7 +7,7 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled;
 
-uniform float size = 0.07;
+uniform float size = 0.11;
 varying float fade;
 
 void vertex() {
@@ -20,13 +20,13 @@ void vertex() {
 	vec3 up = INV_VIEW_MATRIX[1].xyz;
 	vec3 world = centre + (right * VERTEX.x + up * VERTEX.y) * size * scale;
 	float d = length(world - CAMERA_POSITION_WORLD);
-	fade = smoothstep(0.6, 2.5, d) * (1.0 - 0.6 * smoothstep(30.0, 70.0, d));
+	fade = smoothstep(0.6, 2.5, d) * (1.0 - 0.35 * smoothstep(35.0, 80.0, d));
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
 }
 
 void fragment() {
 	float r = length(UV * 2.0 - 1.0);
-	float dot_ = 1.0 - smoothstep(0.35, 1.0, r);
+	float dot_ = 1.0 - smoothstep(0.45, 1.0, r);
 	ALBEDO = vec3(0.96, 0.97, 1.0);
-	ALPHA = dot_ * 0.9 * fade * COLOR.a;
+	ALPHA = dot_ * 0.95 * fade * COLOR.a;
 }

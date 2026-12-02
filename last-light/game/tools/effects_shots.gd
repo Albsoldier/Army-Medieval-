@@ -52,6 +52,7 @@ func _run() -> void:
 		["autumn_wind_forest", spots["forest"], 1.0, "autumn", "storm", 0.3],
 		["snow_normal", spots["village"], 1.0, "winter", "light_snow", 0.3],
 		["snow_heavy", spots["village"], 1.0, "winter", "snow", 0.3],
+		["snow_heavy_max_zoom", spots["village"], 3.2, "winter", "snow", 0.3],
 		["dusty_road", road, 1.0, "summer", "clear", 0.3],
 		["campfire_embers", camp, 0.55, "spring", "clear", 0.8],
 		["torch_embers", spots["village"], 0.55, "spring", "clear", 0.8],
@@ -59,7 +60,13 @@ func _run() -> void:
 		["countryside_summer", spots["empty"], 1.0, "summer", "clear", 0.3],
 	]
 	var w = main.weather_ctl
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = a.trim_prefix("--only=")
 	for sc in scenes:
+		if only != "" and not sc[0] in only.split(","):
+			continue
 		main.world.set_season(sc[3])
 		main._update_weather()
 		main.zoom = sc[2]
