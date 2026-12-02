@@ -55,6 +55,7 @@ var _thunder: AudioStreamPlayer
 var _thunder_wait := -1.0
 var _look_left := 0.0
 var _t := 0.0
+var _last_us := 0   # when the last step ran: fades go by real time, however slow the frames
 var _rng := RandomNumberGenerator.new()   # our own: the game's random numbers are untouched
 ## What the last look found (for tests, the benchmark and the report).
 var context := {}
@@ -154,12 +155,17 @@ func _save_settings() -> void:
 func _step() -> void:
 	if main == null or main.player == null:
 		return
-	_t += STEP_EVERY
-	_look_left -= STEP_EVERY
+	# The real time since the last step: the timer can't fire more than once a
+	# frame, so on a slow machine (or a slow frame) a step covers more time.
+	var now := Time.get_ticks_usec()
+	var dt := STEP_EVERY if _last_us == 0 else clampf((now - _last_us) / 1e6, 0.0, 2.0)
+	_last_us = now
+	_t += dt
+	_look_left -= dt
 	if _look_left <= 0.0:
 		_look_left = LOOK_EVERY
 		_look()
-	var w := 1.0 - exp(-STEP_EVERY / (FADE / 3.0))
+	var w := 1.0 - exp(-dt / (FADE / 3.0))
 	for name in _players:
 		var g: float = _gain[name]
 		g = lerpf(g, float(_target[name]), w)
@@ -179,7 +185,7 @@ func _step() -> void:
 			var length: float = (p.get("stream") as AudioStream).get_length()
 			p.call("play", _rng.randf() * length)
 	if _thunder_wait > 0.0:
-		_thunder_wait -= STEP_EVERY
+		_thunder_wait -= dt
 		if _thunder_wait <= 0.0 and enabled:
 			_thunder.pitch_scale = _rng.randf_range(0.8, 1.1)
 			_thunder.volume_db = _rng.randf_range(-6.0, 0.0)
@@ -304,11 +310,12 @@ func _look() -> void:
 		"forge_m": forge_d, "rain": snappedf(rain, 0.01), "wind": snappedf(wind, 0.01), "night": snappedf(n, 0.01), "season": season}
 
 
-## For tests and the benchmark: the layers playing now, and their gains.
+## For tests and the benchmark: the layers playing now (audibly: fading tails
+## below -40 dB aren't counted), and their gains.
 func playing() -> Dictionary:
 	var out := {}
 	for name in _players:
-		if (_players[name] as Node).get("playing"):
+		if (_players[name] as Node).get("playing") and float(_gain[name]) > 0.01:
 			out[name] = snappedf(float(_gain[name]), 0.01)
 	if _thunder.playing:
 		out["thunder"] = 1.0

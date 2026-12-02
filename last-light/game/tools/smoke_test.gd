@@ -1904,6 +1904,7 @@ func _run_game() -> void:
 			main.weather_ctl.set_weather("clear", true)
 			main.weather_ctl.forced = ""
 		for i in 25:
+			am._last_us -= 120000   # as if a tenth of a second had passed
 			am._step()   # three seconds of fading, at once
 		var am_was: bool = am.enabled
 		am.set_enabled(false)
