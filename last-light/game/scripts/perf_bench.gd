@@ -1171,6 +1171,9 @@ func _sample(scene: String, from: Vector2, velocity: Vector2, seconds_to_run: fl
 		"night": main.is_night(),
 		"weather": main.weather_ctl.state if main.weather_ctl else "off",
 		"particles": main.weather_ctl.particle_counts() if main.weather_ctl else {},
+		# Phase 6C: the ambient sound: layers playing now (of 14 players), and which.
+		"ambience_playing": main.ambience.playing().size() if main.ambience else -1,
+		"ambience_layers": main.ambience.playing() if main.ambience else {},
 	}
 	if OS.has_feature("web"):
 		var heap: Variant = JavaScriptBridge.eval(PerfOverlay.JS_MEMORY, true)

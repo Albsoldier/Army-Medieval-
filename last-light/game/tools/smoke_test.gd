@@ -1879,6 +1879,43 @@ func _run_game() -> void:
 	main._remove_structure(ro_walls[0].cell)
 	main._remove_structure(ro_walls[1].cell)
 	await process_frame
+	# Phase 6C (GRAPHICS_PHASE_6C_AMBIENT_AUDIO.md): the ambient sound. One player
+	# per sound, made once; its buses feed the Sound bus; it follows the rain;
+	# its switch mutes it; thunder follows the lightning; the game's random
+	# numbers are untouched. Off with --ambience=0 (the audio as before).
+	var am = main.ambience
+	if am:
+		var am_players: int = am.get_child_count()
+		var am_rng: int = main.rng.state
+		var am_buses := true
+		for bspec in [["Ambient", "SFX"], ["Weather", "Ambient"], ["Water", "Ambient"], ["Village", "Ambient"]]:
+			var bi := AudioServer.get_bus_index(bspec[0])
+			am_buses = am_buses and bi >= 0 and AudioServer.get_bus_send(bi) == StringName(bspec[1])
+		var am_rain_ok := true
+		if main.weather_ctl:
+			main.weather_ctl.set_weather("heavy_rain", true)
+			am._look()
+			am_rain_ok = float(am._target["rain_heavy"]) > 0.5 and float(am._target["rain_light"]) < 0.5
+			main.weather_ctl.set_weather("storm", true)
+			main.weather_ctl._next_strike = 0.0
+			await process_frame
+			await process_frame
+			am_rain_ok = am_rain_ok and am._thunder_wait > 0.0
+			main.weather_ctl.set_weather("clear", true)
+			main.weather_ctl.forced = ""
+		for i in 25:
+			am._last_us -= 120000   # as if a tenth of a second had passed
+			am._step()   # three seconds of fading, at once
+		var am_was: bool = am.enabled
+		am.set_enabled(false)
+		var am_muted := AudioServer.is_bus_mute(AudioServer.get_bus_index("Ambient"))
+		am.set_enabled(am_was)
+		_check(am_buses and am_rain_ok and am_muted and am.get_child_count() == am_players and am.player_count() == 14
+			and main.rng.state == am_rng and main.audio._day_amb.bus == &"Ambient",
+			"ambient sound: %d players made once, its buses, heavy rain and thunder follow the weather, its switch mutes it" % am.player_count())
+	else:
+		_check(AudioServer.get_bus_index("Ambient") < 0 and main.audio._day_amb.bus == &"SFX",
+			"--ambience=0: no ambient sound, the audio as before")
 	# Phase 6A (GRAPHICS_PHASE_6A_DYNAMIC_WEATHER.md): the weather is visual only.
 	# It follows the days (the same weather for the same island, day and hour),
 	# every state can be shown, nothing is made or left behind as it changes,

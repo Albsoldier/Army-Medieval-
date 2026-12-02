@@ -308,7 +308,228 @@ def music_night():
     return music(chords, scale, 6.0, 8, 0.3, 11)
 
 
+# ---------- Phase 6C ambience (GRAPHICS_PHASE_6C_AMBIENT_AUDIO.md) ----------
+# Generated here like every other sound: no recordings, no licences. Run with
+# "ambience" to make only these (their own random numbers, so the sounds above
+# are not touched): python3 last-light/tools/make_sounds.py ambience
+# No animal sounds: wind, leaves, water, rain, thunder and village work only.
+
+amb = np.random.default_rng(6036)
+
+
+def anoise(seconds):
+    return amb.uniform(-1, 1, int(seconds * RATE))
+
+
+def aband(seconds, lo, hi):
+    return band(anoise(seconds), lo, hi)
+
+
+def drift(seconds, every, lo=0.0, hi=1.0, power=1.0):
+    """A slow random curve between lo and hi, a new value about every `every` s."""
+    n = int(seconds * RATE)
+    k = max(3, int(seconds / every) + 2)
+    pts = amb.uniform(0, 1, k) ** power
+    pts[-1] = pts[0]  # loops
+    xs = np.linspace(0, n, k)
+    c = np.interp(np.arange(n), xs, pts)
+    # smooth the corners
+    w = int(every * RATE * 0.5) or 1
+    c = np.convolve(c, np.ones(w) / w, mode="same")
+    return lo + (hi - lo) * c
+
+
+def bursts(seconds, per_second, length, lo, hi, decay, level=(0.3, 1.0)):
+    """Short noise bursts (drops, taps, rustles) scattered at random."""
+    n = int(seconds * RATE)
+    out = np.zeros(n)
+    count = int(seconds * per_second)
+    m = int(length * RATE)
+    for _ in range(count):
+        at = amb.integers(0, n - m - 1)
+        b = band(anoise(length), lo, hi) * env(m, 0.0005, decay) * amb.uniform(*level)
+        out[at:at + m] += b
+    return out
+
+
+def tone_hits(seconds, per_second, f_lo, f_hi, decay, length=0.08):
+    """Short decaying tones (water drops, taps on wood)."""
+    n = int(seconds * RATE)
+    out = np.zeros(n)
+    m = int(length * RATE)
+    tt = np.arange(m) / RATE
+    for _ in range(int(seconds * per_second)):
+        at = amb.integers(0, n - m - 1)
+        f = amb.uniform(f_lo, f_hi)
+        out[at:at + m] += np.sin(2 * np.pi * f * tt * (1 + tt * amb.uniform(0, 3))) * np.exp(-tt * decay) * amb.uniform(0.3, 1.0)
+    return out
+
+
+def wind_soft():
+    s = 20.0
+    gust = drift(s, 3.0, 0.35, 1.0)
+    body = aband(s, 80, 900) * gust
+    air = aband(s, 300, 1600) * gust ** 2 * 0.3
+    return loopable(norm(body + air) * 0.7, 1.0)
+
+
+def wind_strong():
+    s = 20.0
+    gust = drift(s, 1.6, 0.3, 1.0, 1.3)
+    body = aband(s, 60, 1600) * gust
+    rumble = aband(s, 25, 120) * drift(s, 2.5, 0.4, 1.0) * 0.8
+    whistle = aband(s, 520, 600) * gust ** 3 * 0.9 + aband(s, 780, 830) * drift(s, 2.0, 0, 1, 2) * 0.6
+    return loopable(norm(body + rumble + whistle) * 0.8, 1.0)
+
+
+def forest_rustle():
+    s = 18.0
+    gust = drift(s, 2.5, 0.3, 1.0)
+    flutter = drift(s, 0.12, 0.0, 1.0, 2.0)
+    leaves = aband(s, 1500, 7000) * flutter * gust * 0.6
+    through = aband(s, 150, 600) * gust * 0.5
+    return loopable(norm(leaves + through) * 0.65, 1.0)
+
+
+def ocean_waves():
+    s = 24.0
+    n = int(s * RATE)
+    surf = aband(s, 40, 220) * 0.5
+    waves = np.zeros(n)
+    at = 0.0
+    while at < s - 0.5:
+        length = amb.uniform(5.5, 8.0)
+        m = int(min(length, s - at) * RATE)
+        x = np.arange(m) / RATE
+        rise = np.clip(x / (length * 0.35), 0, 1) ** 2
+        fall = np.exp(-np.clip(x - length * 0.35, 0, None) * 0.9)
+        shape = rise * fall
+        crash = band(anoise(m / RATE), 300, 2500) * shape
+        hiss = band(anoise(m / RATE), 1800, 7000) * np.exp(-np.clip(x - length * 0.4, 0, None) * 0.6) * np.clip(x / (length * 0.4), 0, 1) * 0.35
+        i = int(at * RATE)
+        waves[i:i + m] += (crash + hiss) * amb.uniform(0.7, 1.0)
+        at += length * amb.uniform(0.85, 1.0)
+    return loopable(norm(surf + waves) * 0.75, 1.5)
+
+
+def shore_lap():
+    s = 16.0
+    base = aband(s, 200, 1500) * drift(s, 1.2, 0.15, 0.5)
+    laps = bursts(s, 1.1, 0.45, 300, 3000, 7.0, (0.4, 1.0))
+    drops = tone_hits(s, 6, 500, 1200, 45, 0.06) * 0.15
+    return loopable(norm(base + laps + drops) * 0.6, 1.0)
+
+
+def river():
+    s = 16.0
+    babble = aband(s, 350, 4000) * drift(s, 0.05, 0.3, 1.0, 1.5)
+    low = aband(s, 80, 400) * 0.5
+    bubbles = tone_hits(s, 40, 300, 1400, 60, 0.05) * 0.25
+    return loopable(norm(babble + low + bubbles) * 0.6, 1.0)
+
+
+def rain_light():
+    s = 16.0
+    hiss = aband(s, 3000, 9000) * 0.08
+    patter = bursts(s, 70, 0.006, 2000, 8000, 500, (0.2, 1.0))
+    return loopable(norm(hiss + patter) * 0.55, 1.0)
+
+
+def rain_heavy():
+    s = 16.0
+    hiss = aband(s, 800, 9000) * drift(s, 1.5, 0.7, 1.0) * 0.5
+    rumble = aband(s, 60, 300) * 0.35
+    patter = bursts(s, 300, 0.006, 1500, 8000, 500, (0.2, 1.0)) * 0.6
+    return loopable(norm(hiss + rumble + patter) * 0.7, 1.0)
+
+
+def rain_roof():
+    s = 16.0
+    taps = tone_hits(s, 28, 650, 1500, 90, 0.05) * 0.6
+    clicks = bursts(s, 40, 0.005, 1500, 6000, 600, (0.2, 0.8)) * 0.5
+    drips = tone_hits(s, 3, 900, 1400, 25, 0.12) * 0.4
+    return loopable(norm(taps + clicks + drips) * 0.55, 1.0)
+
+
+def rain_leaves():
+    s = 16.0
+    patter = bursts(s, 140, 0.015, 1500, 6000, 220, (0.15, 0.7))
+    hiss = aband(s, 2500, 8000) * 0.12
+    return loopable(norm(patter + hiss) * 0.55, 1.0)
+
+
+def snow_wind():
+    s = 20.0
+    gust = drift(s, 3.5, 0.3, 1.0)
+    hollow = aband(s, 100, 500) * gust
+    whistle = aband(s, 340, 400) * gust ** 3 * 0.8
+    return loopable(norm(hollow + whistle) * 0.6, 1.0)
+
+
+def thunder():
+    s = 7.0
+    n = int(s * RATE)
+    x = np.arange(n) / RATE
+    crack = band(anoise(s), 200, 3000) * np.exp(-x * 9.0) * np.clip(x / 0.02, 0, 1) * 0.6
+    roll = aband(s, 25, 180) * np.exp(-x * 0.55) * drift(s, 0.4, 0.3, 1.0, 1.5) * np.clip(x / 0.3, 0, 1)
+    out = norm(crack + roll * 1.4) * 0.9
+    m = int(0.8 * RATE)
+    out[-m:] *= np.linspace(1, 0, m)   # fades out; the crack starts at once
+    return out
+
+
+def village_loop():
+    s = 20.0
+    n = int(s * RATE)
+    out = aband(s, 80, 300) * 0.05
+    at = amb.uniform(0.5, 2.0)
+    while at < s - 3.0:
+        # A few strikes on metal or wood, somewhere off in the village.
+        metal = amb.uniform() < 0.6
+        for k in range(amb.integers(2, 6)):
+            m = int(0.25 * RATE)
+            x = np.arange(m) / RATE
+            if metal:
+                f = amb.uniform(1300, 1700)
+                hit = (np.sin(2 * np.pi * f * x) + 0.5 * np.sin(2 * np.pi * f * 2.76 * x)) * np.exp(-x * 30)
+            else:
+                f = amb.uniform(180, 320)
+                hit = np.sin(2 * np.pi * f * x) * np.exp(-x * 45) + band(anoise(0.25), 500, 2500) * np.exp(-x * 80) * 0.5
+            i = int((at + k * amb.uniform(0.45, 0.7)) * RATE)
+            if i + m < n:
+                out[i:i + m] += hit * amb.uniform(0.25, 0.5)
+        at += amb.uniform(3.0, 6.0)
+    # A creak of wood now and then.
+    for _ in range(3):
+        m = int(0.6 * RATE)
+        x = np.arange(m) / RATE
+        f = amb.uniform(170, 240) * (1 + 0.15 * np.sin(2 * np.pi * 3 * x))
+        creak = np.sign(np.sin(2 * np.pi * np.cumsum(f) / RATE)) * np.sin(np.pi * x / x[-1]) * 0.06
+        i = amb.integers(0, n - m - 1)
+        out[i:i + m] += band(creak, 150, 1800)
+    return loopable(norm(band(out, 60, 5000)) * 0.5, 1.0)
+
+
+def forge_loop():
+    s = 12.0
+    tt = t(s)
+    roar = aband(s, 60, 600) * 0.5
+    bellows = aband(s, 150, 900) * (0.5 + 0.5 * np.sin(2 * np.pi * tt / 3.0)) ** 2 * 0.6
+    sparks = bursts(s, 12, 0.02, 2000, 8000, 160, (0.1, 0.5))
+    return loopable(norm(roar + bellows + sparks) * 0.6, 1.0)
+
+
+AMBIENCE = [wind_soft, wind_strong, forest_rustle, ocean_waves, shore_lap, river, rain_light, rain_heavy,
+            rain_roof, rain_leaves, snow_wind, village_loop, forge_loop]
+
+
 if __name__ == "__main__":
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "ambience":
+        for fn in AMBIENCE:
+            save("amb_" + fn.__name__, fn(), 0)
+        save("amb_thunder", thunder(), 2)
+        sys.exit(0)
     for fn in [chop, mine, pick, step, eat, build, craft, swing, hit, hurt, wolf_howl, wolf_bite,
                wolf_yelp, discover, shrine, ui]:
         save(fn.__name__, fn())
