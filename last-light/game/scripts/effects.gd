@@ -30,7 +30,7 @@ static var quality := 1.0
 static var current: Node3D
 
 const LOOK_EVERY := 0.5
-const LEAVES_MAX := 320
+const LEAVES_MAX := 420
 const MOTES_MAX := 220
 const DUST_MAX := 40
 const EMBER_RANGE := 55.0   # metres from the camera: fires further away stop emitting
@@ -155,12 +155,12 @@ static func make_embers(kind: String) -> Node3D:
 static func _ember_spec(kind: String) -> Array:
 	match kind:
 		"campfire":
-			return [{"name": "Embers", "amount": 30, "life": 2.4, "radius": 0.16, "speed": [0.5, 1.3], "lift": 0.55, "size": 0.07},
-				{"name": "Sparks", "amount": 6, "life": 0.7, "radius": 0.08, "speed": [2.0, 3.6], "lift": 0.0, "size": 0.045, "burst": 0.85}]
+			return [{"name": "Embers", "amount": 36, "life": 2.4, "radius": 0.16, "speed": [0.5, 1.3], "lift": 0.55, "size": 0.13},
+				{"name": "Sparks", "amount": 6, "life": 0.7, "radius": 0.08, "speed": [2.0, 3.6], "lift": 0.0, "size": 0.08, "burst": 0.85}]
 		"torch_post":
-			return [{"name": "Embers", "amount": 8, "life": 1.5, "radius": 0.06, "speed": [0.3, 0.8], "lift": 0.45, "size": 0.055}]
+			return [{"name": "Embers", "amount": 10, "life": 1.5, "radius": 0.06, "speed": [0.3, 0.8], "lift": 0.45, "size": 0.1}]
 		_:
-			return [{"name": "Embers", "amount": 6, "life": 1.1, "radius": 0.04, "speed": [0.25, 0.6], "lift": 0.4, "size": 0.045}]
+			return [{"name": "Embers", "amount": 6, "life": 1.1, "radius": 0.04, "speed": [0.25, 0.6], "lift": 0.4, "size": 0.08}]
 
 
 static func _shared_ember(key: String, part: Dictionary) -> Array:
@@ -206,14 +206,14 @@ func _make_leaves() -> void:
 	_leaves_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	_leaves_mat.direction = Vector3(0, -1, 0)
 	_leaves_mat.spread = 35.0
-	_leaves_mat.initial_velocity_min = 0.3
-	_leaves_mat.initial_velocity_max = 0.8
+	# A steady fall of about 0.9 m/s: a leaf starting 7-9 m up reaches the
+	# ground about when it dies, instead of spending half its life under it.
+	_leaves_mat.initial_velocity_min = 0.7
+	_leaves_mat.initial_velocity_max = 1.1
 	_leaves_mat.angular_velocity_min = -220.0
 	_leaves_mat.angular_velocity_max = 220.0
 	_leaves_mat.scale_min = 0.8
 	_leaves_mat.scale_max = 1.5
-	_leaves_mat.damping_min = 0.4
-	_leaves_mat.damping_max = 1.0
 	# Each leaf one of autumn's colours; fading in high up and out near the ground.
 	var stops := []
 	for i in LEAF_COLOURS.size():
@@ -222,7 +222,7 @@ func _make_leaves() -> void:
 	_leaves_mat.color_ramp = _ramp([[0.0, Color(1, 1, 1, 0)], [0.08, Color(1, 1, 1, 1)], [0.86, Color(1, 1, 1, 1)], [1.0, Color(1, 1, 1, 0)]])
 	_leaves.process_material = _leaves_mat
 	var q := QuadMesh.new()
-	q.size = Vector2(0.12, 0.19)
+	q.size = Vector2(0.24, 0.36)
 	var sm := ShaderMaterial.new()
 	sm.shader = preload("res://shaders/leaf.gdshader")
 	q.material = sm
@@ -345,7 +345,7 @@ func _decide(focus: Vector3, z: float) -> void:
 	if leaves > 0.0:
 		var ext := lerpf(12.0, 26.0, z)
 		_leaves_mat.emission_box_extents = Vector3(ext, 2.0, ext)
-		_leaves_mat.gravity = Vector3(drift.x * 0.6, -0.55 - 0.4 * rain, drift.z * 0.6)
+		_leaves_mat.gravity = Vector3(drift.x * 0.25, -0.03 - 0.12 * rain, drift.z * 0.25)
 
 	# Motes: dust and pollen in dry daylight, most in summer; none in rain,
 	# wet, fog or snow, or at night.
