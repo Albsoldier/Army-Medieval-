@@ -4,6 +4,7 @@ extends Node3D
 
 const World = preload("res://scripts/world.gd")
 const Art = preload("res://scripts/art.gd")
+const Effects = preload("res://scripts/effects.gd")
 const Gear = preload("res://scripts/gear.gd")
 const Horse = preload("res://scripts/horse.gd")
 const RIDE_SPEED := 1.9  # how much faster you go on horseback
@@ -121,6 +122,7 @@ var _bob := 0.0
 var _neck: Node3D
 var _torch: Node3D
 var _torch_light: OmniLight3D
+var _torch_embers: Node3D
 var _moving := false
 var _moving_last := false
 var _lantern: Node3D
@@ -215,6 +217,10 @@ func _ready() -> void:
 	_torch_light = Art.omni(Color(1.0, 0.72, 0.4), TORCH_RADIUS / World.TILE * 1.3, 2.2)
 	_torch_light.position = Vector3(0, 0.6, 0)
 	_torch.add_child(_torch_light)
+	_torch_embers = Effects.make_embers("torch")  # phase 6D
+	if _torch_embers:
+		_torch_embers.position = Vector3(0, 0.48, 0)
+		_torch.add_child(_torch_embers)
 	_torch.visible = false
 
 	# The lantern hangs at the hip and lights the way for good.
@@ -355,6 +361,8 @@ func tick_visuals(delta: float) -> void:
 				# Held by the end of the haft, head up and a little forward.
 				tool.global_transform = Transform3D(turn * Basis(Vector3.RIGHT, 0.5), _right_hand.global_position - turn * Vector3(0, 0.08, 0))
 	_torch.visible = torch_time > 0.0 and not dead
+	if _torch_embers:
+		_torch_embers.set_meta("lit", _torch.visible)
 	if _torch.visible and _left_hand:
 		_torch.global_transform = Transform3D(turn, _left_hand.global_position)
 		_torch_light.light_energy = 2.2 + sin(Time.get_ticks_msec() / 90.0) * 0.15

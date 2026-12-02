@@ -360,6 +360,20 @@ func _make_snow() -> void:
 	mat.distance_fade_max_distance = 2.5
 	flake.material = mat
 	_snow.draw_pass_1 = flake
+	# Phase 6D (GRAPHICS_PHASE_6D_ENVIRONMENTAL_EFFECTS.md): with the effects on,
+	# flakes of more different sizes and speeds, swaying as they fall and
+	# fading gently into the distance (shaders/snowflake.gdshader).
+	if load("res://scripts/effects.gd").enabled:
+		_snow_mat.scale_min = 0.45
+		_snow_mat.scale_max = 1.7
+		_snow_mat.initial_velocity_min = 0.4
+		_snow_mat.initial_velocity_max = 1.8
+		var sflake := QuadMesh.new()
+		sflake.size = Vector2(1.0, 1.0)
+		var smat := ShaderMaterial.new()
+		smat.shader = preload("res://shaders/snowflake.gdshader")
+		sflake.material = smat
+		_snow.draw_pass_1 = sflake
 	add_child(_snow)
 
 
