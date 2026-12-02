@@ -7,6 +7,10 @@ shader_type spatial;
 
 #include "res://shaders/props.gdshaderinc"
 
+// Phase 6A (GRAPHICS_PHASE_6A_DYNAMIC_WEATHER.md): how wet things are in the
+// rain (0 = dry, as before).
+global uniform float weather_wet;
+
 uniform sampler2D albedo : filter_linear_mipmap, repeat_enable;
 
 varying vec4 tint;
@@ -25,4 +29,7 @@ void fragment() {
 	vec3 base = texture(albedo, UV).rgb * shading;
 	ALBEDO = prop_color(base, 0.0, tint, custom);
 	ROUGHNESS = 0.95;
+	// Phase 6A: wet in the rain, a little darker and glossier.
+	ALBEDO *= 1.0 - 0.18 * weather_wet;
+	ROUGHNESS = mix(ROUGHNESS, ROUGHNESS * 0.55, weather_wet);
 }

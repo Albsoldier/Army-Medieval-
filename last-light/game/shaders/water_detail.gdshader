@@ -37,6 +37,15 @@ uniform float clarity_deep = 1.9;
 uniform float shore = 0.0;
 uniform vec3 foam : source_color = vec3(0.80, 0.84, 0.82);    // with depth_mode: metres before mostly opaque
 
+// Phase 6A (GRAPHICS_PHASE_6A_DYNAMIC_WEATHER.md): the weather. Rain makes
+// rings on the water near the camera, wind roughens the ripples, low mist lies
+// over the water. With no weather (rain and mist 0, wind 1) exactly as before.
+global uniform float weather_rain;
+global uniform float weather_wind;
+global uniform float weather_mist;
+global uniform float weather_mist_near;
+global uniform vec4 weather_mist_color;
+
 varying vec3 world_pos;
 
 float hash(vec2 p) {
@@ -81,8 +90,24 @@ void fragment() {
 	vec2 r2 = texture(ripples, vec2(p.x * 0.6 - p.y * 0.8, p.x * 0.8 + p.y * 0.6) / 13.0 - vec2(t * 0.011, -t * 0.017)).rg * 2.0 - 1.0;
 	float near = 1.0 - smoothstep(35.0, 140.0, dist);
 	vec2 r = (r1 * 0.6 + r2 * 0.4) * ripple_strength * mix(0.25, 1.0, near);
+	r *= 1.0 + max(weather_wind - 1.0, 0.0) * 0.3;   // Phase 6A: rougher in the wind
 	n.x += r.x;
 	n.z -= r.y;
+	// Phase 6A: raindrops: a ring spreading from where each lands.
+	if (weather_rain > 0.0 && dist < 32.0) {
+		vec2 cell = floor(p / 0.6);
+		vec2 f = fract(p / 0.6);
+		float r0 = hash(cell + 5.0);
+		vec2 at = vec2(hash(cell + 2.3), hash(cell + 4.9)) * 0.6 + 0.2;
+		float ph = fract(t * 1.5 + r0 * 9.0);
+		vec2 away = f - at;
+		float d = length(away);
+		float ring = 1.0 - smoothstep(0.0, 0.07, abs(d - ph * 0.38));
+		float shown = step(r0, weather_rain * 0.85) * (1.0 - ph) * (1.0 - smoothstep(18.0, 32.0, dist));
+		vec2 push = d > 0.001 ? away / d : vec2(0.0);
+		n.x += push.x * ring * shown * 0.35;
+		n.z += push.y * ring * shown * 0.35;
+	}
 	n = normalize(n);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	if (!FRONT_FACING) {
@@ -156,7 +181,14 @@ void fragment() {
 		col = mix(col, foam, foam_w);
 	}
 
-	ALBEDO = col;
+	// Phase 6A: low mist over the water, past what the camera looks at.
+	float mist = 0.0;
+	if (weather_mist > 0.0) {
+		mist = weather_mist * smoothstep(weather_mist_near, weather_mist_near + 30.0, dist)
+			* mix(0.7, 1.0, vnoise(p * 0.05 + t * 0.02)) * 0.75;
+		EMISSION = weather_mist_color.rgb * mist;
+	}
+	ALBEDO = col * (1.0 - mist);
 	// Clear in the shallows (the seabed shows), fading in at the waterline.
 	float opacity = 1.0 - exp(-shade_depth / clarity);
 	float alpha_min = 0.18;

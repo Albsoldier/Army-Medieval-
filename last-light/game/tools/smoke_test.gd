@@ -1879,6 +1879,40 @@ func _run_game() -> void:
 	main._remove_structure(ro_walls[0].cell)
 	main._remove_structure(ro_walls[1].cell)
 	await process_frame
+	# Phase 6A (GRAPHICS_PHASE_6A_DYNAMIC_WEATHER.md): the weather is visual only.
+	# It follows the days (the same weather for the same island, day and hour),
+	# every state can be shown, nothing is made or left behind as it changes,
+	# and the game's own random numbers are untouched.
+	var wx = main.weather_ctl
+	if wx:
+		var wx_nodes: int = wx.get_child_count()
+		var wx_sched: String = wx._scheduled()
+		var wx_same: bool = wx._scheduled() == wx_sched
+		var wx_rng_before: int = main.rng.state
+		var wx_ok := true
+		var wx_seen := {}
+		for st in ["light_rain", "heavy_rain", "storm", "fog", "snow", "clear"]:
+			wx.set_weather(st, true)
+			await process_frame
+			await process_frame
+			var pc: Dictionary = wx.particle_counts()
+			wx_seen[st] = pc
+			var wet := float(wx.cur["wet"])
+			if st in ["light_rain", "heavy_rain", "storm"] and (pc["rain"] <= 0 or wet <= 0.0):
+				wx_ok = false
+			if st == "snow" and pc["snow"] <= 0:
+				wx_ok = false
+			if st == "clear" and (pc["rain"] != 0 or pc["snow"] != 0):
+				wx_ok = false
+		_check(wx_ok and wx.get_child_count() == wx_nodes and wx_same and main.rng.state == wx_rng_before,
+			"weather: every state shows (rain %d, storm %d, snow %d particles), nothing left behind, the same weather for the same day and hour (%s)" % [
+				wx_seen["light_rain"]["rain"], wx_seen["storm"]["rain"], wx_seen["snow"]["snow"], wx_sched])
+		wx.forced = ""
+	else:
+		_check(main.get_node_or_null("Weather") == null
+			and float((ProjectSettings.get_setting("shader_globals/weather_wind") as Dictionary)["value"]) == 1.0
+			and float((ProjectSettings.get_setting("shader_globals/weather_wet") as Dictionary)["value"]) == 0.0,
+			"--weather=0: no weather, and the shaders' defaults leave them as before")
 	# Phase 5E.2 (GRAPHICS_PHASE_5E2_LOD_DISTANCE_OPTIMIZATION.md): tree and bush
 	# shadows with fewer sides past SHADOW_LOD; far trees and bushes as one
 	# surface; the terrain's cheap far shading. Off with --lod=0.
