@@ -206,10 +206,11 @@ func _make_leaves() -> void:
 	_leaves_mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	_leaves_mat.direction = Vector3(0, -1, 0)
 	_leaves_mat.spread = 35.0
-	# A steady fall of about 0.9 m/s: a leaf starting 7-9 m up reaches the
-	# ground about when it dies, instead of spending half its life under it.
-	_leaves_mat.initial_velocity_min = 0.7
-	_leaves_mat.initial_velocity_max = 1.1
+	# A steady fall of about 0.6 m/s: a leaf starting 4-7 m up (in view of
+	# the camera) reaches the ground about when it dies, instead of spending
+	# half its life under it.
+	_leaves_mat.initial_velocity_min = 0.45
+	_leaves_mat.initial_velocity_max = 0.8
 	_leaves_mat.angular_velocity_min = -220.0
 	_leaves_mat.angular_velocity_max = 220.0
 	_leaves_mat.scale_min = 0.8
@@ -297,7 +298,7 @@ func _process(delta: float) -> void:
 		return
 	var focus := _focus()
 	var z := clampf((float(main.zoom) - 0.55) / (3.2 - 0.55), 0.0, 1.0)
-	_leaves.global_position = focus + Vector3(0, lerpf(8.0, 14.0, z), 0)
+	_leaves.global_position = focus + Vector3(0, lerpf(5.5, 12.0, z), 0)
 	_motes.global_position = focus + Vector3(0, 1.4, 0)
 	_dust.global_position = Vector3.ZERO
 	_look_left -= delta
@@ -340,11 +341,11 @@ func _decide(focus: Vector3, z: float) -> void:
 	# Leaves: autumn only; more near trees and in wind and rain.
 	var leaves := 0.0
 	if season == "autumn":
-		leaves = (0.45 + 0.4 * windy + 0.2 * rain) * (0.4 + 0.6 * forest)
+		leaves = (0.6 + 0.35 * windy + 0.15 * rain) * (0.55 + 0.45 * forest)
 	_set_ratio(_leaves, leaves * zoom_k)
 	if leaves > 0.0:
 		var ext := lerpf(12.0, 26.0, z)
-		_leaves_mat.emission_box_extents = Vector3(ext, 2.0, ext)
+		_leaves_mat.emission_box_extents = Vector3(ext, lerpf(1.5, 3.0, z), ext)
 		_leaves_mat.gravity = Vector3(drift.x * 0.25, -0.03 - 0.12 * rain, drift.z * 0.25)
 
 	# Motes: dust and pollen in dry daylight, most in summer; none in rain,
