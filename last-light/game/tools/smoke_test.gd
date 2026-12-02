@@ -1906,7 +1906,8 @@ func _run_game() -> void:
 		fx._decide(main.player.position, 0.0)
 		var fx_ok: bool = fx_seen["autumn_clear_0.3"]["leaves"] > 0 and fx_seen["winter_snow_0.3"]["leaves"] == 0 \
 			and fx_seen["summer_clear_0.3"]["motes"] > 0 and fx_seen["summer_clear_0.8"]["motes"] == 0 \
-			and fx_seen["summer_heavy_rain_0.3"]["motes"] == 0 and fx_seen["summer_clear_0.3"]["leaves"] == 0
+			and (main.weather_ctl == null or fx_seen["summer_heavy_rain_0.3"]["motes"] == 0) \
+			and fx_seen["summer_clear_0.3"]["leaves"] == 0   # with --weather=0 it never rains
 		var fx_fire_ok: bool = fx_fire == null or (fx_fire._embers == null and fx_fire._fx_embers != null)
 		_check(fx_ok and fx_fire_ok and fx._emitters.size() == fx_emitters and main.rng.state == fx_rng,
 			"effects: leaves in autumn only (%d), dust in dry daylight only (%d), embers on fires (%d fires), nothing piling up" % [
