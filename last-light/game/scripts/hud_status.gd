@@ -506,6 +506,9 @@ func _flush() -> void:
 		draw_rect(q[0], q[1])
 	for q in _circle_q:
 		draw_circle(q[0], q[1], q[2])
+	for q in _icon_q:
+		Icons.draw(self, q[0], q[1], q[2])
+	# The needs' rings, over their coins (the only lines left: three arcs).
 	for q in _stroke_q:
 		match q[0]:
 			"rect":
@@ -517,8 +520,6 @@ func _flush() -> void:
 	_rect_q.clear()
 	_circle_q.clear()
 	_stroke_q.clear()
-	for q in _icon_q:
-		Icons.draw(self, q[0], q[1], q[2])
 	for font in [_font, _title]:
 		for q in _text_q:
 			if q[0] == font and q[7]:
