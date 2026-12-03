@@ -14,8 +14,11 @@ extends Control
 const Icons = preload("res://scripts/hud_icons.gd")
 const TITLE_FONT := preload("res://fonts/Cinzel-Bold.ttf")
 
-const W := 300.0           # the panel's width (in the game's 1280x720 units; the window scales it)
+const H := 64.0            # the strip's height (in the game's 1280x720 units; the window scales it)
 const PAD := 12.0
+const SEP := 14.0          # the gap between the strip's parts
+const BAR_W := 178.0       # the health and stamina bars' length
+const CHIP := 54.0         # one resource: icon and count
 const GOLD := Color(0.9, 0.78, 0.52)
 const TEXT := Color(0.95, 0.92, 0.86)
 const DIM := Color(0.72, 0.68, 0.6)
@@ -84,6 +87,7 @@ var _pulse := 0.0
 var _deltas := {}   # item -> [amount, time left]
 
 var _frame: StyleBoxFlat
+var _strip_h := H
 var _layout := {}   # name -> Rect2 (for tooltips, clicks and the layout tests)
 var _info_label: Label
 
@@ -94,9 +98,10 @@ func _init() -> void:
 	_font = ThemeDB.fallback_font
 	_title = TITLE_FONT
 	_info_label = Label.new()
-	_info_label.add_theme_font_size_override("font_size", 11)
-	_info_label.add_theme_color_override("font_color", DIM)
-	_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info_label.add_theme_font_size_override("font_size", 12)
+	_info_label.add_theme_color_override("font_color", Color(0.86, 0.82, 0.74))
+	_info_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_info_label.add_theme_constant_override("outline_size", 3)
 	_info_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_info_label)
 	set_process(false)
@@ -152,7 +157,7 @@ func update(stats: Array, maxima: Array, detail: Dictionary) -> void:
 	_winded = winded
 	if info != _info:
 		_info = info
-		_info_label.text = info
+		_info_label.text = info.replace("\n", "   ·   ")   # one line under the strip
 		_info_label.visible = info != ""
 	if changed:
 		_relayout()
@@ -207,46 +212,62 @@ func _process(delta: float) -> void:
 
 # ---------- Layout ----------
 
-## Where everything goes, top to bottom; the panel grows to fit.
+## Where everything goes: one strip, left to right (the island and day, the
+## bars, the needs and the pack, the conditions, the resources in two rows),
+## with the gear, army and village line under it. It grows sideways; if it
+## would reach the minimap, the resources take a third row instead.
 func _relayout() -> void:
-	var L := {}
-	var y := PAD
-	L["header"] = Rect2(PAD, y, W - 2 * PAD, 34)
-	y += 38
-	L["health_icon"] = Rect2(PAD, y, 26, 26)
-	L["health"] = Rect2(PAD + 32, y + 3, W - 2 * PAD - 32, 20)
-	y += 30
-	L["stamina_icon"] = Rect2(PAD + 3, y, 20, 20)
-	L["stamina"] = Rect2(PAD + 32, y + 4, W - 2 * PAD - 32, 12)
-	y += 28
-	for i in 3:
-		L["need_" + NEEDS[i]] = Rect2(PAD + i * 54, y, 42, 42)
-	L["backpack"] = Rect2(W - PAD - 42, y, 42, 42)
-	y += 50
-	if not _conditions.is_empty():
-		for i in _conditions.size():
-			L["cond_" + str(_conditions[i])] = Rect2(PAD + i * 33, y, 29, 29)
-		y += 36 if "torch" in _conditions else 34
 	var shown := []
 	for i in ITEMS.size():
 		if i < ALWAYS or int(_items.get(ITEMS[i], 0)) > 0:
 			shown.append(ITEMS[i])
-	var per_row := 5
-	var cw := (W - 2 * PAD) / per_row
-	L["items_top"] = Rect2(PAD, y, W - 2 * PAD, 1)
-	y += 6
-	for i in shown.size():
-		L["item_" + str(shown[i])] = Rect2(PAD + (i % per_row) * cw, y + (i / per_row) * 26, cw - 4, 22)
-	y += int(ceil(shown.size() / float(per_row))) * 26 + 2
+	var room := 1280.0 - 12.0 - 214.0   # up to the minimap (the game's width is never under 1280)
+	if is_inside_tree():
+		room = get_viewport_rect().size.x - 12.0 - 214.0
+	var rows := 2
+	var L := {}
+	var width := 0.0
+	var h := H
+	while true:
+		L = {}
+		h = maxf(H, 8.0 + rows * 27.0 + 4.0)
+		var mid := h / 2.0
+		var x := PAD
+		L["header"] = Rect2(x, mid - 20, 150, 40)
+		x += 150 + SEP
+		L["health_icon"] = Rect2(x, mid - 21, 20, 20)
+		L["health"] = Rect2(x + 26, mid - 19, BAR_W, 16)
+		L["stamina_icon"] = Rect2(x + 2, mid + 3, 17, 17)
+		L["stamina"] = Rect2(x + 26, mid + 6, BAR_W, 11)
+		x += 26 + BAR_W + SEP
+		for i in 3:
+			L["need_" + NEEDS[i]] = Rect2(x + i * 45, mid - 21, 42, 42)
+		x += 3 * 45
+		L["backpack"] = Rect2(x, mid - 21, 42, 42)
+		x += 42 + SEP
+		if not _conditions.is_empty():
+			var ccols := int(ceil(_conditions.size() / 2.0))
+			for i in _conditions.size():
+				L["cond_" + str(_conditions[i])] = Rect2(x + (i / 2) * 28, mid - 26 + (i % 2) * 27, 25, 25)
+			x += ccols * 28 + SEP - 4
+		L["items_left"] = Rect2(x - SEP / 2.0, 8, 1, h - 16)
+		var cols := int(ceil(shown.size() / float(rows)))
+		var top := mid - rows * 27.0 / 2.0 + 2.0
+		for i in shown.size():
+			L["item_" + str(shown[i])] = Rect2(x + (i % cols) * CHIP, top + (i / cols) * 27, CHIP - 4, 22)
+		x += cols * CHIP
+		width = x + PAD - 4
+		if width <= room or rows >= 4:
+			break
+		rows += 1
+	var y := h
 	if _info != "":
-		_info_label.position = Vector2(PAD, y)
-		_info_label.size = Vector2(W - 2 * PAD, 0)
-		_info_label.reset_size()
-		_info_label.size.x = W - 2 * PAD
-		y += _info_label.get_combined_minimum_size().y + 2
-	y += PAD - 4
+		_info_label.position = Vector2(4, h + 3)
+		_info_label.size = Vector2(maxf(width, 420.0), 0)
+		y = h + 3 + _info_label.get_combined_minimum_size().y
+	_strip_h = h
 	_layout = L
-	var want := Vector2(W, y)
+	var want := Vector2(width, y)
 	if custom_minimum_size != want:
 		custom_minimum_size = want
 		size = want
@@ -269,12 +290,15 @@ func _draw() -> void:
 	draws += 1
 	if _layout.is_empty():
 		_relayout()
-	_draw_frame(Rect2(Vector2.ZERO, size))
+	_draw_frame(Rect2(0, 0, size.x, _strip_h))
 	# Header: the island, and the day and time.
 	var hr: Rect2 = _layout["header"]
-	draw_string(_title, hr.position + Vector2(0, 14), island, HORIZONTAL_ALIGNMENT_LEFT, hr.size.x, 15, GOLD)
-	draw_string(_font, hr.position + Vector2(0, 30), day_text, HORIZONTAL_ALIGNMENT_LEFT, hr.size.x, 12, DIM)
-	draw_line(hr.position + Vector2(0, 36), hr.position + Vector2(hr.size.x, 36), Color(0.55, 0.42, 0.25, 0.45), 1.0)
+	draw_string(_title, hr.position + Vector2(0, 15), island, HORIZONTAL_ALIGNMENT_LEFT, hr.size.x, 14, GOLD)
+	draw_string(_font, hr.position + Vector2(0, 34), day_text, HORIZONTAL_ALIGNMENT_LEFT, hr.size.x, 12, DIM)
+	# Thin bronze rules between the strip's parts.
+	for k in ["health_icon", "need_hunger", "items_left"]:
+		var at: float = (_layout[k] as Rect2).position.x - SEP / 2.0 if k != "items_left" else (_layout[k] as Rect2).position.x
+		draw_line(Vector2(at, 10), Vector2(at, _strip_h - 10), Color(0.55, 0.42, 0.25, 0.4), 1.0)
 	_draw_health()
 	_draw_stamina()
 	for i in 3:
@@ -351,7 +375,7 @@ func _draw_health() -> void:
 	var dead := _health <= 0.0
 	Icons.draw(self, "health", _layout["health_icon"], Color(0.45, 0.45, 0.45) if dead else Color.WHITE)
 	var txt := "%d / %d" % [int(ceil(_health)), int(_max_health)]
-	_outlined(Vector2(inner.position.x, inner.position.y + 15), txt, inner.size.x - 6, 13, TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	_outlined(Vector2(inner.position.x, inner.position.y + 13), txt, inner.size.x - 5, 12, TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_stamina() -> void:
@@ -369,8 +393,8 @@ func _draw_stamina() -> void:
 	_ticks(inner)
 	Icons.draw(self, "stamina", _layout["stamina_icon"], Color(0.75, 0.7, 0.6) if _winded else Color.WHITE)
 	if _winded:
-		_outlined(Vector2(inner.position.x + 4, inner.position.y + 10), "WINDED", inner.size.x - 8, 9, Color(1, 0.9, 0.7), HORIZONTAL_ALIGNMENT_LEFT, _title)
-	_outlined(Vector2(inner.position.x, inner.position.y + 10), "%d" % int(ceil(_stamina)), inner.size.x - 6, 10, TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
+		_outlined(Vector2(inner.position.x + 4, inner.position.y + 10), "WINDED", inner.size.x - 8, 10, Color(1, 0.9, 0.7), HORIZONTAL_ALIGNMENT_LEFT, _title)
+	_outlined(Vector2(inner.position.x, inner.position.y + 10), "%d" % int(ceil(_stamina)), inner.size.x - 6, 11, TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 ## A need: its icon on a dark coin, ringed by how full it is.
@@ -407,7 +431,7 @@ func _draw_condition(name: String) -> void:
 	draw_rect(r, Color(0.8, 0.3, 0.2, 0.9) if bad else Color(0.55, 0.45, 0.28, 0.85), false, 1.5)
 	Icons.draw(self, ICON_OF.get(name, name), r.grow(-2.0))
 	if name == "torch" and _torch > 0:
-		_outlined(Vector2(r.position.x, r.end.y + 1), "%ds" % _torch, r.size.x, 9, TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		_outlined(Vector2(r.position.x, r.end.y - 2), "%d" % _torch, r.size.x - 1, 10, TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_item(name: String) -> void:

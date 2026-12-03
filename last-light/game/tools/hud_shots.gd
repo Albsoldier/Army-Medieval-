@@ -55,7 +55,11 @@ func _run() -> void:
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=")
 	var scenes := ["day", "combat", "night", "full_pack"]
-	for sz in SIZES:
+	var sizes: Array = SIZES
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--sizes="):
+			sizes = Array(a.trim_prefix("--sizes=").split(",")).map(func(t): return Vector2i(int(t.split("x")[0]), int(t.split("x")[1])))
+	for sz in sizes:
 		root.get_window().size = sz
 		for i in 4:
 			await process_frame
