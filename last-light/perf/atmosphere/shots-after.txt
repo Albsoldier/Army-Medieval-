@@ -1,0 +1,17 @@
+ATM summer_clear_village {"embers":102,"fires_emitting":7,"leaves":0,"motes":165,"rain":0,"road_dust":0,"snow":0,"sounds":{"forest":0.04,"forge":0.84,"village":1.0,"wind_soft":0.62}}
+ATM summer_light_rain_village {"embers":102,"fires_emitting":7,"leaves":0,"motes":0,"rain":1200,"road_dust":0,"snow":0,"sounds":{"forest":0.04,"forge":0.84,"rain_leaves":0.03,"rain_light":1.0,"rain_roof":0.42,"village":1.0,"wind_soft":0.51,"wind_strong":0.17}}
+ATM summer_heavy_rain_coast {"embers":0,"fires_emitting":0,"leaves":0,"motes":0,"rain":3200,"road_dust":0,"snow":0,"sounds":{"forest":0.04,"ocean":0.48,"rain_heavy":0.9,"rain_leaves":0.05,"rain_light":0.13,"shore":0.53,"wind_soft":0.47,"wind_strong":0.53}}
+ATM summer_storm_village {"embers":102,"fires_emitting":7,"leaves":0,"motes":0,"rain":4000,"road_dust":0,"snow":0,"sounds":{"forest":0.08,"forge":0.84,"rain_heavy":1.0,"rain_leaves":0.08,"rain_roof":1.0,"village":0.5,"wind_strong":1.0}}
+ATM summer_fog_countryside {"embers":0,"fires_emitting":0,"leaves":0,"motes":0,"rain":0,"road_dust":0,"snow":0,"sounds":{"forest":0.14,"wind_soft":0.54}}
+ATM autumn_clear_forest {"embers":0,"fires_emitting":0,"leaves":168,"motes":82,"rain":0,"road_dust":0,"snow":0,"sounds":{"forest":0.19,"wind_soft":0.6}}
+ATM autumn_storm_forest {"embers":0,"fires_emitting":0,"leaves":309,"motes":0,"rain":4000,"road_dust":0,"snow":0,"sounds":{"forest":0.43,"rain_heavy":1.0,"rain_leaves":0.36,"wind_strong":1.0}}
+ATM winter_light_snow_village {"embers":102,"fires_emitting":7,"leaves":0,"motes":0,"rain":0,"road_dust":0,"snow":2837,"sounds":{"forest":0.02,"forge":0.84,"snow_wind":0.75,"village":1.0,"wind_soft":0.18,"wind_strong":0.05}}
+ATM winter_heavy_snow_forest {"embers":0,"fires_emitting":0,"leaves":0,"motes":0,"rain":0,"road_dust":0,"snow":7000,"sounds":{"forest":0.1,"snow_wind":1.0,"wind_soft":0.11,"wind_strong":0.26}}
+ATM spring_clear_countryside {"embers":0,"fires_emitting":0,"leaves":0,"motes":99,"rain":0,"road_dust":0,"snow":0,"sounds":{"forest":0.14,"wind_soft":0.54}}
+ATM spring_rain_river {"embers":0,"fires_emitting":0,"leaves":0,"motes":0,"rain":1200,"road_dust":0,"snow":0,"sounds":{"forest":0.02,"ocean":0.02,"rain_leaves":0.02,"rain_light":1.0,"river":0.93,"shore":0.76,"wind_soft":0.54,"wind_strong":0.18}}
+ATM spring_morning_mist_village {"embers":102,"fires_emitting":7,"leaves":0,"motes":99,"rain":0,"road_dust":0,"snow":0,"sounds":{"forest":0.04,"forge":0.84,"village":1.0,"wind_soft":0.44}}
+ATM night_village_campfire {"embers":102,"fires_emitting":7,"leaves":0,"motes":0,"rain":0,"road_dust":0,"snow":0,"sounds":{"forest":0.06,"forge":0.32,"wind_soft":0.42}}
+ATM lighthouse_dusk {"embers":0,"fires_emitting":0,"leaves":0,"motes":99,"rain":0,"road_dust":0,"snow":0,"sounds":{"forest":0.02,"ocean":0.15,"river":0.29,"shore":0.22,"wind_soft":0.65}}
+ATM ruins_autumn {"embers":0,"fires_emitting":0,"leaves":172,"motes":0,"rain":1200,"road_dust":0,"snow":0,"sounds":{"forest":0.1,"rain_leaves":0.06,"rain_light":1.0,"wind_soft":0.57,"wind_strong":0.17}}
+ATM max_zoom_storm {"embers":102,"fires_emitting":7,"leaves":0,"motes":0,"rain":4000,"road_dust":0,"snow":0,"sounds":{"forest":0.08,"forge":0.84,"rain_heavy":1.0,"rain_leaves":0.08,"rain_roof":1.0,"village":0.5,"wind_strong":1.0}}
+ATM_DONE
