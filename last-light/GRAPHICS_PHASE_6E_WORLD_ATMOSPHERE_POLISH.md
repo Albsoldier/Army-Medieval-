@@ -214,9 +214,17 @@ Notes on the table:
 | Tab switching | Tab hidden and frozen for 5 s, then back: the context stays **running**, with the same 14 players and the same layers |
 | Weather in the browser | A storm page plays heavy rain, strong wind and the forest, with no errors |
 | Weather and audio transitions | Section 4 (probe) |
-| Memory stability, long run | LONGRUN |
+| Memory stability, long run | 13.3 min in real time through all 15 transitions (the probe without its frame log): see the notes below the table |
 | Windows export | **Not available.** The project has only a Web export preset, and only the web export templates are installed here. Not tested. |
 | Real GPU | **Not available** here; see section 5. |
+
+**Long-run memory, in detail:** no script errors in the 13.3 minutes.
+- **Weather changes in one place:** static memory moved by −0.04 to +0.02 MB per transition, and objects by −8 to +8.
+- **Moving between places:** memory rose only when the run moved between the village and the forest (+5.3 and +5.5 MB, chunks and grass loading).
+- **The season's change:** +1.7 MB (vegetation rebuilt for winter).
+- **Warm-up:** +2.3 MB in the first transition.
+- **Whole run:** +15.6 MB, all from the world loading places. Objects went 4,547 → 4,605.
+- **Conclusion:** the atmosphere itself allocates nothing as it changes.
 
 ## 7. Regression
 
