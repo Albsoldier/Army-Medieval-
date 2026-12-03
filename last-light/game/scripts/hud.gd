@@ -53,6 +53,17 @@ static var character_classic := false
 ## and drop (hud_panel.gd, hud_storage.gd). ?inventoryUI=0 brings back the old.
 const PanelView = preload("res://scripts/hud_panel.gd")
 const StorageView = preload("res://scripts/hud_storage.gd")
+## Phase 8D (GRAPHICS_PHASE_8D_BUILDING_ARMY_MANAGEMENT_UI.md): the build
+## palette (hud_build.gd), the card for the building you stand at
+## (hud_building.gd), the barracks screen (hud_army.gd) and the selected
+## soldiers' panel (hud_soldiers.gd). Developers: ?managementUI=0 (or
+## --managementUI=0) is the game before: the build bar and building hints
+## as text, the barracks as a list, no selection panel.
+const BuildPalette = preload("res://scripts/hud_build.gd")
+const BuildingCard = preload("res://scripts/hud_building.gd")
+const ArmyView = preload("res://scripts/hud_army.gd")
+const SoldierPanel = preload("res://scripts/hud_soldiers.gd")
+static var management_classic := false
 
 
 ## The status card: health and stamina as big bars, then the survival needs
@@ -207,6 +218,12 @@ var _panel_center: CenterContainer
 var _panel_view: Control
 var _store_center: CenterContainer
 var _store_view: Control
+var _build_view: Control   # Phase 8D
+var _card_view: Control
+var _sel_view: Control
+var _army_center: CenterContainer
+var _army_view: Control
+var _hotbar_wanted := true
 
 
 func _ready() -> void:
@@ -225,6 +242,11 @@ func _ready() -> void:
 		if arg.begins_with("--characterUI="):
 			char_arg = arg.trim_prefix("--characterUI=")
 	character_classic = char_arg == "0"
+	var man_arg := PerfOverlay.url_value("managementUI")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--managementUI="):
+			man_arg = arg.trim_prefix("--managementUI=")
+	management_classic = man_arg == "0"
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -717,7 +739,120 @@ func _on_slot_pressed(i: int) -> void:
 
 
 func set_hotbar_visible(shown: bool) -> void:
-	_hotbar.visible = shown
+	_hotbar_wanted = shown
+	_hotbar.visible = shown and not (_build_view != null and _build_view.visible)
+
+
+# ---------- Phase 8D: building and army management ----------
+
+## A view anchored to the bottom centre (or, `left`, the bottom left: clear
+## of the help panel at the right), `lift` above the bottom.
+func _bottom_view(view: Control, lift: float, left := false) -> Control:
+	view.anchor_left = 0.0 if left else 0.5
+	view.anchor_right = view.anchor_left
+	view.anchor_top = 1.0
+	view.anchor_bottom = 1.0
+	var sz := view.custom_minimum_size
+	view.offset_left = 12.0 if left else -sz.x / 2.0
+	view.offset_right = view.offset_left + sz.x
+	view.offset_top = -lift - sz.y
+	view.offset_bottom = -lift
+	view.visible = false
+	_root.add_child(view)
+	_root.move_child(view, _toasts.get_index())   # under the toasts and every screen
+	return view
+
+
+## The messages (toasts) sit above whatever is at the bottom centre.
+func _place_toasts() -> void:
+	var bottom := 140.0
+	if _build_view != null and _build_view.visible:
+		bottom = maxf(bottom, 8.0 + _build_view.size.y + 8.0)
+	if _card_view != null and _card_view.visible:
+		bottom = maxf(bottom, 80.0 + _card_view.size.y + 8.0)
+	_toasts.offset_bottom = -bottom
+	_toasts.offset_top = -bottom - (180.0 if not classic else 220.0)
+
+
+## Build mode: the palette (hud_build.gd) from main.gd's _build_palette_model();
+## its cards, page tabs and Done call `on_action` ("select:<kind>", "page:<n>", "done").
+## It sits where the hotbar was (number keys pick buildings in build mode).
+func show_build_palette(model: Dictionary, on_action: Callable) -> void:
+	if _build_view == null:
+		_build_view = _bottom_view(BuildPalette.new(), 8.0, true)
+	_build_view.show_model(model, on_action)
+	if not _build_view.visible:
+		_build_view.visible = true
+		_hotbar.visible = false
+		_place_toasts()
+
+
+func hide_build_palette() -> void:
+	if _build_view != null and _build_view.visible:
+		_build_view.visible = false
+		_hotbar.visible = _hotbar_wanted
+		_place_toasts()
+
+
+func is_build_palette_open() -> bool:
+	return _build_view != null and _build_view.visible
+
+
+## The card for the building you stand at (an empty model hides it). Its
+## buttons call `on_action` with "use" (E) or "demolish" (X).
+func show_building_card(model: Dictionary, on_action: Callable) -> void:
+	if model.is_empty():
+		if _card_view != null and _card_view.visible:
+			_card_view.visible = false
+			_place_toasts()
+		return
+	if _card_view == null:
+		_card_view = _bottom_view(BuildingCard.new(), 80.0)
+	_card_view.show_model(model, on_action)
+	if not _card_view.visible:
+		_card_view.visible = true
+		_place_toasts()
+
+
+func is_building_card_open() -> bool:
+	return _card_view != null and _card_view.visible
+
+
+## The selected soldiers' panel, at the left under the status strip (an empty
+## model hides it). Its buttons call `on_action` with "deselect" or "formation".
+func show_selection(model: Dictionary, on_action: Callable) -> void:
+	if model.is_empty():
+		if _sel_view != null:
+			_sel_view.visible = false
+		return
+	if _sel_view == null:
+		_sel_view = SoldierPanel.new()
+		_sel_view.visible = false
+		_root.add_child(_sel_view)
+		_root.move_child(_sel_view, _toasts.get_index())
+	_sel_view.show_model(model, on_action)
+	var top := 64.0
+	var status_box: Control = _status if _status else null
+	if status_box and status_box.is_visible_in_tree():
+		top = status_box.get_global_rect().end.y + 30.0
+	_sel_view.position = Vector2(12, top)
+	_sel_view.visible = true
+
+
+func is_selection_open() -> bool:
+	return _sel_view != null and _sel_view.visible
+
+
+## The barracks screen (hud_army.gd), from main.gd's _barracks_model(); its
+## buttons call `on_action` with the old list's actions.
+func show_army(model: Dictionary, on_action: Callable) -> void:
+	if _army_view == null:
+		_army_center = _modal_center()
+		_army_view = ArmyView.new()
+		_army_center.add_child(_army_view)
+	_hide_screens()
+	_army_view.show_model(model, on_action)
+	_army_center.visible = true
 
 
 # ---------- Inventory ----------
@@ -844,11 +979,14 @@ func close_inventory() -> void:
 		_panel_center.visible = false
 	if _store_center:
 		_store_center.visible = false
+	if _army_center:
+		_army_center.visible = false
 
 
 func is_inventory_open() -> bool:
 	return _inv_center.visible or (_inv_view_center != null and _inv_view_center.visible) \
-		or (_panel_center != null and _panel_center.visible) or (_store_center != null and _store_center.visible)
+		or (_panel_center != null and _panel_center.visible) or (_store_center != null and _store_center.visible) \
+		or (_army_center != null and _army_center.visible)
 
 
 ## A full-screen centring container under the dialogs, for a screen.
@@ -865,7 +1003,7 @@ func _modal_center() -> CenterContainer:
 ## Hides every screen (one screen at a time).
 func _hide_screens() -> void:
 	_inv_center.visible = false
-	for c in [_inv_view_center, _panel_center, _store_center]:
+	for c in [_inv_view_center, _panel_center, _store_center, _army_center]:
 		if c:
 			c.visible = false
 	close_character()
@@ -908,6 +1046,8 @@ func show_inventory_view(model: Dictionary, on_action: Callable) -> void:
 
 ## The buttons currently in the inventory, by action (for tests).
 func inventory_actions() -> PackedStringArray:
+	if _army_view != null and _army_center.visible:
+		return _army_view.actions()
 	if _panel_view != null and _panel_center.visible:
 		return _panel_view.actions()
 	if _store_view != null and _store_center.visible:
