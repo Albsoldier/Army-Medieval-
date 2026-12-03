@@ -826,6 +826,8 @@ func show_inventory_view(model: Dictionary, on_action: Callable) -> void:
 		_inv_view = InventoryView.new()
 		_inv_view_center.add_child(_inv_view)
 	_inv_center.visible = false
+	if not _inv_view_center.visible:
+		_inv_view.set_message("")   # opened afresh: no message left from last time
 	_inv_view.show_model(model, on_action)
 	_inv_view_center.visible = true
 

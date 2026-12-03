@@ -78,8 +78,8 @@ func show_model(m: Dictionary, action: Callable) -> void:
 ## footer, since the screen covers where toasts appear.
 func set_message(text: String) -> void:
 	_message = text
-	_message_t = 4.0
-	set_process(true)
+	_message_t = 4.0 if text != "" else 0.0
+	set_process(text != "")
 	queue_redraw()
 
 
