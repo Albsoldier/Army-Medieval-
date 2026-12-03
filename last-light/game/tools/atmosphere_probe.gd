@@ -6,9 +6,11 @@
 ## frame to the next (a pop, a flicker or a sudden disappearance would show
 ## as a big one), what is still there after it settles (lingering effects),
 ## duplicated sounds, and objects and memory before and after.
-##   godot --headless --path last-light/game --fixed-fps 30 --script res://tools/atmosphere_probe.gd
+##   godot --headless --path last-light/game --max-fps 30 --script res://tools/atmosphere_probe.gd
 ## (Headless: nothing is drawn, but every value that drives the drawing and
-## the sound is computed as in the game.) Prints PROBE <json> per transition;
+## the sound is computed as in the game. --max-fps 30 keeps it in real time:
+## the ambient sound fades by the real clock, so a faster-than-real run
+## would make the sound look slower than it is.) Prints PROBE <json> per transition;
 ## with $PROBE_CSV set, also writes every frame there.
 extends SceneTree
 
@@ -134,6 +136,8 @@ func _record(label: String, frames: int, w) -> void:
 	var flash_frames := 0
 	var dup_sounds := 0
 	var obj_start := Performance.get_monitor(Performance.OBJECT_COUNT)
+	var mem_start := Performance.get_monitor(Performance.MEMORY_STATIC)
+	var t_start := Time.get_ticks_msec()
 	var last := {}
 	for f in frames:
 		main.player.health = 100.0
@@ -161,7 +165,9 @@ func _record(label: String, frames: int, w) -> void:
 		dup_sounds = maxi(dup_sounds, _duplicate_sounds())
 		last = s
 	var out := {"transition": label, "seconds": frames / 30.0, "flash_frames": flash_frames,
-		"duplicate_sounds_max": dup_sounds, "objects_change": int(Performance.get_monitor(Performance.OBJECT_COUNT) - obj_start)}
+		"duplicate_sounds_max": dup_sounds, "objects_change": int(Performance.get_monitor(Performance.OBJECT_COUNT) - obj_start),
+		"static_mem_change_mb": snappedf((Performance.get_monitor(Performance.MEMORY_STATIC) - mem_start) / 1048576.0, 0.01),
+		"real_seconds": snappedf((Time.get_ticks_msec() - t_start) / 1000.0, 0.1)}
 	var j := {}
 	for k in jumps:
 		j[k] = snappedf(float(jumps[k]), 0.0001)
@@ -181,6 +187,9 @@ func _sample(w) -> Dictionary:
 	s["sun"] = main.sun.light_energy
 	s["ambient"] = main.env.ambient_light_energy
 	s["sky"] = main.sky_mat.sky_horizon_color.get_luminance()
+	if main.world._terrain_mat:
+		s["ground_snow"] = float(main.world._terrain_mat.get_shader_parameter("snow"))
+		s["ground_autumn"] = float(main.world._terrain_mat.get_shader_parameter("autumn"))
 	var pc: Dictionary = w.particle_counts()
 	# Particle densities as a share of their maximum (0..1).
 	s["p_rain"] = float(pc.get("rain", 0)) / float(w._rain.amount)

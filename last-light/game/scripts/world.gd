@@ -142,6 +142,7 @@ var _props_root: Node3D
 ## Parts that share a mesh and material (a bush's berries) share one layer.
 var _prop_defs: Dictionary = {}
 var _terrain_mat: ShaderMaterial
+var _season_tween: Tween   # Phase 6E: the ground fading into a new season
 ## Phase 5A (GRAPHICS_PHASE_5A_TERRAIN.md): the textured terrain shader. Off with
 ## ?terrain=0 (set before generate()), to compare with the original look. It
 ## changes only how the ground is drawn: the terrain data, heights and meshes
@@ -2797,6 +2798,8 @@ func set_season(p_season: String) -> void:
 	if p_season == season:
 		return
 	season = p_season
+	if _season_tween and _season_tween.is_valid():
+		_season_tween.kill()   # a fade still running: the new season wins
 	if _terrain_mat:
 		_terrain_mat.set_shader_parameter("snow", 1.0 if season == "winter" else 0.0)
 		_terrain_mat.set_shader_parameter("autumn", 1.0 if season == "autumn" else 0.0)
@@ -2809,6 +2812,37 @@ func set_season(p_season: String) -> void:
 	_grass_cache.clear()  # the grass is tinted by season
 	_grass_partial.clear()
 	_grass_dirty = true
+
+
+## Phase 6E (GRAPHICS_PHASE_6E_WORLD_ATMOSPHERE_POLISH.md): when the season
+## turns during play (at dawn), the ground's snow, autumn and summer colours
+## blend from the old season's over `seconds` instead of switching at once.
+## Called by main.gd right after set_season(), with the values from before it.
+## The trees and grass still change at once (their colours are built into
+## their meshes).
+func fade_terrain_season(before: Dictionary, seconds: float) -> void:
+	if _terrain_mat == null or seconds <= 0.0:
+		return
+	if _season_tween and _season_tween.is_valid():
+		_season_tween.kill()
+	_season_tween = create_tween().set_parallel(true)
+	for k in ["snow", "autumn", "summer"]:
+		var to := float(_terrain_mat.get_shader_parameter(k))
+		var from := float(before.get(k, to))
+		if is_equal_approx(from, to):
+			continue
+		_terrain_mat.set_shader_parameter(k, from)
+		_season_tween.tween_method(func(v: float): _terrain_mat.set_shader_parameter(k, v), from, to, seconds) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## The ground's season values now (for fade_terrain_season()).
+func terrain_season() -> Dictionary:
+	if _terrain_mat == null:
+		return {}
+	return {"snow": float(_terrain_mat.get_shader_parameter("snow")),
+		"autumn": float(_terrain_mat.get_shader_parameter("autumn")),
+		"summer": float(_terrain_mat.get_shader_parameter("summer"))}
 
 
 ## A prop part's colour this season, or a transparent colour to hide it.

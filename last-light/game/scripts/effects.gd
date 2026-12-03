@@ -54,6 +54,10 @@ static var _ember_kinds := {}
 static var _dot: GradientTexture2D
 ## Fires made before the controller (from a save, the player's torch).
 static var _pending: Array = []
+## Phase 6E: each effect's density eases towards what _decide() wants, every
+## frame, instead of stepping twice a second: GPUParticles3D -> target ratio.
+var _want := {}
+const EASE := 1.5   # seconds, about, for a density to settle
 
 
 func setup(p_main: Node) -> void:
@@ -66,6 +70,23 @@ func setup(p_main: Node) -> void:
 	_make_leaves()
 	_make_motes()
 	_make_dust()
+
+
+## Phase 6E: the atmosphere quality (Settings, "Weather effects": full = 1,
+## light = 0.5): every count scaled, the fires' embers too. Changing it
+## restarts the particles (once, when the setting changes).
+func set_quality(q: float) -> void:
+	quality = q
+	_leaves.amount = maxi(1, int(LEAVES_MAX * q))
+	_motes.amount = maxi(1, int(MOTES_MAX * q))
+	_dust.amount = maxi(1, int(DUST_MAX * q))
+	for root in _emitters:
+		if not is_instance_valid(root):
+			continue
+		for p in (root as Node).get_children():
+			var gp := p as GPUParticles3D
+			if gp and gp.has_meta("base_amount"):
+				gp.amount = maxi(1, int(int(gp.get_meta("base_amount")) * q))
 
 
 func _exit_tree() -> void:
@@ -134,6 +155,7 @@ static func make_embers(kind: String) -> Node3D:
 		var p := GPUParticles3D.new()
 		p.name = part["name"]
 		p.amount = maxi(1, int(int(part["amount"]) * quality))
+		p.set_meta("base_amount", int(part["amount"]))   # for set_quality()
 		p.lifetime = part["life"]
 		p.explosiveness = part.get("burst", 0.0)
 		p.randomness = 0.5
@@ -302,10 +324,26 @@ func _process(delta: float) -> void:
 	_motes.global_position = focus + Vector3(0, 1.4, 0)
 	_dust.global_position = Vector3.ZERO
 	_look_left -= delta
-	if _look_left > 0.0:
-		return
-	_look_left = LOOK_EVERY
-	_decide(focus, z)
+	if _look_left <= 0.0:
+		_look_left = LOOK_EVERY
+		_decide(focus, z)
+	_ease_ratios(delta)
+
+
+## Phase 6E: the densities follow their targets smoothly (a season changing
+## at dawn, rain starting, night falling: no sudden steps).
+func _ease_ratios(delta: float) -> void:
+	var k := 1.0 - exp(-delta / (EASE / 3.0))
+	for p in _want:
+		var gp := p as GPUParticles3D
+		var want: float = _want[p]
+		var have := gp.amount_ratio if gp.emitting else 0.0
+		var r := lerpf(have, want, k)
+		if absf(r - want) < 0.004:
+			r = want
+		gp.emitting = r > 0.01
+		if gp.emitting:
+			gp.amount_ratio = r
 
 
 func _focus() -> Vector3:
@@ -319,18 +357,20 @@ func _decide(focus: Vector3, z: float) -> void:
 	var w = main.world
 	var season: String = w.season
 	var rain := 0.0
-	var wind := 1.0
 	var wet := 0.0
 	var fog := 0.0
-	var dir := WeatherScript.WIND_DIR
+	# Phase 6E: the weather's own wind (weather.gd wind_drift(), the one the
+	# rain and snow follow), a little under half its pull for these lighter,
+	# slower things; without weather, an ordinary day's breeze.
+	var windy := 0.0
+	var drift := Vector3(WeatherScript.WIND_DIR.x, 0.0, WeatherScript.WIND_DIR.y) * 0.96 * 0.45
 	if main.weather_ctl:
+		windy = main.weather_ctl.windy()
+		drift = main.weather_ctl.wind_drift() * 0.45
 		var cur: Dictionary = main.weather_ctl.cur
 		rain = float(cur["rain"])
-		wind = float(cur["wind"])
 		wet = float(cur["wet"])
 		fog = float(cur["fog"])
-	var windy := clampf((wind - 1.0) / 2.0, 0.0, 1.0)
-	var drift := Vector3(dir.x, 0.0, dir.y) * (0.3 + 2.2 * windy)
 	var n: float = main.night_amount()
 	var forest := 0.5
 	if main.ambience and main.ambience.context.has("forest"):
@@ -387,10 +427,7 @@ func _decide(focus: Vector3, z: float) -> void:
 
 
 func _set_ratio(p: GPUParticles3D, ratio: float) -> void:
-	ratio = clampf(ratio, 0.0, 1.0)
-	p.emitting = ratio > 0.01
-	if p.emitting:
-		p.amount_ratio = ratio
+	_want[p] = clampf(ratio, 0.0, 1.0)   # reached smoothly by _ease_ratios()
 
 
 ## The dirt roads and trails near the focus, as emission points (up to 64).
