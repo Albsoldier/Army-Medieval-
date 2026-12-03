@@ -170,6 +170,12 @@ func _run() -> void:
 	if "--fxbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("fxbench"):
 		await _fx_scenes(spots)
 
+	# Phase 6E (GRAPHICS_PHASE_6E_WORLD_ATMOSPHERE_POLISH.md), only with
+	# ?atmobench=1 (or --atmobench): the whole atmosphere (weather, effects,
+	# ambient sound, light) in the ten scenes of the phase's brief.
+	if "--atmobench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("atmobench"):
+		await _atmo_scenes(spots)
+
 	print("PERF_DONE")
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.perfDone = true;", true)
@@ -266,6 +272,69 @@ func _fx_scenes(spots: Dictionary) -> void:
 	_day()
 	if w:
 		w.set_weather("clear", true)
+
+
+## Phase 6E: the atmosphere scenes, from the same places and camera every run.
+func _atmo_scenes(spots: Dictionary) -> void:
+	var w = main.weather_ctl
+	for s in main.soldiers.duplicate():
+		main.soldiers.erase(s)
+		s.queue_free()
+	main.player.torch_time = 0.0
+	var water := _find_water_spots()
+	# name, place, zoom, season, weather, night, soldiers
+	var scenes := [
+		["atmo_village_clear", spots["village"], 1.0, "summer", "clear", false, 0],
+		["atmo_village_rain", spots["village"], 1.0, "summer", "heavy_rain", false, 0],
+		["atmo_village_night", spots["village"], 1.0, "summer", "clear", true, 0],
+		["atmo_village_30_soldiers", spots["village"], 1.0, "summer", "light_rain", false, 30],
+		["atmo_forest_autumn_wind", spots["forest"], 1.0, "autumn", "heavy_rain", false, 0],
+		["atmo_forest_storm", spots["forest"], 1.0, "autumn", "storm", false, 0],
+		["atmo_coast_heavy_rain", water["shore"], 1.0, "summer", "heavy_rain", false, 0],
+		["atmo_winter_snowfall", spots["village"], 1.0, "winter", "light_snow", false, 0],
+		["atmo_heavy_snow", spots["village"], 1.0, "winter", "snow", false, 0],
+		["atmo_max_zoom", spots["village"], 3.2, "summer", "storm", false, 0],
+	]
+	for sc in scenes:
+		if sc[1] == Vector2.INF:
+			continue
+		main.world.set_season(sc[3])
+		main._update_weather()
+		main.zoom = sc[2]
+		if sc[5]:
+			main.clock = main.DAY_LENGTH * 0.8
+			main._update_lighting()
+		else:
+			_day()
+		_go(sc[1])
+		if int(sc[6]) > 0:
+			_recruit(int(sc[6]))
+		if w:
+			w.set_weather(sc[4], true)
+		await _wait(6.0)   # the air fills, the sounds fade in
+		await _measure(sc[0])
+		for s in main.soldiers.duplicate():
+			main.soldiers.erase(s)
+			s.queue_free()
+	main.zoom = 1.0
+	main.world.set_season("spring")
+	main._update_weather()
+	_day()
+	if w:
+		w.set_weather("clear", true)
+
+
+## Phase 6E: every sound player playing now, in the whole game (the ambient
+## layers, the fires' crackle, the day and night ambience, music).
+func _audio_playing() -> int:
+	var n := 0
+	var stack: Array = [main]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		stack.append_array(node.get_children())
+		if (node is AudioStreamPlayer or node is AudioStreamPlayer3D or node is AudioStreamPlayer2D) and node.get("playing"):
+			n += 1
+	return n
 
 
 func _day() -> void:
@@ -1228,6 +1297,8 @@ func _sample(scene: String, from: Vector2, velocity: Vector2, seconds_to_run: fl
 		# Phase 6C: the ambient sound: layers playing now (of 14 players), and which.
 		"ambience_playing": main.ambience.playing().size() if main.ambience else -1,
 		"ambience_layers": main.ambience.playing() if main.ambience else {},
+		# Phase 6E: every sound player playing (ambience, fires, music...).
+		"audio_players_playing": _audio_playing(),
 	}
 	if OS.has_feature("web"):
 		var heap: Variant = JavaScriptBridge.eval(PerfOverlay.JS_MEMORY, true)
