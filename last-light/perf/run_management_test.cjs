@@ -5,7 +5,8 @@
 // and reports any errors (shaders, textures, fonts, scripts) and the JS heap.
 // A new game has no barracks or soldiers, so the barracks screen, building
 // card and selection panel are checked natively (tools/management_shots.gd).
-// usage: node run_management_test.cjs <url> <out prefix>
+// usage: node run_management_test.cjs "<url>/index.html?perf=1[&managementUI=0]" <out prefix>
+// (?perf=1 publishes window.llAmbience, which the test waits for as "loaded")
 const { chromium } = require('playwright');
 (async () => {
   const url = process.argv[2];
