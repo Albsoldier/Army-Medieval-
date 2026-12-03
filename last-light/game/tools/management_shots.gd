@@ -57,7 +57,7 @@ func _run() -> void:
 		if not _built.has(b.kind):
 			_built[b.kind] = b
 	var c0: Vector2i = main.world.cell_of(_spots["village"])
-	var wall = main._add_structure("wood_wall", _free_cell(c0 + Vector2i(1, -6)))
+	var wall = main._add_structure("wood_wall", _lone_cell(c0))
 	wall.hp = 38.0
 	_built["damaged_wall"] = wall
 	var field = _built.get("field")
@@ -73,6 +73,8 @@ func _run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--sizes="):
 			sizes = Array(a.trim_prefix("--sizes=").split(",")).map(func(t): return Vector2i(int(t.split("x")[0]), int(t.split("x")[1])))
+	if OS.get_cmdline_user_args().has("--no-shots"):
+		sizes = []
 	for sz in sizes:
 		root.get_window().size = sz
 		for i in 4:
@@ -104,10 +106,11 @@ func _run() -> void:
 			v.visible = true
 			diffs.sort()
 			row["view_draw_calls"] = diffs[1]
-			var before: int = v.draws
+			var drawn: Control = v.get_child(0) if v is CenterContainer else v
+			var before: int = drawn.draws
 			for i in 60:
 				await process_frame
-			row["redraws_in_60_frames"] = v.draws - before
+			row["redraws_in_60_frames"] = drawn.draws - before
 		perf[sc] = row
 		_hide(sc)
 	print("MANAGE_PERF ", JSON.stringify(perf))
@@ -115,6 +118,23 @@ func _run() -> void:
 		await _input_test()
 	print("MANAGE_DONE")
 	quit(0)
+
+
+## A free tile with no other building within 4 tiles (so its card is the one shown).
+func _lone_cell(c0: Vector2i) -> Vector2i:
+	for r in range(14, 40):
+		for d in range(-r, r + 1):
+			for c in [c0 + Vector2i(d, r), c0 + Vector2i(r, d), c0 + Vector2i(d, -r), c0 + Vector2i(-r, d)]:
+				if not main.world.can_build(c) or not main.world.can_build(c + Vector2i(0, 1)):
+					continue
+				var alone := true
+				for b in main.buildings.values():
+					if maxi(absi(b.cell.x - c.x), absi(b.cell.y - c.y)) <= 4:
+						alone = false
+						break
+				if alone:
+					return c
+	return c0 + Vector2i(20, 20)
 
 
 func _free_cell(near: Vector2i) -> Vector2i:
