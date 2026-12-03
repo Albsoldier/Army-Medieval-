@@ -17,7 +17,7 @@ const TITLE_FONT := preload("res://fonts/Cinzel-Bold.ttf")
 const H := 64.0            # the strip's height (in the game's 1280x720 units; the window scales it)
 const PAD := 12.0
 const SEP := 14.0          # the gap between the strip's parts
-const BAR_W := 178.0       # the health and stamina bars' length
+const BAR_W := 164.0       # the health and stamina bars' length
 const CHIP := 54.0         # one resource: icon and count
 const GOLD := Color(0.9, 0.78, 0.52)
 const TEXT := Color(0.95, 0.92, 0.86)
@@ -233,8 +233,8 @@ func _relayout() -> void:
 		h = maxf(H, 8.0 + rows * 27.0 + 4.0)
 		var mid := h / 2.0
 		var x := PAD
-		L["header"] = Rect2(x, mid - 20, 150, 40)
-		x += 150 + SEP
+		L["header"] = Rect2(x, mid - 20, 172, 40)
+		x += 172 + SEP
 		L["health_icon"] = Rect2(x, mid - 21, 20, 20)
 		L["health"] = Rect2(x + 26, mid - 19, BAR_W, 16)
 		L["stamina_icon"] = Rect2(x + 2, mid + 3, 17, 17)
@@ -294,7 +294,7 @@ func _draw() -> void:
 	# Header: the island, and the day and time.
 	var hr: Rect2 = _layout["header"]
 	draw_string(_title, hr.position + Vector2(0, 15), island, HORIZONTAL_ALIGNMENT_LEFT, hr.size.x, 14, GOLD)
-	draw_string(_font, hr.position + Vector2(0, 34), day_text, HORIZONTAL_ALIGNMENT_LEFT, hr.size.x, 12, DIM)
+	draw_string(_font, hr.position + Vector2(0, 34), day_text, HORIZONTAL_ALIGNMENT_LEFT, hr.size.x, 11, DIM)
 	# Thin bronze rules between the strip's parts.
 	for k in ["health_icon", "need_hunger", "items_left"]:
 		var at: float = (_layout[k] as Rect2).position.x - SEP / 2.0 if k != "items_left" else (_layout[k] as Rect2).position.x
