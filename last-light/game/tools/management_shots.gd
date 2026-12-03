@@ -149,8 +149,14 @@ func _free_cell(near: Vector2i) -> Vector2i:
 
 ## Stands the player next to a building (with nothing else nearer).
 func _stand_at(b) -> void:
-	bench._go(b.pos + Vector2(0, 17))
-	main.player.facing = Vector2.UP
+	var best: Vector2 = b.pos + Vector2(0, 17)
+	for off in [Vector2(0, 17), Vector2(0, -17), Vector2(17, 0), Vector2(-17, 0), Vector2(14, 14), Vector2(-14, 14), Vector2(14, -14), Vector2(-14, -14)]:
+		var at: Vector2 = b.pos + off
+		if main._nearest(main.buildings.values(), at, 24.0) == b and main.world.is_walkable(at):
+			best = at
+			break
+	bench._go(best)
+	main.player.facing = (b.pos - best).normalized()
 
 
 func _show(sc: String) -> void:
