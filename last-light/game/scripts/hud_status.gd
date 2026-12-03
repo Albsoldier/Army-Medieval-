@@ -50,6 +50,7 @@ const CONDITIONS := {
 	"madness": "Losing your mind: the dark is hurting you. Find light.",
 }
 const BAD := ["winded", "hungry", "starving", "freezing", "madness"]
+const ICON_OF := {"hungry": "starving"}   # an empty bowl for both
 
 var on_backpack := Callable()
 var island := ""
@@ -404,7 +405,7 @@ func _draw_condition(name: String) -> void:
 	var bad := name in BAD
 	draw_rect(r, Color(0.06, 0.05, 0.04, 0.92))
 	draw_rect(r, Color(0.8, 0.3, 0.2, 0.9) if bad else Color(0.55, 0.45, 0.28, 0.85), false, 1.5)
-	Icons.draw(self, name, r.grow(-2.0))
+	Icons.draw(self, ICON_OF.get(name, name), r.grow(-2.0))
 	if name == "torch" and _torch > 0:
 		_outlined(Vector2(r.position.x, r.end.y + 1), "%ds" % _torch, r.size.x, 9, TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 
