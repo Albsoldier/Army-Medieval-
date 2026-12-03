@@ -146,14 +146,22 @@ func _flush() -> void:
 		draw_rect(q[0], q[1])
 	for q in _icon_q:
 		Icons.draw(self, q[0], q[1], q[2])
+	# Text a font at a time and, within a font, a size at a time: each size's
+	# glyphs sit together in the font's cache, so this keeps them in few batches.
+	var sizes := []
+	for q in _text_q:
+		if not sizes.has(q[5]):
+			sizes.append(q[5])
+	sizes.sort()
 	for font in [_font, _title]:
-		for q in _text_q:
-			if q[0] != font:
-				continue
-			if q[7]:
-				draw_multiline_string(q[0], q[1], q[2], q[3], q[4], q[5], -1, q[6])
-			else:
-				draw_string(q[0], q[1], q[2], q[3], q[4], q[5], q[6])
+		for fs in sizes:
+			for q in _text_q:
+				if q[0] != font or q[5] != fs:
+					continue
+				if q[7]:
+					draw_multiline_string(q[0], q[1], q[2], q[3], q[4], q[5], -1, q[6])
+				else:
+					draw_string(q[0], q[1], q[2], q[3], q[4], q[5], q[6])
 	_rect_q.clear()
 	_icon_q.clear()
 	_text_q.clear()
