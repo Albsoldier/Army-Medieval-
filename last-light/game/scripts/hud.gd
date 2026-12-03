@@ -32,6 +32,12 @@ fields and cottages for settlers.
 Wolves fear fire. Explore to find ruins,
 wrecks, caves, shrines and a lighthouse."""
 const Minimap = preload("res://scripts/minimap.gd")
+const PerfOverlay = preload("res://scripts/perf_overlay.gd")
+## Phase 8A (GRAPHICS_PHASE_8A_HUD_STATUS_INTERFACE.md): the medieval status
+## panel (hud_status.gd), the damage vignette and the hotbar's iron frames.
+## Developers: ?hud=0 (or --hud=0) is the HUD before, for comparing.
+const StatusPanel = preload("res://scripts/hud_status.gd")
+static var classic := false
 
 
 ## The status card: health and stamina as big bars, then the survival needs
@@ -142,6 +148,12 @@ class StatusCard extends Control:
 
 var _root: Control
 var _bars: StatusCard
+var _status: Control   # Phase 8A: the new status panel (null with ?hud=0)
+var _status_box: VBoxContainer
+var _vignette: TextureRect
+var _vignette_alpha := 0.0
+var _vignette_low := false
+var _island_name := ""
 var _island_label: Label
 var _day_label: Label
 var _inv_label: Label
@@ -175,6 +187,11 @@ var _on_inv_action := Callable()
 
 
 func _ready() -> void:
+	var hud_arg := PerfOverlay.url_value("hud")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--hud="):
+			hud_arg = arg.trim_prefix("--hud=")
+	classic = hud_arg == "0"
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -185,8 +202,13 @@ func _ready() -> void:
 	_hurt_overlay.color = Color(0.7, 0.0, 0.0, 0.0)
 	_hurt_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_hurt_overlay)
+	if not classic:
+		_build_vignette()
 
-	_build_status_panel()
+	if classic:
+		_build_status_panel()
+	else:
+		_build_medieval_status()
 	_build_hint_and_toasts()
 	_build_help()
 	_build_maps()
@@ -267,6 +289,8 @@ func _build_hint_and_toasts() -> void:
 	_toasts.offset_right = 640
 	_toasts.offset_top = -360
 	_toasts.offset_bottom = -140
+	if not classic:
+		_toasts.offset_top = -320   # Phase 8A: clear of the status panel at every size
 	_root.add_child(_toasts)
 
 
@@ -283,6 +307,20 @@ func _build_help() -> void:
 	var text := _label(13, Color(0.92, 0.9, 0.85))
 	text.text = HELP_TEXT
 	_help.add_child(text)
+	if not classic:
+		# Phase 8A: the controls fit on screen at every size (before, the list
+		# ran past the bottom of the screen and its widest line was cut off),
+		# in the same leather and iron as the status panel.
+		var sb := _panel_style()
+		sb.bg_color = Color(0.085, 0.068, 0.05, 0.78)
+		sb.border_color = Color(0.48, 0.36, 0.2, 0.9)
+		sb.set_border_width_all(2)
+		sb.set_content_margin_all(10)
+		_help.add_theme_stylebox_override("panel", sb)
+		text.add_theme_font_size_override("font_size", 11)
+		text.add_theme_constant_override("line_spacing", -1)
+		_help.offset_left = -318
+		_help.offset_top = 210
 
 
 func _build_dialog() -> void:
@@ -345,11 +383,15 @@ func _panel_style() -> StyleBoxFlat:
 
 ## What the backpack on the status card opens.
 func set_backpack_action(action: Callable) -> void:
-	_bars.on_backpack = action
+	if _status:
+		_status.on_backpack = action
+	else:
+		_bars.on_backpack = action
 
 
 func set_island(island_name: String, subtitle: String) -> void:
 	_island_label.text = "%s  ·  %s" % [island_name, subtitle]
+	_island_name = island_name
 
 
 func set_connection(text: String) -> void:
@@ -365,7 +407,13 @@ func toggle_help() -> void:
 
 
 ## stats: [health, stamina, hunger, warmth, sanity]; maxima: [max health, max stamina].
-func update_stats(stats: Array, day: int, time_label: String, inventory_text: String, maxima: Array = [100.0, 100.0]) -> void:
+func update_stats(stats: Array, day: int, time_label: String, inventory_text: String, maxima: Array = [100.0, 100.0], detail: Dictionary = {}) -> void:
+	if _status:
+		# Phase 8A: the new panel redraws only when something changed.
+		_status.set_header(_island_name, "Day %d  ·  %s" % [day, time_label])
+		_status.update(stats, maxima, detail)
+		_set_low_health(float(stats[0]) > 0.0 and float(stats[0]) / maxf(float(maxima[0]), 1.0) < 0.25)
+		return
 	_bars.values = stats
 	_bars.max_values = maxima
 	_day_label.text = "Day %d  ·  %s" % [day, time_label]
@@ -389,6 +437,12 @@ func toast(text: String) -> void:
 
 
 func flash() -> void:
+	if _vignette:
+		# Phase 8A: a red glow at the screen's edges, not a full red screen; a
+		# hit while it still glows adds only a little, so many hits don't strobe.
+		_vignette_alpha = minf(maxf(_vignette_alpha, 0.0) + 0.42, 0.6)
+		set_process(true)
+		return
 	_hurt_overlay.color.a = 0.35
 	var tween := _hurt_overlay.create_tween()
 	tween.tween_property(_hurt_overlay, "color:a", 0.0, 0.4)
@@ -396,6 +450,115 @@ func flash() -> void:
 
 func is_modal() -> bool:
 	return _dialog_center.visible or _map_center.visible or _inv_center.visible
+
+
+# ---------- Phase 8A: the medieval status panel and the damage vignette ----------
+
+func _build_medieval_status() -> void:
+	_status_box = VBoxContainer.new()
+	_status_box.position = Vector2(12, 12)
+	_status_box.add_theme_constant_override("separation", 4)
+	_status_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_status_box)
+	_status = StatusPanel.new()
+	_status_box.add_child(_status)
+	# The labels the rest of the HUD still sets (the island line is drawn by
+	# the panel; the connection is a quiet line under it).
+	_island_label = _label(13, Color(0.93, 0.8, 0.55))
+	_day_label = _label(12, Color(0.78, 0.76, 0.72))
+	_inv_label = _label(12, Color(0.9, 0.87, 0.8))
+	_conn_label = _label(11, Color(0.68, 0.7, 0.72))
+	_conn_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_conn_label.add_theme_constant_override("outline_size", 3)
+	_status_box.add_child(_conn_label)
+
+
+## A soft red glow at the screen's edges: a hit, and low health.
+func _build_vignette() -> void:
+	var g := Gradient.new()
+	g.set_color(0, Color(0.6, 0.0, 0.0, 0.0))
+	g.set_color(1, Color(0.6, 0.02, 0.0, 0.85))
+	g.add_point(0.55, Color(0.6, 0.0, 0.0, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.05, 0.5)
+	tex.width = 256
+	tex.height = 256
+	_vignette = TextureRect.new()
+	_vignette.texture = tex
+	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette.modulate.a = 0.0
+	_vignette.visible = false
+	_root.add_child(_vignette)
+	set_process(false)
+
+
+func _set_low_health(low: bool) -> void:
+	if low != _vignette_low:
+		_vignette_low = low
+		set_process(true)
+
+
+func _process(delta: float) -> void:
+	if _vignette == null:
+		set_process(false)
+		return
+	_vignette_alpha = maxf(_vignette_alpha - delta * 1.4, 0.0)
+	# Low health: a faint, slow breathing at the edges (under 25%).
+	var low := (0.13 + 0.07 * sin(Time.get_ticks_msec() / 650.0)) if _vignette_low else 0.0
+	var a := maxf(_vignette_alpha, low)
+	_vignette.modulate.a = a
+	_vignette.visible = a > 0.003
+	if _vignette_alpha <= 0.0 and not _vignette_low:
+		set_process(false)
+
+
+## Iron-framed hotbar slots (Phase 8A).
+func _iron_slot_style(state: String) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.set_corner_radius_all(4)
+	sb.set_content_margin_all(4)
+	sb.set_border_width_all(2)
+	sb.shadow_color = Color(0, 0, 0, 0.3)
+	sb.shadow_size = 3
+	match state:
+		"pressed", "hover_pressed":
+			sb.bg_color = Color(0.2, 0.14, 0.07, 0.92)
+			sb.border_color = Color(0.95, 0.74, 0.38)
+			sb.set_border_width_all(3)
+		"hover":
+			sb.bg_color = Color(0.12, 0.095, 0.07, 0.88)
+			sb.border_color = Color(0.72, 0.56, 0.32)
+		"disabled":
+			sb.bg_color = Color(0.05, 0.045, 0.04, 0.55)
+			sb.border_color = Color(0.32, 0.28, 0.22, 0.5)
+		_:
+			sb.bg_color = Color(0.085, 0.068, 0.05, 0.82)
+			sb.border_color = Color(0.48, 0.36, 0.2, 0.9)
+	return sb
+
+
+## The HUD's parts on screen, for the layout tests (tools/hud_shots.gd).
+func layout_boxes() -> Dictionary:
+	var out := {}
+	var status_box: Control = _status_box if _status_box else _bars.get_parent().get_parent()
+	out["status"] = status_box.get_global_rect()
+	for k in ["_hotbar", "minimap", "_help"]:
+		var c = get(k)
+		if c is Control and (c as Control).is_visible_in_tree():
+			out[k] = (c as Control).get_global_rect()
+	if _toasts.get_child_count() > 0:
+		out["_toasts"] = _toasts.get_global_rect()
+	if _hint_label.text != "":
+		# The hint line spans the screen; what shows is its text, centred.
+		var r := _hint_label.get_global_rect()
+		var tw: float = _hint_label.get_theme_font("font").get_string_size(_hint_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _hint_label.get_theme_font_size("font_size")).x
+		out["_hint"] = Rect2(r.get_center().x - tw / 2.0, r.position.y, tw, r.size.y)
+	return out
 
 
 # ---------- Crosshair (first person) ----------
@@ -446,6 +609,8 @@ func _build_hotbar() -> void:
 	_hotbar.offset_right = 240
 	_hotbar.offset_top = -72
 	_hotbar.offset_bottom = -14
+	if not classic:
+		_hotbar.grow_vertical = Control.GROW_DIRECTION_BEGIN   # Phase 8A: taller slots grow up, never off the bottom
 	_hotbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_hotbar)
 	for i in HOTBAR_SLOTS.size():
@@ -465,6 +630,8 @@ func _build_hotbar() -> void:
 
 
 func _slot_style(state: String) -> StyleBoxFlat:
+	if not classic:
+		return _iron_slot_style(state)
 	var sb := StyleBoxFlat.new()
 	sb.set_corner_radius_all(5)
 	sb.set_content_margin_all(4)
