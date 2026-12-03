@@ -35,7 +35,6 @@ var _wait := 0.0
 
 
 func _init() -> void:
-	own_world_3d = true
 	transparent_bg = false   # an opaque picture (alpha from this renderer is not reliable for skinned models)
 	size = Vector2i(300, 400)
 	msaa_3d = Viewport.MSAA_2X
@@ -53,7 +52,7 @@ func build_from(player: Node3D) -> void:
 	env.ambient_light_energy = 1.2
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world.environment = env
-	world_3d = world
+	world_3d = world   # its own world (not the game's): nothing here is in the island's scene
 	var cam := Camera3D.new()
 	cam.fov = 30.0
 	cam.position = Vector3(0, 0.86, 4.7)   # level, centred on the figure (1.62 m, a little more with the hood)
