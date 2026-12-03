@@ -5098,7 +5098,7 @@ func _settings_model() -> Dictionary:
 			["Leave a stash", "leave_stash"], ["Help", "help"], ["Pause", "menu"]]:
 		keys.append([pair[0], "W A S D / arrows" if pair[1] == "move_up" else _keys_of(str(pair[1]))])
 	return {"tabs": {"audio": audio_rows, "graphics": gfx_rows,
-		"controls": [{"kind": "keys", "list": keys, "note": "Keys can't be changed: the game has no key rebinding yet. Hotbar: 1 – 5."}]}}
+		"controls": [{"kind": "keys", "list": keys, "note": "Keys can't be changed: the game has no key rebinding yet. Hotbar: 1 to 5."}]}}
 
 
 func _keys_of(action: String) -> String:

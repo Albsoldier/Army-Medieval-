@@ -192,7 +192,7 @@ func _title_screen(vp: Vector2) -> void:
 			str(it["action"]), bool(it.get("enabled", true)), bool(it.get("danger", false)))
 		y += ROW + 8
 	_message(Vector2(r.position.x, y + 14), r.size.x)
-	_hint(r, "↑ ↓  choose   ·   Enter  select")
+	_hint(r, "Arrow keys  choose   ·   Enter  select")
 
 
 # ---------- The pause menu ----------
@@ -207,7 +207,7 @@ func _pause(vp: Vector2) -> void:
 			str(it["action"]), bool(it.get("enabled", true)), bool(it.get("danger", false)))
 		y += ROW + 8
 	_message(Vector2(r.position.x, y + 12), r.size.x)
-	_hint(r, "The game is paused   ·   Esc  resume   ·   ↑ ↓  Enter  choose")
+	_hint(r, "The game is paused   ·   Esc  resume   ·   Arrow keys and Enter  choose")
 
 
 # ---------- Settings ----------
@@ -246,7 +246,7 @@ func _settings(vp: Vector2) -> void:
 		y += ROW + 6
 	_message(Vector2(r.position.x, r.end.y - 72), r.size.x)
 	_item(Rect2(r.position.x + r.size.x * 0.5 - 90, r.end.y - 62, 180, 34), "", "Back", "", "back")
-	_hint(r, "↑ ↓  choose   ·   ← →  change   ·   Esc  back")
+	_hint(r, "Up / Down  choose   ·   Left / Right  change   ·   Esc  back")
 
 
 func _toggle(r: Rect2, row: Dictionary) -> void:
@@ -348,7 +348,7 @@ func _saves(vp: Vector2) -> void:
 		y += 16
 	_message(Vector2(r.position.x, r.end.y - 72), r.size.x)
 	_item(Rect2(r.position.x + r.size.x * 0.5 - 90, r.end.y - 62, 180, 34), "", "Back", "", "back")
-	_hint(r, "← → ↑ ↓  choose   ·   Enter  select   ·   Esc  back")
+	_hint(r, "Arrow keys  choose   ·   Enter  select   ·   Esc  back")
 
 
 # ---------- Confirmation ----------
