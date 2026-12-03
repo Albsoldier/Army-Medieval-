@@ -609,6 +609,8 @@ func _build_hotbar() -> void:
 	_hotbar.offset_right = 240
 	_hotbar.offset_top = -72
 	_hotbar.offset_bottom = -14
+	if not classic:
+		_hotbar.grow_vertical = Control.GROW_DIRECTION_BEGIN   # Phase 8A: taller slots grow up, never off the bottom
 	_hotbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_hotbar)
 	for i in HOTBAR_SLOTS.size():

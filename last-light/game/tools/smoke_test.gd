@@ -1969,7 +1969,9 @@ func _run_game() -> void:
 		main._hurt(10.0, "a test")
 		var h_after: float = main.player.health
 		await process_frame
-		var hud_hit: bool = hud._status._hit > 0.0 and hud._vignette_alpha > 0.0 and is_equal_approx(hud._status._health, h_after)
+		# (health comes back a little each frame when you're fed and warm)
+		var hud_hit: bool = hud._status._hit > 0.0 and hud._vignette_alpha > 0.0 and absf(hud._status._health - main.player.health) < 0.01 \
+			and absf(hud._status._health - h_after) < 1.0
 		main.player.inventory["stone"] = main.player.count("stone") + 3
 		var torch_was: float = main.player.torch_time
 		main.player.torch_time = 30.0
@@ -1985,12 +1987,16 @@ func _run_game() -> void:
 		var hud_layout: Dictionary = hud.layout_boxes()
 		var vp: Rect2 = hud._root.get_viewport_rect()
 		var hud_on_screen := true
+		var hud_off := []
 		for k in hud_layout:
-			hud_on_screen = hud_on_screen and vp.encloses((hud_layout[k] as Rect2).grow(-0.5))
+			if not vp.encloses((hud_layout[k] as Rect2).grow(-0.5)):
+				hud_on_screen = false
+				hud_off.append("%s %s" % [k, hud_layout[k]])
 		main.player.health = hp_was
 		await process_frame
 		_check(is_equal_approx(h_before - h_after, 10.0) and hud_hit and hud_pack and hud_heal and hud_on_screen,
-			"HUD: a hit takes exactly 10 (%.1f -> %.1f) and lights the edges; the panel follows health, the pack (+3 stone) and a torch; a heal glows; all of it on screen" % [h_before, h_after])
+			"HUD: a hit takes exactly 10 (%.1f -> %.1f) and lights the edges; the panel follows health, the pack (+3 stone) and a torch; a heal glows; all of it on screen (%s)" % [h_before, h_after,
+			"hit %s pack %s heal %s on screen %s %s %s" % [hud_hit, hud_pack, hud_heal, hud_on_screen, hud_off, vp]])
 	# Phase 6E (GRAPHICS_PHASE_6E_WORLD_ATMOSPHERE_POLISH.md): the atmosphere
 	# works as one. The effects follow the weather's own wind; the light
 	# setting halves the weather's and effects' particles and full brings them
