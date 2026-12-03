@@ -296,12 +296,12 @@ func _draw() -> void:
 	_draw_frame(Rect2(0, 0, size.x, _strip_h))
 	# Header: the island, and the day and time.
 	var hr: Rect2 = _layout["header"]
-	draw_string(_title, hr.position + Vector2(0, 15), island, HORIZONTAL_ALIGNMENT_LEFT, hr.size.x, 14, GOLD)
-	draw_string(_font, hr.position + Vector2(0, 34), day_text, HORIZONTAL_ALIGNMENT_LEFT, hr.size.x, 11, DIM)
+	_text(_title, hr.position + Vector2(0, 15), island, HORIZONTAL_ALIGNMENT_LEFT, hr.size.x, 14, GOLD)
+	_text(_font, hr.position + Vector2(0, 34), day_text, HORIZONTAL_ALIGNMENT_LEFT, hr.size.x, 11, DIM)
 	# Thin bronze rules between the strip's parts.
 	for k in ["health_icon", "need_hunger", "items_left"]:
 		var at: float = (_layout[k] as Rect2).position.x - SEP / 2.0 if k != "items_left" else (_layout[k] as Rect2).position.x
-		draw_line(Vector2(at, 10), Vector2(at, _strip_h - 10), Color(0.55, 0.42, 0.25, 0.4), 1.0)
+		_line(Vector2(at, 10), Vector2(at, _strip_h - 10), Color(0.55, 0.42, 0.25, 0.4), 1.0)
 	_draw_health()
 	_draw_stamina()
 	for i in 3:
@@ -312,6 +312,7 @@ func _draw() -> void:
 	for k in _layout:
 		if str(k).begins_with("item_"):
 			_draw_item(str(k).trim_prefix("item_"))
+	_flush()
 
 
 ## Dark leather, a thin bronze edge, iron rivets at the corners.
@@ -325,17 +326,16 @@ func _draw_frame(r: Rect2) -> void:
 		_frame.shadow_color = Color(0, 0, 0, 0.35)
 		_frame.shadow_size = 5
 	draw_style_box(_frame, r)
-	draw_rect(Rect2(r.position + Vector2(4, 4), r.size - Vector2(8, 8)), Color(0.75, 0.58, 0.33, 0.14), false, 1.0)
+	_stroke_rect(Rect2(r.position + Vector2(4, 4), r.size - Vector2(8, 8)), Color(0.75, 0.58, 0.33, 0.14), 1.0)
 	for c in [Vector2(7, 7), Vector2(r.size.x - 7, 7), Vector2(7, r.size.y - 7), Vector2(r.size.x - 7, r.size.y - 7)]:
-		draw_circle(c, 2.6, Color(0.2, 0.16, 0.12))
-		draw_circle(c - Vector2(0.6, 0.6), 1.6, Color(0.62, 0.5, 0.32))
+		_icon("rivet", Rect2(c - Vector2(3, 3), Vector2(6, 6)))
 
 
 ## A bar's iron frame and dark trough; returns the inside.
 func _bar_frame(r: Rect2, edge: Color) -> Rect2:
-	draw_rect(r.grow(2.0), Color(0.07, 0.06, 0.05, 0.95))
-	draw_rect(r.grow(2.0), edge, false, 1.5)
-	draw_rect(r, Color(0.04, 0.035, 0.03))
+	_fill_rect(r.grow(2.0), Color(0.07, 0.06, 0.05, 0.95))
+	_stroke_rect(r.grow(2.0), edge, 1.5)
+	_fill_rect(r, Color(0.04, 0.035, 0.03))
 	return r
 
 
@@ -343,16 +343,16 @@ func _bar_fill(inner: Rect2, frac: float, color: Color) -> void:
 	if frac <= 0.0:
 		return
 	var f := Rect2(inner.position, Vector2(inner.size.x * clampf(frac, 0.0, 1.0), inner.size.y))
-	draw_rect(f, color)
+	_fill_rect(f, color)
 	# A soft highlight along the top and shade along the bottom: depth, not a gradient.
-	draw_rect(Rect2(f.position, Vector2(f.size.x, f.size.y * 0.32)), Color(1, 1, 1, 0.16))
-	draw_rect(Rect2(f.position + Vector2(0, f.size.y * 0.72), Vector2(f.size.x, f.size.y * 0.28)), Color(0, 0, 0, 0.22))
+	_fill_rect(Rect2(f.position, Vector2(f.size.x, f.size.y * 0.32)), Color(1, 1, 1, 0.16))
+	_fill_rect(Rect2(f.position + Vector2(0, f.size.y * 0.72), Vector2(f.size.x, f.size.y * 0.28)), Color(0, 0, 0, 0.22))
 
 
 func _ticks(inner: Rect2) -> void:
 	for q in [0.25, 0.5, 0.75]:
 		var x: float = inner.position.x + inner.size.x * float(q)
-		draw_line(Vector2(x, inner.position.y + 1), Vector2(x, inner.end.y - 1), Color(0, 0, 0, 0.35), 1.0)
+		_line(Vector2(x, inner.position.y + 1), Vector2(x, inner.end.y - 1), Color(0, 0, 0, 0.35), 1.0)
 
 
 func _draw_health() -> void:
@@ -376,7 +376,7 @@ func _draw_health() -> void:
 	_bar_fill(inner, _shown_h / top, fill)
 	_ticks(inner)
 	var dead := _health <= 0.0
-	Icons.draw(self, "health", _layout["health_icon"], Color(0.45, 0.45, 0.45) if dead else Color.WHITE)
+	_icon("health", _layout["health_icon"], Color(0.45, 0.45, 0.45) if dead else Color.WHITE)
 	var txt := "%d / %d" % [int(ceil(_health)), int(_max_health)]
 	_outlined(Vector2(inner.position.x, inner.position.y + 13), txt, inner.size.x - 5, 12, TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -394,7 +394,7 @@ func _draw_stamina() -> void:
 		_bar_fill(inner, _trail_s / top, Color(0.85, 0.85, 0.55, 0.55))
 	_bar_fill(inner, _shown_s / top, WINDED if _winded else STAMINA)
 	_ticks(inner)
-	Icons.draw(self, "stamina", _layout["stamina_icon"], Color(0.75, 0.7, 0.6) if _winded else Color.WHITE)
+	_icon("stamina", _layout["stamina_icon"], Color(0.75, 0.7, 0.6) if _winded else Color.WHITE)
 	if _winded:
 		_outlined(Vector2(inner.position.x + 4, inner.position.y + 10), "WINDED", inner.size.x - 8, 10, Color(1, 0.9, 0.7), HORIZONTAL_ALIGNMENT_LEFT, _title)
 	_outlined(Vector2(inner.position.x, inner.position.y + 10), "%d" % int(ceil(_stamina)), inner.size.x - 6, 11, TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -405,24 +405,22 @@ func _draw_need(i: int) -> void:
 	var r: Rect2 = _layout["need_" + NEEDS[i]]
 	var c := r.get_center()
 	var v := clampf(float(_needs[i]) / 100.0, 0.0, 1.0)
-	draw_circle(c, 19.0, Color(0.06, 0.05, 0.04, 0.95))
-	draw_arc(c, 19.0, 0.0, TAU, 40, Color(0.45, 0.36, 0.22, 0.7), 1.5, true)
+	_icon("coin", Rect2(c - Vector2(20, 20), Vector2(40, 40)))
 	var ring := Color(0.86, 0.72, 0.42)
 	if v < 0.25:
 		ring = Color(0.92, 0.3, 0.2)
 	elif v < 0.5:
 		ring = Color(0.9, 0.62, 0.3)
 	if v > 0.0:
-		draw_arc(c, 17.0, -PI / 2.0, -PI / 2.0 + TAU * v, 40, ring, 3.0, true)
-	Icons.draw(self, NEEDS[i], Rect2(c - Vector2(13, 13), Vector2(26, 26)), Color.WHITE if v > 0.0 else Color(0.6, 0.6, 0.6))
+		_arc(c, 17.0, -PI / 2.0, -PI / 2.0 + TAU * v, 40, ring, 3.0, true)
+	_icon(NEEDS[i], Rect2(c - Vector2(13, 13), Vector2(26, 26)), Color.WHITE if v > 0.0 else Color(0.6, 0.6, 0.6))
 
 
 func _draw_backpack() -> void:
 	var r: Rect2 = _layout["backpack"]
 	var c := r.get_center()
-	draw_circle(c, 19.0, Color(0.06, 0.05, 0.04, 0.95))
-	draw_arc(c, 19.0, 0.0, TAU, 40, Color(0.6, 0.47, 0.28, 0.8), 1.5, true)
-	Icons.draw(self, "backpack", Rect2(c - Vector2(13, 13), Vector2(26, 26)))
+	_icon("coin", Rect2(c - Vector2(20, 20), Vector2(40, 40)))
+	_icon("backpack", Rect2(c - Vector2(13, 13), Vector2(26, 26)))
 
 
 func _draw_condition(name: String) -> void:
@@ -430,9 +428,9 @@ func _draw_condition(name: String) -> void:
 	if r.size.x <= 0.0:
 		return
 	var bad := name in BAD
-	draw_rect(r, Color(0.06, 0.05, 0.04, 0.92))
-	draw_rect(r, Color(0.8, 0.3, 0.2, 0.9) if bad else Color(0.55, 0.45, 0.28, 0.85), false, 1.5)
-	Icons.draw(self, ICON_OF.get(name, name), r.grow(-2.0))
+	_fill_rect(r, Color(0.06, 0.05, 0.04, 0.92))
+	_stroke_rect(r, Color(0.8, 0.3, 0.2, 0.9) if bad else Color(0.55, 0.45, 0.28, 0.85), 1.5)
+	_icon(ICON_OF.get(name, name), r.grow(-2.0))
 	if name == "torch" and _torch > 0:
 		_outlined(Vector2(r.position.x, r.end.y - 2), "%d" % _torch, r.size.x - 1, 10, TEXT, HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -440,8 +438,8 @@ func _draw_condition(name: String) -> void:
 func _draw_item(name: String) -> void:
 	var r: Rect2 = _layout["item_" + name]
 	var n := int(_items.get(name, 0))
-	Icons.draw(self, name, Rect2(r.position + Vector2(0, 1), Vector2(20, 20)), Color.WHITE if n > 0 else Color(1, 1, 1, 0.4))
-	draw_string(_font, r.position + Vector2(23, 16), str(n), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 23, 13, TEXT if n > 0 else DIM)
+	_icon(name, Rect2(r.position + Vector2(0, 1), Vector2(20, 20)), Color.WHITE if n > 0 else Color(1, 1, 1, 0.4))
+	_text(_font, r.position + Vector2(23, 16), str(n), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 23, 13, TEXT if n > 0 else DIM)
 	if _deltas.has(name):
 		var d := int(_deltas[name][0])
 		var t := float(_deltas[name][1]) / 1.4
@@ -452,9 +450,84 @@ func _draw_item(name: String) -> void:
 
 
 func _outlined(at: Vector2, text: String, width: float, fsize: int, color: Color, align: int, font: Font = null) -> void:
-	var f := font if font else _font
-	draw_string_outline(f, at, text, align, width, fsize, 3, Color(0, 0, 0, color.a * 0.85))
-	draw_string(f, at, text, align, width, fsize, color)
+	_text(font if font else _font, at, text, align, width, fsize, color, true)
+
+
+# Drawing is gathered and done in passes, by texture: the shapes as they come,
+# then every icon (one shared texture), then the text, outlines before fills,
+# one font at a time. Each change of texture starts a new draw call, so
+# drawing an icon, a number, an icon, a number... would cost one each.
+var _icon_q: Array = []
+var _text_q: Array = []
+var _rect_q: Array = []     # filled rectangles, in order
+var _circle_q: Array = []
+var _stroke_q: Array = []   # lines, arcs and outlined rectangles
+
+
+func _fill_rect(r: Rect2, color: Color) -> void:
+	_rect_q.append([r, color])
+
+
+func _circle(c: Vector2, radius: float, color: Color) -> void:
+	_circle_q.append([c, radius, color])
+
+
+## An outlined rectangle as four thin filled ones (they batch; a drawn
+## outline is a draw call of its own in this renderer).
+func _stroke_rect(r: Rect2, color: Color, width: float) -> void:
+	var h := width / 2.0
+	_fill_rect(Rect2(r.position.x - h, r.position.y - h, r.size.x + width, width), color)
+	_fill_rect(Rect2(r.position.x - h, r.end.y - h, r.size.x + width, width), color)
+	_fill_rect(Rect2(r.position.x - h, r.position.y + h, width, r.size.y - width), color)
+	_fill_rect(Rect2(r.end.x - h, r.position.y + h, width, r.size.y - width), color)
+
+
+## Straight lines here are all upright or level: a thin filled rectangle.
+func _line(a: Vector2, b: Vector2, color: Color, width: float) -> void:
+	var r := Rect2(a, Vector2.ZERO).expand(b)
+	_fill_rect(r.grow_individual(width / 2.0 if r.size.x < 0.5 else 0.0, width / 2.0 if r.size.y < 0.5 else 0.0,
+		width / 2.0 if r.size.x < 0.5 else 0.0, width / 2.0 if r.size.y < 0.5 else 0.0), color)
+
+
+func _arc(c: Vector2, radius: float, from: float, to: float, points: int, color: Color, width: float, aa: bool) -> void:
+	_stroke_q.append(["arc", c, radius, from, to, points, color, width, aa])
+
+
+func _icon(name: String, at: Rect2, modulate := Color.WHITE) -> void:
+	_icon_q.append([name, at, modulate])
+
+
+func _text(font: Font, at: Vector2, text: String, align: int, width: float, fsize: int, color: Color, outline := false) -> void:
+	_text_q.append([font, at, text, align, width, fsize, color, outline])
+
+
+func _flush() -> void:
+	for q in _rect_q:
+		draw_rect(q[0], q[1])
+	for q in _circle_q:
+		draw_circle(q[0], q[1], q[2])
+	for q in _stroke_q:
+		match q[0]:
+			"rect":
+				draw_rect(q[1], q[2], false, q[3])
+			"line":
+				draw_line(q[1], q[2], q[3], q[4])
+			"arc":
+				draw_arc(q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8])
+	_rect_q.clear()
+	_circle_q.clear()
+	_stroke_q.clear()
+	for q in _icon_q:
+		Icons.draw(self, q[0], q[1], q[2])
+	for font in [_font, _title]:
+		for q in _text_q:
+			if q[0] == font and q[7]:
+				draw_string_outline(q[0], q[1], q[2], q[3], q[4], q[5], 3, Color(0, 0, 0, (q[6] as Color).a * 0.85))
+		for q in _text_q:
+			if q[0] == font:
+				draw_string(q[0], q[1], q[2], q[3], q[4], q[5], q[6])
+	_icon_q.clear()
+	_text_q.clear()
 
 
 # ---------- Tooltips and the backpack ----------

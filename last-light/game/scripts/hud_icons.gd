@@ -45,6 +45,9 @@ const ICONS := {
 	"recovering": '<path d="M28 54 C12 42 6 33 8 23 C10 14 20 11 28 20 C36 11 46 14 48 23" fill="#b8322a" stroke="INK" stroke-width="4" stroke-linejoin="round"/><circle cx="44" cy="42" r="13" fill="#4e8a4a" stroke="INK" stroke-width="4"/><path d="M44 35 L44 49 M37 42 L51 42" stroke="#eaf6dc" stroke-width="4" stroke-linecap="round"/>',
 	"riding": '<path d="M14 54 L14 30 C14 14 50 14 50 30 L50 54" stroke="#9aa1a8" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M14 54 L14 30 C14 14 50 14 50 30 L50 54" stroke="INK" stroke-width="2" fill="none"/><circle cx="14" cy="38" r="2.5" fill="INK"/><circle cx="50" cy="38" r="2.5" fill="INK"/><circle cx="20" cy="22" r="2.5" fill="INK"/><circle cx="44" cy="22" r="2.5" fill="INK"/>',
 	"afloat": '<path d="M6 36 L58 36 L50 50 L14 50Z" fill="#8a5a2b" stroke="INK" stroke-width="4" stroke-linejoin="round"/><path d="M30 8 L30 36" stroke="#5b3f22" stroke-width="4"/><path d="M32 10 L50 32 L32 32Z" fill="#efe3c4" stroke="INK" stroke-width="3" stroke-linejoin="round"/><path d="M4 56 C12 52 18 60 26 56 C34 52 40 60 48 56 C54 53 58 56 60 56" stroke="#6fa8c9" stroke-width="3" fill="none"/>',
+	# --- the panel's own parts (drawn as icons so they batch with them) ---
+	"coin": '<circle cx="32" cy="32" r="29" fill="#0f0c0a" fill-opacity="0.95" stroke="#76582f" stroke-width="3"/>',
+	"rivet": '<circle cx="32" cy="32" r="24" fill="#33291e"/><circle cx="28" cy="28" r="15" fill="#9e8050"/>',
 	"backpack": '<path d="M16 22 C16 14 48 14 48 22 L50 56 L14 56Z" fill="#8a3a30" stroke="INK" stroke-width="4" stroke-linejoin="round"/><path d="M24 22 C24 10 40 10 40 22" stroke="#5a2420" stroke-width="4" fill="none"/><rect x="20" y="34" width="24" height="14" rx="3" fill="#b04a3e" stroke="INK" stroke-width="3"/><path d="M14 28 L50 28" stroke="#5a2420" stroke-width="3"/>',
 }
 
