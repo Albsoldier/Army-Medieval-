@@ -1997,6 +1997,61 @@ func _run_game() -> void:
 		_check(is_equal_approx(h_before - h_after, 10.0) and hud_hit and hud_pack and hud_heal and hud_on_screen,
 			"HUD: a hit takes exactly 10 (%.1f -> %.1f) and lights the edges; the panel follows health, the pack (+3 stone) and a torch; a heal glows; all of it on screen (%s)" % [h_before, h_after,
 			"hit %s pack %s heal %s on screen %s %s %s" % [hud_hit, hud_pack, hud_heal, hud_on_screen, hud_off, vp]])
+	# Phase 8B (GRAPHICS_PHASE_8B_INVENTORY_EQUIPMENT_INTERFACE.md): the
+	# inventory screen shows the pack exactly, its clicks do what the old
+	# buttons did, a failed craft says why and changes nothing, and closing it
+	# loses nothing. With --inventoryUI=0 the inventory before is back.
+	if hud.inventory_classic:
+		main._open_inventory()
+		_check(hud._inv_center.visible and hud._inv_view == null, "--inventoryUI=0: the inventory before (the list of rows and buttons)")
+		hud.close_inventory()
+	else:
+		var ip = main.player
+		var i8_inv_was: Dictionary = ip.inventory.duplicate()
+		var i8_eq_was: String = ip.equipped
+		var i8_axe_was: bool = ip.has_axe
+		ip.has_axe = true
+		ip.inventory["berries"] = 3
+		ip.inventory["wood"] = 1
+		ip.equipped = "hands"
+		main._open_inventory()
+		await process_frame
+		var i8_view = hud._inv_view
+		var i8_shown := {}
+		for pk in i8_view.model["pack"]:
+			i8_shown[pk["id"]] = pk["count"]
+		var i8_pack_ok := true
+		for k in ip.inventory:
+			i8_pack_ok = i8_pack_ok and int(i8_shown.get(k, 0)) == ip.count(k)
+		# Click the axe in the tools row, as a player would.
+		var i8_axe_at := Vector2.INF
+		for rg in i8_view._regions:
+			if rg[1] == "tool" and rg[2] == "axe":
+				i8_axe_at = (rg[0] as Rect2).get_center()
+		var i8_click := InputEventMouseButton.new()
+		i8_click.button_index = MOUSE_BUTTON_LEFT
+		i8_click.pressed = true
+		i8_click.position = i8_axe_at
+		if i8_axe_at != Vector2.INF:
+			i8_view._gui_input(i8_click)
+		else:
+			i8_view._act("equip:axe")   # (no click areas until the screen has been drawn once)
+		var i8_equip_ok: bool = ip.equipped == "axe"
+		# Eat from the screen (its Eat button sends the same action).
+		i8_view._act("eat:berries")
+		var i8_eat_ok: bool = ip.count("berries") == 2 and int(hud._inv_view.model["pack"][0].get("count", -1)) == 2
+		# A craft you can't afford: nothing changes, and the screen says why.
+		var i8_wood_before: int = ip.count("wood")
+		i8_view._act("craft:torch")
+		var i8_fail_ok: bool = ip.count("wood") == i8_wood_before and i8_view._message != ""
+		hud.close_inventory()
+		var i8_closed_ok: bool = not hud.is_inventory_open() and ip.count("berries") == 2 and ip.count("wood") == 1
+		ip.inventory = i8_inv_was
+		ip.equipped = i8_eq_was
+		ip.has_axe = i8_axe_was
+		_check(i8_pack_ok and i8_equip_ok and i8_eat_ok and i8_fail_ok and i8_closed_ok,
+			"inventory screen: shows the pack exactly; a click takes the axe in hand; eating takes one; a failed craft changes nothing and says \"%s\"; closing loses nothing (%s)" % [i8_view._message,
+			"pack %s equip %s eat %s fail %s closed %s" % [i8_pack_ok, i8_equip_ok, i8_eat_ok, i8_fail_ok, i8_closed_ok]])
 	# Phase 6E (GRAPHICS_PHASE_6E_WORLD_ATMOSPHERE_POLISH.md): the atmosphere
 	# works as one. The effects follow the weather's own wind; the light
 	# setting halves the weather's and effects' particles and full brings them

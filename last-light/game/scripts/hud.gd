@@ -38,6 +38,11 @@ const PerfOverlay = preload("res://scripts/perf_overlay.gd")
 ## Developers: ?hud=0 (or --hud=0) is the HUD before, for comparing.
 const StatusPanel = preload("res://scripts/hud_status.gd")
 static var classic := false
+## Phase 8B (GRAPHICS_PHASE_8B_INVENTORY_EQUIPMENT_INTERFACE.md): the
+## inventory and equipment screen (hud_inventory.gd). Developers:
+## ?inventoryUI=0 (or --inventoryUI=0) is the inventory before.
+const InventoryView = preload("res://scripts/hud_inventory.gd")
+static var inventory_classic := false
 
 
 ## The status card: health and stamina as big bars, then the survival needs
@@ -184,6 +189,8 @@ var _inv_footer: Label
 var _inv_title: Label
 var _select_box: Panel
 var _on_inv_action := Callable()
+var _inv_view_center: CenterContainer   # Phase 8B
+var _inv_view: Control
 
 
 func _ready() -> void:
@@ -192,6 +199,11 @@ func _ready() -> void:
 		if arg.begins_with("--hud="):
 			hud_arg = arg.trim_prefix("--hud=")
 	classic = hud_arg == "0"
+	var inv_arg := PerfOverlay.url_value("inventoryUI")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--inventoryUI="):
+			inv_arg = arg.trim_prefix("--inventoryUI=")
+	inventory_classic = inv_arg == "0"
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -421,6 +433,8 @@ func update_stats(stats: Array, day: int, time_label: String, inventory_text: St
 
 
 func toast(text: String) -> void:
+	if _inv_view and _inv_view_center.visible:
+		_inv_view.set_message(text)   # Phase 8B: the screen covers the toasts; it says it in its footer too
 	var l := _label(14, Color(1, 1, 1))
 	l.text = text
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
@@ -449,7 +463,7 @@ func flash() -> void:
 
 
 func is_modal() -> bool:
-	return _dialog_center.visible or _map_center.visible or _inv_center.visible
+	return _dialog_center.visible or _map_center.visible or is_inventory_open()
 
 
 # ---------- Phase 8A: the medieval status panel and the damage vignette ----------
@@ -767,6 +781,8 @@ func show_panel(title: String, footer: String, columns: Array, on_action: Callab
 				var none := _label(13, Color(0.7, 0.68, 0.62))
 				none.text = "Nothing yet."
 				col.add_child(none)
+	if _inv_view_center:
+		_inv_view_center.visible = false   # a station's panel takes the inventory screen's place
 	_inv_center.visible = true
 
 
@@ -788,14 +804,38 @@ func set_selection_box(rect: Rect2) -> void:
 
 func close_inventory() -> void:
 	_inv_center.visible = false
+	if _inv_view_center:
+		_inv_view_center.visible = false
 
 
 func is_inventory_open() -> bool:
-	return _inv_center.visible
+	return _inv_center.visible or (_inv_view_center != null and _inv_view_center.visible)
+
+
+## Phase 8B: the inventory and equipment screen (hud_inventory.gd), from
+## main.gd's _inventory_model(); its buttons call `on_action` with the same
+## actions as the list it replaces.
+func show_inventory_view(model: Dictionary, on_action: Callable) -> void:
+	if _inv_view == null:
+		_inv_view_center = CenterContainer.new()
+		_inv_view_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_inv_view_center.mouse_filter = Control.MOUSE_FILTER_STOP
+		_inv_view_center.visible = false
+		_root.add_child(_inv_view_center)
+		_root.move_child(_inv_view_center, _dim.get_index())   # under dialogs
+		_inv_view = InventoryView.new()
+		_inv_view_center.add_child(_inv_view)
+	_inv_center.visible = false
+	if not _inv_view_center.visible:
+		_inv_view.set_message("")   # opened afresh: no message left from last time
+	_inv_view.show_model(model, on_action)
+	_inv_view_center.visible = true
 
 
 ## The buttons currently in the inventory, by action (for tests).
 func inventory_actions() -> PackedStringArray:
+	if _inv_view != null and _inv_view_center.visible:
+		return _inv_view.actions()   # Phase 8B: the new screen's actions
 	var out := PackedStringArray()
 	for b in _inv_columns.find_children("*", "Button", true, false):
 		if not (b as Button).disabled:
@@ -915,11 +955,11 @@ func _choose(index: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _inv_center.visible and not _dialog_center.visible:
+	if is_inventory_open() and not _dialog_center.visible:
 		var inv_key := event as InputEventKey
 		if inv_key and inv_key.pressed and not inv_key.echo:
 			if inv_key.keycode == KEY_ESCAPE or inv_key.physical_keycode in [KEY_I, KEY_TAB]:
-				_inv_center.visible = false
+				close_inventory()
 				get_viewport().set_input_as_handled()
 			elif inv_key.physical_keycode >= KEY_1 and inv_key.physical_keycode <= KEY_5:
 				_on_slot_pressed(inv_key.physical_keycode - KEY_1)

@@ -1,0 +1,31 @@
+INV_LAYOUT early_1920x1080 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT mid_1920x1080 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT late_1920x1080 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT failed_1920x1080 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT early_1600x900 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT mid_1600x900 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT late_1600x900 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT failed_1600x900 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT early_1366x768 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT mid_1366x768 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT late_1366x768 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT failed_1366x768 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT early_1280x720 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT mid_1280x720 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT late_1280x720 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT failed_1280x720 viewport (1280.0, 720.0) panel [P: (150.0, 90.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT early_1024x768 viewport (1280.0, 960.0) panel [P: (150.0, 210.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT mid_1024x768 viewport (1280.0, 960.0) panel [P: (150.0, 210.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT late_1024x768 viewport (1280.0, 960.0) panel [P: (150.0, 210.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT failed_1024x768 viewport (1280.0, 960.0) panel [P: (150.0, 210.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT early_1440x900 viewport (1280.0, 800.0) panel [P: (150.0, 130.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT mid_1440x900 viewport (1280.0, 800.0) panel [P: (150.0, 130.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT late_1440x900 viewport (1280.0, 800.0) panel [P: (150.0, 130.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT failed_1440x900 viewport (1280.0, 800.0) panel [P: (150.0, 130.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT early_1680x1050 viewport (1280.0, 800.0) panel [P: (150.0, 130.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT mid_1680x1050 viewport (1280.0, 800.0) panel [P: (150.0, 130.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT late_1680x1050 viewport (1280.0, 800.0) panel [P: (150.0, 130.0), S: (980.0, 540.0)] on_screen true
+INV_LAYOUT failed_1680x1050 viewport (1280.0, 800.0) panel [P: (150.0, 130.0), S: (980.0, 540.0)] on_screen true
+INV_PERF {"classic":false,"draw_calls_closed":343,"draw_calls_open":376,"frame_ms_closed":462.6,"frame_ms_open":464.2,"inventory_draw_calls":34,"inventory_draw_calls_samples":[32,34,34,35,61],"redraws_in_20_idle_frames":1,"texture_mem_mb":20.3,"video_mem_mb":39.5}
+INV_CLICKS {"and_wears_it_again":true,"card_button_takes_off_armour":true,"double_click_eats":true,"tool_click_equips":true}
+INV_DONE
