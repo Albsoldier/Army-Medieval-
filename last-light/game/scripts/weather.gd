@@ -140,7 +140,12 @@ func _process(delta: float) -> void:
 	_update_lightning(delta)
 	_update_globals()
 	_update_buildings()
-	main._update_lighting()  # the day's light, then ours on top (apply_light)
+	# The day's light, then ours on top (apply_light). Phase 6E: only when the
+	# game's clock hasn't lit this frame already (it does every frame while
+	# you play; in menus and dialogs the clock stops and this keeps the
+	# weather's light moving).
+	if main.lit_frame != Engine.get_process_frames():
+		main._update_lighting()
 
 
 ## Where the falling rain and snow should be: around what the camera looks at.
@@ -155,11 +160,31 @@ func _zoom_t() -> float:
 	return clampf((float(main.zoom) - 0.55) / (3.2 - 0.55), 0.0, 1.0)
 
 
+## Phase 6E: the atmosphere quality (Settings, "Weather effects": full = 1,
+## light = 0.5): fewer raindrops and snowflakes. Changing it restarts them.
+func set_quality(q: float) -> void:
+	_rain.amount = maxi(1, int(RAIN_MAX * q))
+	_snow.amount = maxi(1, int((SNOW_MAX_FX if _fx_snow else SNOW_MAX) * q))
+
+
+## Phase 6E: the one wind every effect follows (rain, snow, and in
+## effects.gd leaves, dust and embers): the way it blows, in metres a second
+## of drift, from the current wind. About 1 m/s on a clear day, 5 m/s in a
+## storm; none in still fog.
+func wind_drift() -> Vector3:
+	return Vector3(WIND_DIR.x, 0.0, WIND_DIR.y) * maxf(float(cur["wind"]) - 0.6, 0.0) * 2.4
+
+
+## Phase 6E: how windy it is, 0 (an ordinary day or calmer) to 1 (a storm),
+## for what grows with the wind (leaves, dust, the strong wind's sound).
+func windy() -> float:
+	return clampf((float(cur["wind"]) - 1.0) / 2.0, 0.0, 1.0)
+
+
 func _update_particles() -> void:
 	var focus := _focus()
 	var z := _zoom_t()
-	var wind := float(cur["wind"])
-	var drift := Vector3(WIND_DIR.x, 0.0, WIND_DIR.y) * (wind - 0.6) * 2.4
+	var drift := wind_drift()
 	# Rain: falls about 15 m a second; starts upwind so it drifts into view.
 	# Zoomed out, the camera is high up: the rain starts higher and deeper,
 	# so it fills the air between the camera and the ground.

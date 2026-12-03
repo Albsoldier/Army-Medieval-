@@ -59,6 +59,12 @@ var _last_us := 0   # when the last step ran: fades go by real time, however slo
 var _rng := RandomNumberGenerator.new()   # our own: the game's random numbers are untouched
 ## What the last look found (for tests, the benchmark and the report).
 var context := {}
+## Phase 6E: how much it is winter and autumn (0..1), moving slowly to the
+## season's: when the season turns at dawn, the cold wind and the autumn
+## leaves come in over about 15 s instead of in a second. -1 until the first look.
+var _winter := -1.0
+var _autumn := -1.0
+const SEASON_FADE := 15.0
 
 
 func setup(p_main: Node) -> void:
@@ -258,25 +264,41 @@ func _look() -> void:
 		storm = float(cur["storm"])
 	var n: float = main.night_amount()
 	var t_day: float = main.clock / main.DAY_LENGTH
-	var morning := 1.0 - smoothstep(0.0, 0.2, t_day) if t_day < 0.3 else 0.0
+	# The morning calm rises through the dawn and settles by mid-morning
+	# (Phase 6E: continuous across the day's rollover, so no step at dawn).
+	var morning := 0.0
+	if t_day >= 0.92:
+		morning = smoothstep(0.92, 1.0, t_day)
+	elif t_day < 0.3:
+		morning = 1.0 - smoothstep(0.0, 0.2, t_day)
 	var season: String = w.season
-	var winter := 1.0 if season == "winter" else 0.0
+	var winter_to := 1.0 if season == "winter" else 0.0
+	var autumn_to := 1.0 if season == "autumn" else 0.0
+	if _winter < 0.0:
+		_winter = winter_to
+		_autumn = autumn_to
+	else:
+		_winter = move_toward(_winter, winter_to, LOOK_EVERY / SEASON_FADE)
+		_autumn = move_toward(_autumn, autumn_to, LOOK_EVERY / SEASON_FADE)
+	var winter := _winter
 	var open_f := 1.0 - forest_f
 	var coast := clampf(1.0 - deep_d / 32.0, 0.0, 1.0)
+	# Phase 6E: the weather's own measure of wind (the one the effects use).
 	var windy := clampf((wind - 1.0) / 2.0, 0.0, 1.0)
+	if main.weather_ctl:
+		windy = main.weather_ctl.windy()
 
 	# Wind: gentle in the open, stronger by the sea, through the trees in the
 	# forest, strong in storms; calmer in the morning and at night; in winter
 	# and snow a colder, hollow wind instead.
 	var calm := (1.0 - 0.35 * morning) * (1.0 - 0.3 * n)
 	var soft := (0.3 + 0.35 * open_f + 0.35 * coast) * calm * (1.0 - windy) * (1.0 - 0.7 * maxf(winter, snow))
-	if season == "autumn":
-		soft *= 1.15
+	soft *= 1.0 + 0.15 * _autumn
 	_target["wind_soft"] = clampf(soft, 0.0, 1.0)
 	_target["wind_strong"] = clampf(windy * (0.65 + 0.35 * open_f) + coast * 0.3 * windy + storm * 0.2, 0.0, 1.0)
 	_target["snow_wind"] = clampf((0.25 + 0.35 * open_f) * winter * calm + snow * 0.6, 0.0, 1.0)
 	# Leaves: in the forest, more with the wind; fewer in winter (bare oaks).
-	_target["forest"] = clampf(forest_f * (0.45 + 0.55 * windy) * (0.45 if winter > 0.0 else 1.0) * (1.2 if season == "autumn" else 1.0), 0.0, 1.0)
+	_target["forest"] = clampf(forest_f * (0.45 + 0.55 * windy) * (1.0 - 0.55 * winter) * (1.0 + 0.2 * _autumn), 0.0, 1.0)
 	# Rain: light and heavy cross over; on leaves in the forest, on roofs in
 	# the village.
 	var light := clampf(rain / 0.3, 0.0, 1.0) * (1.0 - clampf((rain - 0.45) / 0.4, 0.0, 1.0))
@@ -289,7 +311,7 @@ func _look() -> void:
 	# lapping close to any water's edge; the river and lakes near shallow
 	# water, silent when it freezes in winter.
 	_target["ocean"] = clampf(pow(coast, 1.4) * (0.75 + 0.25 * windy + 0.15 * storm), 0.0, 1.0)
-	var edge: float = minf(deep_d, shallow_d if winter == 0.0 else 999.0)
+	var edge: float = minf(deep_d, shallow_d if winter < 0.5 else 999.0)
 	_target["shore"] = clampf(1.0 - edge / 9.0, 0.0, 1.0) * (1.0 - 0.5 * rain)
 	# (Shallow water by the sea is the sea's own edge: no river there.)
 	_target["river"] = clampf(1.0 - shallow_d / 14.0, 0.0, 1.0) * (1.0 - winter) * clampf((deep_d - 14.0) / 14.0, 0.0, 1.0)

@@ -72,6 +72,7 @@ const DISCOVER_RADIUS := 110.0  # game pixels
 const BUILD_RANGE := 8  # tiles from the player
 const SEASONS := ["spring", "summer", "autumn", "winter"]
 const DAYS_PER_SEASON := 3  # a year is 12 days
+const SEASON_FADE := 20.0   # Phase 6E: seconds for the ground to turn to a new season
 const SEASON_NEWS := {
 	"spring": "Spring. The ice breaks up and the island turns green again.",
 	"summer": "Summer. Warm nights, golden meadows.",
@@ -124,6 +125,12 @@ var weather_ctl: Node3D = null
 var ambience: Node = null
 ## Phase 6D: environmental effects (scripts/effects.gd), or null with ?effects=0.
 var effects: Node3D = null
+## Phase 6E: the light atmosphere setting (half the weather's and effects' particles).
+var atmosphere_light := false
+## Phase 6E: the frame the light was last set in (_update_lighting()), so the
+## weather doesn't set it a second time in the same frame.
+var lit_frame := -1
+var _effects_url_quality := 1.0
 var cam_yaw := 0.0  # radians; hold the right mouse button and drag to turn the camera
 var first_person := false  # V switches between the strategy camera and first person
 var fp_pitch := -0.15  # first person: looking up (+) or down (-), in radians
@@ -230,6 +237,7 @@ func _ready() -> void:
 			fx_arg = arg.trim_prefix("--effects=")
 	Effects.enabled = fx_arg != "0"
 	Effects.quality = 0.5 if fx_arg == "low" else 1.0
+	_effects_url_quality = Effects.quality
 	rng.randomize()
 	seed_value = ISLAND_ID
 	var world_seed := seed_override() if seed_override() > 0 else WORLD_SEED
@@ -490,6 +498,20 @@ func _ready() -> void:
 		effects.name = "Effects"
 		add_child(effects)
 		effects.setup(self)
+	# Phase 6E (GRAPHICS_PHASE_6E_WORLD_ATMOSPHERE_POLISH.md): the atmosphere
+	# quality. Players: Settings, "Weather effects: full / light" (light halves
+	# the rain, snow, leaves, dust and embers), kept in the settings file.
+	# Developers: ?atmosphere=light or full overrides it for the session.
+	var atm_cfg := ConfigFile.new()
+	if atm_cfg.load(SETTINGS_PATH) == OK:
+		atmosphere_light = str(atm_cfg.get_value("view", "atmosphere", "full")) == "light"
+	var atm_arg := PerfOverlay.url_value("atmosphere")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--atmosphere="):
+			atm_arg = arg.trim_prefix("--atmosphere=")
+	if atm_arg in ["light", "full"]:
+		atmosphere_light = atm_arg == "light"
+	_apply_atmosphere_quality()
 	_update_weather()
 	# Phase 6C: the island's ambient sound (GRAPHICS_PHASE_6C_AMBIENT_AUDIO.md).
 	# Developers: ?ambience=0 is the game without it; ?ambienceVolume=-6 sets
@@ -889,7 +911,11 @@ func _advance_clock(delta: float) -> void:
 		_village_dawn()
 		var new_season := season_of(day)
 		if new_season != world.season:
+			var ground_before: Dictionary = world.terrain_season()
 			world.set_season(new_season)
+			# Phase 6E: the ground's snow and colours turn over 20 s, as the
+			# weather (25 s) and the ambient sound (15 s) do.
+			world.fade_terrain_season(ground_before, SEASON_FADE)
 			_update_weather()
 			hud.toast(SEASON_NEWS[new_season])
 			if new_season == "winter":
@@ -1058,6 +1084,7 @@ func _update_lighting() -> void:
 	env.ambient_light_energy = lerpf(0.45, 1.0, n)
 	if weather_ctl != null:
 		weather_ctl.apply_light()  # Phase 6A: overcast, fog and lightning on top
+	lit_frame = Engine.get_process_frames()   # Phase 6E: lit once this frame
 
 
 func _update_camera(delta: float) -> void:
@@ -2083,6 +2110,25 @@ func _make_gear(kind: String, tier: int) -> bool:
 	return true
 
 
+## Phase 6E: the weather's and effects' particle counts for the atmosphere
+## setting (full, or light: half).
+func _apply_atmosphere_quality() -> void:
+	var q := 0.5 if atmosphere_light else 1.0
+	if weather_ctl:
+		weather_ctl.set_quality(q)
+	if effects:
+		effects.set_quality(_effects_url_quality * q)
+
+
+func set_atmosphere_light(on: bool) -> void:
+	atmosphere_light = on
+	_apply_atmosphere_quality()
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)
+	cfg.set_value("view", "atmosphere", "light" if on else "full")
+	cfg.save(SETTINGS_PATH)
+
+
 func _open_settings() -> void:
 	var options := PackedStringArray(["Sound: " + ("on" if audio.sound_on else "off"), "Music: " + ("on" if audio.music_on else "off")])
 	var text := "Sound effects are %s. Music is %s." % ["on" if audio.sound_on else "off", "on" if audio.music_on else "off"]
@@ -2090,6 +2136,10 @@ func _open_settings() -> void:
 		# Phase 6C: the island's ambient sound (wind, sea, rain, village).
 		options.append("Ambience: " + ("on" if ambience.enabled else "off"))
 		text += " Ambience is %s." % ("on" if ambience.enabled else "off")
+	if weather_ctl or effects:
+		# Phase 6E: lighter rain, snow, leaves and embers for slower devices.
+		options.append("Weather effects: " + ("light" if atmosphere_light else "full"))
+		text += " Weather effects are %s." % ("light (fewer particles, for slower devices)" if atmosphere_light else "full")
 	options.append("Close")
 	hud.open_dialog("Settings", text, options, _on_settings_choice)
 
@@ -2103,6 +2153,9 @@ func _on_settings_choice(choice: int, _text: String) -> void:
 		_open_settings()
 	elif choice == 2 and ambience:
 		ambience.set_enabled(not ambience.enabled)
+		_open_settings()
+	elif choice == (3 if ambience else 2) and (weather_ctl or effects):
+		set_atmosphere_light(not atmosphere_light)
 		_open_settings()
 
 

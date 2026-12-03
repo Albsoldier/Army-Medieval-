@@ -1896,6 +1896,7 @@ func _run_game() -> void:
 			if main.weather_ctl:
 				main.weather_ctl.set_weather(st[1], true)
 			fx._decide(main.player.position, 0.0)
+			fx._ease_ratios(100.0)   # Phase 6E: densities ease; let them settle
 			fx_seen["%s_%s_%s" % st] = fx.particle_counts()
 		world.season = fx_season
 		main.clock = fx_clock
@@ -1952,6 +1953,62 @@ func _run_game() -> void:
 	else:
 		_check(AudioServer.get_bus_index("Ambient") < 0 and main.audio._day_amb.bus == &"SFX",
 			"--ambience=0: no ambient sound, the audio as before")
+	# Phase 6E (GRAPHICS_PHASE_6E_WORLD_ATMOSPHERE_POLISH.md): the atmosphere
+	# works as one. The effects follow the weather's own wind; the light
+	# setting halves the weather's and effects' particles and full brings them
+	# back; the ground fades into a new season; the effects' densities ease
+	# instead of stepping.
+	if main.weather_ctl or main.effects:
+		var ae_ok := true
+		var ae_note := ""
+		var ae_rng: int = main.rng.state
+		if main.weather_ctl and main.effects:
+			main.weather_ctl.set_weather("storm", true)
+			var ae_drift: Vector3 = main.weather_ctl.wind_drift()
+			main.effects._decide(main.player.position, 0.0)
+			var ae_ember: ParticleProcessMaterial = null
+			for key in main.effects._ember_kinds:
+				ae_ember = main.effects._ember_kinds[key][0]
+			ae_ok = ae_drift.length() > 4.0 and (ae_ember == null or Vector2(ae_ember.gravity.x, ae_ember.gravity.z).normalized().dot(Vector2(ae_drift.x, ae_drift.z).normalized()) > 0.99)
+			main.weather_ctl.set_weather("clear", true)
+			main.weather_ctl.forced = ""
+			ae_note += "storm wind %.1f m/s, embers bend with it; " % ae_drift.length()
+		var ae_was: bool = main.atmosphere_light   # (light with --atmosphere=light)
+		main.atmosphere_light = false
+		main._apply_atmosphere_quality()
+		var ae_rain0: int = main.weather_ctl._rain.amount if main.weather_ctl else 0
+		var ae_leaf0: int = main.effects._leaves.amount if main.effects else 0
+		main.atmosphere_light = true
+		main._apply_atmosphere_quality()
+		var ae_rain1: int = main.weather_ctl._rain.amount if main.weather_ctl else 0
+		var ae_leaf1: int = main.effects._leaves.amount if main.effects else 0
+		main.atmosphere_light = false
+		main._apply_atmosphere_quality()
+		ae_ok = ae_ok and (main.weather_ctl == null or (ae_rain1 * 2 == ae_rain0 and main.weather_ctl._rain.amount == ae_rain0)) \
+			and (main.effects == null or (ae_leaf1 < ae_leaf0 and main.effects._leaves.amount == ae_leaf0))
+		main.atmosphere_light = ae_was
+		main._apply_atmosphere_quality()
+		ae_note += "light: rain %d -> %d, leaves %d -> %d; " % [ae_rain0, ae_rain1, ae_leaf0, ae_leaf1]
+		var ae_ground: Dictionary = world.terrain_season()
+		if not ae_ground.is_empty():
+			var ae_from := {"snow": 1.0 - float(ae_ground["snow"]), "autumn": float(ae_ground["autumn"]), "summer": float(ae_ground["summer"])}
+			world.fade_terrain_season(ae_from, 20.0)
+			var ae_started: bool = is_equal_approx(float(world._terrain_mat.get_shader_parameter("snow")), float(ae_from["snow"]))
+			world._season_tween.custom_step(20.0)   # to the end of the fade
+			ae_ok = ae_ok and ae_started and is_equal_approx(float(world._terrain_mat.get_shader_parameter("snow")), float(ae_ground["snow"]))
+			ae_note += "the ground fades into a new season; "
+		if main.effects:
+			var ae_p: GPUParticles3D = main.effects._motes
+			main.effects._want[ae_p] = 1.0
+			ae_p.emitting = false
+			main.effects._ease_ratios(1.0 / 30.0)
+			var ae_one: float = ae_p.amount_ratio if ae_p.emitting else 0.0
+			main.effects._ease_ratios(100.0)
+			ae_ok = ae_ok and ae_one < 0.2 and is_equal_approx(ae_p.amount_ratio, 1.0)
+			main.effects._decide(main.player.position, 0.0)
+			main.effects._ease_ratios(100.0)
+			ae_note += "densities ease (one frame: %.2f of the way)" % ae_one
+		_check(ae_ok and main.rng.state == ae_rng, "atmosphere as one: " + ae_note)
 	# Phase 6A (GRAPHICS_PHASE_6A_DYNAMIC_WEATHER.md): the weather is visual only.
 	# It follows the days (the same weather for the same island, day and hour),
 	# every state can be shown, nothing is made or left behind as it changes,
