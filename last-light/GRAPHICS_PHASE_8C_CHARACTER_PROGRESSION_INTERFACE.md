@@ -218,20 +218,135 @@
 - **Idle animation only:** the preview plays the idle animation, with no attack or walk.
 - **Light drawn without light:** the lantern and torch appear in the preview without casting light.
 - **Small screens:** at 1024×768 the smallest text is about 8–9 px, because of the project's interface scaling.
-- **Other screens keep the old look:** stations, barracks, village, vault and horse are unchanged (as in 8B).
+- **Restyled screens:** the stations, barracks, village, chest, vault and horse are now restyled (section 10).
 - **No real-GPU or Windows measurements.**
 
 ## 9. Recommendations for Phase 8D
 
-1. **Restyle the remaining panels** that share the old `show_panel()` (workbench, forge, smokehouse, barracks, village, vault, horse) with the 8B/8C layout and parchment cards. The barracks could show soldiers' ranks with the same rank data as the survival record.
-2. **Dialogs:** pause menu, death and leaderboard, in the same style, with the Cinzel heading. The death dialog could show the same survival record.
-3. **A UI scale setting** for small or 4:3 screens.
-4. **Preview poses:** let the preview play an attack, or the weapon's idle pose, when you click the In hand slot. This would use existing animations, as presentation only.
-5. **A real-GPU check** of the HUD, inventory and character screen together (draw calls and the preview's cost at 60 fps).
+1. **Dialogs:** pause menu, death and leaderboard, in the same style, with the Cinzel heading. The death dialog could show the same survival record.
+2. **A UI scale setting** for small or 4:3 screens.
+3. **Preview poses:** let the preview play an attack, or the weapon's idle pose, when you click the In hand slot. This would use existing animations, as presentation only.
+4. **The dock:** it still uses a dialog; it could use the panel style too.
+5. **A real-GPU check** of the HUD, inventory, character screen and panels together (draw calls and the preview's cost at 60 fps).
+
+## 10. The other screens, and storage with drag and drop
+
+At your request, before the pull request, the other screens were restyled and storage gained drag and drop and stack splitting.
+
+### The other screens (`scripts/hud_panel.gd`)
+
+- **Screens:** the **workbench, forge, smokehouse, barracks and village**. These are everything `main.gd` shows through `hud.show_panel()`.
+- **Style:** the same leather, iron and parchment as the HUD, inventory and character screens.
+- **Same data and actions:** the same columns, sections, rows and buttons as before, sending the same actions to the same callbacks.
+- **The panel's text:** it becomes a parchment strip under the title.
+- **Icons:** each row gets the icon of what it names, where there is one: materials, weapons, armour, soldiers, workers.
+- **Long details:** cut to fit, and shown whole in the row's tooltip.
+- **Tall panels:** too tall for the window, they scroll with the mouse wheel.
+- **Fit:** the old barracks panel was too wide for the screen at 1920×1080 (1297 units on a 1280 game width). The new one fits.
+
+### Storage: chest, saddlebags and vault (`scripts/hud_storage.gd`)
+
+**One storage screen:** your pack's grid on the left, the store's grid on the right.
+- **For a chest:** "Store everything" and "Take everything" (before, a chest was a dialog with only those two buttons).
+- **For your horse's saddlebags:** with how full they are (x / 300), and the Ride button.
+- **For the treasure vault:** gold deposit and withdraw, and the purge with its facts.
+
+**You chose "move items between containers"**, so drag and drop and splitting move things between your pack and a store. The pack itself keeps no slot layout, so **save games are unchanged**.
+
+| Doing this | Moves |
+|---|---|
+| Drag a stack to the other side | All of it |
+| **Shift** + drag | Half |
+| **Right-click** a stack | Opens the split chooser: −10, −1, +1, +10, Half, All, then Move: exactly that many |
+| Double-click a stack | All of it |
+| "Store everything" / "Take everything" | As before |
+
+**Every move goes through the game's own rules** (`main._store_move()`):
+- **The saddlebags' room:** through the existing `_store_in_horse()` and `_take_from_horse()`, which already took amounts. When they're full it says "The saddlebags are full (300 / 300)."
+- **The vault takes only gold:** other items are greyed out in your pack, and a drop says "The vault holds only gold."
+- **The vault during a purge:** nothing moves, and the screen says so.
+- **A chest:** any amount, either way. Its contents were already saved, in the same form.
+
+**Messages:** the game's messages appear in the screen's footer.
+
+**Comparison:** `?inventoryUI=0` brings back all the old screens, the chest dialog included.
+
+### Tests
+
+**Smoke test,** new storage check:
+- a drag moves the whole stack (40 stone);
+- Shift-drag moves half back (20);
+- the split chooser moves exactly 3 wood;
+- the totals are unchanged;
+- the vault refuses wood and takes half the gold on a Shift-drag.
+- **Result:** pass.
+
+**Real input,** `tools/panel_shots.gd`: real mouse events sent through Godot's input (the path a player's mouse takes) to the chest screen.
+- a drag across moves all 48 stone;
+- a Shift-drag back moves 24;
+- right-click, −1, Move moves exactly 9 wood;
+- a double-click moves the wood back;
+- nothing is lost.
+- **Result:** all pass.
+
+**Layout:** at 1920×1080, 1280×720, 1024×768 and 1440×900, all 9 screens are on screen: **36 of 36**. The 9 screens are the workbench, forge, smokehouse, barracks, village, chest, chest with the split chooser open, saddlebags and vault. Before: 35 of 36, the old barracks at 1920×1080 being too wide.
+- **Images:** `perf/panels/<screen>_<size>.jpg`, before | after.
+
+**Draw calls of each new screen,** at 1280×720 on llvmpipe (`perf/panels/after.txt`):
+
+| Screen | Draw calls |
+|---|---|
+| Vault | 14 |
+| Chest | 13 |
+| Chest with the split chooser | 20 |
+| Saddlebags | 15 |
+| Smokehouse | 14 |
+| Workbench | 20 |
+| Village | 28 |
+| Forge | 44 |
+| Barracks (three full columns) | 46 |
+
+The same method gave a flat 9 for every old screen, which can't be right, so no before/after comparison is claimed for these.
+
+**Smoke test, every mode,** after this work (`perf/panels/smoke-all-modes.txt`):
+
+| Mode | Passed | Failed |
+|---|---|---|
+| Default | 366 | 0 |
+| `--inventoryUI=0` | 365 | 0 (the storage check doesn't apply to the old screens) |
+| `--characterUI=0` | 366 | 0 |
+| `--hud=0` | 366 | 0 |
+| `--effects=0` | 366 | 0 |
+| `--weather=0` | 366 | 0 |
+| `--ambience=0` | 366 | 0 |
+| `--lod=0` | 364 | 0 |
+| `--renderOpt=0` | 362 | 0 |
+| `--roads=0` | 358 | 0 |
+| `--terrain=0` | 360 | 0 |
+
+**Browser:** a fresh web export runs the character and inventory browser tests with **no errors**.
+
+**Download:** `index.pck` gzipped is 9,121,027 B, **+29 KB**, scripts only.
+
+**Files added:**
+- `game/scripts/hud_panel.gd`;
+- `game/scripts/hud_storage.gd`;
+- `game/tools/panel_shots.gd`;
+- `perf/panels/`.
+
+**Files changed:**
+- `hud.gd`: routing, one screen at a time, `show_storage()`;
+- `main.gd`: `_open_storage()`, `_storage_model()`, `_on_storage_action()`, `_store_move()`;
+- `smoke_test.gd`: the storage check.
+
+**Not covered:**
+- **The pack's own layout:** dragging to rearrange your own pack wasn't chosen; it would need a slot layout in the save.
+- **No browser drag test:** there's no test of dragging in the browser, because it needs a chest built in a browser session. The native real-input test covers drag and drop.
 
 ## How to compare
 
 - **Browser:** the game as usual (K opens the screen), then with `?characterUI=0` (the game before: no character screen).
+- **Other screens and storage:** use a workbench, forge, smokehouse, barracks, village cottage, chest, vault or tame horse; `?inventoryUI=0` brings back the old screens.
 - **Native:** `--characterUI=0`.
 - **Screenshots and checks:** `godot --path last-light/game --script res://tools/character_shots.gd [-- --characterUI=0] [-- --measure-only]`.
 - **Browser test:** `node perf/run_character_test.cjs "<url>?perf=1" <out>`.
