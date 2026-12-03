@@ -1259,7 +1259,7 @@ func _input(event: InputEvent) -> void:
 	if is_menu_open() and not _dialog_center.visible:
 		# Phase 8E: a menu takes every key (none reach the game behind it).
 		var mk := event as InputEventKey
-		if mk and _menu_view.handle_key(mk):
+		if mk and _menu_view.handle_key(mk) and is_inside_tree():   # (Load reloads the scene mid-key)
 			get_viewport().set_input_as_handled()
 		return
 	if is_character_open() and not _dialog_center.visible:

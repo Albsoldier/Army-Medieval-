@@ -5088,7 +5088,7 @@ func _settings_model() -> Dictionary:
 			"on": not atmosphere_light, "labels": ["Full", "Light"], "action": "set:weather"})
 	gfx_rows.append({"kind": "toggle", "label": "Camera", "about": "Also V while playing", "on": not first_person,
 		"labels": ["Strategy", "First person"], "action": "set:camera"})
-	gfx_rows.append({"kind": "info", "label": "Display", "about": "The game fills its window or browser tab, and the interface scales with it. There is no separate resolution setting."})
+	gfx_rows.append({"kind": "info", "label": "Display", "about": "Fills the browser tab or window; the interface scales with it. No separate resolution."})
 	gfx_rows.append({"kind": "info", "label": "Renderer", "about": "Godot 4 Compatibility (WebGL 2 in the browser)"})
 	var keys := []
 	for pair in [["Move", "move_up"], ["Use, chop, pick", "interact"], ["Attack", "attack"], ["Sprint", "sprint"], ["Eat", "eat"],
