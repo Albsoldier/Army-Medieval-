@@ -2687,6 +2687,145 @@ func _open_inventory() -> void:
 	], _on_inventory_action)
 
 
+# ---------- The storage screen (chest, saddlebags, vault) ----------
+
+var _store_kind := ""
+var _store_of: Node = null
+
+
+## Your pack beside a chest, your horse's saddlebags or the vault, with drag
+## and drop (hud_storage.gd). Every move goes through _store_move(), with the
+## rules the old buttons had: the saddlebags' room, the vault's gold only and
+## nothing moving during a purge.
+func _open_storage(kind: String, of: Node) -> void:
+	_store_kind = kind
+	_store_of = of
+	hud.show_storage(_storage_model(), _on_storage_action)
+
+
+func _storage_model() -> Dictionary:
+	var of = _store_of
+	var pack := []
+	for item in player.inventory:
+		if player.count(item) > 0:
+			pack.append({"id": item, "name": str(ITEM_NAMES.get(item, item)).capitalize(), "count": player.count(item)})
+	var store := []
+	var stored: Dictionary = of.items
+	for item in stored:
+		if int(stored[item]) > 0:
+			store.append({"id": item, "name": str(ITEM_NAMES.get(item, item)).capitalize(), "count": int(stored[item])})
+	var m := {"pack": pack, "store": store, "accepts": [], "buttons": [], "info": [], "locked": ""}
+	match _store_kind:
+		"chest":
+			m.merge({"title": "Storage chest", "store_title": "In the chest", "store_short": "the chest", "store_icon": "saddlebag",
+				"about": "Your soldiers at work fill your nearest chest; settlers eat from your chests each morning. A chest holds as much as you like."}, true)
+			m["buttons"] = [{"label": "Store everything", "action": "store_all", "enabled": _carried() > 0},
+				{"label": "Take everything", "action": "take_all", "enabled": not stored.is_empty()}]
+		"bags":
+			var horse: Horse = of
+			m.merge({"title": "Your horse", "store_title": "Saddlebags", "store_short": "the saddlebags", "store_icon": "saddlebag",
+				"capacity": "%d / %d" % [horse.load_count(), Horse.CAPACITY],
+				"about": "Saddlebags hold up to %d things in all. Riding carries you almost twice as fast." % Horse.CAPACITY}, true)
+			if riding_horse == null:
+				m["buttons"].append({"label": "Ride", "action": "ride"})
+			m["buttons"].append({"label": "Store everything", "action": "store_all", "enabled": horse.room() > 0 and _carried() > 0})
+			m["buttons"].append({"label": "Take everything", "action": "take_all", "enabled": not horse.items.is_empty()})
+		"vault":
+			var gold := _vault_gold(of)
+			var running := not purge.is_empty()
+			var why := ""
+			if running:
+				why = "A purge is under way."
+			elif gold < PURGE_MIN_GOLD:
+				why = "Needs %d gold inside." % PURGE_MIN_GOLD
+			elif purged_day == day:
+				why = "Once a day. Come back tomorrow."
+			m.merge({"title": "Treasure vault", "store_title": "In the vault", "store_short": "the vault", "store_icon": "gold",
+				"accepts": ["gold"], "refuse": "The vault holds only gold.",
+				"about": "Raiders smash through walls to reach the vault during a purge. More gold brings more waves."}, true)
+			if running:
+				m["locked"] = "Nothing moves in or out during a purge."
+			m["buttons"] = [{"label": "Put in all gold", "action": "deposit", "enabled": player.count("gold") > 0 and not running},
+				{"label": "Take all gold", "action": "withdraw", "enabled": gold > 0 and not running},
+				{"label": "Start the purge", "action": "purge", "enabled": why == "", "why": why}]
+			m["info"] = [{"name": "Start the purge", "value": why if why != "" else "%d waves of raiders" % _purge_waves(gold)},
+				{"name": "If you hold them off", "value": "+%d gold, and spoils" % (gold / 2)},
+				{"name": "If they reach it", "value": "they steal gold"}]
+	return m
+
+
+func _on_storage_action(action: String) -> void:
+	var of = _store_of
+	if of == null or not is_instance_valid(of):
+		hud.close_inventory()
+		return
+	var parts := action.split(":")
+	match _store_kind:
+		"chest":
+			match parts[0]:
+				"store_all":
+					_chest_store(of)
+					hud.toast("You put everything in the chest.")
+				"take_all":
+					_chest_take(of)
+					hud.toast("You take everything from the chest.")
+		"bags":
+			if parts[0] in ["ride", "store_all", "take_all"]:
+				_on_horse_action(parts[0])   # the horse's own actions (it shows this screen again)
+				return
+		"vault":
+			if parts[0] in ["deposit", "withdraw", "purge"]:
+				_on_vault_action(parts[0])
+				return
+	if parts[0] == "move" and parts.size() == 4:
+		_store_move(parts[1] == "in", parts[2], int(parts[3]))
+	audio.play("ui", Vector3.INF, -8.0)
+	_save_timer = SAVE_INTERVAL - 1.0
+	if hud.is_inventory_open():
+		hud.show_storage(_storage_model(), _on_storage_action)
+
+
+## Moves `n` of an item between your pack and the open store (into it if
+## `into`), by the store's own rules; says so when it can't move them all.
+func _store_move(into: bool, item: String, n: int) -> void:
+	var of = _store_of
+	if not ITEM_NAMES.has(item) or n <= 0:
+		return
+	match _store_kind:
+		"bags":
+			var horse: Horse = of
+			if into:
+				var moved := _store_in_horse(horse, item, mini(n, player.count(item)))
+				if moved < mini(n, player.count(item) + moved):
+					hud.toast("The saddlebags are full (%d / %d)." % [horse.load_count(), Horse.CAPACITY])
+			else:
+				_take_from_horse(horse, item, n)
+			return
+		"vault":
+			if item != "gold":
+				hud.toast("The vault holds only gold.")
+				return
+			if not purge.is_empty():
+				hud.toast("Not during the purge! Hold the vault.")
+				return
+	# A chest, or gold in the vault: any amount you have, either way.
+	var b = of
+	if into:
+		var moved := mini(n, player.count(item))
+		if moved <= 0:
+			return
+		player.add_item(item, -moved)
+		b.items[item] = int(b.items.get(item, 0)) + moved
+	else:
+		var moved := mini(n, int(b.items.get(item, 0)))
+		if moved <= 0:
+			return
+		b.items[item] = int(b.items[item]) - moved
+		if int(b.items[item]) <= 0:
+			b.items.erase(item)
+		player.add_item(item, moved)
+
+
 ## Phase 8B: what the inventory screen shows, all from the game's own data:
 ## the pack (player.inventory), the gear (player.gd, gear.gd), the crafting
 ## recipes (RECIPES, gear.gd), and each thing's facts as the game's own code
@@ -3013,6 +3152,9 @@ func _on_sleep_choice(choice: int, _text: String) -> void:
 
 
 func _open_chest(b: Structure) -> void:
+	if not hud.inventory_classic:
+		_open_storage("chest", b)   # the storage screen: drag and drop
+		return
 	var stored: String = _items_text(b.items) if not b.items.is_empty() else "nothing"
 	hud.open_dialog("Storage chest", "In the chest: %s." % stored,
 		PackedStringArray(["Store everything", "Take everything", "Close"]), _on_chest_choice.bind(b))
@@ -3054,6 +3196,9 @@ func _vault_gold(b: Structure) -> int:
 ## The vault: put gold in or take it out, and start a purge once it holds enough.
 func _open_vault(b: Structure) -> void:
 	_vault_open = b
+	if not hud.inventory_classic:
+		_open_storage("vault", b)
+		return
 	var gold := _vault_gold(b)
 	var running := not purge.is_empty()
 	var why := ""
@@ -3702,6 +3847,9 @@ func _use_horse(horse: Horse) -> void:
 ## Your horse: ride it, or move things between your pack and its saddlebags.
 func _open_horse(horse: Horse) -> void:
 	_horse_open = horse
+	if not hud.inventory_classic:
+		_open_storage("bags", horse)
+		return
 	var actions := []
 	if riding_horse == null:
 		actions.append({"name": "Ride", "detail": "almost twice as fast", "button": "Ride", "action": "ride"})

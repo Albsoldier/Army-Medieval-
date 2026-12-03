@@ -2085,6 +2085,48 @@ func _run_game() -> void:
 		_check(c8_open and c8_stats_ok and c8_held_ok and c8_nav and c8_before == c8_after and c8_ref.get_ref() == null and not hud.is_modal(),
 			"character screen: the player's own numbers, its preview holds what you hold, to the inventory and back, the player untouched and the preview freed on close (%s)" % [
 			"open %s stats %s held %s nav %s untouched %s freed %s" % [c8_open, c8_stats_ok, c8_held_ok, c8_nav, c8_before == c8_after, c8_ref.get_ref() == null]])
+	# The storage screen (st_chest, saddlebags, st_vault): drag and drop moves a whole
+	# stack, Shift-drag half, the split chooser exactly as many; the saddlebags'
+	# room and the st_vault's gold only still hold; nothing is lost or made.
+	if not hud.inventory_classic:
+		var st_sp = main.player
+		var s_was: Dictionary = st_sp.inventory.duplicate()
+		var s_cell: Vector2i = world.cell_of(st_sp.pos) + Vector2i(40, 40)
+		var st_chest = main._add_structure("chest", s_cell)
+		st_sp.inventory["stone"] = 40
+		st_sp.inventory["wood"] = 10
+		main._open_chest(st_chest)
+		await process_frame
+		var st_sv = hud._store_view
+		var s_open: bool = hud.is_inventory_open() and hud._store_center.visible and hud.is_modal()
+		st_sv.drag("pack", "stone")   # the whole stack across
+		await process_frame
+		var s_all: bool = st_sp.count("stone") == 0 and int(st_chest.items.get("stone", 0)) == 40
+		st_sv.drag("store", "stone", true)   # Shift-drag: half back
+		await process_frame
+		var s_half: bool = st_sp.count("stone") == 20 and int(st_chest.items.get("stone", 0)) == 20
+		st_sv._split = {"side": "pack", "item": "wood", "max": 10, "n": 3}   # right-click, choose 3, Move
+		st_sv._split_click("split_move", "")
+		await process_frame
+		var s_split: bool = st_sp.count("wood") == 7 and int(st_chest.items.get("wood", 0)) == 3
+		var s_total: bool = st_sp.count("stone") + int(st_chest.items.get("stone", 0)) == 40 and st_sp.count("wood") + int(st_chest.items.get("wood", 0)) == 10
+		hud.close_inventory()
+		# The st_vault takes only gold.
+		var st_vault = main._add_structure("vault", s_cell + Vector2i(3, 0))
+		st_sp.inventory["gold"] = 30
+		main._open_vault(st_vault)
+		await process_frame
+		hud._store_view.drag("pack", "wood")
+		var s_vault: bool = int(st_vault.items.get("wood", 0)) == 0 and st_sp.count("wood") == 7
+		hud._store_view.drag("pack", "gold", true)
+		s_vault = s_vault and int(st_vault.items.get("gold", 0)) == 15 and st_sp.count("gold") == 15
+		hud.close_inventory()
+		main._demolish(st_chest.cell)
+		main._demolish(st_vault.cell)
+		st_sp.inventory = s_was
+		_check(s_open and s_all and s_half and s_split and s_total and s_vault,
+			"storage screen: a drag moves the whole stack, Shift-drag half, the split chooser exactly 3; nothing lost; the vault takes only gold (%s)" % [
+			"open %s all %s half %s split %s total %s st_vault %s" % [s_open, s_all, s_half, s_split, s_total, s_vault]])
 	# Phase 6E (GRAPHICS_PHASE_6E_WORLD_ATMOSPHERE_POLISH.md): the atmosphere
 	# works as one. The effects follow the weather's own wind; the light
 	# setting halves the weather's and effects' particles and full brings them

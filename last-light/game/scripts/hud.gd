@@ -48,6 +48,11 @@ static var inventory_classic := false
 ## --characterUI=0) is the game before, which had no character screen.
 const CharacterView = preload("res://scripts/hud_character.gd")
 static var character_classic := false
+## The other screens (stations, barracks, village: show_panel()) in the same
+## style, and the chest, saddlebags and vault as one storage screen with drag
+## and drop (hud_panel.gd, hud_storage.gd). ?inventoryUI=0 brings back the old.
+const PanelView = preload("res://scripts/hud_panel.gd")
+const StorageView = preload("res://scripts/hud_storage.gd")
 
 
 ## The status card: health and stamina as big bars, then the survival needs
@@ -198,6 +203,10 @@ var _inv_view_center: CenterContainer   # Phase 8B
 var _inv_view: Control
 var _char_center: CenterContainer   # Phase 8C
 var _char_view: Control
+var _panel_center: CenterContainer
+var _panel_view: Control
+var _store_center: CenterContainer
+var _store_view: Control
 
 
 func _ready() -> void:
@@ -445,6 +454,8 @@ func update_stats(stats: Array, day: int, time_label: String, inventory_text: St
 
 
 func toast(text: String) -> void:
+	if _store_view and _store_center.visible:
+		_store_view.set_message(text)   # the storage screen says it in its footer too
 	if _inv_view and _inv_view_center.visible:
 		_inv_view.set_message(text)   # Phase 8B: the screen covers the toasts; it says it in its footer too
 	var l := _label(14, Color(1, 1, 1))
@@ -746,6 +757,16 @@ func show_inventory(columns: Array, on_action: Callable) -> void:
 
 ## The same panel with another title (the barracks uses it).
 func show_panel(title: String, footer: String, columns: Array, on_action: Callable) -> void:
+	if not inventory_classic:
+		# The other screens, restyled: same data, same actions.
+		if _panel_view == null:
+			_panel_center = _modal_center()
+			_panel_view = PanelView.new()
+			_panel_center.add_child(_panel_view)
+		_hide_screens()
+		_panel_view.show_panel(title, footer, columns, on_action)
+		_panel_center.visible = true
+		return
 	_inv_title.text = title
 	_inv_footer.text = footer
 	_on_inv_action = on_action
@@ -819,10 +840,48 @@ func close_inventory() -> void:
 	_inv_center.visible = false
 	if _inv_view_center:
 		_inv_view_center.visible = false
+	if _panel_center:
+		_panel_center.visible = false
+	if _store_center:
+		_store_center.visible = false
 
 
 func is_inventory_open() -> bool:
-	return _inv_center.visible or (_inv_view_center != null and _inv_view_center.visible)
+	return _inv_center.visible or (_inv_view_center != null and _inv_view_center.visible) \
+		or (_panel_center != null and _panel_center.visible) or (_store_center != null and _store_center.visible)
+
+
+## A full-screen centring container under the dialogs, for a screen.
+func _modal_center() -> CenterContainer:
+	var c := CenterContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	c.visible = false
+	_root.add_child(c)
+	_root.move_child(c, _dim.get_index())
+	return c
+
+
+## Hides every screen (one screen at a time).
+func _hide_screens() -> void:
+	_inv_center.visible = false
+	for c in [_inv_view_center, _panel_center, _store_center]:
+		if c:
+			c.visible = false
+	close_character()
+
+
+## The chest, the saddlebags and the vault: your pack and the store side by
+## side; drag between them (hud_storage.gd). `model` from main.gd.
+func show_storage(model: Dictionary, on_action: Callable) -> void:
+	if _store_view == null:
+		_store_center = _modal_center()
+		_store_view = StorageView.new()
+		_store_center.add_child(_store_view)
+	var was_open := _store_center.visible
+	_hide_screens()
+	_store_view.show_model(model, on_action, not was_open)
+	_store_center.visible = true
 
 
 ## Phase 8B: the inventory and equipment screen (hud_inventory.gd), from
@@ -839,9 +898,9 @@ func show_inventory_view(model: Dictionary, on_action: Callable) -> void:
 		_inv_view = InventoryView.new()
 		_inv_view.show_character_button = not character_classic
 		_inv_view_center.add_child(_inv_view)
-	_inv_center.visible = false
-	close_character()   # Phase 8C: the inventory takes the character screen's place
-	if not _inv_view_center.visible:
+	var was_open := _inv_view_center.visible
+	_hide_screens()   # one screen at a time (Phase 8C: the character screen too)
+	if not was_open:
 		_inv_view.set_message("")   # opened afresh: no message left from last time
 	_inv_view.show_model(model, on_action)
 	_inv_view_center.visible = true
@@ -849,6 +908,10 @@ func show_inventory_view(model: Dictionary, on_action: Callable) -> void:
 
 ## The buttons currently in the inventory, by action (for tests).
 func inventory_actions() -> PackedStringArray:
+	if _panel_view != null and _panel_center.visible:
+		return _panel_view.actions()
+	if _store_view != null and _store_center.visible:
+		return _store_view.actions()
 	if _inv_view != null and _inv_view_center.visible:
 		return _inv_view.actions()   # Phase 8B: the new screen's actions
 	var out := PackedStringArray()
