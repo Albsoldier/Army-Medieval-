@@ -64,6 +64,11 @@ const BuildingCard = preload("res://scripts/hud_building.gd")
 const ArmyView = preload("res://scripts/hud_army.gd")
 const SoldierPanel = preload("res://scripts/hud_soldiers.gd")
 static var management_classic := false
+## Phase 8E (GRAPHICS_PHASE_8E_MENUS_SETTINGS.md): the title screen, pause
+## menu, settings and save screen (hud_menus.gd). Developers: ?menusUI=0 (or
+## --menusUI=0) is the game before: those as plain dialogs.
+const MenuView = preload("res://scripts/hud_menus.gd")
+static var menus_classic := false
 
 
 ## The status card: health and stamina as big bars, then the survival needs
@@ -224,6 +229,7 @@ var _sel_view: Control
 var _army_center: CenterContainer
 var _army_view: Control
 var _hotbar_wanted := true
+var _menu_view: Control   # Phase 8E
 
 
 func _ready() -> void:
@@ -247,6 +253,11 @@ func _ready() -> void:
 		if arg.begins_with("--managementUI="):
 			man_arg = arg.trim_prefix("--managementUI=")
 	management_classic = man_arg == "0"
+	var menus_arg := PerfOverlay.url_value("menusUI")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--menusUI="):
+			menus_arg = arg.trim_prefix("--menusUI=")
+	menus_classic = menus_arg == "0"
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -508,7 +519,50 @@ func flash() -> void:
 
 
 func is_modal() -> bool:
-	return _dialog_center.visible or _map_center.visible or is_inventory_open() or is_character_open()
+	return _dialog_center.visible or _map_center.visible or is_inventory_open() or is_character_open() or is_menu_open()
+
+
+# ---------- Phase 8E: menus ----------
+
+## Shows a menu screen ("title", "pause", "settings", "saves", "confirm")
+## from main.gd's model; its buttons call `on_action`. While it is open the
+## game is paused (is_modal()) and its keys never reach the game.
+func show_menu(screen: String, model: Dictionary, on_action: Callable, keep_focus := false) -> void:
+	if _menu_view == null:
+		_menu_view = MenuView.new()
+		_menu_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_menu_view.visible = false
+		_root.add_child(_menu_view)
+		_root.move_child(_menu_view, _dim.get_index())   # under the dialogs (account, log in)
+	_hide_screens()
+	_map_center.visible = false
+	_menu_view.open(screen, model, on_action, keep_focus)
+	_menu_view.visible = true
+
+
+func hide_menu() -> void:
+	if _menu_view != null and _menu_view.visible:
+		_menu_view.visible = false
+		_menu_view.name_edit.release_focus()
+		_menu_view.screen = ""
+
+
+func is_menu_open() -> bool:
+	return _menu_view != null and _menu_view.visible
+
+
+func menu_screen() -> String:
+	return _menu_view.screen if is_menu_open() else ""
+
+
+func menu_message(text: String, ok := true) -> void:
+	if _menu_view != null:
+		_menu_view.set_message(text, ok)
+
+
+## The name typed on the title screen.
+func menu_name() -> String:
+	return _menu_view.name_edit.text.strip_edges() if _menu_view != null else ""
 
 
 # ---------- Phase 8A: the medieval status panel and the damage vignette ----------
@@ -1161,6 +1215,8 @@ func _on_input_submitted(_text: String) -> void:
 
 func _choose(index: int) -> void:
 	if not _dialog_center.visible:
+		if index == 0 and is_menu_open():
+			_menu_view.primary()   # Phase 8E: tools that dismiss the opening screen
 		return
 	var text := _dialog_input.text.strip_edges()
 	_dim.visible = false
@@ -1200,6 +1256,12 @@ func is_character_open() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if is_menu_open() and not _dialog_center.visible:
+		# Phase 8E: a menu takes every key (none reach the game behind it).
+		var mk := event as InputEventKey
+		if mk and _menu_view.handle_key(mk):
+			get_viewport().set_input_as_handled()
+		return
 	if is_character_open() and not _dialog_center.visible:
 		var ck := event as InputEventKey
 		if ck and ck.pressed and not ck.echo:
