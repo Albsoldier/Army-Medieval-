@@ -1,0 +1,2 @@
+HUD_DC total_hud 41 parts { "status": 21, "help": 2, "minimap": 7, "hotbar": -1, "toasts": 0, "hint": -1 } classic false
+HUD_DC total_hud 69 parts { "status": 49, "help": 2, "minimap": 7, "hotbar": -1, "toasts": 0, "hint": -1 } classic true
