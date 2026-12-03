@@ -41,6 +41,7 @@ const ROWS := 3
 
 var on_action := Callable()
 var model := {}
+var show_character_button := false   # Phase 8C: set by hud.gd when the character screen exists
 
 var _font: Font
 var _title: Font
@@ -150,7 +151,12 @@ func _draw() -> void:
 	for c in [Vector2(8, 8), Vector2(W - 8, 8), Vector2(8, H - 8), Vector2(W - 8, H - 8)]:
 		_icon("rivet", Rect2(c - Vector2(3.5, 3.5), Vector2(7, 7)))
 	_text(_title, Vector2(18, 38), "Inventory", 22, GOLD)
-	_text(_font, Vector2(W - 18 - 640, 36), "Click to select  ·  double-click to eat or use  ·  1–5 hotbar  ·  I, Tab or Esc to close", 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 640)
+	if show_character_button:
+		# Phase 8C: to the character screen (K).
+		_button(Rect2(W - 150, 16, 132, 28), "Character  (K)", "do", "character", true)
+		_text(_font, Vector2(W - 160 - 560, 36), "Click to select  ·  double-click to eat or use  ·  1–5 hotbar  ·  I, Tab or Esc to close", 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 560)
+	else:
+		_text(_font, Vector2(W - 18 - 640, 36), "Click to select  ·  double-click to eat or use  ·  1–5 hotbar  ·  I, Tab or Esc to close", 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 640)
 	_rect(Rect2(16, 50, W - 32, 1), Color(0.55, 0.42, 0.25, 0.45))
 	_draw_equipment()
 	_draw_pack()

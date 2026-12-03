@@ -625,6 +625,7 @@ func _setup_input() -> void:
 	_bind("army", [KEY_T])
 	_bind("map", [KEY_M])
 	_bind("use_salve", [KEY_Q])
+	_bind("character", [KEY_K])   # Phase 8C: the character screen
 	if InputMap.action_get_events("attack").size() < 2:
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT
@@ -849,6 +850,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_first_person(not first_person)
 	elif event.is_action_pressed("inventory"):
 		_open_inventory()
+	elif event.is_action_pressed("character"):
+		_open_character()
 	elif event.is_action_pressed("demolish"):
 		_ask_demolish()
 	elif _slot_pressed(event) >= 0:
@@ -2809,6 +2812,85 @@ func _inventory_model() -> Dictionary:
 	return {"pack": pack, "tools": tools, "equipment": equipment, "crafting": crafting, "have": player.inventory.duplicate()}
 
 
+## Phase 8C (GRAPHICS_PHASE_8C_CHARACTER_PROGRESSION_INTERFACE.md): the
+## character screen (K): your survivor in 3D, the attributes the game has (each
+## from the player's own functions: attack_damage(), armour_reduction()...),
+## the gear (the same equipment data as the inventory) and the survival record
+## the game keeps. Last Light has no levels, experience or skill points, so none
+## are shown. With ?characterUI=0 there is no character screen, as before.
+func _open_character() -> void:
+	if hud.character_classic or not started:
+		return
+	hud.show_character(_character_model(), _on_inventory_action, player)
+
+
+func _character_model() -> Dictionary:
+	var inv := _inventory_model()
+	var held := {}
+	for t in inv["tools"]:
+		if t["held"]:
+			held = t
+	if held.is_empty():
+		held = inv["tools"][0]
+	var tile := float(World.TILE)
+	var walk := Player.SPEED / tile
+	var vitals := [
+		{"id": "health", "name": "Health", "value": player.health, "max": 100.0,
+			"tip": "At 0 you die. It returns slowly (0.4 a second) while you are fed (hunger over 50), warm (over 30) and sane (over 20); a healing salve gives 30 at once."},
+		{"id": "stamina", "name": "Stamina", "value": player.stamina, "max": Player.MAX_STAMINA,
+			"tip": "Sprinting costs %d a second, each attack %d. It comes back after a moment's rest: %d a second standing, %d walking, half that when hungry." % [int(Player.SPRINT_COST), int(Player.SWING_COST), 22, 12]},
+		{"id": "hunger", "name": "Hunger", "value": player.hunger, "max": 100.0,
+			"tip": "Eat to keep it up. Below 20 stamina recovers at half speed; at 0 you starve."},
+		{"id": "warmth", "name": "Warmth", "value": player.warmth, "max": 100.0,
+			"tip": "Fires, a torch and armour keep you warm. At 0 the cold hurts you."},
+		{"id": "sanity", "name": "Sanity", "value": player.sanity, "max": 100.0,
+			"tip": "Darkness wears it down at night; light restores it. At 0 madness hurts you."},
+	]
+	var held_name := str(held["name"]) if held["id"] != "hands" else "bare hands"
+	var stats := [
+		{"id": str(held["id"]), "name": "Attack", "value": "%d damage" % player.attack_damage(), "detail": "with %s" % held_name.to_lower(),
+			"tip": "The damage of each strike with what is in your hand (1–5 to change)."},
+		{"id": "spear", "name": "Reach", "value": "%.1f m" % (player.attack_reach() / tile), "detail": "how far a strike lands",
+			"tip": "A spear reaches furthest, a sword less, bare hands and tools least."},
+		{"id": "sword", "name": "Strikes", "value": "every %.2f s" % player.attack_cooldown(), "detail": "the time between strikes",
+			"tip": "A sword strikes quickest."},
+		{"id": "cuirass", "name": "Defence", "value": ("%d%% of each bite" % int(round(player.armour_reduction() * 100.0))) if player.wearing_armour() else "none",
+			"detail": Gear.tier_name("armour", player.armour_tier) + (" worn" if player.wearing_armour() else " packed") if player.armour else "no armour",
+			"tip": "The share of each bite your worn armour stops."},
+		{"id": "fire", "name": "Against the cold", "value": ("%d%%" % int(round(player.armour_warmth() * 100.0))) if player.armour_warmth() > 0.0 else "none",
+			"detail": "from your armour", "tip": "How much your worn armour slows the cold (hide and gilded armour help)."},
+		{"id": "stamina", "name": "Speed", "value": "%.1f m/s" % walk,
+			"detail": "sprinting %.1f · riding %.1f" % [walk * Player.SPRINT, walk * Player.RIDE_SPEED],
+			"tip": "Walking speed; Shift sprints (×%.1f, using stamina); a horse carries you ×%.1f." % [Player.SPRINT, Player.RIDE_SPEED]},
+	]
+	# The survival record: what the game keeps about this survivor and island.
+	var days := day - life_start_day
+	var best := api.local_best(seed_value)
+	var ranks := {}
+	var ranked := 0
+	for so in soldiers:
+		if so.rank() > 0:   # Veteran, Elite or Hero (soldier.gd RANKS)
+			ranks[so.rank_name()] = int(ranks.get(so.rank_name(), 0)) + 1
+			ranked += 1
+	var rank_text := PackedStringArray()
+	for r in ranks:
+		rank_text.append("%d %s" % [ranks[r], str(r).to_lower()])
+	var record := [
+		{"id": "fire", "name": "This life", "value": "%d day%s" % [days, "" if days == 1 else "s"], "tip": "Full days this survivor has lived (since day %d)." % life_start_day},
+		{"id": "health", "name": "Longest life here", "value": ("%d day%s" % [best, "" if best == 1 else "s"]) if best >= 0 else "—", "tip": "Your longest life on this island (kept on this device)."},
+		{"id": "sanity", "name": "Day", "value": "%d · %s" % [day, world.season.capitalize()], "tip": "The island's day and season."},
+		{"id": "lantern", "name": "Places found", "value": "%d of %d" % [poi_found.size(), world.pois.size()], "tip": "Ruins, wrecks, caves, shrines and lighthouses you have discovered."},
+		{"id": "sword", "name": "Raider camps", "value": "%d found · %d cleared" % [camps_found.size(), camps_cleared.size()], "tip": "Raider camps you have seen, and cleared."},
+		{"id": "armour", "name": "Army", "value": "%d / %d" % [soldiers.size(), _army_capacity()],
+			"detail": ("%d ranked" % ranked) if ranked > 0 else "",
+			"tip": "Soldiers earn ranks by their kills: Veteran at 3, Elite at 8, Hero at 15.%s" % (("\nNow: " + ", ".join(rank_text) + ".") if not rank_text.is_empty() else "")},
+		{"id": "bread", "name": "Village", "value": "%d settler%s" % [settlers.size(), "" if settlers.size() == 1 else "s"], "tip": "Settlers live in your cottages, eat from your chests and pay gold."},
+	]
+	return {"name": api.player_name if api.player_name != "" else "Wanderer", "subtitle": "A survivor on %s" % island_name,
+		"vitals": vitals, "stats": stats, "tools": inv["tools"], "equipment": inv["equipment"], "held": held,
+		"record": record}
+
+
 func _on_inventory_action(action: String) -> void:
 	var parts := action.split(":")
 	match parts[0]:
@@ -2834,6 +2916,12 @@ func _on_inventory_action(action: String) -> void:
 			if riding_horse != null:
 				_open_horse(riding_horse)
 				return
+		"character":   # Phase 8C: from the inventory to the character screen
+			_open_character()
+			return
+		"inventory":   # and back
+			_open_inventory()
+			return
 	if hud.is_inventory_open():
 		_open_inventory()
 
