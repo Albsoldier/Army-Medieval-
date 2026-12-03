@@ -1,0 +1,2 @@
+CHAR_PREVIEW {"armour_shell_on":true,"held":"sword","held_is_players_sword_model":true,"player_unchanged":true,"preview_frames_in_20":20,"preview_freed_on_close":true,"stats_match_player":true}
+CHAR_PERF {"frame_ms_after_close":594.2,"frame_ms_closed":568.0,"frame_ms_open":631.7,"samples":[42,42,42,42,42],"screen_draw_calls":42,"texture_mem_mb_after_close":21.4,"texture_mem_mb_open":23.8,"video_mem_mb_after_close":55.4,"video_mem_mb_closed":55.4,"video_mem_mb_open":58.6}

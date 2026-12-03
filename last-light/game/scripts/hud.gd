@@ -795,6 +795,7 @@ func show_panel(title: String, footer: String, columns: Array, on_action: Callab
 				col.add_child(none)
 	if _inv_view_center:
 		_inv_view_center.visible = false   # a station's panel takes the inventory screen's place
+	close_character()   # Phase 8C: and the character screen's
 	_inv_center.visible = true
 
 
