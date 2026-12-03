@@ -60,6 +60,8 @@ func _run() -> void:
 	var wall = main._add_structure("wood_wall", _lone_cell(c0))
 	wall.hp = 38.0
 	_built["damaged_wall"] = wall
+	# A barracks of its own, apart (the village's is boxed in by cottages).
+	_built["barracks"] = main._add_structure("barracks", _lone_cell(c0))
 	var field = _built.get("field")
 	if field:
 		field.growth = 0.46
