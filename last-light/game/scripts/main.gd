@@ -2622,6 +2622,12 @@ static func _short(gear_name: String, fallback: String) -> String:
 
 
 func _open_inventory() -> void:
+	if not hud.inventory_classic:
+		# Phase 8B (GRAPHICS_PHASE_8B_INVENTORY_EQUIPMENT_INTERFACE.md): the
+		# medieval inventory screen, from the same data and with the same
+		# actions (_on_inventory_action) as the list below.
+		hud.show_inventory_view(_inventory_model(), _on_inventory_action)
+		return
 	var supplies := []
 	for item in ["wood", "stone", "berries", "raw_meat", "cooked_meat", "smoked_meat", "ore", "iron", "steel", "hide", "salve", "gold"]:
 		var n: int = player.count(item)
@@ -2676,6 +2682,131 @@ func _open_inventory() -> void:
 		[{"title": "Supplies", "rows": supplies}],
 		[{"title": "Weapons and tools", "rows": gear}, {"title": "Crafting", "rows": crafting}],
 	], _on_inventory_action)
+
+
+## Phase 8B: what the inventory screen shows, all from the game's own data:
+## the pack (player.inventory), the gear (player.gd, gear.gd), the crafting
+## recipes (RECIPES, gear.gd), and each thing's facts as the game's own code
+## has them (what eating it does in _eat_item(), what it is used for in the
+## recipes and buildings). Every action is one _on_inventory_action() already
+## handles. Nothing here changes anything.
+const ITEM_CATEGORY := {"berries": "Food", "raw_meat": "Food", "cooked_meat": "Food", "smoked_meat": "Food",
+	"bread": "Food", "wheat": "Food", "salve": "Medicine", "wood": "Material", "stone": "Material",
+	"ore": "Material", "iron": "Material", "steel": "Material", "hide": "Material", "gold": "Treasure"}
+## What each item is, in the game's own terms (the numbers are _eat_item()'s,
+## _use_salve()'s and the station recipes').
+const ITEM_ABOUT := {
+	"berries": "Picked from berry bushes (not in winter). Eating: +8 hunger. Six make a healing salve at a workbench.",
+	"raw_meat": "From wolves and hunting. Eating it raw: +12 hunger, but -8 sanity and 3 damage. Cook it at a campfire (E) or smoke it.",
+	"cooked_meat": "Cooked at a campfire. Eating: +35 hunger, +3 sanity.",
+	"smoked_meat": "Smoked at a smokehouse. The best food. Eating: +45 hunger, +5 sanity.",
+	"bread": "Baked from 2 wheat at a smokehouse. Eating: +30 hunger, +2 sanity.",
+	"wheat": "Harvested from your fields. Bake bread from 2 at a smokehouse; settlers eat it from your chests.",
+	"salve": "Heals 30 health (Q). Made from 6 berries at a workbench.",
+	"wood": "From trees: an axe in your hand gets 20 a hit.",
+	"stone": "From rocks: a pickaxe gets 20 a hit.",
+	"ore": "Iron ore, mined with a pickaxe. A forge smelts 2 into 1 iron.",
+	"iron": "Smelted from iron ore at a forge.",
+	"steel": "Folded from 2 iron at a forge.",
+	"hide": "Wolf hide, from the wolves you kill.",
+	"gold": "Mined from gold rocks with a pickaxe, and paid in settlers' taxes.",
+}
+const EAT_ORDER := ["smoked_meat", "cooked_meat", "bread", "berries", "raw_meat"]
+
+
+func _inventory_model() -> Dictionary:
+	# What each item is used for: the recipes and buildings that cost it.
+	var uses := {}
+	var add_use := func(cost: Dictionary, what: String) -> void:
+		for item in cost:
+			if not uses.has(item):
+				uses[item] = []
+			if not what in uses[item]:
+				uses[item].append(what)
+	for what in RECIPES:
+		add_use.call(RECIPES[what], str(what).capitalize())
+	for station in Structure.RECIPES:
+		for r in Structure.RECIPES[station]:
+			add_use.call(r["cost"], str(r["name"]))
+	for kind in ["spear", "sword", "armour"]:
+		for g in Gear.list_for(kind):
+			add_use.call(g["cost"], str(g["name"]))
+	for k in Structure.TYPES:
+		add_use.call(Structure.TYPES[k].get("cost", {}), str(Structure.TYPES[k]["name"]))
+	var pack := []
+	for item in ["berries", "cooked_meat", "smoked_meat", "bread", "raw_meat", "wheat", "salve",
+			"wood", "stone", "ore", "iron", "steel", "hide", "gold"]:
+		var n: int = player.count(item)
+		if n <= 0:
+			continue
+		var row := {"id": item, "name": str(ITEM_NAMES[item]).capitalize(), "count": n,
+			"category": ITEM_CATEGORY[item], "about": ITEM_ABOUT[item], "uses": uses.get(item, [])}
+		if item in EAT_ORDER:
+			row.merge({"action": "eat:" + item, "action_label": "Eat"})
+		elif item == "salve":
+			row.merge({"action": "salve", "action_label": "Use", "enabled": player.health < 100.0,
+				"why_not": "You're not hurt."})
+		pack.append(row)
+	# The hand: what you hold, and the five things you could (the hotbar).
+	var tools := []
+	for i in HOTBAR.size():
+		var tool: String = HOTBAR[i]
+		var held: bool = player.equipped == tool and player.owns(tool)
+		var t := {"id": tool, "key": i + 1, "owned": player.owns(tool), "held": held,
+			"name": tool.capitalize(), "stat": "", "about": ""}
+		match tool:
+			"hands":
+				t["about"] = "Bare hands: punch, pick berries, carry."
+			"spear", "sword":
+				var tier: int = player.spear_tier if tool == "spear" else player.sword_tier
+				if tier >= 0:
+					t["name"] = Gear.tier_name(tool, tier)
+					t["stat"] = "%d damage" % int(Gear.info(tool, tier)["damage"])
+				t["about"] = "Long reach, slower strikes." if tool == "spear" else "Shorter reach, quicker strikes."
+				t["detail"] = "Reach %d · a strike every %.2f s" % [int(Gear.SPEAR_REACH if tool == "spear" else Gear.SWORD_REACH),
+					Gear.SPEAR_COOLDOWN if tool == "spear" else Gear.SWORD_COOLDOWN]
+				t["tier"] = tier
+			"axe":
+				t["about"] = str(Structure.RECIPES["workbench"][0]["about"])
+			"pickaxe":
+				t["about"] = str(Structure.RECIPES["workbench"][1]["about"])
+		if not t["owned"]:
+			t["about"] = {"spear": "Craft one here, or forge a better one.", "sword": "Forge one from iron at a forge.",
+				"axe": "Make one at a workbench.", "pickaxe": "Make one at a workbench."}.get(tool, "")
+		t["action"] = "equip:" + ("hands" if held else tool)
+		t["action_label"] = "Put away" if held else "Take in hand"
+		tools.append(t)
+	var equipment := {}
+	if player.armour:
+		var g := Gear.info("armour", player.armour_tier)
+		equipment["armour"] = {"id": "armour", "name": Gear.tier_name("armour", player.armour_tier),
+			"stat": "Stops %d%% of every bite" % int(round(float(g["reduce"]) * 100.0)),
+			"detail": ("Keeps out %d%% of the cold" % int(round(float(g["warmth"]) * 100.0))) if float(g["warmth"]) > 0.0 else "No help against the cold",
+			"worn": player.armour_on, "action": "armour", "action_label": "Take off" if player.armour_on else "Wear",
+			"about": "Worn: every bite takes less from you." if player.armour_on else "Packed away: it protects nothing."}
+	if player.lantern:
+		equipment["lantern"] = {"id": "lantern", "name": "Lantern", "stat": "Lit" if player.lantern_on else "Shuttered",
+			"lit": player.lantern_on, "action": "lantern", "action_label": "Shutter" if player.lantern_on else "Light",
+			"about": "A light that never runs out: while it is lit, the dark doesn't wear on your sanity."}
+	if player.torch_time > 0.0:
+		equipment["torch"] = {"id": "torch", "name": "Torch", "stat": "%d s of light left" % int(player.torch_time),
+			"about": "While it burns, the cold bites less and the dark doesn't wear on your sanity."}
+	if riding_horse != null:
+		equipment["mount"] = {"id": "saddlebag", "name": "Saddlebags", "stat": "%d / %d" % [riding_horse.load_count(), Horse.CAPACITY],
+			"action": "bags", "action_label": "Open", "about": "Your horse's saddlebags."}
+	# What you can make here, by hand.
+	var crafting := []
+	for what in ["campfire", "torch"]:
+		var cost: Dictionary = RECIPES[what]
+		var done: bool = what == "torch" and player.torch_time > 0.0
+		crafting.append({"id": "fire" if what == "campfire" else "torch", "name": what.capitalize(), "key": {"campfire": "C", "torch": "R"}[what],
+			"cost": cost, "action": "craft:" + what, "enabled": player.can_afford(cost) and not done, "done": done,
+			"about": {"campfire": "Warmth, light and cooking. You wake at your last campfire.", "torch": "Light for 180 s."}[what]})
+	for r in Gear.recipes_for("hand"):
+		var have: bool = _gear_tier(r["kind"]) >= int(r["tier"])
+		crafting.append({"id": str(r["kind"]), "name": str(r["name"]), "cost": r["cost"], "action": "make:" + str(r["id"]),
+			"enabled": player.can_afford(r["cost"]) and not have, "done": have, "about": str(r["about"])})
+	return {"pack": pack, "tools": tools, "equipment": equipment, "crafting": crafting, "have": player.inventory.duplicate()}
 
 
 func _on_inventory_action(action: String) -> void:
