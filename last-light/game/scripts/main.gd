@@ -1923,7 +1923,51 @@ func _refresh_hud() -> void:
 	hud.update_hotbar(_hotbar_slots(), HOTBAR.find(player.equipped if player.owns(player.equipped) else "hands"))
 	hud.set_hotbar_visible(started)
 	hud.update_stats([player.health, player.stamina, player.hunger, player.warmth, player.sanity], day, time_label(), inv,
-		[100.0, Player.MAX_STAMINA])
+		[100.0, Player.MAX_STAMINA], _hud_detail(gear, inv))
+
+
+## Phase 8A (GRAPHICS_PHASE_8A_HUD_STATUS_INTERFACE.md): what the medieval
+## status panel shows besides the bars, from the game's own state: the pack's
+## counts, the gear, army and village lines, and the conditions that hold now
+## (each one a rule the game already has; nothing new is decided here).
+func _hud_detail(gear: PackedStringArray, inv: String) -> Dictionary:
+	if hud.classic:
+		return {}
+	var lines := inv.split("\n")
+	var info := PackedStringArray()
+	var kit := Array(gear).filter(func(g): return not str(g).begins_with("Torch "))   # the torch has its own icon
+	if not kit.is_empty():
+		info.append("  ·  ".join(PackedStringArray(kit)))
+	for line in lines:
+		if line.begins_with("Army") or line.begins_with("Village"):
+			info.append(line)
+	var conds := []
+	if player.health < 100.0 and player.hunger > 50.0 and player.warmth > 30.0 and player.sanity > 20.0:
+		conds.append("recovering")   # _tick_needs: health returns when fed, warm and sane enough
+	if _near_lit_fire(player.pos):
+		conds.append("fire")
+	if player.torch_time > 0.0:
+		conds.append("torch")
+	if player.lantern_lit():
+		conds.append("lantern")
+	if player.armour_tier >= 0 and player.armour_on:
+		conds.append("armour")
+	if riding_horse != null:
+		conds.append("riding")
+	if player.on_boat:
+		conds.append("afloat")
+	if player.is_winded():
+		conds.append("winded")
+	if player.hunger <= 0.0:
+		conds.append("starving")
+	elif player.hunger < 20.0:
+		conds.append("hungry")   # player.recover_stamina(): half speed below 20
+	if player.warmth <= 0.0:
+		conds.append("freezing")
+	if player.sanity <= 0.0:
+		conds.append("madness")
+	return {"items": player.inventory, "info": "\n".join(info), "conditions": conds,
+		"torch_time": player.torch_time, "winded": player.is_winded()}
 
 
 # ---------- Campfires, tools, stations ----------

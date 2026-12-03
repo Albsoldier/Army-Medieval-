@@ -1953,6 +1953,44 @@ func _run_game() -> void:
 	else:
 		_check(AudioServer.get_bus_index("Ambient") < 0 and main.audio._day_amb.bus == &"SFX",
 			"--ambience=0: no ambient sound, the audio as before")
+	# Phase 8A (GRAPHICS_PHASE_8A_HUD_STATUS_INTERFACE.md): the HUD shows the
+	# game's own values and changes none of them. A hit takes exactly what it
+	# always took and lights the edges; the panel follows health, stamina,
+	# the pack and the conditions; with --hud=0 the HUD before is back.
+	var hud = main.hud
+	if hud.classic:
+		_check(hud._status == null and hud._bars != null and hud._vignette == null, "--hud=0: the HUD before (status card, full-screen flash)")
+	else:
+		var hp_was: float = main.player.health
+		main.player.health = 80.0
+		await process_frame
+		await process_frame
+		var h_before: float = main.player.health
+		main._hurt(10.0, "a test")
+		var h_after: float = main.player.health
+		await process_frame
+		var hud_hit: bool = hud._status._hit > 0.0 and hud._vignette_alpha > 0.0 and is_equal_approx(hud._status._health, h_after)
+		main.player.inventory["stone"] = main.player.count("stone") + 3
+		var torch_was: float = main.player.torch_time
+		main.player.torch_time = 30.0
+		await process_frame
+		await process_frame
+		var hud_pack: bool = int(hud._status._items.get("stone", -1)) == main.player.count("stone") and hud._status._deltas.has("stone") \
+			and "torch" in hud._status._conditions
+		main.player.inventory["stone"] = main.player.count("stone") - 3
+		main.player.torch_time = torch_was
+		main.player.health = 95.0
+		await process_frame
+		var hud_heal: bool = hud._status._heal > 0.0
+		var hud_layout: Dictionary = hud.layout_boxes()
+		var vp: Rect2 = hud._root.get_viewport_rect()
+		var hud_on_screen := true
+		for k in hud_layout:
+			hud_on_screen = hud_on_screen and vp.encloses((hud_layout[k] as Rect2).grow(-0.5))
+		main.player.health = hp_was
+		await process_frame
+		_check(is_equal_approx(h_before - h_after, 10.0) and hud_hit and hud_pack and hud_heal and hud_on_screen,
+			"HUD: a hit takes exactly 10 (%.1f -> %.1f) and lights the edges; the panel follows health, the pack (+3 stone) and a torch; a heal glows; all of it on screen" % [h_before, h_after])
 	# Phase 6E (GRAPHICS_PHASE_6E_WORLD_ATMOSPHERE_POLISH.md): the atmosphere
 	# works as one. The effects follow the weather's own wind; the light
 	# setting halves the weather's and effects' particles and full brings them
