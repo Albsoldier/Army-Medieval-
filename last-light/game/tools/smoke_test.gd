@@ -2127,6 +2127,96 @@ func _run_game() -> void:
 		_check(s_open and s_all and s_half and s_split and s_total and s_vault,
 			"storage screen: a drag moves the whole stack, Shift-drag half, the split chooser exactly 3; nothing lost; the vault takes only gold (%s)" % [
 			"open %s all %s half %s split %s total %s st_vault %s" % [s_open, s_all, s_half, s_split, s_total, s_vault]])
+	# Phase 8D (GRAPHICS_PHASE_8D_BUILDING_ARMY_MANAGEMENT_UI.md): the build
+	# palette, building card, barracks screen and selection panel show the
+	# game's own numbers and send its own actions; using them builds, pays or
+	# changes nothing the keys wouldn't. With --managementUI=0, the UI before.
+	var m8p = main.player
+	var m8_inv: Dictionary = m8p.inventory.duplicate()
+	var m8_n: int = main.buildings.size()
+	var m8_rng: int = main.rng.state
+	main._set_build_mode(true)
+	main.build_index = 0
+	main._update_build_preview()
+	if hud.management_classic:
+		_check(hud._build_view == null and hud._hint_label.text.contains("Tab:"), "--managementUI=0: build mode is the line of text, as before")
+	else:
+		var m8_m: Dictionary = hud._build_view.model
+		var m8_cards_ok: bool = hud.is_build_palette_open() and hud._hint_label.text == "" and not hud._hotbar.visible \
+			and (m8_m["cards"] as Array).size() == main.Structure.PAGES[0].size()
+		for c in m8_m["cards"]:
+			var cost: Dictionary = main.Structure.info(c["kind"])["cost"]
+			var limit: bool = c["kind"] == "torch_post" and main._count("torch_post") >= main.MAX_TORCH_POSTS
+			m8_cards_ok = m8_cards_ok and c["cost"] == cost and bool(c["ok"]) == (m8p.can_afford(cost) and not limit)
+		hud._build_view.on_action.call("select:forge")
+		var m8_pick: bool = main.Structure.ORDER[main.build_index] == "forge"
+		hud._build_view.on_action.call("page:1")
+		m8_pick = m8_pick and main.Structure.ORDER[main.build_index] == "archer_tower"
+		main._update_build_preview()
+		m8_pick = m8_pick and hud._build_view.model["page"] == 1 and hud._build_view.model["sel"]["kind"] == "archer_tower"
+		hud._build_view.on_action.call("done")
+		_check(m8_cards_ok and m8_pick and not main.build_mode and not hud.is_build_palette_open() and hud._hotbar.visible
+			and main.buildings.size() == m8_n and m8p.inventory == m8_inv,
+			"build palette: every card has its building's cost and can/can't as the player can afford; cards, tabs and Done pick, turn and leave as the keys do; nothing built or paid")
+	main._set_build_mode(false)
+	# The barracks: the same actions as the list it replaces.
+	var m8_was_man: bool = hud.management_classic
+	hud.management_classic = true
+	main._open_barracks()
+	await process_frame
+	var m8_old := Array(hud.inventory_actions())
+	hud.close_inventory()
+	hud.management_classic = m8_was_man
+	main._open_barracks()
+	await process_frame
+	var m8_new := Array(hud.inventory_actions())
+	hud.close_inventory()
+	m8_old.sort()
+	m8_new.sort()
+	if hud.management_classic:
+		_check(hud._army_view == null, "--managementUI=0: the barracks is the list, as before")
+	else:
+		var m8_units: Array = hud._army_view.model["units"]
+		var m8_stats := true
+		for u in m8_units:
+			var k: Dictionary = main.Soldier.info(u["kind"])
+			m8_stats = m8_stats and u["hp"] == k["hp"] and u["damage"] == k["damage"] and u["cost"] == k["cost"] and u["count"] == main._count_kind(u["kind"])
+		_check(m8_old == m8_new and m8_units.size() == 4 and m8_stats,
+			"barracks screen: the four soldiers with their own numbers and costs, and exactly the old list's actions (%d)" % m8_new.size())
+	# The building card: the building's own health, and E's action.
+	var m8_b = null
+	for b in main.buildings.values():
+		if b.kind == "barracks":
+			m8_b = b
+			break
+	if m8_b and not hud.management_classic:
+		var m8_card: Dictionary = main._building_card_model(m8_b, main._building_hint(m8_b))
+		var m8_card_ok: bool = m8_card["name"] == m8_b.display_name() and is_equal_approx(float(m8_card["hp"]), snappedf(m8_b.hp, 1.0)) \
+			and m8_card["max_hp"] == main.Structure.max_hp("barracks") and m8_card["use"] == "Recruit"
+		main._on_building_card("use", m8_b)
+		await process_frame
+		m8_card_ok = m8_card_ok and hud._army_center != null and hud._army_center.visible
+		hud.close_inventory()
+		_check(m8_card_ok, "building card: name, health and max health are the building's; its E button opens the barracks as E does")
+	# The selection panel: the soldier's own health; deselecting hides it.
+	if not main.soldiers.is_empty():
+		var m8_s = main.soldiers[0]
+		var m8_state := str([m8_s.pos, m8_s.hp, m8_s.mode, m8_s.kills])
+		main._set_selection([m8_s])
+		if hud.management_classic:
+			_check(hud._sel_view == null, "--managementUI=0: no selection panel, as before")
+		else:
+			var m8_sm: Dictionary = hud._sel_view.model
+			var m8_sel_ok: bool = hud.is_selection_open() and m8_sm["name"] == m8_s.soldier_name and m8_sm["max_hp"] == m8_s.max_hp() \
+				and m8_sm["damage"] == m8_s.damage() and m8_sm["rank"] == m8_s.rank_name()
+			main._set_selection(main.soldiers.duplicate())
+			m8_sel_ok = m8_sel_ok and int(hud._sel_view.model["count"]) == main.selected.size()
+			hud._sel_view.on_action.call("deselect")
+			_check(m8_sel_ok and not hud.is_selection_open() and main.selected.is_empty() and m8_state == str([m8_s.pos, m8_s.hp, m8_s.mode, m8_s.kills]),
+				"selection panel: one soldier's name, rank, damage and health; a group's count; Deselect clears it; the soldiers untouched")
+		main._set_selection([])
+	_check(main.rng.state == m8_rng and main.buildings.size() == m8_n and m8p.inventory == m8_inv,
+		"the management screens change nothing in the game (no random numbers, buildings or items)")
 	# Phase 6E (GRAPHICS_PHASE_6E_WORLD_ATMOSPHERE_POLISH.md): the atmosphere
 	# works as one. The effects follow the weather's own wind; the light
 	# setting halves the weather's and effects' particles and full brings them

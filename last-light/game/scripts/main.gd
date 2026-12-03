@@ -24,6 +24,7 @@ const Weather = preload("res://scripts/weather.gd")
 const Ambience = preload("res://scripts/ambience.gd")
 const Effects = preload("res://scripts/effects.gd")
 const GpuValidation = preload("res://scripts/gpu_validation.gd")
+const BuildPalette = preload("res://scripts/hud_build.gd")  # Phase 8D: the build groups
 ## The sun's shadow setups compared in GRAPHICS_SHADOWS.md: cascades (splits)
 ## and shadow-map atlas size. All keep the 70 m shadow distance.
 const SUN_SHADOWS := {
@@ -206,6 +207,11 @@ var _wolf_kinds_seen := {}  # tougher wolves are announced the first time
 var _station_open := ""  # the crafting station whose panel is open
 var formation := "line"  # Z cycles: line, shield wall, wedge
 var selected: Array = []  # soldiers picked with a drag box
+var _sel_timer := 0.0  # Phase 8D: the selection panel refreshes four times a second, not every frame
+## Phase 8D: the kit each kind of soldier carries (what soldier.gd builds on him).
+const SOLDIER_KIT := {"legionary": ["Helmet", "Scutum (shield)", "Pilum (spear)"],
+	"archer": ["Leather cap", "Bow", "Quiver"], "cavalry": ["Horse", "Helmet", "Lance"],
+	"centurion": ["Crested helmet", "Scutum (shield)", "Hasta (spear)", "Cloak"]}
 var _drag_from := Vector2.INF  # where a left-drag started (screen)
 var _dragging := false
 var _right_from := Vector2.INF  # where a right-click started, to tell a click from a camera turn
@@ -766,6 +772,9 @@ func _process(delta: float) -> void:
 		_tick_army(delta)
 		_tick_defences(delta)
 		_tick_village(delta)
+		_sel_timer += delta
+		if _sel_timer >= 0.25 and (not selected.is_empty() or hud.is_selection_open()):
+			_refresh_selection_panel()
 		_update_hint()
 		_update_build_preview()
 		if player.health <= 0.0:
@@ -1844,7 +1853,9 @@ func _update_hint() -> void:
 	var building := _nearest(buildings.values(), pos, 24.0)
 	var place := _nearest(poi_nodes.values(), pos, 48.0)
 	if build_mode:
+		hud.show_building_card({}, Callable())
 		return  # the build bar uses the hint line
+	var card_of: Structure = null   # Phase 8D: the building whose card shows
 	var boat := _nearest(boats, pos, 36.0)
 	var horse_near := _nearest(tame_horses, pos, 30.0)
 	if horse_near == null:
@@ -1858,6 +1869,7 @@ func _update_hint() -> void:
 		hint = "E: your horse (ride, saddlebags)" if not hn.wild else "E: offer %d berries to the wild horse (trust %d / %d)" % [Horse.BERRIES_PER_FEED, hn.trust, Horse.FEEDS_TO_TAME]
 	elif _nearest(buildings.values().filter(func(b): return b.kind == "dock"), pos, 24.0) != null:
 		hint = "E: use the dock (boats)"
+		card_of = _nearest(buildings.values().filter(func(b): return b.kind == "dock"), pos, 24.0)
 	elif boat != null:
 		hint = "E: board the %s" % (boat as Boat).display_name().to_lower()
 	elif trace != null:
@@ -1882,6 +1894,7 @@ func _update_hint() -> void:
 			hint = "E: search %s" % pl.display_name()
 	elif building != null:
 		hint = _building_hint(building)
+		card_of = building
 	elif cell != World.NO_CELL:
 		hint = {"tree": "E: chop tree", "rock": "E: break rock", "bush": "E: pick berries",
 			"iron_rock": "E: mine iron ore" if player.holding("pickaxe") else ("Iron ore: take your pickaxe in hand (4)" if player.has_pickaxe else "Iron ore: you need a pickaxe"),
@@ -1890,6 +1903,12 @@ func _update_hint() -> void:
 			hint = "A bare bush. Nothing grows in winter."
 	elif is_night() and not _near_lit_fire(pos) and player.torch_time <= 0.0:
 		hint = "It's dark and cold. Build a campfire (C) or light a torch (I)."
+	if not hud.management_classic:
+		if card_of != null and not hud.is_modal():
+			hud.show_building_card(_building_card_model(card_of, hint), _on_building_card.bind(card_of))
+			hint = ""
+		else:
+			hud.show_building_card({}, Callable())
 	hud.set_hint(hint)
 
 
@@ -2380,6 +2399,8 @@ func _remove_structure(cell: Vector2i) -> void:
 
 func _set_build_mode(on: bool) -> void:
 	build_mode = on
+	if not on:
+		hud.hide_build_palette()
 	if not on and _ghost:
 		_ghost.queue_free()
 		_ghost = null
@@ -2521,6 +2542,11 @@ func _update_build_preview() -> void:
 	_ghost.position = world.to_3d(world.cell_center(cell))
 	_ghost.cell = cell
 	_ghost.line_up(world.structures)
+	if not hud.management_classic:
+		# Phase 8D: the build palette (hud_build.gd) in place of the line of text.
+		hud.set_hint("")
+		hud.show_build_palette(_build_palette_model(kind, cell, problem), _on_build_palette)
+		return
 	var names := PackedStringArray()
 	var page: Array = Structure.PAGES[_build_page()]
 	for i in page.size():
@@ -2532,6 +2558,124 @@ func _update_build_preview() -> void:
 	hud.set_hint("%s\n%s: %s. %s  %s" % [
 		"  ".join(names), info["name"], _items_text(info["cost"]), info["about"],
 		_build_action_text(cell, problem)])
+
+
+## Phase 8D: what the build palette shows. The same facts the hint line
+## gave (pages, keys, costs, the chosen building, _build_problem and
+## _build_action_text), as data.
+func _build_palette_model(kind: String, cell: Vector2i, problem: String) -> Dictionary:
+	var page_i := _build_page()
+	var page: Array = Structure.PAGES[page_i]
+	var have := {}
+	for k in Structure.ORDER:
+		for item in Structure.info(k)["cost"]:
+			have[item] = player.count(item)
+	var cards := []
+	for i in page.size():
+		var k: String = page[i]
+		var info: Dictionary = Structure.info(k)
+		var cost: Dictionary = info["cost"]
+		var why := ""
+		if k == "torch_post" and _count("torch_post") >= MAX_TORCH_POSTS:
+			why = "You have the most torch posts allowed (%d)." % MAX_TORCH_POSTS
+		else:
+			var short := PackedStringArray()
+			for item in cost:
+				var lack: int = int(cost[item]) - player.count(item)
+				if lack > 0:
+					short.append("%d more %s" % [lack, ITEM_NAMES.get(item, item).to_lower()])
+			if not short.is_empty():
+				why = "Needs " + ", ".join(short) + "."
+		cards.append({"kind": k, "key": "0" if i == 9 else ("-" if i == 10 else ("=" if i == 11 else str(i + 1))),
+			"name": str(info["name"]), "cost": cost, "cost_text": _items_text(cost), "ok": why == "",
+			"why": why, "selected": k == kind})
+	var info: Dictionary = Structure.info(kind)
+	return {"page": page_i, "pages": ["Walls & workshops", "Defences & village"], "have": have, "cards": cards,
+		"sel": {"kind": kind, "name": str(info["name"]), "hp": int(info["hp"]), "blocks": str(info["blocks"]),
+			"about": str(info["about"]), "cost": info["cost"], "ok": problem == "" and not buildings.has(cell),
+			"existing": buildings.has(cell),
+			"status": _build_action_text(cell, problem)}}
+
+
+## The palette's cards, tabs and Done: the same as the number keys, Tab and B.
+func _on_build_palette(action: String) -> void:
+	if action.begins_with("select:"):
+		var i := Structure.ORDER.find(action.trim_prefix("select:"))
+		if i >= 0:
+			build_index = i
+	elif action.begins_with("page:"):
+		var n := action.trim_prefix("page:").to_int()
+		if n >= 0 and n < Structure.PAGES.size():
+			build_index = Structure.ORDER.find(Structure.PAGES[n][0])
+	elif action == "done":
+		_set_build_mode(false)
+
+
+## Phase 8D: the card for the building you stand at: the facts its hint line
+## gave and the building's own state (health, stores, growth), as data.
+func _building_card_model(b: Structure, hint: String) -> Dictionary:
+	var info: Dictionary = Structure.info(b.kind)
+	var max_hp := Structure.max_hp(b.kind)
+	var damaged: bool = b.hp < max_hp - 1.0
+	var lines := []
+	var progress := -1.0
+	var progress_label := ""
+	var use := ""
+	match b.kind:
+		"chest":
+			lines.append("Stored: " + (_items_text(b.items) if not b.items.is_empty() else "nothing"))
+			use = "Open"
+		"vault":
+			lines.append("%d gold inside" % _vault_gold(b))
+			lines.append("With %d gold you can start a purge." % PURGE_MIN_GOLD)
+			use = "Open"
+		"tent":
+			lines.append("You wake here if you fall." if home == b.pos else "Rest here to wake here if you fall.")
+			use = "Sleep" if is_night() else "Rest"
+		"barracks":
+			lines.append("Army %d / %d  ·  houses %d" % [soldiers.size(), _army_capacity(), Soldier.PER_BARRACKS])
+			use = "Recruit"
+		"workbench", "forge", "smokehouse":
+			use = "Use"
+		"field":
+			progress = 1.0 if b.is_ripe() else b.growth
+			progress_label = "Ripe: harvest it" if b.is_ripe() else "Wheat %d%% grown" % int(b.growth * 100.0)
+			if world.season == "winter" and not b.is_ripe():
+				lines.append("Nothing grows in winter.")
+			use = "Harvest" if b.is_ripe() else ""
+		"house":
+			lines.append("Your village: %d settlers" % settlers.size())
+			use = "Village"
+		"dock":
+			use = "Boats"
+		"archer_tower":
+			lines.append("Shoots for %d damage every %.1f s" % [Structure.TOWER_DAMAGE, Structure.TOWER_COOLDOWN])
+		"spike_trap":
+			lines.append("%d damage every %.1f s to what steps on it" % [Structure.TRAP_DAMAGE, Structure.TRAP_COOLDOWN])
+		"oil_gate":
+			lines.append("Scalds for %d every %.1f s" % [Structure.OIL_DAMAGE, Structure.OIL_COOLDOWN])
+	var material := "stone" if b.kind == "stone_wall" else "wood"
+	var use_tip := hint
+	if use == "" and damaged:
+		use = "Repair"
+		use_tip = "%s (1 %s mends 40%%)" % [hint, material]
+	lines.append(str(info["about"]))
+	var refund := _refund(b)
+	var locked: bool = not purge.is_empty() and purge["vault"] == b
+	return {"kind": b.kind, "name": b.display_name(), "category": str(BuildPalette.GROUPS.get(b.kind, "")),
+		"hp": snappedf(b.hp, 1.0), "max_hp": max_hp, "lines": lines, "progress": snappedf(progress, 0.01),
+		"progress_label": progress_label, "use": use, "use_tip": use_tip, "can_demolish": not locked,
+		"demolish_tip": "Take it down (asks first). You get back %s." % (_items_text(refund) if not refund.is_empty() else "nothing")}
+
+
+## The card's buttons: the same as E (use, repair) and X (take down, asking first).
+func _on_building_card(action: String, b: Structure) -> void:
+	if not is_instance_valid(b) or buildings.get(b.cell) != b:
+		return
+	if action == "use":
+		_use_building(b)
+	elif action == "demolish":
+		_ask_demolish()
 
 
 func _build_action_text(cell: Vector2i, problem: String) -> String:
@@ -4155,6 +4299,9 @@ func _count_kind(kind: String) -> int:
 
 ## The barracks: recruit each kind of soldier, and see your veterans.
 func _open_barracks() -> void:
+	if not hud.management_classic:
+		hud.show_army(_barracks_model(), _on_barracks_action)   # Phase 8D: the barracks screen
+		return
 	var units := []
 	for kind in ["legionary", "archer", "cavalry", "centurion"]:
 		var info: Dictionary = Soldier.info(kind)
@@ -4195,6 +4342,65 @@ func _open_barracks() -> void:
 		[[{"title": "Recruit", "rows": units}], [{"title": "Work", "rows": work}],
 			[{"title": "Your legion", "rows": roster}, {"title": "Most decorated", "rows": best}]],
 		_on_barracks_action)
+
+
+## Phase 8D: what the barracks screen shows: the same units, rules, jobs and
+## veterans the list had, with each soldier's numbers from Soldier.KINDS.
+## The buttons carry the list's own actions ("recruit:<kind>:<n>", "job:<job>:<n>").
+func _barracks_model() -> Dictionary:
+	var carry := {}
+	for item in ["wood", "stone", "berries", "hide", "iron", "gold"]:
+		carry[item] = player.count(item)
+	var room := soldiers.size() < _army_capacity()
+	var units := []
+	for kind in ["legionary", "archer", "cavalry", "centurion"]:
+		var info: Dictionary = Soldier.info(kind)
+		var cost: Dictionary = info["cost"]
+		var allowed: bool = kind != "centurion" or _count_kind("centurion") < _count("barracks")
+		var short := PackedStringArray()
+		for item in cost:
+			var lack: int = int(cost[item]) - player.count(item)
+			if lack > 0:
+				short.append("%d more %s" % [lack, ITEM_NAMES.get(item, item).to_lower()])
+		var why := ""
+		if _count("barracks") == 0:
+			why = "Build a barracks first."
+		elif not room:
+			why = "No room: build another barracks."
+		elif not allowed:
+			why = "One centurion per barracks."
+		elif not short.is_empty():
+			why = "Needs " + ", ".join(short) + "."
+		var acts := [["Recruit 1", "recruit:%s:1" % kind, room and allowed and player.can_afford(cost), why]]
+		if kind != "centurion":
+			var five := {}
+			for item in cost:
+				five[item] = int(cost[item]) * 5
+			acts.append(["Recruit 5", "recruit:%s:5" % kind, room and player.can_afford(five),
+				why if why != "" or player.can_afford(five) else "Five need %s." % _items_text(five)])
+		units.append({"kind": kind, "name": str(info["name"]), "about": str(info["about"]), "hp": info["hp"],
+			"damage": info["damage"], "reach": info["reach"], "speed": info["speed"], "cooldown": info["cooldown"],
+			"cost": cost, "cost_text": _items_text(cost), "count": _count_kind(kind), "why": why, "actions": acts,
+			"rule": "One per barracks: %d / %d" % [_count_kind("centurion"), _count("barracks")] if kind == "centurion" else ""})
+	var idle := _idle_soldiers().size()
+	var jobs := []
+	for job in JOBS:
+		var n := _count_job(job)
+		var gives: Dictionary = JOBS[job]["gives"]
+		jobs.append({"job": job, "name": str(JOBS[job]["name"]), "count": n,
+			"about": ("%d %s a stroke, to a chest" % [int(gives.values()[0]), gives.keys()[0]]) if not gives.is_empty() else "tend and harvest fields",
+			"add": ["job:%s:1" % job, idle > 0], "back": ["job:%s:-1" % job, n > 0]})
+	var veterans := soldiers.filter(func(so): return so.kills > 0)
+	veterans.sort_custom(func(a, b): return a.kills > b.kills)
+	var best := []
+	for so in veterans.slice(0, 6):
+		best.append([so.soldier_name, so.kind, so.rank_name(), so.kills])
+	var ranks := []
+	for i in Soldier.RANKS.size():
+		var r: Array = Soldier.RANKS[i]
+		ranks.append([str(r[0]), "from the start" if int(r[1]) == 0 else "%d kills" % int(r[1])])
+	return {"army": soldiers.size(), "capacity": _army_capacity(), "barracks": _count("barracks"),
+		"per": Soldier.PER_BARRACKS, "idle": idle, "carry": carry, "units": units, "jobs": jobs, "best": best, "ranks": ranks}
 
 
 func _on_barracks_action(action: String) -> void:
@@ -4305,6 +4511,79 @@ func _set_selection(list: Array) -> void:
 	# A few soldiers show their names; in a big group only the veterans do.
 	for s in selected:
 		s.set_selected(true, selected.size() <= 5 or s.kills >= 3)
+	_refresh_selection_panel()
+
+
+## Phase 8D: the selected soldiers' panel (hud_soldiers.gd). Hidden with
+## nothing selected, or with ?managementUI=0.
+func _refresh_selection_panel() -> void:
+	_sel_timer = 0.0
+	if hud.management_classic:
+		return
+	hud.show_selection(_selection_model(), _on_selection_panel)
+
+
+func _selection_model() -> Dictionary:
+	var list := selected.filter(func(so): return is_instance_valid(so) and not so.dead)
+	if list.is_empty():
+		return {}
+	if list.size() == 1:
+		var s: Soldier = list[0]
+		var info: Dictionary = Soldier.info(s.kind)
+		var r := s.rank()
+		var next := ""
+		if r + 1 < Soldier.RANKS.size():
+			next = "%s at %d" % [Soldier.RANKS[r + 1][0], int(Soldier.RANKS[r + 1][1])]
+		return {"count": 1, "kind": s.kind, "kind_name": str(info["name"]), "name": s.soldier_name, "rank": s.rank_name(),
+			"kills": s.kills, "next": next, "hp": snappedf(s.hp, 1.0), "max_hp": s.max_hp(), "damage": s.damage(),
+			"inspired": s.inspired, "reach": info["reach"], "speed": info["speed"], "orders": _orders_text(s),
+			"formation": formation, "equipment": SOLDIER_KIT.get(s.kind, [])}
+	var kinds := []
+	for k in ["legionary", "archer", "cavalry", "centurion"]:
+		var n := list.filter(func(so): return so.kind == k).size()
+		if n > 0:
+			kinds.append([k, str(Soldier.info(k)["name"]) + ("s" if n > 1 else ""), n])
+	var hp := 0.0
+	var mx := 0.0
+	var wounded := 0
+	var orders := {}
+	var members := []
+	for s in list:
+		hp += s.hp
+		mx += s.max_hp()
+		if s.hp < s.max_hp() - 0.5:
+			wounded += 1
+		var o := _orders_text(s)
+		orders[o] = int(orders.get(o, 0)) + 1
+		if members.size() < 6:
+			members.append([s.soldier_name, s.kind, snappedf(s.hp, 1.0), s.max_hp()])
+	var order_list := []
+	for o in orders:
+		order_list.append("%s (%d)" % [o, orders[o]])
+	return {"count": list.size(), "kinds": kinds, "hp": snappedf(hp, 1.0), "max_hp": mx, "wounded": wounded,
+		"orders": order_list, "formation": formation, "members": members, "more": maxi(list.size() - 6, 0)}
+
+
+func _orders_text(s: Soldier) -> String:
+	match s.mode:
+		"follow":
+			return "Following you"
+		"guard":
+			return "Guarding"
+		"hold":
+			return "Holding where sent"
+		"work":
+			return "Working: %s" % str(JOBS.get(s.job, {}).get("one", s.job))
+	return s.mode
+
+
+## The panel's buttons: the same as Esc (deselect) and Z (formation).
+func _on_selection_panel(action: String) -> void:
+	if action == "deselect":
+		_set_selection([])
+	elif action == "formation":
+		_cycle_formation()
+		_refresh_selection_panel()
 
 
 ## Sends the selected soldiers to `target`, where they hold in formation,
