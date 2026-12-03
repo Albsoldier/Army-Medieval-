@@ -140,7 +140,12 @@ func _process(delta: float) -> void:
 	_update_lightning(delta)
 	_update_globals()
 	_update_buildings()
-	main._update_lighting()  # the day's light, then ours on top (apply_light)
+	# The day's light, then ours on top (apply_light). Phase 6E: only when the
+	# game's clock hasn't lit this frame already (it does every frame while
+	# you play; in menus and dialogs the clock stops and this keeps the
+	# weather's light moving).
+	if main.lit_frame != Engine.get_process_frames():
+		main._update_lighting()
 
 
 ## Where the falling rain and snow should be: around what the camera looks at.

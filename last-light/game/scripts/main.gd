@@ -127,6 +127,9 @@ var ambience: Node = null
 var effects: Node3D = null
 ## Phase 6E: the light atmosphere setting (half the weather's and effects' particles).
 var atmosphere_light := false
+## Phase 6E: the frame the light was last set in (_update_lighting()), so the
+## weather doesn't set it a second time in the same frame.
+var lit_frame := -1
 var _effects_url_quality := 1.0
 var cam_yaw := 0.0  # radians; hold the right mouse button and drag to turn the camera
 var first_person := false  # V switches between the strategy camera and first person
@@ -1081,6 +1084,7 @@ func _update_lighting() -> void:
 	env.ambient_light_energy = lerpf(0.45, 1.0, n)
 	if weather_ctl != null:
 		weather_ctl.apply_light()  # Phase 6A: overcast, fog and lightning on top
+	lit_frame = Engine.get_process_frames()   # Phase 6E: lit once this frame
 
 
 func _update_camera(delta: float) -> void:
