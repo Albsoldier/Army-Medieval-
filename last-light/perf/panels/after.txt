@@ -1,0 +1,39 @@
+PANEL_LAYOUT workbench_1920x1080 viewport (1280.0, 720.0) panel [P: (284.0, 223.0), S: (712.0, 274.0)] on_screen true
+PANEL_LAYOUT forge_1920x1080 viewport (1280.0, 720.0) panel [P: (284.0, 84.0), S: (712.0, 552.0)] on_screen true
+PANEL_LAYOUT smokehouse_1920x1080 viewport (1280.0, 720.0) panel [P: (457.0, 243.0), S: (366.0, 234.0)] on_screen true
+PANEL_LAYOUT barracks_1920x1080 viewport (1280.0, 720.0) panel [P: (111.0, 94.0), S: (1058.0, 532.0)] on_screen true
+PANEL_LAYOUT village_1920x1080 viewport (1280.0, 720.0) panel [P: (284.0, 154.0), S: (712.0, 412.0)] on_screen true
+PANEL_LAYOUT chest_1920x1080 viewport (1280.0, 720.0) panel [P: (190.0, 90.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT chest_split_1920x1080 viewport (1280.0, 720.0) panel [P: (190.0, 90.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT saddlebags_1920x1080 viewport (1280.0, 720.0) panel [P: (190.0, 90.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT vault_1920x1080 viewport (1280.0, 720.0) panel [P: (190.0, 90.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT workbench_1280x720 viewport (1280.0, 720.0) panel [P: (284.0, 223.0), S: (712.0, 273.0)] on_screen true
+PANEL_LAYOUT forge_1280x720 viewport (1280.0, 720.0) panel [P: (284.0, 84.0), S: (712.0, 551.0)] on_screen true
+PANEL_LAYOUT smokehouse_1280x720 viewport (1280.0, 720.0) panel [P: (457.0, 243.0), S: (366.0, 233.0)] on_screen true
+PANEL_LAYOUT barracks_1280x720 viewport (1280.0, 720.0) panel [P: (111.0, 95.0), S: (1058.0, 530.0)] on_screen true
+PANEL_LAYOUT village_1280x720 viewport (1280.0, 720.0) panel [P: (284.0, 155.0), S: (712.0, 410.0)] on_screen true
+PANEL_LAYOUT chest_1280x720 viewport (1280.0, 720.0) panel [P: (190.0, 90.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT chest_split_1280x720 viewport (1280.0, 720.0) panel [P: (190.0, 90.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT saddlebags_1280x720 viewport (1280.0, 720.0) panel [P: (190.0, 90.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT vault_1280x720 viewport (1280.0, 720.0) panel [P: (190.0, 90.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT workbench_1024x768 viewport (1280.0, 960.0) panel [P: (284.0, 343.0), S: (712.0, 274.0)] on_screen true
+PANEL_LAYOUT forge_1024x768 viewport (1280.0, 960.0) panel [P: (284.0, 204.0), S: (712.0, 552.0)] on_screen true
+PANEL_LAYOUT smokehouse_1024x768 viewport (1280.0, 960.0) panel [P: (457.0, 363.0), S: (366.0, 234.0)] on_screen true
+PANEL_LAYOUT barracks_1024x768 viewport (1280.0, 960.0) panel [P: (111.0, 214.0), S: (1058.0, 532.0)] on_screen true
+PANEL_LAYOUT village_1024x768 viewport (1280.0, 960.0) panel [P: (284.0, 274.0), S: (712.0, 412.0)] on_screen true
+PANEL_LAYOUT chest_1024x768 viewport (1280.0, 960.0) panel [P: (190.0, 210.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT chest_split_1024x768 viewport (1280.0, 960.0) panel [P: (190.0, 210.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT saddlebags_1024x768 viewport (1280.0, 960.0) panel [P: (190.0, 210.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT vault_1024x768 viewport (1280.0, 960.0) panel [P: (190.0, 210.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT workbench_1440x900 viewport (1280.0, 800.0) panel [P: (284.0, 263.0), S: (712.0, 273.0)] on_screen true
+PANEL_LAYOUT forge_1440x900 viewport (1280.0, 800.0) panel [P: (284.0, 124.0), S: (712.0, 551.0)] on_screen true
+PANEL_LAYOUT smokehouse_1440x900 viewport (1280.0, 800.0) panel [P: (457.0, 283.0), S: (366.0, 233.0)] on_screen true
+PANEL_LAYOUT barracks_1440x900 viewport (1280.0, 800.0) panel [P: (111.0, 135.0), S: (1058.0, 530.0)] on_screen true
+PANEL_LAYOUT village_1440x900 viewport (1280.0, 800.0) panel [P: (284.0, 195.0), S: (712.0, 410.0)] on_screen true
+PANEL_LAYOUT chest_1440x900 viewport (1280.0, 800.0) panel [P: (190.0, 130.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT chest_split_1440x900 viewport (1280.0, 800.0) panel [P: (190.0, 130.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT saddlebags_1440x900 viewport (1280.0, 800.0) panel [P: (190.0, 130.0), S: (900.0, 540.0)] on_screen true
+PANEL_LAYOUT vault_1440x900 viewport (1280.0, 800.0) panel [P: (190.0, 130.0), S: (900.0, 540.0)] on_screen true
+PANEL_PERF {"barracks":46,"chest":13,"chest_split":20,"forge":44,"saddlebags":15,"smokehouse":14,"vault":14,"village":28,"workbench":20}
+PANEL_INPUT {"double_click_moves_all":true,"drag_moves_all":true,"nothing_lost":true,"shift_drag_moves_half":true,"split_moves_chosen":true}
+PANEL_DONE

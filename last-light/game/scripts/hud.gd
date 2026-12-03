@@ -43,6 +43,16 @@ static var classic := false
 ## ?inventoryUI=0 (or --inventoryUI=0) is the inventory before.
 const InventoryView = preload("res://scripts/hud_inventory.gd")
 static var inventory_classic := false
+## Phase 8C (GRAPHICS_PHASE_8C_CHARACTER_PROGRESSION_INTERFACE.md): the
+## character screen (hud_character.gd, K). Developers: ?characterUI=0 (or
+## --characterUI=0) is the game before, which had no character screen.
+const CharacterView = preload("res://scripts/hud_character.gd")
+static var character_classic := false
+## The other screens (stations, barracks, village: show_panel()) in the same
+## style, and the chest, saddlebags and vault as one storage screen with drag
+## and drop (hud_panel.gd, hud_storage.gd). ?inventoryUI=0 brings back the old.
+const PanelView = preload("res://scripts/hud_panel.gd")
+const StorageView = preload("res://scripts/hud_storage.gd")
 
 
 ## The status card: health and stamina as big bars, then the survival needs
@@ -191,6 +201,12 @@ var _select_box: Panel
 var _on_inv_action := Callable()
 var _inv_view_center: CenterContainer   # Phase 8B
 var _inv_view: Control
+var _char_center: CenterContainer   # Phase 8C
+var _char_view: Control
+var _panel_center: CenterContainer
+var _panel_view: Control
+var _store_center: CenterContainer
+var _store_view: Control
 
 
 func _ready() -> void:
@@ -204,6 +220,11 @@ func _ready() -> void:
 		if arg.begins_with("--inventoryUI="):
 			inv_arg = arg.trim_prefix("--inventoryUI=")
 	inventory_classic = inv_arg == "0"
+	var char_arg := PerfOverlay.url_value("characterUI")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--characterUI="):
+			char_arg = arg.trim_prefix("--characterUI=")
+	character_classic = char_arg == "0"
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -433,6 +454,8 @@ func update_stats(stats: Array, day: int, time_label: String, inventory_text: St
 
 
 func toast(text: String) -> void:
+	if _store_view and _store_center.visible:
+		_store_view.set_message(text)   # the storage screen says it in its footer too
 	if _inv_view and _inv_view_center.visible:
 		_inv_view.set_message(text)   # Phase 8B: the screen covers the toasts; it says it in its footer too
 	var l := _label(14, Color(1, 1, 1))
@@ -463,7 +486,7 @@ func flash() -> void:
 
 
 func is_modal() -> bool:
-	return _dialog_center.visible or _map_center.visible or is_inventory_open()
+	return _dialog_center.visible or _map_center.visible or is_inventory_open() or is_character_open()
 
 
 # ---------- Phase 8A: the medieval status panel and the damage vignette ----------
@@ -734,6 +757,16 @@ func show_inventory(columns: Array, on_action: Callable) -> void:
 
 ## The same panel with another title (the barracks uses it).
 func show_panel(title: String, footer: String, columns: Array, on_action: Callable) -> void:
+	if not inventory_classic:
+		# The other screens, restyled: same data, same actions.
+		if _panel_view == null:
+			_panel_center = _modal_center()
+			_panel_view = PanelView.new()
+			_panel_center.add_child(_panel_view)
+		_hide_screens()
+		_panel_view.show_panel(title, footer, columns, on_action)
+		_panel_center.visible = true
+		return
 	_inv_title.text = title
 	_inv_footer.text = footer
 	_on_inv_action = on_action
@@ -783,6 +816,7 @@ func show_panel(title: String, footer: String, columns: Array, on_action: Callab
 				col.add_child(none)
 	if _inv_view_center:
 		_inv_view_center.visible = false   # a station's panel takes the inventory screen's place
+	close_character()   # Phase 8C: and the character screen's
 	_inv_center.visible = true
 
 
@@ -806,10 +840,48 @@ func close_inventory() -> void:
 	_inv_center.visible = false
 	if _inv_view_center:
 		_inv_view_center.visible = false
+	if _panel_center:
+		_panel_center.visible = false
+	if _store_center:
+		_store_center.visible = false
 
 
 func is_inventory_open() -> bool:
-	return _inv_center.visible or (_inv_view_center != null and _inv_view_center.visible)
+	return _inv_center.visible or (_inv_view_center != null and _inv_view_center.visible) \
+		or (_panel_center != null and _panel_center.visible) or (_store_center != null and _store_center.visible)
+
+
+## A full-screen centring container under the dialogs, for a screen.
+func _modal_center() -> CenterContainer:
+	var c := CenterContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	c.visible = false
+	_root.add_child(c)
+	_root.move_child(c, _dim.get_index())
+	return c
+
+
+## Hides every screen (one screen at a time).
+func _hide_screens() -> void:
+	_inv_center.visible = false
+	for c in [_inv_view_center, _panel_center, _store_center]:
+		if c:
+			c.visible = false
+	close_character()
+
+
+## The chest, the saddlebags and the vault: your pack and the store side by
+## side; drag between them (hud_storage.gd). `model` from main.gd.
+func show_storage(model: Dictionary, on_action: Callable) -> void:
+	if _store_view == null:
+		_store_center = _modal_center()
+		_store_view = StorageView.new()
+		_store_center.add_child(_store_view)
+	var was_open := _store_center.visible
+	_hide_screens()
+	_store_view.show_model(model, on_action, not was_open)
+	_store_center.visible = true
 
 
 ## Phase 8B: the inventory and equipment screen (hud_inventory.gd), from
@@ -824,9 +896,11 @@ func show_inventory_view(model: Dictionary, on_action: Callable) -> void:
 		_root.add_child(_inv_view_center)
 		_root.move_child(_inv_view_center, _dim.get_index())   # under dialogs
 		_inv_view = InventoryView.new()
+		_inv_view.show_character_button = not character_classic
 		_inv_view_center.add_child(_inv_view)
-	_inv_center.visible = false
-	if not _inv_view_center.visible:
+	var was_open := _inv_view_center.visible
+	_hide_screens()   # one screen at a time (Phase 8C: the character screen too)
+	if not was_open:
 		_inv_view.set_message("")   # opened afresh: no message left from last time
 	_inv_view.show_model(model, on_action)
 	_inv_view_center.visible = true
@@ -834,6 +908,10 @@ func show_inventory_view(model: Dictionary, on_action: Callable) -> void:
 
 ## The buttons currently in the inventory, by action (for tests).
 func inventory_actions() -> PackedStringArray:
+	if _panel_view != null and _panel_center.visible:
+		return _panel_view.actions()
+	if _store_view != null and _store_center.visible:
+		return _store_view.actions()
 	if _inv_view != null and _inv_view_center.visible:
 		return _inv_view.actions()   # Phase 8B: the new screen's actions
 	var out := PackedStringArray()
@@ -954,7 +1032,44 @@ func _choose(index: int) -> void:
 		callback.call(index, text)
 
 
+## Phase 8C: the character screen, with a fresh 3D preview of `player`.
+func show_character(model: Dictionary, on_action: Callable, player: Node3D) -> void:
+	if _char_view == null:
+		_char_center = CenterContainer.new()
+		_char_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_char_center.mouse_filter = Control.MOUSE_FILTER_STOP
+		_char_center.visible = false
+		_root.add_child(_char_center)
+		_root.move_child(_char_center, _dim.get_index())   # under dialogs
+		_char_view = CharacterView.new()
+		_char_center.add_child(_char_view)
+	close_inventory()
+	_char_view.open(model, on_action, player)
+	_char_center.visible = true
+
+
+## Closes the character screen and frees its preview.
+func close_character() -> void:
+	if _char_view:
+		_char_view.close_preview()
+		_char_center.visible = false
+
+
+func is_character_open() -> bool:
+	return _char_center != null and _char_center.visible
+
+
 func _input(event: InputEvent) -> void:
+	if is_character_open() and not _dialog_center.visible:
+		var ck := event as InputEventKey
+		if ck and ck.pressed and not ck.echo:
+			if ck.keycode == KEY_ESCAPE or ck.physical_keycode == KEY_K:
+				close_character()
+				get_viewport().set_input_as_handled()
+			elif ck.physical_keycode in [KEY_I, KEY_TAB]:
+				_char_view.on_action.call("inventory")
+				get_viewport().set_input_as_handled()
+		return
 	if is_inventory_open() and not _dialog_center.visible:
 		var inv_key := event as InputEventKey
 		if inv_key and inv_key.pressed and not inv_key.echo:

@@ -1,0 +1,16 @@
+mode[default] ok=365 fail=0 script_errors=0
+mode[characterUI=0] ok=364 fail=1 script_errors=0
+  FAIL while the army moves, each batched piece is drawn exactly at its own place (33 pieces)
+mode[inventoryUI=0] ok=364 fail=1 script_errors=0
+  FAIL character screen: the player's own numbers, its preview holds what you hold, to the inventory and back, the player untouched and the preview freed on close (open true stats true held true nav false untouched true freed true)
+mode[hud=0] ok=365 fail=0 script_errors=0
+mode[effects=0] ok=365 fail=0 script_errors=0
+mode[weather=0] ok=365 fail=0 script_errors=0
+mode[ambience=0] ok=365 fail=0 script_errors=0
+mode[lod=0] ok=363 fail=0 script_errors=0
+mode[renderOpt=0] ok=361 fail=0 script_errors=0
+mode[roads=0] ok=357 fail=0 script_errors=0
+mode[terrain=0] ok=359 fail=0 script_errors=0
+# re-run alone after the fix (show_panel closes the character screen):
+mode[inventoryUI=0] ok=365 fail=0 script_errors=0
+mode[characterUI=0] ok=365 fail=0 script_errors=0   (its earlier army-batching failure was a timing flake: the run overlapped another Godot process)
