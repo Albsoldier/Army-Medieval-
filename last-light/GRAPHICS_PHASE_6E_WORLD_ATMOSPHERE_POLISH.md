@@ -237,7 +237,21 @@ Notes on the table:
   - the game's random numbers are untouched.
 - **Existing checks:** cover movement, combat, AI, stamina and health, world generation, terrain collision, water, save and reload, the weather schedule and every earlier phase.
 
-SMOKE_TABLE
+| Mode | Checks passed | Failed | Script errors |
+|---|---|---|---|
+| Default | 362 | 0 | 0 |
+| `--effects=0` | 362 | 0 | 0 |
+| `--weather=0` | 362 | 0 | 0 |
+| `--ambience=0` | 362 | 0 | 0 |
+| `--lod=0` | 360 | 0 | 0 |
+| `--renderOpt=0` | 358 | 0 | 0 |
+| `--roads=0` | 354 | 0 | 0 |
+| `--terrain=0` | 356 | 0 | 0 |
+| `--atmosphere=light` (new) | 362 | 0 | 0 |
+
+- **One more check than 6D:** the new 6E check, which every mode now runs.
+- **Why the counts differ:** some modes run a few different checks.
+- **How they ran:** each mode on its own, one after another.
 
 **What 6E doesn't touch**
 - **Gameplay, networking and storage:** gameplay code, multiplayer, saves, Cloudflare Workers and Turso are unchanged.
