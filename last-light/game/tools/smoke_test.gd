@@ -1970,7 +1970,7 @@ func _run_game() -> void:
 		var h_after: float = main.player.health
 		await process_frame
 		# (health comes back a little each frame when you're fed and warm)
-		var hud_hit: bool = hud._status._hit > 0.0 and hud._vignette_alpha > 0.0 and absf(hud._status._health - main.player.health) < 0.01 \
+		var hud_hit: bool = hud._status._hit > 0.0 and hud._vignette_alpha > 0.0 and absf(hud._status._health - main.player.health) < 0.06 \
 			and absf(hud._status._health - h_after) < 1.0
 		main.player.inventory["stone"] = main.player.count("stone") + 3
 		var torch_was: float = main.player.torch_time

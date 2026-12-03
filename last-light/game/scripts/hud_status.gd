@@ -110,11 +110,14 @@ func _init() -> void:
 ## Called every frame by hud.gd with the game's current values. Redraws only
 ## if something changed.
 func update(stats: Array, maxima: Array, detail: Dictionary) -> void:
-	var h := float(stats[0])
-	var s := float(stats[1])
+	# Compared (and kept) at the precision the panel can show, so the slow
+	# drift of hunger or warmth doesn't redraw it every frame: a tenth of a
+	# point for the bars, half a percent for the needs' rings.
+	var h := snappedf(float(stats[0]), 0.1)
+	var s := snappedf(float(stats[1]), 0.1)
 	var mh := float(maxima[0])
 	var ms := float(maxima[1])
-	var needs := [float(stats[2]), float(stats[3]), float(stats[4])]
+	var needs := [snappedf(float(stats[2]), 0.5), snappedf(float(stats[3]), 0.5), snappedf(float(stats[4]), 0.5)]
 	var items: Dictionary = detail.get("items", {})
 	var conditions: Array = detail.get("conditions", [])
 	var torch := int(detail.get("torch_time", 0.0))
