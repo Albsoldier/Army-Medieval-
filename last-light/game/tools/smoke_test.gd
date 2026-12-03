@@ -1973,6 +1973,9 @@ func _run_game() -> void:
 			main.weather_ctl.set_weather("clear", true)
 			main.weather_ctl.forced = ""
 			ae_note += "storm wind %.1f m/s, embers bend with it; " % ae_drift.length()
+		var ae_was: bool = main.atmosphere_light   # (light with --atmosphere=light)
+		main.atmosphere_light = false
+		main._apply_atmosphere_quality()
 		var ae_rain0: int = main.weather_ctl._rain.amount if main.weather_ctl else 0
 		var ae_leaf0: int = main.effects._leaves.amount if main.effects else 0
 		main.atmosphere_light = true
@@ -1983,6 +1986,8 @@ func _run_game() -> void:
 		main._apply_atmosphere_quality()
 		ae_ok = ae_ok and (main.weather_ctl == null or (ae_rain1 * 2 == ae_rain0 and main.weather_ctl._rain.amount == ae_rain0)) \
 			and (main.effects == null or (ae_leaf1 < ae_leaf0 and main.effects._leaves.amount == ae_leaf0))
+		main.atmosphere_light = ae_was
+		main._apply_atmosphere_quality()
 		ae_note += "light: rain %d -> %d, leaves %d -> %d; " % [ae_rain0, ae_rain1, ae_leaf0, ae_leaf1]
 		var ae_ground: Dictionary = world.terrain_season()
 		if not ae_ground.is_empty():
