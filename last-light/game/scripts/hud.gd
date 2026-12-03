@@ -289,6 +289,8 @@ func _build_hint_and_toasts() -> void:
 	_toasts.offset_right = 640
 	_toasts.offset_top = -360
 	_toasts.offset_bottom = -140
+	if not classic:
+		_toasts.offset_top = -320   # Phase 8A: clear of the status panel at every size
 	_root.add_child(_toasts)
 
 
@@ -469,8 +471,6 @@ func _build_medieval_status() -> void:
 	_conn_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_conn_label.add_theme_constant_override("outline_size", 3)
 	_status_box.add_child(_conn_label)
-	# Toasts start below the hint line, clear of the panel at every size.
-	_toasts.offset_top = -330
 
 
 ## A soft red glow at the screen's edges: a hit, and low health.
@@ -554,7 +554,10 @@ func layout_boxes() -> Dictionary:
 	if _toasts.get_child_count() > 0:
 		out["_toasts"] = _toasts.get_global_rect()
 	if _hint_label.text != "":
-		out["_hint"] = _hint_label.get_global_rect()
+		# The hint line spans the screen; what shows is its text, centred.
+		var r := _hint_label.get_global_rect()
+		var tw: float = _hint_label.get_theme_font("font").get_string_size(_hint_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _hint_label.get_theme_font_size("font_size")).x
+		out["_hint"] = Rect2(r.get_center().x - tw / 2.0, r.position.y, tw, r.size.y)
 	return out
 
 

@@ -176,6 +176,12 @@ func _run() -> void:
 	if "--atmobench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("atmobench"):
 		await _atmo_scenes(spots)
 
+	# Phase 8A (GRAPHICS_PHASE_8A_HUD_STATUS_INTERFACE.md), only with
+	# ?hudbench=1 (or --hudbench): the HUD's own cost in the village, with an
+	# army, in a fight, from the farthest zoom and while the window resizes.
+	if "--hudbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("hudbench"):
+		await _hud_scenes(spots)
+
 	print("PERF_DONE")
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.perfDone = true;", true)
@@ -335,6 +341,72 @@ func _audio_playing() -> int:
 		if (node is AudioStreamPlayer or node is AudioStreamPlayer3D or node is AudioStreamPlayer2D) and node.get("playing"):
 			n += 1
 	return n
+
+
+## Phase 8A: the HUD scenes. Each is measured as usual, then the HUD's own
+## share is noted: its draw calls (the frame with the HUD hidden, taken from
+## the frame with it shown), how long the HUD's update takes per frame, and
+## how often the status panel was redrawn.
+func _hud_scenes(spots: Dictionary) -> void:
+	for s in main.soldiers.duplicate():
+		main.soldiers.erase(s)
+		s.queue_free()
+	main.zoom = 1.0
+	_day()
+	_go(spots["village"])
+	await _hud_scene("hud_village")
+	_recruit(30)
+	await _hud_scene("hud_village_30_soldiers")
+	for s in main.soldiers.duplicate():
+		main.soldiers.erase(s)
+		s.queue_free()
+	# A fight: wolves at you, health and stamina moving, hits landing.
+	for i in 3:
+		var wolf = load("res://scripts/wolf.gd").new()
+		wolf.world = main.world
+		wolf.pos = main.player.pos + Vector2(70 + 25 * i, -30 + 35 * i)
+		wolf.kind = "grey"
+		main.entities.add_child(wolf)
+		main.wolves.append(wolf)
+	_hud_fight = true
+	await _hud_scene("hud_combat")
+	_hud_fight = false
+	_clear_enemies()
+	main.player.health = 100.0
+	main.zoom = 3.2
+	await _hud_scene("hud_max_zoom")
+	main.zoom = 1.0
+	if not OS.has_feature("web"):
+		_hud_resize = true
+		await _hud_scene("hud_window_resizing")
+		_hud_resize = false
+		get_window().size = Vector2i(1280, 720)
+
+
+var _hud_fight := false
+var _hud_resize := false
+
+
+func _hud_scene(scene: String) -> void:
+	var st = main.hud._status
+	var draws0: int = st.draws if st else 0
+	var t0 := Time.get_ticks_msec()
+	await _measure(scene)
+	var secs := (Time.get_ticks_msec() - t0) / 1000.0
+	var redraws: int = (st.draws - draws0) if st else -1
+	# The HUD's draw calls: the frame with it, less the frame without it.
+	var with_hud := await _audit_frames()
+	main.hud._root.visible = false
+	var without := await _audit_frames()
+	main.hud._root.visible = true
+	# The HUD's update (what main.gd does for it every frame), timed.
+	var t := Time.get_ticks_usec()
+	for i in 200:
+		main._refresh_hud()
+	var per_call := (Time.get_ticks_usec() - t) / 200.0
+	_note("hud_" + scene, {"hud_draw_calls": with_hud[0] - without[0], "hud_primitives": with_hud[1] - without[1],
+		"refresh_hud_us": snappedf(per_call, 0.1), "status_redraws_per_s": snappedf(redraws / maxf(secs, 0.01), 0.1) if redraws >= 0 else -1,
+		"classic": main.hud.classic})
 
 
 func _day() -> void:
@@ -1075,6 +1147,19 @@ func _recruit(n: int, only := "") -> void:
 # ---------- Measuring ----------
 
 func _keep_alive() -> void:
+	if _hud_fight:
+		# Hits and swings, as in a fight (the HUD's damage and stamina feedback).
+		if Engine.get_process_frames() % 20 == 0:
+			main._hurt(6.0, "a wolf")
+		main.player.spend_stamina(0.5)
+		main.player.health = maxf(main.player.health, 30.0)
+		main.player.hunger = 100.0
+		main.player.warmth = 100.0
+		main.player.sanity = 100.0
+		return
+	if _hud_resize and Engine.get_process_frames() % 15 == 0:
+		var sizes := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1024, 768), Vector2i(1366, 768)]
+		get_window().size = sizes[(Engine.get_process_frames() / 15) % sizes.size()]
 	main.player.health = 100.0
 	main.player.hunger = 100.0
 	main.player.warmth = 100.0

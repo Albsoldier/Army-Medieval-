@@ -89,6 +89,7 @@ var _info_label: Label
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # the 64 px icons drawn small, smoothly
 	_font = ThemeDB.fallback_font
 	_title = TITLE_FONT
 	_info_label = Label.new()
@@ -223,8 +224,8 @@ func _relayout() -> void:
 	y += 50
 	if not _conditions.is_empty():
 		for i in _conditions.size():
-			L["cond_" + str(_conditions[i])] = Rect2(PAD + i * 30, y, 26, 26)
-		y += 32
+			L["cond_" + str(_conditions[i])] = Rect2(PAD + i * 33, y, 29, 29)
+		y += 36 if "torch" in _conditions else 34
 	var shown := []
 	for i in ITEMS.size():
 		if i < ALWAYS or int(_items.get(ITEMS[i], 0)) > 0:
@@ -260,7 +261,11 @@ func layout_rects() -> Dictionary:
 
 # ---------- Drawing ----------
 
+var draws := 0   # how many times it has been drawn (the HUD benchmark counts them)
+
+
 func _draw() -> void:
+	draws += 1
 	if _layout.is_empty():
 		_relayout()
 	_draw_frame(Rect2(Vector2.ZERO, size))
@@ -381,7 +386,7 @@ func _draw_need(i: int) -> void:
 		ring = Color(0.9, 0.62, 0.3)
 	if v > 0.0:
 		draw_arc(c, 17.0, -PI / 2.0, -PI / 2.0 + TAU * v, 40, ring, 3.0, true)
-	Icons.draw(self, NEEDS[i], Rect2(c - Vector2(11, 11), Vector2(22, 22)), Color.WHITE if v > 0.0 else Color(0.6, 0.6, 0.6))
+	Icons.draw(self, NEEDS[i], Rect2(c - Vector2(13, 13), Vector2(26, 26)), Color.WHITE if v > 0.0 else Color(0.6, 0.6, 0.6))
 
 
 func _draw_backpack() -> void:
@@ -399,7 +404,7 @@ func _draw_condition(name: String) -> void:
 	var bad := name in BAD
 	draw_rect(r, Color(0.06, 0.05, 0.04, 0.92))
 	draw_rect(r, Color(0.8, 0.3, 0.2, 0.9) if bad else Color(0.55, 0.45, 0.28, 0.85), false, 1.5)
-	Icons.draw(self, name, r.grow(-3.0))
+	Icons.draw(self, name, r.grow(-2.0))
 	if name == "torch" and _torch > 0:
 		_outlined(Vector2(r.position.x, r.end.y + 1), "%ds" % _torch, r.size.x, 9, TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 
