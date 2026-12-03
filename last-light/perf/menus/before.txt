@@ -1,0 +1,20 @@
+MENU_STARTUP title_open=false dialog_open=false started=true
+MENU_BEGUN started=true menu_open=false
+MENU_LAYOUT title_new_1920x1080 viewport (1280.0, 720.0) dialog [P: (410.0, 236.0), S: (460.0, 248.0)] on_screen true
+MENU_LAYOUT pause_1920x1080 viewport (1280.0, 720.0) dialog [P: (333.0, 245.0), S: (614.0, 229.0)] on_screen true
+MENU_LAYOUT settings_1920x1080 viewport (1280.0, 720.0) dialog [P: (304.0, 293.0), S: (672.0, 133.0)] on_screen true
+MENU_LAYOUT confirm_1920x1080 viewport (1280.0, 720.0) dialog [P: (410.0, 269.0), S: (460.0, 181.0)] on_screen true
+MENU_LAYOUT title_new_1280x720 viewport (1280.0, 720.0) dialog [P: (410.0, 233.0), S: (460.0, 253.0)] on_screen true
+MENU_LAYOUT pause_1280x720 viewport (1280.0, 720.0) dialog [P: (333.0, 242.0), S: (614.0, 235.0)] on_screen true
+MENU_LAYOUT settings_1280x720 viewport (1280.0, 720.0) dialog [P: (304.0, 292.0), S: (672.0, 135.0)] on_screen true
+MENU_LAYOUT confirm_1280x720 viewport (1280.0, 720.0) dialog [P: (410.0, 267.0), S: (460.0, 185.0)] on_screen true
+MENU_LAYOUT title_new_1024x768 viewport (1280.0, 960.0) dialog [P: (410.0, 355.0), S: (460.0, 249.0)] on_screen true
+MENU_LAYOUT pause_1024x768 viewport (1280.0, 960.0) dialog [P: (333.0, 364.0), S: (614.0, 231.0)] on_screen true
+MENU_LAYOUT settings_1024x768 viewport (1280.0, 960.0) dialog [P: (304.0, 413.0), S: (672.0, 134.0)] on_screen true
+MENU_LAYOUT confirm_1024x768 viewport (1280.0, 960.0) dialog [P: (410.0, 389.0), S: (460.0, 182.0)] on_screen true
+MENU_LAYOUT title_new_1440x900 viewport (1280.0, 800.0) dialog [P: (410.0, 274.0), S: (460.0, 251.0)] on_screen true
+MENU_LAYOUT pause_1440x900 viewport (1280.0, 800.0) dialog [P: (333.0, 284.0), S: (614.0, 232.0)] on_screen true
+MENU_LAYOUT settings_1440x900 viewport (1280.0, 800.0) dialog [P: (304.0, 333.0), S: (672.0, 134.0)] on_screen true
+MENU_LAYOUT confirm_1440x900 viewport (1280.0, 800.0) dialog [P: (410.0, 308.0), S: (460.0, 183.0)] on_screen true
+MENU_PERF {"confirm":{"frame_draw_calls":344},"pause":{"frame_draw_calls":351},"settings":{"frame_draw_calls":350},"title_new":{"frame_draw_calls":345}}
+MENU_DONE
