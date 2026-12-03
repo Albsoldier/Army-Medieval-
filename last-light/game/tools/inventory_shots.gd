@@ -74,8 +74,89 @@ func _run() -> void:
 			root.get_texture().get_image().save_png(_dir.path_join(name + ".png"))
 			_check_layout(name)
 			main.hud.close_inventory()
+	await _measure()
 	print("INV_DONE")
 	quit(0)
+
+
+## At 1280x720, the late situation: the inventory's own draw calls (open,
+## less closed), memory and frame time, how often it redraws while you look
+## at it; and, on the new screen, real clicks on what is drawn.
+func _measure() -> void:
+	root.get_window().size = Vector2i(1280, 720)
+	for i in 4:
+		await process_frame
+	_set_scene("late")
+	var hud = main.hud
+	hud.close_inventory()
+	var closed := await _frames_info(20)
+	main._open_inventory()
+	var view = hud._inv_view if hud._inv_view and hud._inv_view_center.visible else null
+	var d0: int = view.draws if view else 0
+	var opened := await _frames_info(20)
+	var redraws: int = (view.draws - d0) if view else -1
+	print("INV_PERF ", JSON.stringify({"classic": hud.inventory_classic, "draw_calls_closed": closed[0], "draw_calls_open": opened[0],
+		"inventory_draw_calls": opened[0] - closed[0], "frame_ms_closed": closed[1], "frame_ms_open": opened[1],
+		"texture_mem_mb": opened[2], "video_mem_mb": opened[3], "redraws_in_20_idle_frames": redraws}))
+	if view == null:
+		return
+	# Real clicks on the drawn screen.
+	var p = main.player
+	p.equipped = "hands"
+	main._open_inventory()
+	await process_frame
+	await process_frame
+	var results := {}
+	results["tool_click_equips"] = _click_region(view, "tool", "axe") and p.equipped == "axe"
+	var berries: int = p.count("berries")
+	_click_region(view, "pack", "berries")
+	await process_frame
+	_click_region(view, "pack", "berries", true)   # the second click of a double-click (as the engine marks it): eat
+	results["double_click_eats"] = p.count("berries") == berries - 1
+	await process_frame
+	await process_frame
+	view.select("equip", "armour")
+	await process_frame
+	await process_frame
+	var worn: bool = p.armour_on
+	_click_region(view, "do", "armour")
+	results["card_button_takes_off_armour"] = p.armour_on != worn
+	_click_region(view, "do", "armour")
+	results["and_wears_it_again"] = p.armour_on == worn
+	print("INV_CLICKS ", JSON.stringify(results))
+
+
+func _click_region(view, kind: String, id: String, double := false) -> bool:
+	for rg in view._regions:
+		if rg[1] == kind and rg[2] == id:
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = true
+			e.double_click = double
+			e.position = (rg[0] as Rect2).get_center()
+			view._gui_input(e)
+			return true
+	return false
+
+
+## Draw calls (median), frame time (mean, ms), texture and video memory (MB).
+func _frames_info(n: int) -> Array:
+	var dc := []
+	var ms := []
+	var last := Time.get_ticks_usec()
+	for i in n:
+		await process_frame
+		var now := Time.get_ticks_usec()
+		ms.append((now - last) / 1000.0)
+		last = now
+		dc.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+	dc.sort()
+	var avg := 0.0
+	for m in ms:
+		avg += m
+	return [dc[dc.size() / 2], snappedf(avg / ms.size(), 0.1),
+		snappedf(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0, 0.1),
+		snappedf(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0, 0.1)]
 
 
 func _set_scene(sc: String) -> void:
