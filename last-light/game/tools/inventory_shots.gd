@@ -58,6 +58,8 @@ func _run() -> void:
 			sizes = Array(a.trim_prefix("--sizes=").split(",")).map(func(t): return Vector2i(int(t.split("x")[0]), int(t.split("x")[1])))
 		if a.begins_with("--only="):
 			only = a.trim_prefix("--only=")
+	if "--measure-only" in OS.get_cmdline_user_args():
+		sizes = []
 	for sz in sizes:
 		root.get_window().size = sz
 		for i in 4:
@@ -88,15 +90,29 @@ func _measure() -> void:
 		await process_frame
 	_set_scene("late")
 	var hud = main.hud
-	hud.close_inventory()
-	var closed := await _frames_info(20)
 	main._open_inventory()
 	var view = hud._inv_view if hud._inv_view and hud._inv_view_center.visible else null
+	var shown: Control = hud._inv_view_center if view else hud._inv_center
+	# The inventory's own draw calls: shown, then hidden, a few times over,
+	# with the game paused behind it as it is while the inventory is open (so
+	# the world draws the same each time).
+	var diffs := []
+	for k in 5:
+		shown.visible = true
+		var on := await _frames_info(3)
+		shown.visible = false
+		var off := await _frames_info(3)
+		diffs.append(int(on[0]) - int(off[0]))
+	shown.visible = true
+	diffs.sort()
 	var d0: int = view.draws if view else 0
 	var opened := await _frames_info(20)
 	var redraws: int = (view.draws - d0) if view else -1
+	hud.close_inventory()
+	var closed := await _frames_info(20)
+	main._open_inventory()
 	print("INV_PERF ", JSON.stringify({"classic": hud.inventory_classic, "draw_calls_closed": closed[0], "draw_calls_open": opened[0],
-		"inventory_draw_calls": opened[0] - closed[0], "frame_ms_closed": closed[1], "frame_ms_open": opened[1],
+		"inventory_draw_calls": diffs[diffs.size() / 2], "inventory_draw_calls_samples": diffs, "frame_ms_closed": closed[1], "frame_ms_open": opened[1],
 		"texture_mem_mb": opened[2], "video_mem_mb": opened[3], "redraws_in_20_idle_frames": redraws}))
 	if view == null:
 		return
