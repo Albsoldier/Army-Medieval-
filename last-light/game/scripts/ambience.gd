@@ -264,7 +264,13 @@ func _look() -> void:
 		storm = float(cur["storm"])
 	var n: float = main.night_amount()
 	var t_day: float = main.clock / main.DAY_LENGTH
-	var morning := 1.0 - smoothstep(0.0, 0.2, t_day) if t_day < 0.3 else 0.0
+	# The morning calm rises through the dawn and settles by mid-morning
+	# (Phase 6E: continuous across the day's rollover, so no step at dawn).
+	var morning := 0.0
+	if t_day >= 0.92:
+		morning = smoothstep(0.92, 1.0, t_day)
+	elif t_day < 0.3:
+		morning = 1.0 - smoothstep(0.0, 0.2, t_day)
 	var season: String = w.season
 	var winter_to := 1.0 if season == "winter" else 0.0
 	var autumn_to := 1.0 if season == "autumn" else 0.0
