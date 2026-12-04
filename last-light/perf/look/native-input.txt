@@ -1,0 +1,1 @@
+LOOK_INPUT {"alt_frees_cursor":true,"build_mode_frees_cursor":true,"click_again_grabs":true,"click_grabs":true,"free_cursor_note":true,"grab_click_no_attack":true,"left_click_attacks":true,"menu_frees_cursor":true,"middle_click_sends":true,"mouse_tilts":true,"mouse_turns":true,"no_attack_while_blocking":true,"release_stops":true,"right_held_blocks":true,"third_person":true}

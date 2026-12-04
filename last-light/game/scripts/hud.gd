@@ -18,7 +18,9 @@ Mouse wheel     zoom       V   first person
 B                    build (1–0, –, = to choose, Tab: more)
 X                    take down a building
 T                    army: follow me / guard here
-Drag / right-click  select soldiers / send them
+Right mouse (hold)  block blows from in front
+Alt (hold)  free cursor: drag round soldiers
+Middle click  send selected soldiers
 Y  whole army    Z  formation
 Esc                 pause: save, account, sound
 H                    show / hide this help
@@ -840,6 +842,40 @@ func set_banner(text: String) -> void:
 
 func set_crosshair(on: bool) -> void:
 	_crosshair.visible = on
+
+
+## A short note above the hotbar: "Blocking" (gold) while the right mouse is
+## held, or how to get the camera back when the cursor is free. Empty hides it.
+var _play_note: Label
+
+
+func set_play_note(text: String, strong := false) -> void:
+	if _play_note == null:
+		if text == "":
+			return
+		_play_note = _label(14, GOLD_NOTE)
+		_play_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_play_note.anchor_left = 0.5
+		_play_note.anchor_right = 0.5
+		_play_note.anchor_top = 0.5   # just under the middle of the screen, clear of the hint line
+		_play_note.anchor_bottom = 0.5
+		_play_note.offset_left = -300
+		_play_note.offset_right = 300
+		_play_note.offset_top = 64
+		_play_note.offset_bottom = 88
+		_play_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_play_note.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+		_play_note.add_theme_constant_override("outline_size", 5)
+		_root.add_child(_play_note)
+	if _play_note.text == text and _play_note.visible == (text != ""):
+		return   # (called every frame: only changes cost anything)
+	_play_note.text = text
+	_play_note.add_theme_font_size_override("font_size", 16 if strong else 13)
+	_play_note.add_theme_color_override("font_color", GOLD_NOTE if strong else Color(0.92, 0.9, 0.85, 0.85))
+	_play_note.visible = text != ""
+
+
+const GOLD_NOTE := Color(0.95, 0.8, 0.45)
 
 
 # ---------- Hotbar ----------

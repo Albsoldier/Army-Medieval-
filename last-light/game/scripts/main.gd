@@ -132,12 +132,24 @@ var atmosphere_light := false
 ## weather doesn't set it a second time in the same frame.
 var lit_frame := -1
 var _effects_url_quality := 1.0
-var cam_yaw := 0.0  # radians; hold the right mouse button and drag to turn the camera
+var cam_yaw := 0.0  # radians; the mouse turns the camera (while the game holds it)
 var first_person := false  # V switches between the strategy camera and first person
 var fp_pitch := -0.15  # first person: looking up (+) or down (-), in radians
 const SETTINGS_PATH := "user://settings.cfg"
 const EYE_HEIGHT := 1.55  # metres
 const MOUSE_LOOK := 0.0028  # radians per pixel of mouse movement
+## Blocking (hold the right mouse button, either view): blows from in front of
+## you (within 60 degrees either side of where you face) do no harm, but each
+## one costs stamina; too tired, and the blow gets through. While blocking you
+## walk at half pace and can't attack or sprint.
+const BLOCK_COST := 15.0  # stamina per blow blocked
+const BLOCK_ARC := 0.5  # cos(60 degrees): how far round the block reaches
+const BLOCK_PACE := 0.5
+var blocking := false
+## The strategy camera follows the mouse too (as first person does): left and
+## right turn it, up and down tilt it, on top of the tilt the zoom gives.
+var tp_tilt := 0.0  # radians
+var _tired_said_at := -10.0
 var sky_mat: ProceduralSkyMaterial
 
 var seed_value := 0
@@ -214,8 +226,6 @@ const SOLDIER_KIT := {"legionary": ["Helmet", "Scutum (shield)", "Pilum (spear)"
 	"centurion": ["Crested helmet", "Scutum (shield)", "Hasta (spear)", "Cloak"]}
 var _drag_from := Vector2.INF  # where a left-drag started (screen)
 var _dragging := false
-var _right_from := Vector2.INF  # where a right-click started, to tell a click from a camera turn
-var _right_moved := 0.0
 var build_mode := false
 var build_index := 0
 var _ghost: Structure
@@ -639,6 +649,11 @@ func _setup_input() -> void:
 	_bind("map", [KEY_M])
 	_bind("use_salve", [KEY_Q])
 	_bind("character", [KEY_K])   # Phase 8C: the character screen
+	if not InputMap.has_action("block"):
+		InputMap.add_action("block")   # hold the right mouse button
+		var right := InputEventMouseButton.new()
+		right.button_index = MOUSE_BUTTON_RIGHT
+		InputMap.action_add_event("block", right)
 	if InputMap.action_get_events("attack").size() < 2:
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT
@@ -757,7 +772,12 @@ func _process(delta: float) -> void:
 		_advance_clock(delta)
 		# Up on the keyboard always means away from the camera, however it's turned.
 		var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down").rotated(-cam_yaw)
-		player.move(dir, delta, Input.is_action_pressed("sprint"))
+		# Right mouse held: block (not on horseback or afloat).
+		blocking = Input.is_action_pressed("block") and riding_horse == null and sailing == null
+		if blocking:
+			player.move(dir, delta * BLOCK_PACE, false)   # half pace, no sprint
+		else:
+			player.move(dir, delta, Input.is_action_pressed("sprint"))
 		if not player.sprinting:
 			player.recover_stamina(delta)
 		_tick_boat()
@@ -791,6 +811,9 @@ func _process(delta: float) -> void:
 		weather.global_position = camera.global_position + Vector3(0, 9, 0)
 	player.place_view_model(camera, delta)
 	_update_mouse_mode()
+	if not (started and alive) or hud.is_modal():
+		blocking = false
+	hud.set_play_note("Blocking" if blocking else _look_note(), blocking)
 	_refresh_hud()
 
 
@@ -813,18 +836,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	var drag := event as InputEventMouseMotion
-	if drag and first_person and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or drag.button_mask & MOUSE_BUTTON_MASK_RIGHT):
+	# The mouse turns the camera in both views while it is held by the game
+	# (the right button is for blocking now; Alt lets go of the mouse).
+	if drag and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		cam_yaw = wrapf(cam_yaw - drag.relative.x * MOUSE_LOOK, -PI, PI)
-		fp_pitch = clampf(fp_pitch - drag.relative.y * MOUSE_LOOK, -1.35, 1.25)
-		return
-	if drag and drag.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-		cam_yaw = wrapf(cam_yaw - drag.relative.x * 0.006, -PI, PI)
-		_right_moved += drag.relative.length()
+		if first_person:
+			fp_pitch = clampf(fp_pitch - drag.relative.y * MOUSE_LOOK, -1.35, 1.25)
+		else:
+			tp_tilt = clampf(tp_tilt + drag.relative.y * MOUSE_LOOK, -0.3, 0.45)
 		return
 	var wheel := event as InputEventMouseButton
-	# First person: a click first grabs the mouse (browsers only allow that on a click).
-	if wheel and wheel.pressed and wheel.button_index == MOUSE_BUTTON_LEFT and first_person \
-			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and started and alive and not hud.is_modal():
+	# A click first grabs the mouse (browsers only allow that on a click); that click doesn't attack.
+	if wheel and wheel.pressed and wheel.button_index == MOUSE_BUTTON_LEFT and _wants_mouse() \
+			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 		return
@@ -837,7 +861,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if build_mode and _build_input(event):
 		return
-	if not first_person and not build_mode and _army_input(event):
+	if not build_mode and _army_input(event):
 		return
 	if event.is_action_pressed("map"):
 		hud.toggle_map()
@@ -861,7 +885,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_cycle_formation()
 	elif event.is_action_pressed("select_army"):
 		_set_selection(soldiers.duplicate())
-		hud.toast("Whole army selected (%d). Right-click the ground to send them." % selected.size() if not selected.is_empty() else "You have no soldiers yet.")
+		hud.toast("Whole army selected (%d). Middle-click the ground to send them." % selected.size() if not selected.is_empty() else "You have no soldiers yet.")
 	elif event.is_action_pressed("view"):
 		set_first_person(not first_person)
 	elif event.is_action_pressed("inventory"):
@@ -1114,10 +1138,10 @@ func _update_camera(delta: float) -> void:
 		camera.look_at(camera.position + forward)
 		return
 	# A strategy-game camera: it looks down more steeply the further out you zoom.
-	# Mouse wheel zooms, right-drag turns it.
+	# Mouse wheel zooms; the mouse turns and tilts it (Alt frees the cursor).
 	var target := player.position + Vector3(0, 0.9, 0)
 	var t := clampf((zoom - 0.55) / (3.2 - 0.55), 0.0, 1.0)
-	var pitch := deg_to_rad(lerpf(30.0, 58.0, t))
+	var pitch := clampf(deg_to_rad(lerpf(30.0, 58.0, t)) + tp_tilt, deg_to_rad(14.0), deg_to_rad(80.0))
 	var dist := lerpf(7.0, 34.0, t)
 	var offset := Vector3(sin(cam_yaw) * cos(pitch), sin(pitch), cos(cam_yaw) * cos(pitch)) * dist
 	var desired := target + offset
@@ -1153,15 +1177,31 @@ func set_first_person(on: bool, remember: bool = true) -> void:
 		cfg.set_value("view", "first_person", on)
 		cfg.save(SETTINGS_PATH)
 		if hud:
-			hud.toast("First person: move the mouse to look, V to go back." if on else "Strategy view: right-drag to turn, wheel to zoom.")
+			hud.toast("First person: move the mouse to look, V to go back." if on else "Strategy view: move the mouse to turn, wheel to zoom, hold Alt for a free cursor.")
 
 
 ## First person grabs the mouse for looking around, and lets go while a menu,
 ## the map or the inventory is open.
+## Whether the game holds the mouse (it turns the camera): while playing, in
+## either view, except in build mode in the strategy view (to aim with the
+## cursor), on screens and menus, and while Alt is held (a free cursor, to
+## drag a box round soldiers or click the HUD).
+func _wants_mouse() -> bool:
+	return started and alive and hud != null and not hud.is_modal() and not Input.is_key_pressed(KEY_ALT) \
+		and (first_person or not build_mode)
+
+
+## What the note above the hotbar says about the mouse (empty if nothing).
+func _look_note() -> String:
+	if DisplayServer.get_name() == "headless" or not _wants_mouse() or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		return ""
+	return "Click to look around  ·  hold Alt for a free cursor"
+
+
 func _update_mouse_mode(grab: bool = false) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var want := first_person and started and alive and hud != null and not hud.is_modal()
+	var want := _wants_mouse()
 	if not want and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif want and grab and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -1225,6 +1265,26 @@ func _hurt(amount: float, cause: String, from := Vector2.INF) -> void:
 		audio.play("hurt", player.position)
 		player.hurt_flash = 0.25
 		hud.flash()
+
+
+## A blow from `from` while you block: stopped if it comes from in front and
+## you have the stamina for it (which it costs). Returns true if blocked.
+func _block(from: Vector2) -> bool:
+	if not blocking:
+		return false
+	var to := from - player.pos
+	if to.length() > 0.01 and player.facing.dot(to.normalized()) < BLOCK_ARC:
+		return false   # from the side or behind
+	if player.stamina < BLOCK_COST:
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - _tired_said_at > 3.0:
+			_tired_said_at = now
+			hud.toast("Too tired to block! Let your stamina recover.")
+		return false
+	player.spend_stamina(BLOCK_COST)
+	audio.play("hit", player.position, -3.0, 0.25)
+	hud.feedback_float("Blocked", player.position + Vector3(0, 2.1, 0), Color(0.8, 0.86, 0.95), "armour", 15)
+	return true
 
 
 func _near_lit_fire(pos: Vector2) -> bool:
@@ -1308,7 +1368,9 @@ func _tick_wolves(delta: float) -> void:
 					_on_settler_fallen(villager)
 			else:
 				audio.play("hit" if raider else "wolf_bite", wolf.position, -2.0)
-				if victim == null:
+				if victim == null and _block(wolf.pos):
+					pass   # blocked: no harm, it cost stamina
+				elif victim == null:
 					# Armour stops part of every blow.
 					_hurt(wolf.bite * (1.0 - player.armour_reduction()), "raiders" if raider else "wolves", wolf.pos)
 					if player.armour_reduction() > 0.0 and hud.feedback_on():
@@ -1693,7 +1755,7 @@ func _remove_trace(t: Trace) -> void:
 
 
 func _attack() -> void:
-	if attack_cooldown > 0.0:
+	if attack_cooldown > 0.0 or blocking:
 		return
 	attack_cooldown = player.attack_cooldown()
 	# Tired arms swing slower.
@@ -4655,14 +4717,14 @@ func _select_in_rect(rect: Rect2) -> void:
 	_set_selection(picked)
 	if picked.is_empty():
 		return
-	hud.toast("%d selected. Right-click the ground to send them · Z formation · Esc to deselect." % picked.size())
+	hud.toast("%d selected. Middle-click the ground to send them · Z formation · Esc to deselect." % picked.size())
 
 
-## Strategy view: drag a box to select soldiers, right-click to send them,
+## Drag a box (with a free cursor: hold Alt) to select soldiers, middle-click to send them,
 ## Esc to let go. Returns true if the event was used.
 func _army_input(event: InputEvent) -> bool:
 	var mb := event as InputEventMouseButton
-	if mb and mb.button_index == MOUSE_BUTTON_LEFT:
+	if mb and mb.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		if mb.pressed:
 			_drag_from = mb.position
 			_dragging = false
@@ -4676,19 +4738,13 @@ func _army_input(event: InputEvent) -> bool:
 			return true
 		_drag_from = Vector2.INF
 		return false
-	if mb and mb.button_index == MOUSE_BUTTON_RIGHT:
-		if mb.pressed:
-			_right_from = mb.position
-			_right_moved = 0.0
-			return false
-		var was_click := _right_from != Vector2.INF and _right_moved < 8.0
-		_right_from = Vector2.INF
-		if was_click and not selected.is_empty():
-			var target := _ground_under_mouse()
-			if target != Vector2.INF:
-				_order_to(target)
-				return true
-		return false
+	# Middle click: send the selected soldiers there (under the cursor, or where
+	# the camera aims while it holds the mouse).
+	if mb and mb.button_index == MOUSE_BUTTON_MIDDLE and mb.pressed and not selected.is_empty():
+		var target := _ground_under_mouse()
+		if target != Vector2.INF:
+			_order_to(target)
+			return true
 	var mm := event as InputEventMouseMotion
 	if mm and _drag_from != Vector2.INF and mm.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		if mm.position.distance_to(_drag_from) > 10.0:
@@ -4705,6 +4761,8 @@ func _army_input(event: InputEvent) -> bool:
 ## The point on the ground under the mouse, in game pixels, or INF.
 func _ground_under_mouse() -> Vector2:
 	var mouse := get_viewport().get_mouse_position()
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		mouse = get_viewport().get_visible_rect().size / 2.0   # the mouse is held: where the camera aims
 	var origin := camera.project_ray_origin(mouse)
 	var dir := camera.project_ray_normal(mouse)
 	if absf(dir.y) < 0.001:
@@ -5126,8 +5184,10 @@ func _settings_model() -> Dictionary:
 			["Healing salve", "use_salve"], ["Inventory", "inventory"], ["Character", "character"], ["Map", "map"], ["Build", "build"],
 			["Take down", "demolish"], ["Campfire", "craft_campfire"], ["Torch", "craft_torch"], ["Army: follow / guard", "army"],
 			["Whole army", "select_army"], ["Formation", "formation"], ["First person", "view"], ["Leave a note", "write_note"],
-			["Leave a stash", "leave_stash"], ["Help", "help"], ["Pause", "menu"]]:
-		keys.append([pair[0], "W A S D / arrows" if pair[1] == "move_up" else _keys_of(str(pair[1]))])
+			["Leave a stash", "leave_stash"], ["Block (in front)", "block"], ["Send soldiers", "#Middle click"],
+			["Free cursor", "#Hold Alt"], ["Help", "help"], ["Pause", "menu"]]:
+		var k := str(pair[1])
+		keys.append([pair[0], "W A S D / arrows" if k == "move_up" else (k.trim_prefix("#") if k.begins_with("#") else _keys_of(k))])
 	return {"tabs": {"audio": audio_rows, "graphics": gfx_rows,
 		"controls": [{"kind": "keys", "list": keys, "note": "Keys can't be changed: the game has no key rebinding yet. Hotbar: 1 to 5."}]}}
 
@@ -5139,7 +5199,8 @@ func _keys_of(action: String) -> String:
 			if ev is InputEventKey:
 				out.append(OS.get_keycode_string((ev as InputEventKey).physical_keycode))
 			elif ev is InputEventMouseButton:
-				out.append("Left click" if (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT else "Mouse")
+				var bi := (ev as InputEventMouseButton).button_index
+				out.append("Left click" if bi == MOUSE_BUTTON_LEFT else ("Right click (hold)" if bi == MOUSE_BUTTON_RIGHT else "Mouse"))
 	return " / ".join(out)
 
 
