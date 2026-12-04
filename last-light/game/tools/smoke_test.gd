@@ -2075,7 +2075,9 @@ func _run_game() -> void:
 		_check(not hud.is_character_open() and hud._char_view == null, "--characterUI=0: no character screen (K opens nothing), as before")
 	else:
 		var c8p = main.player
-		var c8_before := str([c8p.equipped, c8p.pos, c8p.global_transform, c8p.health, c8p.armour_on, c8p.inventory, c8p.get_child_count()])
+		# (Health compared apart, within a little: it heals as the game runs on after closing.)
+		var c8_health: float = c8p.health
+		var c8_before := str([c8p.equipped, c8p.pos, c8p.global_transform, c8p.armour_on, c8p.inventory, c8p.get_child_count()])
 		main._open_character()
 		await process_frame
 		var c8_open: bool = hud.is_character_open() and hud.is_modal()
@@ -2094,7 +2096,11 @@ func _run_game() -> void:
 		hud.close_character()
 		await process_frame
 		await process_frame
-		var c8_after := str([c8p.equipped, c8p.pos, c8p.global_transform, c8p.health, c8p.armour_on, c8p.inventory, c8p.get_child_count()])
+		var c8_after := str([c8p.equipped, c8p.pos, c8p.global_transform, c8p.armour_on, c8p.inventory, c8p.get_child_count()])
+		if absf(c8p.health - c8_health) > 0.5:
+			c8_after += " health %.3f -> %.3f" % [c8_health, c8p.health]
+		if c8_before != c8_after:
+			print("  ..   character screen: before ", c8_before.left(300), "\n  ..   after  ", c8_after.left(300))
 		_check(c8_open and c8_stats_ok and c8_held_ok and c8_nav and c8_before == c8_after and c8_ref.get_ref() == null and not hud.is_modal(),
 			"character screen: the player's own numbers, its preview holds what you hold, to the inventory and back, the player untouched and the preview freed on close (%s)" % [
 			"open %s stats %s held %s nav %s untouched %s freed %s" % [c8_open, c8_stats_ok, c8_held_ok, c8_nav, c8_before == c8_after, c8_ref.get_ref() == null]])

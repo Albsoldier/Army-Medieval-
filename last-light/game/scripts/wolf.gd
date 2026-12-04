@@ -257,4 +257,4 @@ func ai_set_target(t: Node) -> void:
 
 ## Whether it has been getting nowhere near its target for `seconds` (and isn't close).
 func ai_getting_nowhere(seconds: float, target: Vector2) -> bool:
-	return _ai_no_gain > seconds and pos.distance_to(target) > 30.0
+	return _ai_no_gain > seconds and pos.distance_to(target) > 22.0   # (out of striking reach: 13 or 18 px)
