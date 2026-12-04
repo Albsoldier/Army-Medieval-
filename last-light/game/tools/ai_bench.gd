@@ -2,7 +2,7 @@
 ## costs in representative scenes, in the running game. For each scene:
 ##   ai_ms        the AI systems' time per frame (main.ai_usec: enemies, army,
 ##                village), median / p95 / max over 240 frames, rendering off
-##   process_ms   all game logic per frame (Performance TIME_PROCESS), same frames
+##   frame_ms     a whole frame with rendering off (all the game's CPU work), same frames
 ##   nav          route searches (count, time) and soldiers' places checked
 ##   memory       static memory and object count
 ##   ticked       how many NPCs were updated on an average frame (with 10F's
@@ -136,6 +136,7 @@ func _scene(name: String, settlers: int, followers: int, guards: int, wolves: in
 	for i in 60:
 		_step(how)
 		await process_frame
+	var enemies_at_start: int = main.wolves.size()
 	var nav0: int = Settler.nav_searches
 	var navus0: int = Settler.nav_usec
 	var checks0: int = Soldier.place_checks
@@ -143,12 +144,15 @@ func _scene(name: String, settlers: int, followers: int, guards: int, wolves: in
 	var proc := []
 	var ticked := 0.0
 	var frames := 240
+	var last := Time.get_ticks_usec()
 	for i in frames:
 		_step(how)
 		await process_frame
+		var now := Time.get_ticks_usec()
 		var u: Dictionary = main.ai_usec
 		ai.append((int(u["enemies"]) + int(u["army"]) + int(u["village"])) / 1000.0)
-		proc.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+		proc.append((now - last) / 1000.0)   # a whole frame, rendering off: all the game's work on the CPU
+		last = now
 		ticked += float(main.get("ai_ticked")) if main.get("ai_ticked") != null else float(main.soldiers.size() + main.settlers.size() + main.wolves.size())
 	var parts := {"enemies": 0.0, "army": 0.0, "village": 0.0}
 	for k in 30:
@@ -173,10 +177,10 @@ func _scene(name: String, settlers: int, followers: int, guards: int, wolves: in
 	render.sort()
 	var npcs: int = main.soldiers.size() + main.settlers.size() + main.wolves.size()
 	print("AI_BENCH ", JSON.stringify({"scene": name, "npcs": npcs, "soldiers": main.soldiers.size(), "settlers": main.settlers.size(),
-		"enemies": main.wolves.size(),
+		"enemies_at_start": enemies_at_start, "enemies_left": main.wolves.size(),
 		"ai_ms_median": snappedf(ai[frames / 2], 0.001), "ai_ms_p95": snappedf(ai[int(frames * 0.95)], 0.001), "ai_ms_max": snappedf(ai[-1], 0.001),
 		"ai_ms_by_system": {"enemies": snappedf(parts["enemies"], 0.001), "army": snappedf(parts["army"], 0.001), "village": snappedf(parts["village"], 0.001)},
-		"process_ms_median": snappedf(proc[frames / 2], 0.01), "process_ms_p95": snappedf(proc[int(frames * 0.95)], 0.01),
+		"frame_ms_cpu_median": snappedf(proc[frames / 2], 0.01), "frame_ms_cpu_p95": snappedf(proc[int(frames * 0.95)], 0.01), "frame_ms_cpu_max": snappedf(proc[-1], 0.01),
 		"nav_route_searches": Settler.nav_searches - nav0, "nav_route_ms": snappedf((Settler.nav_usec - navus0) / 1000.0, 0.01),
 		"place_checks": Soldier.place_checks - checks0,
 		"npcs_updated_per_frame_avg": snappedf(ticked / frames, 0.1),
