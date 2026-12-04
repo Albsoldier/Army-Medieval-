@@ -311,6 +311,11 @@ func _ready() -> void:
 			formations_flag = arg.trim_prefix("--formations=")
 	# Phase 10A: ?formations=0 is the soldiers' movement and formations as before.
 	Soldier.use_formations = formations_flag != "0"
+	var enemy_ai_flag := PerfOverlay.url_value("enemyAI")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--enemyAI="):
+			enemy_ai_flag = arg.trim_prefix("--enemyAI=")
+	Wolf.use_ai = enemy_ai_flag != "0"   # Phase 10B: ?enemyAI=0 is the wolves' and raiders' AI as before
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
 	var centurion_model := PerfOverlay.url_value("centurion")
@@ -1355,29 +1360,42 @@ func _tick_wolves(delta: float) -> void:
 						howled_tonight = true
 						hud.toast("A howl rolls across the island…")
 	var lights := _lights()
+	if Wolf.use_ai:
+		_enemy_prepare(delta)
 	for wolf in wolves.duplicate():
 		if not wolves.has(wolf):
 			continue  # gone this frame (a purge ended)
 		# Each wolf goes for whoever is closest: you or one of your soldiers.
 		var target_pos := player.pos
 		var victim: Soldier = null
-		var best: float = wolf.pos.distance_to(player.pos)
-		for soldier in soldiers:
-			if not soldier.dead:
-				var d: float = wolf.pos.distance_to(soldier.pos)
-				if d < best:
-					best = d
-					target_pos = soldier.pos
-					victim = soldier
 		var villager: Settler = null
-		for st in settlers:
-			if not st.dead and not st.hidden:
-				var d2: float = wolf.pos.distance_to(st.pos)
-				if d2 < best:
-					best = d2
-					target_pos = st.pos
-					victim = null
-					villager = st
+		var best: float = wolf.pos.distance_to(player.pos)
+		if Wolf.use_ai:
+			# Phase 10B: the same choice (the closest), made every few tenths of a
+			# second, kept unless another is clearly closer, sharing out a pack.
+			var t: Node = _enemy_target(wolf, delta)
+			target_pos = t.pos
+			best = wolf.pos.distance_to(target_pos)
+			if t is Soldier:
+				victim = t
+			elif t is Settler:
+				villager = t
+		else:
+			for soldier in soldiers:
+				if not soldier.dead:
+					var d: float = wolf.pos.distance_to(soldier.pos)
+					if d < best:
+						best = d
+						target_pos = soldier.pos
+						victim = soldier
+			for st in settlers:
+				if not st.dead and not st.hidden:
+					var d2: float = wolf.pos.distance_to(st.pos)
+					if d2 < best:
+						best = d2
+						target_pos = st.pos
+						victim = null
+						villager = st
 		var raider: bool = wolf.is_raider()
 		var at_vault := false
 		if raider and wolf.purge and not purge.is_empty() and best > PURGE_REACH:
@@ -1386,6 +1404,7 @@ func _tick_wolves(delta: float) -> void:
 			victim = null
 			villager = null
 			at_vault = true
+			wolf.ai_goal = Vector2.INF   # (10B: straight for the vault)
 		if wolf.tick(delta, target_pos, lights, night):
 			if at_vault:
 				_purge_steal(wolf)
@@ -1418,6 +1437,160 @@ func _tick_wolves(delta: float) -> void:
 			wolf.queue_free()
 	_tick_camps()
 	_tick_purge(delta)
+
+
+# ---------- Phase 10B: the enemies' decisions ----------
+
+const ENEMY_THINK := 0.3       # seconds between an enemy's choices of target (staggered)
+const ENEMY_KEEP := 12.0       # a new target must be this many pixels nearer to switch to
+const ENEMY_GIVE_UP := 3.0     # seconds getting no nearer before a target counts as out of reach
+const ENEMY_RETRY := 5.0       # ... and how long before it is tried again
+const ENEMY_SURROUND := 40.0   # closer than this, attackers take places round their target
+var _enemy_claims := {}        # target -> how many enemies are after it
+const ENEMY_RING_EVERY := 0.12  # seconds between sharing out the places round each target
+var _enemy_ring_timer := 0.0
+var _enemy_grid := {}          # cell -> those who could be struck there (this frame)
+
+
+func _enemy_gone(t: Node) -> bool:
+	if t == null or not is_instance_valid(t) or t.is_queued_for_deletion():
+		return true
+	if t == player:
+		return false
+	if t is Settler:
+		return t.dead or t.hidden
+	return t.dead
+
+
+## Once a frame: who is after whom, and each attacker's place round its target.
+## Close attackers on one target spread round it (in the order they stand,
+## at least a set angle apart) at just inside their striking reach.
+func _enemy_prepare(delta: float) -> void:
+	_enemy_claims.clear()
+	# Who could be struck where: you, your soldiers and settlers in 24-pixel cells.
+	_enemy_grid.clear()
+	for c in [player] + soldiers + settlers:
+		if _enemy_gone(c):
+			continue
+		var cell := Vector2i(floori(c.pos.x / 24.0), floori(c.pos.y / 24.0))
+		if not _enemy_grid.has(cell):
+			_enemy_grid[cell] = []
+		_enemy_grid[cell].append(c)
+	_enemy_ring_timer -= delta
+	var rearrange := _enemy_ring_timer <= 0.0
+	if rearrange:
+		_enemy_ring_timer = ENEMY_RING_EVERY
+	var by_target := {}
+	for wolf in wolves:
+		wolf.ai_goal = Vector2.INF
+		var t: Node = wolf.ai_target
+		if wolf.dead or _enemy_gone(t):
+			continue
+		_enemy_claims[t] = int(_enemy_claims.get(t, 0)) + 1
+		if not (wolf.ai_hunting and wolf.pos.distance_to(t.pos) < ENEMY_SURROUND):
+			wolf.ai_ring_angle = INF
+			continue
+		if rearrange or wolf.ai_ring_angle == INF:
+			if not by_target.has(t):
+				by_target[t] = []
+			by_target[t].append(wolf)
+		else:
+			wolf.ai_goal = t.pos + Vector2.from_angle(wolf.ai_ring_angle) * (12.6 if wolf.is_raider() else 9.1)
+	for t in by_target:
+		var group: Array = by_target[t]
+		var centre: Vector2 = t.pos
+		# Bearings measured from the group's own average direction (no wrap at
+		# +-180 degrees), spread at least a set angle apart in the order they
+		# stand, the spread centred where they are, and no one sent more than
+		# 40 degrees round from where it stands (no circling to the far side).
+		var mean := Vector2.ZERO
+		for wolf in group:
+			mean += (wolf.pos - centre).normalized()
+		var base := mean.angle() if mean.length() > 0.01 else 0.0
+		var rel := []
+		for wolf in group:
+			rel.append([wrapf((wolf.pos - centre).angle() - base, -PI, PI), wolf])
+		rel.sort_custom(func(x, y): return x[0] < y[0])
+		var raw_first: float = rel[0][0]
+		var raw_last: float = rel[-1][0]
+		# (a body's width apart at that distance: about 35 degrees)
+		var gap := minf(TAU / maxf(group.size(), 1.0), deg_to_rad(35.0))
+		for i in range(1, rel.size()):
+			rel[i][0] = maxf(rel[i][0], rel[i - 1][0] + gap)
+		var shift: float = ((raw_first + raw_last) - (rel[0][0] + rel[-1][0])) / 2.0
+		for r in rel:
+			var wolf = r[1]
+			var own: float = (wolf.pos - centre).angle()
+			var want: float = base + r[0] + shift
+			want = own + clampf(wrapf(want - own, -PI, PI), -deg_to_rad(40.0), deg_to_rad(40.0))
+			wolf.ai_ring_angle = want
+			# Just inside its striking reach (a wolf's 13 px, a raider's 18).
+			wolf.ai_goal = centre + Vector2.from_angle(want) * (12.6 if wolf.is_raider() else 9.1)
+
+
+## This enemy's target this frame: kept between decisions; a new one chosen
+## when it's time (or the old one is gone or out of reach): the closest, as
+## before (so a pack still falls on whoever is nearest: the balance is as it
+## was), and whoever just struck it counts as a little nearer.
+func _enemy_target(wolf, delta: float) -> Node:
+	wolf.ai_think -= delta
+	var cur: Node = wolf.ai_target
+	var valid := not _enemy_gone(cur)
+	# Never walk past someone it could strike right now for one it can't.
+	var reach: float = 18.0 if wolf.is_raider() else 13.0
+	if valid and wolf.pos.distance_to(cur.pos) > reach:
+		var cell := Vector2i(floori(wolf.pos.x / 24.0), floori(wolf.pos.y / 24.0))
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				for c in _enemy_grid.get(cell + Vector2i(dx, dy), []):
+					if c != cur and wolf.pos.distance_to(c.pos) < reach and not wolf.ai_unreachable.has(c.get_instance_id()):
+						wolf.ai_set_target(c)
+						return c
+	if valid and wolf.ai_hunting and wolf.ai_getting_nowhere(ENEMY_GIVE_UP, cur.pos):
+		wolf.ai_unreachable[cur.get_instance_id()] = ENEMY_RETRY
+		valid = false
+	if valid and wolf.ai_think > 0.0:
+		return cur
+	wolf.ai_think = ENEMY_THINK * randf_range(0.8, 1.2)
+	var cands: Array = [player]
+	for so in soldiers:
+		if not so.dead:
+			cands.append(so)
+	for st in settlers:
+		if not st.dead and not st.hidden:
+			cands.append(st)
+	var pick: Node = null
+	var pick_score := INF
+	var cur_score := INF
+	var nearest: Node = player
+	var nearest_d := INF
+	for c in cands:
+		var d: float = wolf.pos.distance_to(c.pos)
+		if d < nearest_d:
+			nearest_d = d
+			nearest = c
+		if wolf.ai_unreachable.has(c.get_instance_id()):
+			continue
+		var score := d
+		if wolf.ai_hit_age < 2.0 and c.pos.distance_to(wolf.ai_hit_from) < 12.0:
+			score *= 0.8
+		if c == cur:
+			cur_score = score
+		if score < pick_score:
+			pick_score = score
+			pick = c
+	if pick == null:
+		# Nothing it can reach: the closest, as before (and try them all again).
+		wolf.ai_unreachable.clear()
+		pick = nearest
+	elif valid and cur_score <= pick_score + ENEMY_KEEP:
+		pick = cur
+	if pick != cur:
+		if cur != null and _enemy_claims.has(cur):
+			_enemy_claims[cur] = int(_enemy_claims[cur]) - 1
+		_enemy_claims[pick] = int(_enemy_claims.get(pick, 0)) + 1
+		wolf.ai_set_target(pick)
+	return pick
 
 
 func _count_wolves() -> int:
