@@ -204,7 +204,27 @@ All timings are from llvmpipe, a software renderer, not a GPU.
 
 ## Browser benchmark
 
-BROWSER_PLACEHOLDER
+Chromium, WebGL 2 over ANGLE on llvmpipe, **a software renderer, not a GPU**. The exported web build ran `?bench=1`, two runs in each mode in alternating order (10D, off, off, 10D) (`perf/guard_patrol/web-bench-*.json`).
+
+| Scene | 10D: frame ms avg (two runs) | `?guardPatrol=0` (two runs) | Video memory (both modes) |
+|---|---|---|---|
+| village | 806, 824 | 816, 792 | 58.4 MB |
+| village_10_soldiers | 695, 684 | 745, 703 | 64.6 MB |
+| village_30_soldiers | 835, 833 | 814, 836 | 70.3 MB |
+| night_village_30_soldiers | 860, 845 | 840, 922 | 70.5 MB |
+| empty_area | 761, 777 | 733, 716 | 50.1 MB |
+| forest | 1069, 1061 | 1213, 1079 | 49.8 MB |
+| area_transitions | 846, 864 | 820, 875 | 59.8 / 60.0 MB |
+
+- **Every scene is within run-to-run spread.** For example, night_village_30_soldiers was 840 and 922 ms with formations off.
+- **Video memory is identical.**
+- **Load time:** 16.3 and 17.6 s against 18.8 and 16.7 s.
+- **Download:** `index.pck` gzipped is 9,256,970 B, about +6 KB against 10C's build (scripts only).
+- **The benchmark's soldiers follow you rather than guard**, so this run shows that nothing else got slower. Guard duty's own cost was measured natively (above).
+
+**Browser smoke** (`perf/run_combat_test.cjs`, both modes):
+- the game starts, bakes its clips and plays (`browser-guardPatrol*-*.jpg`);
+- the only console error in both modes is the 404 for CI's `wasm-gz.js` loader, which the local test server doesn't serve (as in 9B–10C).
 
 ---
 
