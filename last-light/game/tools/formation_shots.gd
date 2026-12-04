@@ -409,6 +409,8 @@ func _regroup() -> void:
 			gap += s.slot_gap
 		if formed < 0.0 and gap / main.soldiers.size() < 12.0:
 			formed = t
+		if OS.get_cmdline_user_args().has("--debug") and int(_rec["frames"]) % 40 == 0:
+			print("REGROUP t=%.2f gap=%.1f s0=%s home_gap=%.1f" % [t, gap / main.soldiers.size(), main.soldiers[0].pos, main.soldiers[0].slot_gap])
 		if int(_rec["frames"]) % 50 == 0 and _frames.size() < 8:
 			await _capture()
 	_rec["extra"] = {"seconds_to_form_up": snappedf(formed, 0.1) if formed >= 0.0 else "not within 12 s"}
