@@ -134,6 +134,20 @@ func _run() -> void:
 					shield.global_transform = Transform3D(Basis(Vector3.UP, 0.35), lhand.global_position + Vector3(0.05, 0.21, 0.14))
 				if OS.get_cmdline_user_args().has("--measure"):
 					print("PLACED %s %s t=%.2f spear_y=%s" % [clip, view, t, weapon.global_transform.basis.y.normalized().snapped(Vector3.ONE * 0.01)])
+				if shield and view == "front" and OS.get_cmdline_user_args().has("--measure"):
+					# Phase 9B: clipping. Points along the haft inside the shield's
+					# board, and how far the shield's face stands in front of the chest.
+					var inv: Transform3D = shield.global_transform.affine_inverse()
+					var box: AABB = shield.mesh.get_aabb()
+					var through := 0
+					for k in 40:
+						var at: Vector3 = weapon.global_transform * Vector3(0, lerpf(-0.53, 1.3, k / 39.0), 0)
+						if box.has_point(inv * at):
+							through += 1
+					var sk2: Skeleton3D = body.skeleton
+					var chest: Vector3 = sk2.global_transform * sk2.get_bone_global_pose(sk2.find_bone("spine_03")).origin
+					var gap: float = (inv * chest).z - box.position.z   # (behind the board: negative)
+					print("CLIP %s t=%.2f haft_points_in_shield=%d chest_behind_board=%.3f m" % [clip, t, through, -gap])
 				await RenderingServer.frame_post_draw
 				frames.append(root.get_texture().get_image())
 			var w: int = frames[0].get_width()

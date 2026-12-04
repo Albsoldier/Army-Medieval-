@@ -204,15 +204,20 @@ func _block(frames: Array) -> void:
 
 func _spear(frames: Array) -> void:
 	var p = main.player
+	_drop_soldiers()   # (no one standing in front)
 	bench._go(_start)
 	p.facing = Vector2.UP
 	p.equipped = "spear"
+	main.cam_yaw = deg_to_rad(-70.0)   # side on: the thrust along the view
+	for i in 10:
+		await process_frame
 	for k in 2:
 		p._body._oneshot = 0.0
 		main.attack_cooldown = 0.0
 		main._attack()
 		await _film(frames, 0.6, 0.15)
 	p.equipped = "sword"
+	main.cam_yaw = deg_to_rad(-35.0)
 
 
 func _first_person(frames: Array) -> void:
@@ -259,7 +264,9 @@ func _raiders(frames: Array) -> void:
 ## Phase 9B: the player blocking with the spear (its haft across).
 func _spear_block(frames: Array) -> void:
 	var p = main.player
+	_drop_soldiers()
 	bench._go(_start)
+	main.cam_yaw = deg_to_rad(-35.0)
 	p.facing = Vector2.UP
 	p.equipped = "spear"
 	Input.action_press("block")
