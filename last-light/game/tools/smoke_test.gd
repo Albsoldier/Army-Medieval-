@@ -910,7 +910,8 @@ func _run_game() -> void:
 			spots[Soldier.formation_offset(i, 30, shape)] = true
 		_check(spots.size() == 30, "the %s formation gives everyone their own place" % shape)
 	main._cycle_formation()
-	_check(main.formation == "shield wall" and main.soldiers[0].formation == "shield wall", "Z changes the formation")
+	var z_next: String = Soldier.FORMATIONS[1]   # (shield wall; with Phase 10A, the column)
+	_check(main.formation == z_next and main.soldiers[0].formation == z_next, "Z changes the formation (to the %s)" % z_next)
 	main._set_selection(main.soldiers.slice(0, 5))
 	_check(main.selected.size() == 5 and main.soldiers[0].selected, "soldiers can be selected")
 	# Somewhere with an open straight path, so the check is about orders, not the terrain.
