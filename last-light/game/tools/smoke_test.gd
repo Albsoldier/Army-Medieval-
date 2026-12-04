@@ -2435,6 +2435,30 @@ func _run_game() -> void:
 		"raiders: a blow takes its damage%s" % (" and they flinch (HitRecieve)" if main.CombatAnims.enabled else ", no flinch with --combatAnimations=0"))
 	main.wolves.erase(a9_r)
 	a9_r.queue_free()
+	# Phase 10B (GRAPHICS_PHASE_10B_IMPROVED_ENEMY_AI.md): an enemy keeps its
+	# target unless another is clearly nearer, gives up on one it can't get
+	# at, and strikes whoever it can reach. With --enemyAI=0, as before.
+	if load("res://scripts/wolf.gd").use_ai:
+		var b10_w = main._spawn_raider("raider", a9p.pos + Vector2(600, 600))
+		await process_frame
+		var b10_a = main._spawn_soldier(b10_w.pos + Vector2(40, 0), -1.0, "hold", b10_w.pos + Vector2(40, 0), "legionary")
+		var b10_b = main._spawn_soldier(b10_w.pos + Vector2(-46, 0), -1.0, "hold", b10_w.pos + Vector2(-46, 0), "legionary")
+		main._enemy_prepare(0.016)
+		var b10_first = main._enemy_target(b10_w, 1.0)
+		b10_b.pos = b10_w.pos + Vector2(-36, 0)   # now 4 px nearer than the first: not enough to switch
+		b10_w.ai_think = 0.0
+		var b10_kept: bool = main._enemy_target(b10_w, 0.0) == b10_first
+		b10_w.ai_unreachable[b10_first.get_instance_id()] = 5.0   # as if it couldn't get at it
+		b10_w.ai_think = 0.0
+		var b10_other: bool = main._enemy_target(b10_w, 0.0) == b10_b
+		_check(b10_first == b10_a and b10_kept and b10_other,
+			"enemy AI: goes for the closest, keeps it when another is only a little nearer, turns to another it can reach")
+		for so in [b10_a, b10_b]:
+			main.soldiers.erase(so)
+			so.queue_free()
+		main.wolves.erase(b10_w)
+		b10_w.queue_free()
+		main._reassign_slots()
 	# Phase 9B (GRAPHICS_PHASE_9B_SPEAR_SHIELD_COMBAT_ANIMATIONS.md): the spear
 	# thrusts low and high in turn (both hands for the player, behind the shield
 	# for a legionary), a blow lands on the shield, the spear lies along the
