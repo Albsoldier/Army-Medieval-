@@ -1,0 +1,37 @@
+MENU_STARTUP title_open=true dialog_open=false started=false
+MENU_BEGUN started=true menu_open=false
+MENU_LAYOUT title_new_1920x1080 viewport (1280.0, 720.0) regions 2 all_on_screen true 
+MENU_LAYOUT title_return_1920x1080 viewport (1280.0, 720.0) regions 3 all_on_screen true 
+MENU_LAYOUT pause_1920x1080 viewport (1280.0, 720.0) regions 5 all_on_screen true 
+MENU_LAYOUT settings_audio_1920x1080 viewport (1280.0, 720.0) regions 8 all_on_screen true 
+MENU_LAYOUT settings_graphics_1920x1080 viewport (1280.0, 720.0) regions 8 all_on_screen true 
+MENU_LAYOUT settings_controls_1920x1080 viewport (1280.0, 720.0) regions 4 all_on_screen true 
+MENU_LAYOUT saves_1920x1080 viewport (1280.0, 720.0) regions 4 all_on_screen true 
+MENU_LAYOUT confirm_1920x1080 viewport (1280.0, 720.0) regions 2 all_on_screen true 
+MENU_LAYOUT title_new_1280x720 viewport (1280.0, 720.0) regions 2 all_on_screen true 
+MENU_LAYOUT title_return_1280x720 viewport (1280.0, 720.0) regions 3 all_on_screen true 
+MENU_LAYOUT pause_1280x720 viewport (1280.0, 720.0) regions 5 all_on_screen true 
+MENU_LAYOUT settings_audio_1280x720 viewport (1280.0, 720.0) regions 8 all_on_screen true 
+MENU_LAYOUT settings_graphics_1280x720 viewport (1280.0, 720.0) regions 8 all_on_screen true 
+MENU_LAYOUT settings_controls_1280x720 viewport (1280.0, 720.0) regions 4 all_on_screen true 
+MENU_LAYOUT saves_1280x720 viewport (1280.0, 720.0) regions 4 all_on_screen true 
+MENU_LAYOUT confirm_1280x720 viewport (1280.0, 720.0) regions 2 all_on_screen true 
+MENU_LAYOUT title_new_1024x768 viewport (1280.0, 960.0) regions 2 all_on_screen true 
+MENU_LAYOUT title_return_1024x768 viewport (1280.0, 960.0) regions 3 all_on_screen true 
+MENU_LAYOUT pause_1024x768 viewport (1280.0, 960.0) regions 5 all_on_screen true 
+MENU_LAYOUT settings_audio_1024x768 viewport (1280.0, 960.0) regions 8 all_on_screen true 
+MENU_LAYOUT settings_graphics_1024x768 viewport (1280.0, 960.0) regions 8 all_on_screen true 
+MENU_LAYOUT settings_controls_1024x768 viewport (1280.0, 960.0) regions 4 all_on_screen true 
+MENU_LAYOUT saves_1024x768 viewport (1280.0, 960.0) regions 4 all_on_screen true 
+MENU_LAYOUT confirm_1024x768 viewport (1280.0, 960.0) regions 2 all_on_screen true 
+MENU_LAYOUT title_new_1440x900 viewport (1280.0, 800.0) regions 2 all_on_screen true 
+MENU_LAYOUT title_return_1440x900 viewport (1280.0, 800.0) regions 3 all_on_screen true 
+MENU_LAYOUT pause_1440x900 viewport (1280.0, 800.0) regions 5 all_on_screen true 
+MENU_LAYOUT settings_audio_1440x900 viewport (1280.0, 800.0) regions 8 all_on_screen true 
+MENU_LAYOUT settings_graphics_1440x900 viewport (1280.0, 800.0) regions 8 all_on_screen true 
+MENU_LAYOUT settings_controls_1440x900 viewport (1280.0, 800.0) regions 4 all_on_screen true 
+MENU_LAYOUT saves_1440x900 viewport (1280.0, 800.0) regions 4 all_on_screen true 
+MENU_LAYOUT confirm_1440x900 viewport (1280.0, 800.0) regions 2 all_on_screen true 
+MENU_PERF {"confirm":{"frame_draw_calls":342,"redraws_in_60_frames":1,"view_draw_calls":8},"pause":{"frame_draw_calls":343,"redraws_in_60_frames":1,"view_draw_calls":8},"saves":{"frame_draw_calls":345,"redraws_in_60_frames":1,"view_draw_calls":9},"settings_audio":{"frame_draw_calls":345,"redraws_in_60_frames":1,"view_draw_calls":9},"settings_controls":{"frame_draw_calls":344,"redraws_in_60_frames":1,"view_draw_calls":8},"settings_graphics":{"frame_draw_calls":344,"redraws_in_60_frames":1,"view_draw_calls":9},"title_new":{"frame_draw_calls":348,"redraws_in_60_frames":1,"view_draw_calls":11},"title_return":{"frame_draw_calls":343,"redraws_in_60_frames":1,"view_draw_calls":8}}
+MENU_INPUT {"cancel_returns":true,"clicks_never_attack":true,"continue_resumes":true,"esc_backs_to_pause":true,"esc_opens_pause":true,"game_runs_again":true,"keys_reach_settings":true,"load_asks_first":true,"main_menu_shows_title":true,"paused_while_open":true,"save_click_saves":true,"save_screen_shows_slot":true,"slider_click_and_keys":true,"sound_setting_persists":true,"space_on_resume_resumes":true,"start_over_cancel_keeps_save":true,"toggle_sound_by_keys":true,"weather_setting_applies":true}
+MENU_DONE

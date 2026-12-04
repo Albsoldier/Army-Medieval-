@@ -2217,6 +2217,64 @@ func _run_game() -> void:
 		main._set_selection([])
 	_check(main.rng.state == m8_rng and main.buildings.size() == m8_n and m8p.inventory == m8_inv,
 		"the management screens change nothing in the game (no random numbers, buildings or items)")
+	# Phase 8E (GRAPHICS_PHASE_8E_MENUS_SETTINGS.md): the pause menu pauses,
+	# its buttons do what the old dialogs did (settings applied and kept, a
+	# save written), Load and Start over ask first, and nothing in the game
+	# changes but what was asked. With --menusUI=0, the old dialogs.
+	var e8_rng: int = main.rng.state
+	var e8_inv: Dictionary = main.player.inventory.duplicate()
+	main._open_menu()
+	await process_frame
+	if hud.menus_classic:
+		_check(hud._menu_view == null and hud._dialog_center.visible and hud._dialog_title.text == "Paused",
+			"--menusUI=0: the pause menu is the old dialog")
+		hud._choose(0)
+	else:
+		var e8_ok: bool = hud.menu_screen() == "pause" and hud.is_modal()
+		var e8_clock: float = main.clock
+		main._process(0.5)
+		e8_ok = e8_ok and is_equal_approx(main.clock, e8_clock)   # paused: time stands still
+		main._on_menu_action("settings")
+		e8_ok = e8_ok and hud.menu_screen() == "settings"
+		var e8_snd: bool = main.audio.sound_on
+		main._on_menu_action("set:sound")
+		var e8_cfg := ConfigFile.new()
+		e8_cfg.load("user://settings.cfg")
+		var e8_applied: bool = main.audio.sound_on != e8_snd and AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")) == (not main.audio.sound_on) \
+			and bool(e8_cfg.get_value("audio", "sound", true)) == main.audio.sound_on
+		main._on_menu_action("set:sound")
+		var e8_light: bool = main.atmosphere_light
+		main._on_menu_action("set:weather")
+		e8_applied = e8_applied and main.atmosphere_light != e8_light
+		main._on_menu_action("set:weather")
+		if main.ambience:
+			var e8_db: float = main.ambience.volume_db
+			main._on_menu_action("vol:ambience=-10")
+			e8_applied = e8_applied and is_equal_approx(main.ambience.volume_db, -10.0) \
+				and is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ambient")), -10.0)
+			main.ambience.set_volume_db(e8_db)
+		main._on_menu_action("back")
+		e8_ok = e8_ok and hud.menu_screen() == "pause" and main.audio.sound_on == e8_snd and main.atmosphere_light == e8_light
+		main._on_menu_action("save")
+		var e8_saved: Dictionary = load("res://scripts/save_game.gd").read()
+		var e8_save_ok: bool = absf(float(e8_saved.get("saved_at", 0.0)) - float(main._last_save.get("saved_at", -1.0))) < 0.01 \
+			and hud._menu_view.message == "Game saved."
+		main._on_menu_action("saves")
+		var e8_slot: Dictionary = hud._menu_view.model["slot"]
+		e8_save_ok = e8_save_ok and not e8_slot.is_empty() and str(e8_slot["subtitle"]).contains("day %d" % int(e8_saved["day"]))
+		main._on_menu_action("load")
+		var e8_asks: bool = hud.menu_screen() == "confirm"
+		main._on_menu_action("no")
+		main._on_menu_action("new_game")
+		e8_asks = e8_asks and hud.menu_screen() == "confirm"
+		main._on_menu_action("back")
+		e8_asks = e8_asks and hud.menu_screen() == "saves" and load("res://scripts/save_game.gd").read().has("saved_at") and main.started
+		main._on_menu_action("back")
+		main._on_menu_action("resume")
+		e8_ok = e8_ok and not hud.is_menu_open() and not hud.is_modal()
+		_check(e8_ok and e8_applied and e8_save_ok and e8_asks and main.rng.state == e8_rng and main.player.inventory == e8_inv,
+			"menus: pause stops time, settings apply and are kept, Save writes the save, the save screen shows it, Load and Start over ask first, Resume resumes (%s)" % [
+			"ok %s applied %s save %s asks %s" % [e8_ok, e8_applied, e8_save_ok, e8_asks]])
 	# Phase 6E (GRAPHICS_PHASE_6E_WORLD_ATMOSPHERE_POLISH.md): the atmosphere
 	# works as one. The effects follow the weather's own wind; the light
 	# setting halves the weather's and effects' particles and full brings them

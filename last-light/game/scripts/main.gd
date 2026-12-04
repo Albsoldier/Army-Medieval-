@@ -573,11 +573,16 @@ func _ready() -> void:
 
 	if api.player_name == "":
 		_show_welcome()
+	elif not hud.menus_classic:
+		_open_title()   # Phase 8E: the title screen, with Continue
 	else:
 		_begin_run()
 
 
 func _show_welcome() -> void:
+	if not hud.menus_classic:
+		_open_title()   # Phase 8E: the welcome is the title screen, with the name field
+		return
 	var buttons := PackedStringArray(["Begin"])
 	if api.is_online():
 		buttons.append("I have an account")
@@ -5005,10 +5010,262 @@ func _on_login_save(ok: bool, data: Variant) -> void:
 # ---------- Pause menu ----------
 
 func _open_menu() -> void:
+	if not hud.menus_classic:
+		_menu_from = "pause"
+		hud.show_menu("pause", _pause_model(), _on_menu_action)   # Phase 8E
+		return
 	var life := day - life_start_day
 	hud.open_dialog("Paused",
 		"%s, day %d.\nThis survivor has lived %d full day%s.\n\nThe game saves by itself every few seconds, at dawn, and when you close or reload the page." % [island_name, day, life, "" if life == 1 else "s"],
 		PackedStringArray(["Resume", "Save now", "Account", "Settings", "Start over"]), _on_menu)
+
+
+# ---------- Phase 8E: menus (GRAPHICS_PHASE_8E_MENUS_SETTINGS.md) ----------
+# The title screen, pause menu, settings and save screen (hud_menus.gd). Their
+# buttons call what the old dialogs called; nothing here changes what saving,
+# loading, starting over or a setting does. ?menusUI=0 brings back the dialogs.
+
+var _menu_from := "pause"   # where Settings and Save go back to: "title" or "pause"
+var _confirm_yes := Callable()
+var _confirm_back := ""
+
+
+func _open_title() -> void:
+	_menu_from = "title"
+	hud.show_menu("title", _title_model(), _on_menu_action)
+
+
+func _title_model() -> Dictionary:
+	var items := []
+	var ask := api.player_name == "" and not started
+	if ask:
+		items.append({"icon": "torch", "label": "Begin", "detail": "Wake on the shore", "action": "begin"})
+		if api.is_online():
+			items.append({"icon": "m_person", "label": "I have an account", "detail": "Log in", "action": "login"})
+		items.append({"icon": "m_cog", "label": "Settings", "action": "settings"})
+		return {"ask_name": true, "items": items,
+			"subtitle": "You wake on the cold sand of %s. Others have washed up here before you, and some never left." % island_name}
+	var save := SaveGame.read() if not started else _last_save
+	var detail := "Day %d" % day
+	if save.has("saved_at"):
+		detail += "  ·  saved " + _ago(float(save["saved_at"]))
+	items.append({"icon": "torch", "label": "Continue", "detail": detail, "action": "continue"})
+	items.append({"icon": "m_scroll", "label": "Save and load", "detail": "Your save, load it, or start over", "action": "saves"})
+	items.append({"icon": "m_cog", "label": "Settings", "detail": "Sound, graphics, controls", "action": "settings"})
+	if api.is_online():
+		items.append({"icon": "m_person", "label": "Account", "detail": api.username if api.has_account() else "Play on any device", "action": "account"})
+	return {"ask_name": false, "items": items,
+		"subtitle": "Welcome back, %s.  %s, day %d." % [api.player_name, island_name, day]}
+
+
+func _pause_model() -> Dictionary:
+	var life := day - life_start_day
+	var items := [
+		{"icon": "torch", "label": "Resume", "detail": "Esc", "action": "resume"},
+		{"icon": "m_scroll", "label": "Save game", "detail": ("Saved " + _ago(float(_last_save["saved_at"]))) if _last_save.has("saved_at") else "Save now", "action": "save", "enabled": started and alive},
+		{"icon": "b_chest", "label": "Load game", "detail": "Your save, load it, or start over", "action": "saves"},
+		{"icon": "m_cog", "label": "Settings", "detail": "Sound, graphics, controls", "action": "settings"},
+	]
+	if api.is_online():
+		items.append({"icon": "m_person", "label": "Account", "detail": api.username if api.has_account() else "Play on any device", "action": "account"})
+	items.append({"icon": "m_door", "label": "Main menu", "detail": "Saves first", "action": "main_menu"})
+	return {"items": items, "subtitle": "%s, day %d. This survivor has lived %d full day%s." % [island_name, day, life, "" if life == 1 else "s"]}
+
+
+func _settings_model() -> Dictionary:
+	var audio_rows := [
+		{"kind": "toggle", "label": "Sound effects", "about": "Tools, footsteps, fights and fires", "on": audio.sound_on, "action": "set:sound"},
+		{"kind": "toggle", "label": "Music", "about": "The day and night music", "on": audio.music_on, "action": "set:music"},
+	]
+	if ambience:
+		audio_rows.append({"kind": "toggle", "label": "Ambience", "about": "Wind, sea, rain and the village", "on": ambience.enabled, "action": "set:ambience"})
+		audio_rows.append({"kind": "slider", "label": "Ambience volume", "about": "Louder or quieter than the rest",
+			"min": -40.0, "max": 6.0, "value": ambience.volume_db, "value_text": "%+d dB" % int(round(ambience.volume_db)),
+			"enabled": ambience.enabled, "action": "vol:ambience"})
+	var gfx_rows := []
+	if weather_ctl or effects:
+		gfx_rows.append({"kind": "toggle", "label": "Weather effects", "about": "Light: fewer rain, snow, leaf and ember particles, for slower devices",
+			"on": not atmosphere_light, "labels": ["Full", "Light"], "action": "set:weather"})
+	gfx_rows.append({"kind": "toggle", "label": "Camera", "about": "Also V while playing", "on": not first_person,
+		"labels": ["Strategy", "First person"], "action": "set:camera"})
+	gfx_rows.append({"kind": "info", "label": "Display", "about": "Fills the browser tab or window; the interface scales with it. No separate resolution."})
+	gfx_rows.append({"kind": "info", "label": "Renderer", "about": "Godot 4 Compatibility (WebGL 2 in the browser)"})
+	var keys := []
+	for pair in [["Move", "move_up"], ["Use, chop, pick", "interact"], ["Attack", "attack"], ["Sprint", "sprint"], ["Eat", "eat"],
+			["Healing salve", "use_salve"], ["Inventory", "inventory"], ["Character", "character"], ["Map", "map"], ["Build", "build"],
+			["Take down", "demolish"], ["Campfire", "craft_campfire"], ["Torch", "craft_torch"], ["Army: follow / guard", "army"],
+			["Whole army", "select_army"], ["Formation", "formation"], ["First person", "view"], ["Leave a note", "write_note"],
+			["Leave a stash", "leave_stash"], ["Help", "help"], ["Pause", "menu"]]:
+		keys.append([pair[0], "W A S D / arrows" if pair[1] == "move_up" else _keys_of(str(pair[1]))])
+	return {"tabs": {"audio": audio_rows, "graphics": gfx_rows,
+		"controls": [{"kind": "keys", "list": keys, "note": "Keys can't be changed: the game has no key rebinding yet. Hotbar: 1 to 5."}]}}
+
+
+func _keys_of(action: String) -> String:
+	var out := PackedStringArray()
+	if InputMap.has_action(action):
+		for ev in InputMap.action_get_events(action):
+			if ev is InputEventKey:
+				out.append(OS.get_keycode_string((ev as InputEventKey).physical_keycode))
+			elif ev is InputEventMouseButton:
+				out.append("Left click" if (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT else "Mouse")
+	return " / ".join(out)
+
+
+func _saves_model() -> Dictionary:
+	var save := SaveGame.read()
+	var slot := {}
+	if _save_fits(save):
+		var p: Dictionary = save.get("player", {})
+		var sday := int(save.get("day", 1))
+		var lived := sday - int(save.get("life_start_day", 1))
+		var backed := "Only in this browser (offline)"
+		if api.has_account():
+			backed = "On the island server too, as %s" % api.username
+		elif api.can_post():
+			backed = "On the island server too (no account: this browser only can load it)"
+		slot = {"title": api.player_name if api.player_name != "" else "Your survivor",
+			"subtitle": "%s  ·  day %d" % [island_name, sday],
+			"facts": [["Saved", "%s  (%s)" % [_ago(float(save.get("saved_at", 0.0))), Time.get_datetime_string_from_unix_time(int(save.get("saved_at", 0.0)), true)]],
+				["This survivor", "has lived %d full day%s" % [lived, "" if lived == 1 else "s"]],
+				["Health", "%d / 100   ·   army %d   ·   buildings %d" % [int(float(p.get("health", 100.0))), (save.get("soldiers", []) as Array).size(), (save.get("structures", []) as Array).size()]],
+				["Backed up", backed]]}
+	var items := [
+		{"icon": "m_scroll", "label": "Save now", "detail": "Replace this save with the game as it is now (as the automatic save does)", "action": "save", "enabled": started and alive},
+		{"icon": "b_chest", "label": "Load", "detail": "Go back to this save (asks first)", "action": "load", "enabled": not slot.is_empty()},
+		{"icon": "m_door", "label": "Start over", "detail": "Delete this save and wake as a new survivor (asks first)", "action": "new_game", "danger": true},
+	]
+	return {"slot": slot, "items": items, "notes": [
+		"Save now replaces the save with this same game, as the automatic save does every few seconds.",
+		"Load goes back to the save, and anything since it is lost. Start over deletes it. Both ask first."]}
+
+
+func _ago(t: float) -> String:
+	if t <= 0.0:
+		return "never"
+	var s := int(Time.get_unix_time_from_system() - t)
+	if s < 10:
+		return "just now"
+	if s < 60:
+		return "%d seconds ago" % s
+	if s < 3600:
+		return "%d minute%s ago" % [s / 60, "" if s / 60 == 1 else "s"]
+	if s < 86400:
+		return "%d hour%s ago" % [s / 3600, "" if s / 3600 == 1 else "s"]
+	return "%d day%s ago" % [s / 86400, "" if s / 86400 == 1 else "s"]
+
+
+func _show_screen(screen: String, keep_focus := false) -> void:
+	match screen:
+		"title":
+			hud.show_menu("title", _title_model(), _on_menu_action, keep_focus)
+		"pause":
+			hud.show_menu("pause", _pause_model(), _on_menu_action, keep_focus)
+		"settings":
+			hud.show_menu("settings", _settings_model(), _on_menu_action, keep_focus)
+		"saves":
+			hud.show_menu("saves", _saves_model(), _on_menu_action, keep_focus)
+
+
+func _ask_confirm(title: String, body: String, yes: String, on_yes: Callable, danger := true) -> void:
+	_confirm_back = hud.menu_screen()
+	_confirm_yes = on_yes
+	hud.show_menu("confirm", {"title": title, "body": body, "yes": yes, "no": "Cancel", "danger": danger, "focus": 1}, _on_menu_action)
+
+
+## Every button of the menus. Each calls what the old dialogs called.
+func _on_menu_action(action: String) -> void:
+	var screen := hud.menu_screen()
+	var a := action.trim_suffix("<").trim_suffix(">")
+	var step := 0
+	if action.ends_with("<"):
+		step = -1
+	elif action.ends_with(">"):
+		step = 1
+	var value := NAN
+	if "=" in a:
+		value = a.get_slice("=", 1).to_float()
+		a = a.get_slice("=", 0)
+	match a:
+		"begin":
+			var typed := hud.menu_name()
+			hud.hide_menu()
+			_on_name_chosen(0, typed)
+		"login":
+			_on_name_chosen(1, "")
+		"continue":
+			hud.hide_menu()
+			if not started:
+				_begin_run()
+		"resume":
+			hud.hide_menu()
+		"settings", "saves":
+			if screen in ["title", "pause"]:
+				_menu_from = screen
+			if a == "settings":
+				hud._menu_view.tab = "audio"   # settings open on the Sound tab
+			_show_screen(a)
+		"account":
+			_open_account()
+		"main_menu":
+			save_game(false, true)
+			_open_title()
+		"save":
+			save_game(false, true)
+			# The file holds what was just saved (its time, to JSON's precision), or saving failed.
+			var ok := not _last_save.is_empty() and absf(float(SaveGame.read().get("saved_at", -1.0)) - float(_last_save.get("saved_at", -2.0))) < 0.01
+			_show_screen(screen, true)
+			hud.menu_message("Game saved." if ok else "Couldn't save: this browser may be blocking storage.", ok)
+		"load":
+			var at := float(SaveGame.read().get("saved_at", 0.0))
+			_ask_confirm("Load your save?", "The game goes back to your save from %s. Anything you did since then is lost." % _ago(at),
+				"Load", func():
+					started = false   # nothing saves over it on the way out
+					get_tree().reload_current_scene())
+		"new_game":
+			_ask_confirm("Start over?",
+				"This deletes your save on this browser: your survivor, your campfires, your bags and every tree you've cut. Graves, notes and stashes on the island server stay.",
+				"Delete my save", func(): _on_start_over(0, ""))
+		"yes":
+			var cb := _confirm_yes
+			_confirm_yes = Callable()
+			if cb.is_valid():
+				cb.call()
+		"no":
+			_confirm_yes = Callable()
+			_show_screen(_confirm_back)
+		"back":
+			match screen:
+				"settings", "saves":
+					_show_screen(_menu_from)
+				"confirm":
+					_confirm_yes = Callable()
+					_show_screen(_confirm_back)
+				"pause":
+					hud.hide_menu()
+		"tab:audio", "tab:graphics", "tab:controls":
+			hud._menu_view.tab = a.trim_prefix("tab:")
+			_show_screen("settings", true)
+		"set:sound":
+			audio.set_sound(not audio.sound_on)
+			_show_screen("settings", true)
+		"set:music":
+			audio.set_music(not audio.music_on)
+			_show_screen("settings", true)
+		"set:ambience":
+			if ambience:
+				ambience.set_enabled(not ambience.enabled)
+			_show_screen("settings", true)
+		"set:weather":
+			set_atmosphere_light(not atmosphere_light)
+			_show_screen("settings", true)
+		"set:camera":
+			set_first_person(not first_person)
+			_show_screen("settings", true)
+		"vol:ambience":
+			if ambience:
+				ambience.set_volume_db(value if not is_nan(value) else ambience.volume_db + 2.0 * step)
+			_show_screen("settings", true)
 
 
 func _on_menu(choice: int, _text: String) -> void:
