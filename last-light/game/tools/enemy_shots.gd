@@ -26,6 +26,7 @@ var _open := Vector2.ZERO
 var _frames := []
 var _rec := {}
 var _last_target := {}
+var _last_cd := {}
 
 
 func _initialize() -> void:
@@ -102,6 +103,7 @@ func _scenario(name: String, fn: Callable) -> void:
 	_frames = []
 	_rec = {"frames": 0, "time": 0.0, "switches": 0, "crowd_max": 0, "crowd_sum": 0.0, "overlaps": 0, "bites": 0, "extra": {}}
 	_last_target = {}
+	_last_cd = {}
 	await fn.call()
 	var n := maxi(int(_rec["frames"]), 1)
 	var minutes := maxf(float(_rec["time"]) / 60.0, 0.001)
@@ -109,7 +111,8 @@ func _scenario(name: String, fn: Callable) -> void:
 	var out := {"scenario": name, "seconds": snappedf(_rec["time"], 0.1),
 		"target_switches_per_enemy_per_min": snappedf(float(_rec["switches"]) / enemies / minutes, 0.1),
 		"crowd_max": _rec["crowd_max"], "crowd_avg": snappedf(float(_rec["crowd_sum"]) / n, 0.01),
-		"enemy_overlap_pairs_per_frame": snappedf(float(_rec["overlaps"]) / n, 0.01)}
+		"enemy_overlap_pairs_per_frame": snappedf(float(_rec["overlaps"]) / n, 0.01),
+		"enemy_blows_struck": int(_rec.get("blows", 0))}
 	out.merge(_rec["extra"])
 	print("ENEMY_RESULT ", JSON.stringify(out))
 	_save_strip(name)
@@ -176,6 +179,12 @@ func _measure() -> void:
 		if t != null and is_instance_valid(t) and wolf.pos.distance_to(t.pos) < (20.0 if wolf.is_raider() else 15.0):
 			targets[t] = int(targets.get(t, 0)) + 1
 	_rec["enemies"] = maxi(int(_rec.get("enemies", 0)), alive)
+	for wolf in main.wolves:
+		if is_instance_valid(wolf) and not wolf.dead:
+			var id2: int = wolf.get_instance_id()
+			if wolf.bite_cooldown > float(_last_cd.get(id2, 0.0)) + 0.05:
+				_rec["blows"] = int(_rec.get("blows", 0)) + 1   # (a blow struck: its cooldown starts again)
+			_last_cd[id2] = wolf.bite_cooldown
 	var crowd := 0
 	for t in targets:
 		crowd = maxi(crowd, int(targets[t]))
@@ -298,7 +307,7 @@ func _between_two() -> void:
 		a._cooldown = 99.0
 		b._cooldown = 99.0
 		if is_instance_valid(wolf):
-			wolf.pos = Vector2(wolf.pos.x, minf(wolf.pos.y, _open.y - 40))   # (kept between them)
+			wolf.pos = _open + Vector2(0, -40)   # (held between them: which is nearer alternates)
 	await _play(8.0, sway)
 
 
@@ -327,6 +336,8 @@ func _unreachable() -> void:
 			s._cooldown = 99.0
 		if reached[0] < 0.0 and is_instance_valid(wolf) and wolf.pos.distance_to(outside.pos) < 14.0:
 			reached[0] = t[0]
+		if OS.get_cmdline_user_args().has("--debug") and int(t[0] * 60.0) % 30 == 0 and is_instance_valid(wolf):
+			print("UNREACH t=%.1f pos=%s to_inside=%.0f to_outside=%.0f target=%s" % [t[0], wolf.pos, wolf.pos.distance_to(inside.pos), wolf.pos.distance_to(outside.pos), "inside" if _current_target(wolf) == inside else ("outside" if _current_target(wolf) == outside else str(_current_target(wolf))) ])
 	await _play(12.0, hold, 2.0)
 	_rec["extra"] = {"seconds_until_it_reached_the_one_outside": snappedf(reached[0], 0.1) if reached[0] >= 0.0 else "never (12 s)"}
 
@@ -363,20 +374,40 @@ func _tree_in_the_way() -> void:
 	_rec["extra"] = {"obstacle": w.prop_type(w.cell_of(tree)), "seconds_until_it_got_round": snappedf(reached[0], 0.1) if reached[0] >= 0.0 else "never (8 s)"}
 
 
-## Six raiders (a chief among them) against eight legionaries.
+## Six raiders (a chief among them) against eight legionaries, three times
+## (fights vary a good deal from one to the next): totals.
 func _raiders() -> void:
-	bench._go(_open + Vector2(0, 100))
-	main.zoom = 1.4
-	for i in 8:
-		_soldier("legionary", _open + Vector2(-35 + i * 10, 20))
-	for i in 6:
-		main._spawn_raider("raider_chief" if i == 0 else "raider", _open + Vector2(-50 + i * 20, -90))
-	var n0: int = main.wolves.size()
-	var h0 := _health()
-	await _play(14.0, Callable(), 2.0)
-	var alive: int = main.wolves.filter(func(w): return is_instance_valid(w) and not w.dead).size()
-	_rec["extra"] = {"raiders_killed": n0 - alive, "soldiers_left": main.soldiers.filter(func(s): return not s.dead).size(),
-		"health_lost": snappedf(h0 - _health(), 0.1)}
+	var killed := 0
+	var left := 0
+	var lost := 0.0
+	for round in 3:
+		bench._go(_open + Vector2(0, 100))
+		main.zoom = 1.4
+		for i in 8:
+			_soldier("legionary", _open + Vector2(-35 + i * 10, 20))
+		for i in 6:
+			main._spawn_raider("raider_chief" if i == 0 else "raider", _open + Vector2(-50 + i * 20, -90 - round * 10))
+		var n0: int = main.wolves.size()
+		var h0 := _health()
+		var dbg := func():
+			if OS.get_cmdline_user_args().has("--debug") and round == 0 and Engine.get_process_frames() % 40 == 0:
+				for r in main.wolves.slice(0, 3):
+					if is_instance_valid(r) and not r.dead:
+						var t = _current_target(r)
+						print("RAID %s tdist=%.1f goal=%s moving=%s cd=%.2f unreach=%d hunting=%s knock=%.0f" % [r.kind, r.pos.distance_to(t.pos) if t else -1.0,
+							("%.1f" % r.pos.distance_to(r.ai_goal)) if r.ai_goal != Vector2.INF else "-", r._moving, r.bite_cooldown, r.ai_unreachable.size(), r.ai_hunting, r.knock.length()])
+		await _play(14.0, dbg, 3.5 if round == 0 else 0.0)
+		killed += n0 - main.wolves.filter(func(w): return is_instance_valid(w) and not w.dead).size()
+		left += main.soldiers.filter(func(s): return not s.dead).size()
+		lost += h0 - _health()
+		for so in main.soldiers.duplicate():
+			so.queue_free()
+		main.soldiers.clear()
+		for wolf in main.wolves.duplicate():
+			wolf.queue_free()
+		main.wolves.clear()
+		await process_frame
+	_rec["extra"] = {"rounds": 3, "raiders_killed_of_18": killed, "soldiers_left_of_24": left, "health_lost": snappedf(lost, 0.1)}
 
 
 ## Twelve soldiers following you in a line (Phase 10A), six wolves coming at

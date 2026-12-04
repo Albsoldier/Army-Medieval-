@@ -238,8 +238,10 @@ func _ai_track(delta: float, target: Vector2) -> void:
 	if not ai_unreachable.is_empty():
 		_ai_tick_unreachable(delta)
 	var d := pos.distance_to(target)
-	if d < _ai_closest - 6.0:
-		_ai_closest = d
+	if d < _ai_closest - 6.0 or bite_cooldown > 0.0 or knock.length() > 20.0:
+		# (Nearer; or it has just struck, or is being knocked back: in the fight,
+		# not out of reach.)
+		_ai_closest = minf(d, _ai_closest) if bite_cooldown <= 0.0 and knock.length() <= 20.0 else d
 		_ai_no_gain = 0.0
 	else:
 		_ai_no_gain += delta
@@ -263,4 +265,5 @@ func ai_set_target(t: Node) -> void:
 
 ## Whether it has been getting nowhere near its target for `seconds` (and isn't close).
 func ai_getting_nowhere(seconds: float, target: Vector2) -> bool:
-	return _ai_no_gain > seconds and pos.distance_to(target) > 22.0   # (out of striking reach: 13 or 18 px)
+	# (beyond its own striking reach: a wolf's 13 px, a raider's 18)
+	return _ai_no_gain > seconds and pos.distance_to(target) > (18.0 if is_raider() else 13.0) + 2.0

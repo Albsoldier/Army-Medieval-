@@ -1445,10 +1445,11 @@ const ENEMY_THINK := 0.3       # seconds between an enemy's choices of target (s
 const ENEMY_KEEP := 1.25       # a new target must be this much better to switch to
 const ENEMY_GIVE_UP := 3.0     # seconds getting no nearer before a target counts as out of reach
 const ENEMY_RETRY := 5.0       # ... and how long before it is tried again
-const ENEMY_SURROUND := 70.0   # closer than this, attackers take places round their target
+const ENEMY_SURROUND := 40.0   # closer than this, attackers take places round their target
 var _enemy_claims := {}        # target -> how many enemies are after it
 const ENEMY_RING_EVERY := 0.12  # seconds between sharing out the places round each target
 var _enemy_ring_timer := 0.0
+var _enemy_grid := {}          # cell -> those who could be struck there (this frame)
 
 
 func _enemy_gone(t: Node) -> bool:
@@ -1466,6 +1467,15 @@ func _enemy_gone(t: Node) -> bool:
 ## at least a set angle apart) at just inside their striking reach.
 func _enemy_prepare(delta: float) -> void:
 	_enemy_claims.clear()
+	# Who could be struck where: you, your soldiers and settlers in 24-pixel cells.
+	_enemy_grid.clear()
+	for c in [player] + soldiers + settlers:
+		if _enemy_gone(c):
+			continue
+		var cell := Vector2i(floori(c.pos.x / 24.0), floori(c.pos.y / 24.0))
+		if not _enemy_grid.has(cell):
+			_enemy_grid[cell] = []
+		_enemy_grid[cell].append(c)
 	_enemy_ring_timer -= delta
 	var rearrange := _enemy_ring_timer <= 0.0
 	if rearrange:
@@ -1489,34 +1499,52 @@ func _enemy_prepare(delta: float) -> void:
 	for t in by_target:
 		var group: Array = by_target[t]
 		var centre: Vector2 = t.pos
-		var angles := []
+		# Bearings measured from the group's own average direction (no wrap at
+		# +-180 degrees), spread at least a set angle apart in the order they
+		# stand, the spread centred where they are, and no one sent more than
+		# 60 degrees round from where it stands (no circling to the far side).
+		var mean := Vector2.ZERO
 		for wolf in group:
-			angles.append([(wolf.pos - centre).angle(), wolf])
-		angles.sort_custom(func(a, b): return a[0] < b[0])
+			mean += (wolf.pos - centre).normalized()
+		var base := mean.angle() if mean.length() > 0.01 else 0.0
+		var rel := []
+		for wolf in group:
+			rel.append([wrapf((wolf.pos - centre).angle() - base, -PI, PI), wolf])
+		rel.sort_custom(func(x, y): return x[0] < y[0])
+		var raw_first: float = rel[0][0]
+		var raw_last: float = rel[-1][0]
 		var gap := minf(TAU / maxf(group.size(), 1.0), deg_to_rad(70.0))
-		for i in range(1, angles.size()):
-			angles[i][0] = maxf(angles[i][0], angles[i - 1][0] + gap)
-		# Centre the spread on where they came from (the pushing-apart only goes one way).
-		var shift := 0.0
-		if angles.size() > 1:
-			var first: float = (angles[0][1].pos - centre).angle()
-			var last: float = (angles[-1][1].pos - centre).angle()
-			shift = ((first + last) - (angles[0][0] + angles[-1][0])) / 2.0
-		for a in angles:
-			var wolf = a[1]
-			wolf.ai_ring_angle = a[0] + shift
+		for i in range(1, rel.size()):
+			rel[i][0] = maxf(rel[i][0], rel[i - 1][0] + gap)
+		var shift := ((raw_first + raw_last) - (rel[0][0] + rel[-1][0])) / 2.0
+		for r in rel:
+			var wolf = r[1]
+			var own := (wolf.pos - centre).angle()
+			var want: float = base + r[0] + shift
+			want = own + clampf(wrapf(want - own, -PI, PI), -PI / 3.0, PI / 3.0)
+			wolf.ai_ring_angle = want
 			# Just inside its striking reach (a wolf's 13 px, a raider's 18).
-			wolf.ai_goal = centre + Vector2.from_angle(wolf.ai_ring_angle) * (12.6 if wolf.is_raider() else 9.1)
+			wolf.ai_goal = centre + Vector2.from_angle(want) * (12.6 if wolf.is_raider() else 9.1)
 
 
 ## This enemy's target this frame: kept between decisions; a new one chosen
 ## when it's time (or the old one is gone or out of reach): the closest, as
-## before, but a target already beset by three or more counts as a little
-## farther (a pack shares itself out), and whoever just struck it a little nearer.
+## before (so a pack still falls on whoever is nearest: the balance is as it
+## was), and whoever just struck it counts as a little nearer.
 func _enemy_target(wolf, delta: float) -> Node:
 	wolf.ai_think -= delta
 	var cur: Node = wolf.ai_target
 	var valid := not _enemy_gone(cur)
+	# Never walk past someone it could strike right now for one it can't.
+	var reach: float = 18.0 if wolf.is_raider() else 13.0
+	if valid and wolf.pos.distance_to(cur.pos) > reach:
+		var cell := Vector2i(floori(wolf.pos.x / 24.0), floori(wolf.pos.y / 24.0))
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				for c in _enemy_grid.get(cell + Vector2i(dx, dy), []):
+					if c != cur and wolf.pos.distance_to(c.pos) < reach and not wolf.ai_unreachable.has(c.get_instance_id()):
+						wolf.ai_set_target(c)
+						return c
 	if valid and wolf.ai_hunting and wolf.ai_getting_nowhere(ENEMY_GIVE_UP, cur.pos):
 		wolf.ai_unreachable[cur.get_instance_id()] = ENEMY_RETRY
 		valid = false
@@ -1543,9 +1571,6 @@ func _enemy_target(wolf, delta: float) -> Node:
 		if wolf.ai_unreachable.has(c.get_instance_id()):
 			continue
 		var score := d
-		var others := int(_enemy_claims.get(c, 0)) - (1 if c == cur else 0)
-		if others > 2:
-			score *= 1.0 + 0.15 * (others - 2)
 		if wolf.ai_hit_age < 2.0 and c.pos.distance_to(wolf.ai_hit_from) < 12.0:
 			score *= 0.8
 		if c == cur:
