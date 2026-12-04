@@ -4880,11 +4880,18 @@ func _start_march(group: Array, target: Vector2, ahead: Vector2) -> void:
 	var length := centre.distance_to(target)
 	if length < 24.0:
 		return   # (close by: they just step into place)
-	var m := {"members": group.duplicate(), "from": centre, "dir": (target - centre) / length, "length": length,
+	var dir := (target - centre) / length
+	# The formation starts level with the group's front: no one steps back to form up.
+	var front := 0.0
+	for so in group:
+		front = maxf(front, (so.pos - centre).dot(dir))
+	front = minf(front, length)
+	var start: Vector2 = centre + dir * front
+	var m := {"members": group.duplicate(), "from": start, "dir": dir, "length": length - front,
 		"progress": 0.0, "speed": slowest * 0.85, "wait": 0.0}
 	marches.append(m)
 	for so in group:
-		so.march_anchor = centre
+		so.march_anchor = start
 
 
 ## Soldiers who come too close (crossing, crowding round a fight) ease apart.

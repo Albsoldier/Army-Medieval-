@@ -4,7 +4,7 @@
 ## does what it does in play. Each scenario records, every frame:
 ##   gap       how far soldiers are from their places (average, pixels)
 ##   overlaps  pairs of soldiers closer than 6 pixels (crowding, crossing)
-##   jumps     a soldier moved more than 12 pixels in one frame (snapping)
+##   jumps     a soldier moved faster than anyone walks (300 px/s) in a frame (snapping, teleports)
 ##   flips     a moving soldier turned more than 120 degrees between frames (jitter)
 ##   stuck     soldiers still more than 80 pixels from their place at the end
 ## and the time the army's AI takes (main._tick_army). Rendering is switched
@@ -197,8 +197,12 @@ func _measure() -> void:
 		var id: int = s.get_instance_id()
 		if _last_pos.has(id):
 			var step: Vector2 = s.pos - _last_pos[id]
-			if step.length() > 12.0:
+			# Faster than any soldier walks in this frame's time (cavalry at a run,
+			# caught up, nudged: 300 px/s): a snap or a teleport.
+			if step.length() > 300.0 * main.get_process_delta_time() + 3.0:
 				_rec["jumps"] = int(_rec["jumps"]) + 1
+				if OS.get_cmdline_user_args().has("--debug"):
+					print("JUMP %.1f px kind=%s gap=%.1f settled=%s engaged=%s" % [step.length(), s.kind, s.slot_gap, s._settled, s._engaged])
 			if step.length() > 0.3:
 				_rec["moves"] = int(_rec["moves"]) + 1
 				if _last_dir.has(id) and (_last_dir[id] as Vector2).dot(step.normalized()) < -0.5:
