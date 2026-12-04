@@ -295,6 +295,11 @@ func _ready() -> void:
 		if arg.begins_with("--combatAnimations="):
 			combat_flag = arg.trim_prefix("--combatAnimations=")
 	CombatAnims.enabled = combat_flag != "0"   # Phase 9A: ?combatAnimations=0 is the animation before
+	var spear_shield_flag := PerfOverlay.url_value("spearShieldAnimations")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--spearShieldAnimations="):
+			spear_shield_flag = arg.trim_prefix("--spearShieldAnimations=")
+	CombatAnims.spear_shield = spear_shield_flag != "0"   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
 	var centurion_model := PerfOverlay.url_value("centurion")
 	for arg in OS.get_cmdline_user_args():

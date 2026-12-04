@@ -1,0 +1,6 @@
+run1 mode[] ANIM_COST us_per_soldier_per_frame=8.55 clip=Combat_ss_guard
+run1 mode[--spearShieldAnimations=0] ANIM_COST us_per_soldier_per_frame=4.79 clip=Combat_spear_guard
+run2 mode[] ANIM_COST us_per_soldier_per_frame=7.22 clip=Combat_ss_guard
+run2 mode[--spearShieldAnimations=0] ANIM_COST us_per_soldier_per_frame=4.62 clip=Combat_spear_guard
+run3 mode[] ANIM_COST us_per_soldier_per_frame=7.32 clip=Combat_ss_guard
+run3 mode[--spearShieldAnimations=0] ANIM_COST us_per_soldier_per_frame=4.53 clip=Combat_spear_guard

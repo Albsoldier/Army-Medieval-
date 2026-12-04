@@ -2402,7 +2402,7 @@ func _run_game() -> void:
 		if a9_sol and a9_sol._combat:
 			a9_sol._body._oneshot = 0.0
 			a9_sol._strike(load("res://scripts/wolf.gd").new())
-			a9_sol_ok = str(a9_sol._body._current) == "Combat_thrust"
+			a9_sol_ok = str(a9_sol._body._current) in (["Combat_ss_thrust", "Combat_ss_thrust_high"] if a9_sol._ss else ["Combat_thrust"])   # (9B: its own thrusts)
 		_check(a9_cuts == ["Combat_slash_h", "Combat_slash_d", "Combat_slash_v"] and a9_numbers and a9_sol_ok and a9p._combat,
 			"combat animations: the sword's three cuts in turn %s, a legionary's thrust, damage and cooldown unchanged" % [a9_cuts])
 	# A raider struck (not killed) flinches with its rig's own hit reaction; the blow is wolf.gd's, unchanged.
@@ -2416,6 +2416,62 @@ func _run_game() -> void:
 		"raiders: a blow takes its damage%s" % (" and they flinch (HitRecieve)" if main.CombatAnims.enabled else ", no flinch with --combatAnimations=0"))
 	main.wolves.erase(a9_r)
 	a9_r.queue_free()
+	# Phase 9B (GRAPHICS_PHASE_9B_SPEAR_SHIELD_COMBAT_ANIMATIONS.md): the spear
+	# thrusts low and high in turn (both hands for the player, behind the shield
+	# for a legionary), a blow lands on the shield, the spear lies along the
+	# hand; damage, cooldowns and the blow's harm as they were. With
+	# --spearShieldAnimations=0, the 9A thrust and no new clips.
+	if main.CombatAnims.enabled:
+		var b9_spear: int = a9p.spear_tier
+		a9p.spear_tier = maxi(a9p.spear_tier, 0)
+		a9p.equipped = "spear"
+		var b9_cd: float = a9p.attack_cooldown()
+		var b9_dmg: int = a9p.attack_damage()
+		var b9_thrusts := []
+		for i in 2:
+			a9p._body._oneshot = 0.0
+			a9p.swing()
+			b9_thrusts.append(str(a9p._body._current))
+		var b9_same: bool = is_equal_approx(b9_cd, load("res://scripts/gear.gd").SPEAR_COOLDOWN) and b9_dmg == int(load("res://scripts/gear.gd").info("spear", a9p.spear_tier)["damage"])
+		var b9_sol_clips := []
+		var b9_block := ""
+		var b9_harm := 0.0
+		var b9_along := 1.0
+		if a9_sol and a9_sol._combat:
+			for i in 2:
+				a9_sol._body._oneshot = 0.0
+				a9_sol._strike(load("res://scripts/wolf.gd").new())
+				b9_sol_clips.append(str(a9_sol._body._current))
+			a9_sol._body._oneshot = 0.0
+			var b9_hp: float = a9_sol.hp
+			var b9_was_moving: bool = a9_sol._moving
+			a9_sol._moving = false
+			a9_sol.hurt(0.5)
+			a9_sol._moving = b9_was_moving
+			b9_harm = b9_hp - a9_sol.hp
+			a9_sol.hp = b9_hp
+			b9_block = str(a9_sol._body._current)
+			if a9_sol._ss:
+				# On guard for a moment: the spear eases onto the hand, along it.
+				a9_sol._body._oneshot = 0.0
+				a9_sol._engaged = true
+				a9_sol._body.play("ss_guard")
+				a9_sol._hold = 1.0
+				a9_sol._animate(0.016)
+				b9_along = a9_sol._spear.global_transform.basis.y.normalized().dot(a9_sol._right_hand.global_transform.basis.orthonormalized().z)
+				a9_sol._engaged = false
+		if main.CombatAnims.spear_shield:
+			b9_thrusts.sort()
+			b9_sol_clips.sort()   # (in turn: which comes first depends on the fights before)
+			_check(b9_thrusts == ["Combat_sp2_thrust", "Combat_sp2_thrust_high"] and b9_same
+				and (a9_sol == null or not a9_sol._combat or (b9_sol_clips == ["Combat_ss_thrust", "Combat_ss_thrust_high"]
+				and b9_block == "Combat_ss_block" and is_equal_approx(b9_harm, 0.5) and b9_along > 0.99)),
+				"spear and shield: thrusts low and high %s %s, a blow on the shield (%s, harm %.1f as before), the spear along the hand (%.3f)" % [b9_thrusts, b9_sol_clips, b9_block, b9_harm, b9_along])
+		else:
+			_check(b9_thrusts == ["Combat_thrust", "Combat_thrust"] and b9_same and not main.CombatAnims.has_spear_shield(a9p._body)
+				and (a9_sol == null or b9_sol_clips.is_empty() or b9_sol_clips == ["Combat_thrust", "Combat_thrust"]) and is_equal_approx(b9_harm, 0.5),
+				"--spearShieldAnimations=0: the 9A thrust %s and no spear-and-shield clips; damage and harm as before" % [b9_thrusts])
+		a9p.spear_tier = b9_spear
 	a9p.equipped = a9_was
 	a9p.sword_tier = a9_tier
 	a9p._body._oneshot = 0.0

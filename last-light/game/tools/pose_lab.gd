@@ -49,24 +49,26 @@ func _run() -> void:
 	var who := "ranger"
 	var only := []
 	for a in OS.get_cmdline_user_args():
+		if a == "--spearShieldAnimations=0":
+			CombatAnims.spear_shield = false
 		if a.begins_with("--clips="):
 			only = a.trim_prefix("--clips=").split(",")
 		if a.begins_with("--who="):
 			who = a.trim_prefix("--who=")
 	var body = CharacterModel.new()
 	stage.add_child(body)
-	var scene: PackedScene = load("res://models/player/ranger.scn" if who == "ranger" else "res://models/soldiers/legionary.scn")
+	var scene: PackedScene = load("res://models/player/ranger.scn" if who != "legionary" else "res://models/soldiers/legionary.scn")
 	body.build(scene, 1.62, false, {"idle": ["Idle"], "run": ["Run"], "slash": ["Sword_Slash"]})
 	var ok: bool = CombatAnims.install(body)
 	print("POSE install ", ok)
 	var hand: Node3D = body.bone_follower("Palm.R")
 	var lhand: Node3D = body.bone_follower("Palm.L")
 	var weapon := MeshInstance3D.new()
-	weapon.mesh = load("res://models/weapons/gladius.res" if who == "ranger" else "res://models/weapons/spear_pilum.res")
+	weapon.mesh = load("res://models/weapons/gladius.res" if who == "ranger" else ("res://models/weapons/spear_iron.res" if who == "spear" else "res://models/weapons/spear_pilum.res"))
 	weapon.top_level = true
 	stage.add_child(weapon)
 	var shield: MeshInstance3D = null
-	if who != "ranger":
+	if who == "legionary":
 		shield = MeshInstance3D.new()
 		shield.mesh = load("res://models/weapons/scutum.res")
 		shield.top_level = true
@@ -82,6 +84,11 @@ func _run() -> void:
 		mark.material_override = mm
 		hand.add_child(mark)   # red ball: the RIGHT hand
 	var clips := ["slash", "combat_idle", "slash_h", "slash_v", "slash_d", "block"] if who == "ranger" else ["slash", "spear_guard", "thrust"]
+	if CombatAnims.spear_shield and who == "legionary":
+		clips += ["ss_guard", "ss_wall", "ss_thrust", "ss_thrust_high", "ss_block", "ss_raise", "ss_lower"]
+	if who == "spear":
+		clips = ["spear_guard", "thrust"] + (["sp2_guard", "sp2_thrust", "sp2_thrust_high", "sp2_block"] if CombatAnims.spear_shield else [])
+	var loops := ["combat_idle", "block", "spear_guard", "ss_guard", "ss_wall", "sp2_guard", "sp2_block"]
 	for clip in clips:
 		if not only.is_empty() and not clip in only:
 			continue
@@ -95,10 +102,11 @@ func _run() -> void:
 			cam.look_at(Vector3(0, 1.05, 0.15))
 			var frames := []
 			for i in STEPS:
-				var t := length * i / (STEPS - 1) if clip != "combat_idle" and clip != "block" and clip != "spear_guard" else length * i / STEPS
+				var t := length * i / (STEPS - 1) if not clip in loops else length * i / STEPS
 				body.anim.play(anim_name, 0.0)
 				body.anim.seek(minf(t, length - 0.001), true)
 				body.anim.advance(0.0)
+				body.anim.speed_scale = 0.0   # held at this moment while the frames below draw
 				await process_frame
 				await process_frame   # (bone attachments catch up a frame later)
 				var hb: Basis = hand.global_transform.basis.orthonormalized()
@@ -108,12 +116,38 @@ func _run() -> void:
 					var hl: Vector3 = sk.get_bone_global_pose(sk.find_bone("hand_l")).origin
 					var zr: Vector3 = sk.get_bone_global_pose(sk.find_bone("hand_r")).basis.z.normalized()
 					print("MEASURE %s t=%.2f hand_r=%s blade=%s hand_l=%s" % [clip, t, hr.snapped(Vector3.ONE * 0.01), zr.snapped(Vector3.ONE * 0.01), hl.snapped(Vector3.ONE * 0.01)])
-				if who == "ranger":
+				var nine_b: bool = clip.begins_with("ss_") or clip.begins_with("sp2_")
+				if who == "ranger" or (who == "spear" and nine_b):
 					weapon.global_transform = Transform3D(hb * Basis(Vector3.RIGHT, PI / 2), hand.global_position + hb.y * 0.07)
+				elif nine_b:
+					# Phase 9B: as the game holds them in these clips (soldier.gd).
+					var w := CombatAnims.hold_weight(anim_name, t)
+					weapon.global_transform = CombatAnims.blend(Transform3D(Basis(Vector3.RIGHT, PI / 2 - 0.3), hand.global_position),
+						Transform3D(CombatAnims.spear_basis(hand.global_transform.basis), hand.global_position), w)
+					shield.global_transform = CombatAnims.blend(Transform3D(Basis(Vector3.UP, 0.35), lhand.global_position + Vector3(0.05, 0.21, 0.14)),
+						CombatAnims.shield_hold(lhand.global_transform, CombatAnims.SHIELD_OFFSET), w)
+				elif who == "spear":
+					weapon.global_transform = Transform3D(Basis(Vector3.RIGHT, PI / 2 - 0.3), hand.global_position)
 				else:
 					# Soldiers keep their spear pointing ahead (as the game holds it).
 					weapon.global_transform = Transform3D(Basis(Vector3.RIGHT, PI / 2 - 0.3), hand.global_position)
 					shield.global_transform = Transform3D(Basis(Vector3.UP, 0.35), lhand.global_position + Vector3(0.05, 0.21, 0.14))
+				if OS.get_cmdline_user_args().has("--measure"):
+					print("PLACED %s %s t=%.2f spear_y=%s" % [clip, view, t, weapon.global_transform.basis.y.normalized().snapped(Vector3.ONE * 0.01)])
+				if shield and view == "front" and OS.get_cmdline_user_args().has("--measure"):
+					# Phase 9B: clipping. Points along the haft inside the shield's
+					# board, and how far the shield's face stands in front of the chest.
+					var inv: Transform3D = shield.global_transform.affine_inverse()
+					var box: AABB = shield.mesh.get_aabb()
+					var through := 0
+					for k in 40:
+						var at: Vector3 = weapon.global_transform * Vector3(0, lerpf(-0.53, 1.3, k / 39.0), 0)
+						if box.has_point(inv * at):
+							through += 1
+					var sk2: Skeleton3D = body.skeleton
+					var chest: Vector3 = sk2.global_transform * sk2.get_bone_global_pose(sk2.find_bone("spine_03")).origin
+					var gap: float = (inv * chest).z - box.position.z   # (behind the board: negative)
+					print("CLIP %s t=%.2f haft_points_in_shield=%d chest_behind_board=%.3f m" % [clip, t, through, -gap])
 				await RenderingServer.frame_post_draw
 				frames.append(root.get_texture().get_image())
 			var w: int = frames[0].get_width()

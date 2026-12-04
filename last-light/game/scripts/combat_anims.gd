@@ -104,9 +104,109 @@ const CLIPS := {
 			"twist": -10.0, "bend": 6.0, "lean": 0.0, "hips": Vector3(0, -0.04, 0.0)}]},
 }
 
+## Phase 9B (GRAPHICS_PHASE_9B_SPEAR_SHIELD_COMBAT_ANIMATIONS.md): spear and
+## shield. In these the right hand's Z is the spear's line (the haft runs
+## through the fist, the point ahead) and the left hand's Z is the way the
+## shield faces, so the game can hang the spear and shield on the hands and
+## they move with the arms (spear_basis, shield_hold). Legionaries and
+## centurions (spear and shield):
+##
+##   ss_guard        a defensive stance: the shield up in front, a little
+##                   turned, the spear at the hip pointing past its right edge
+##   ss_wall         the same, square on, lower and tighter (a shield wall)
+##   ss_thrust       an underarm thrust: drawn back, driven forward with the
+##                   hips; the shield turns aside to let the spear through
+##   ss_thrust_high  an overhand thrust: raised above the shoulder, driven down
+##                   and forward over the shield's rim
+##   ss_block        a blow taken on the shield: knocked back, braced, recover
+##   ss_raise        the shield brought up from the march to the guard
+##   ss_lower        and down again
+##
+## The player (a spear, no shield) holds it in both hands, the left on the
+## haft ahead of the right (worked out from the right hand: "two"):
+##
+##   sp2_guard, sp2_thrust, sp2_thrust_high, sp2_block (the haft across)
+##
+## "w" (0-1, default 1) is how much of the pose is the key's rather than the
+## rig's Idle (the raise and lower start and end on the Idle's arms).
+const SS_GUARD := {"r": Vector3(-0.24, 1.14, 0.04), "b": Vector3(-0.04, 0.3, 1.0), "l": Vector3(0.1, 1.14, 0.3), "lb": Vector3(0.3, 0.0, 0.95),
+	"twist": -12.0, "bend": 6.0, "lean": 0.0, "hips": Vector3(0, -0.05, 0.0)}
+const SP2_GUARD := {"r": Vector3(-0.2, 1.12, -0.06), "b": Vector3(0.12, 0.3, 0.95),
+	"twist": -14.0, "bend": 6.0, "lean": 0.0, "hips": Vector3(0, -0.04, 0.0)}
+
+const SS_CLIPS := {
+	"ss_guard": {"length": 2.5, "loop": true, "keys": [
+		{"t": 0.0},
+		{"t": 0.5, "r": Vector3(-0.24, 1.16, 0.05), "l": Vector3(0.1, 1.16, 0.31), "twist": -10.0, "bend": 5.0, "hips": Vector3(0, -0.045, 0.0)},
+		{"t": 1.0}]},
+	"ss_wall": {"length": 2.5, "loop": true, "keys": [
+		{"t": 0.0, "r": Vector3(-0.26, 1.18, 0.0), "b": Vector3(-0.02, 0.16, 1.0), "l": Vector3(0.04, 1.1, 0.32), "lb": Vector3(0.0, 0.0, 1.0),
+			"twist": -6.0, "bend": 8.0, "hips": Vector3(0, -0.07, 0.01)},
+		{"t": 0.5, "r": Vector3(-0.26, 1.19, 0.01), "b": Vector3(-0.02, 0.16, 1.0), "l": Vector3(0.04, 1.11, 0.33), "lb": Vector3(0.0, 0.0, 1.0),
+			"twist": -5.0, "bend": 7.0, "hips": Vector3(0, -0.065, 0.01)},
+		{"t": 1.0, "r": Vector3(-0.26, 1.18, 0.0), "b": Vector3(-0.02, 0.16, 1.0), "l": Vector3(0.04, 1.1, 0.32), "lb": Vector3(0.0, 0.0, 1.0),
+			"twist": -6.0, "bend": 8.0, "hips": Vector3(0, -0.07, 0.01)}]},
+	"ss_thrust": {"length": 0.6, "loop": false, "keys": [
+		{"t": 0.0},
+		{"t": 0.28, "r": Vector3(-0.3, 1.12, -0.16), "b": Vector3(-0.04, 0.32, 1.0), "l": Vector3(0.12, 1.15, 0.32), "lb": Vector3(0.28, 0.0, 0.96),
+			"twist": -24.0, "bend": 3.0, "hips": Vector3(0, -0.05, -0.04)},
+		{"t": 0.46, "r": Vector3(-0.1, 1.2, 0.6), "b": Vector3(-0.02, 0.12, 1.0), "l": Vector3(0.18, 1.12, 0.26), "lb": Vector3(0.5, 0.0, 0.87),
+			"twist": 16.0, "bend": 12.0, "hips": Vector3(0, -0.08, 0.09)},
+		{"t": 0.6, "r": Vector3(-0.1, 1.19, 0.57), "b": Vector3(-0.02, 0.12, 1.0), "l": Vector3(0.18, 1.12, 0.26), "lb": Vector3(0.48, 0.0, 0.88),
+			"twist": 14.0, "bend": 12.0, "hips": Vector3(0, -0.08, 0.08)},
+		{"t": 1.0}]},
+	"ss_thrust_high": {"length": 0.66, "loop": false, "keys": [
+		{"t": 0.0},
+		{"t": 0.3, "r": Vector3(-0.26, 1.6, -0.1), "b": Vector3(0.0, -0.1, 1.0), "l": Vector3(0.1, 1.22, 0.32), "lb": Vector3(0.25, 0.05, 0.97),
+			"twist": -20.0, "bend": -4.0, "hips": Vector3(0, -0.03, -0.03)},
+		{"t": 0.48, "r": Vector3(-0.12, 1.48, 0.52), "b": Vector3(0.0, -0.32, 0.95), "l": Vector3(0.12, 1.18, 0.3), "lb": Vector3(0.3, 0.0, 0.95),
+			"twist": 12.0, "bend": 12.0, "hips": Vector3(0, -0.07, 0.08)},
+		{"t": 0.62, "r": Vector3(-0.12, 1.46, 0.5), "b": Vector3(0.0, -0.3, 0.95), "l": Vector3(0.12, 1.18, 0.3), "lb": Vector3(0.3, 0.0, 0.95),
+			"twist": 11.0, "bend": 12.0, "hips": Vector3(0, -0.07, 0.08)},
+		{"t": 1.0}]},
+	"ss_block": {"length": 0.5, "loop": false, "keys": [
+		{"t": 0.0},
+		{"t": 0.2, "r": Vector3(-0.26, 1.16, -0.02), "l": Vector3(0.06, 1.24, 0.22), "lb": Vector3(0.15, 0.15, 1.0),
+			"twist": -16.0, "bend": -6.0, "hips": Vector3(0, -0.08, -0.06)},
+		{"t": 0.45, "r": Vector3(-0.25, 1.15, 0.02), "l": Vector3(0.08, 1.18, 0.34), "lb": Vector3(0.25, 0.05, 0.97),
+			"twist": -12.0, "bend": 8.0, "hips": Vector3(0, -0.07, 0.02)},
+		{"t": 1.0}]},
+	"ss_raise": {"length": 0.45, "loop": false, "keys": [
+		{"t": 0.0, "w": 0.0, "twist": 0.0, "bend": 0.0, "hips": Vector3.ZERO},
+		{"t": 0.6, "w": 0.85, "l": Vector3(0.1, 1.22, 0.28), "lb": Vector3(0.3, 0.1, 0.95)},
+		{"t": 1.0, "w": 1.0}]},
+	"ss_lower": {"length": 0.45, "loop": false, "keys": [
+		{"t": 0.0, "w": 1.0},
+		{"t": 1.0, "w": 0.0, "twist": 0.0, "bend": 0.0, "hips": Vector3.ZERO}]},
+	"sp2_guard": {"length": 2.5, "loop": true, "two": true, "keys": [
+		{"t": 0.0},
+		{"t": 0.5, "r": Vector3(-0.2, 1.14, -0.05), "twist": -12.0, "bend": 5.0, "hips": Vector3(0, -0.035, 0.0)},
+		{"t": 1.0}]},
+	"sp2_thrust": {"length": 0.6, "loop": false, "two": true, "keys": [
+		{"t": 0.0},
+		{"t": 0.28, "r": Vector3(-0.26, 1.1, -0.2), "b": Vector3(0.1, 0.25, 0.96), "twist": -26.0, "bend": 3.0, "hips": Vector3(0, -0.04, -0.04)},
+		{"t": 0.46, "r": Vector3(-0.12, 1.2, 0.22), "b": Vector3(0.04, 0.1, 1.0), "twist": 10.0, "bend": 12.0, "hips": Vector3(0, -0.07, 0.09)},
+		{"t": 0.6, "r": Vector3(-0.12, 1.19, 0.2), "b": Vector3(0.04, 0.1, 1.0), "twist": 9.0, "bend": 12.0, "hips": Vector3(0, -0.07, 0.08)},
+		{"t": 1.0}]},
+	"sp2_thrust_high": {"length": 0.66, "loop": false, "two": true, "keys": [
+		{"t": 0.0},
+		{"t": 0.3, "r": Vector3(-0.24, 1.5, -0.14), "b": Vector3(0.08, -0.05, 1.0), "twist": -18.0, "bend": -4.0, "hips": Vector3(0, -0.03, -0.03)},
+		{"t": 0.48, "r": Vector3(-0.14, 1.42, 0.2), "b": Vector3(0.04, -0.28, 0.96), "twist": 10.0, "bend": 12.0, "hips": Vector3(0, -0.07, 0.08)},
+		{"t": 0.62, "r": Vector3(-0.14, 1.41, 0.19), "b": Vector3(0.04, -0.27, 0.96), "twist": 9.0, "bend": 12.0, "hips": Vector3(0, -0.07, 0.08)},
+		{"t": 1.0}]},
+	"sp2_block": {"length": 1.6, "loop": true, "two": true, "keys": [
+		{"t": 0.0, "r": Vector3(-0.24, 1.36, 0.32), "b": Vector3(1.0, 0.12, 0.08), "twist": -4.0, "bend": -6.0, "hips": Vector3(0, -0.06, -0.03)},
+		{"t": 0.5, "r": Vector3(-0.24, 1.38, 0.32), "b": Vector3(1.0, 0.14, 0.08), "twist": -3.0, "bend": -5.0, "hips": Vector3(0, -0.055, -0.03)},
+		{"t": 1.0, "r": Vector3(-0.24, 1.36, 0.32), "b": Vector3(1.0, 0.12, 0.08), "twist": -4.0, "bend": -6.0, "hips": Vector3(0, -0.06, -0.03)}]},
+}
+
 ## Developers: ?combatAnimations=0 (or --combatAnimations=0) is the combat
 ## animation as before (set by main.gd before any character is made).
 static var enabled := true
+## Developers: ?spearShieldAnimations=0 (or --spearShieldAnimations=0) is the
+## spear and shield as in 9A (the ss_ and sp2_ clips are not made; the spear and
+## shield keep their fixed angles).
+static var spear_shield := true
 
 ## Baked clips, by rig (the skeleton's bone list), shared by every character on it.
 static var _baked: Dictionary = {}
@@ -124,13 +224,16 @@ static func install(body) -> bool:
 	for b in NEEDS:
 		if sk.find_bone(b) < 0:
 			return false
-	var key := "%d:%s" % [sk.get_bone_count(), sk.get_bone_name(sk.get_bone_count() - 1)]
+	var key := "%d:%s:%s" % [sk.get_bone_count(), sk.get_bone_name(sk.get_bone_count() - 1), spear_shield]
 	if not _baked.has(key):
 		var t0 := Time.get_ticks_usec()
 		var base: Animation = ap.get_animation("Idle")
 		var clips := {}
 		for name in CLIPS:
 			clips[name] = _bake(sk, base, CLIPS[name])
+		if spear_shield:
+			for name in SS_CLIPS:
+				clips[name] = _bake(sk, base, _filled(SS_CLIPS[name]))
 		_baked[key] = clips
 		bake_ms += (Time.get_ticks_usec() - t0) / 1000.0
 		print("Combat clips baked: %d in %.1f ms" % [clips.size(), bake_ms])
@@ -141,6 +244,84 @@ static func install(body) -> bool:
 			lib.add_animation(full, _baked[key][name])
 		body._actions[name] = full
 	return true
+
+
+## Whether this character has the 9B spear and shield clips.
+static func has_spear_shield(body) -> bool:
+	return body._actions.has("ss_guard")
+
+
+## The spear in a hand posed by these clips: the haft along the hand's Z (as a
+## blade), from the hand's global transform (a bone attachment's).
+static func spear_basis(hand: Basis) -> Basis:
+	return hand.orthonormalized() * Basis(Vector3.RIGHT, PI / 2)
+
+
+## The shield on a forearm posed by these clips: facing along the hand's Z,
+## kept upright; `offset` (in the shield's own axes: x to its left, y up, z
+## out of its face) from the hand to the shield's middle.
+## How much the spear and shield hang on the hands (1) rather than at their
+## fixed angles (0), playing `anim_name` at `at` seconds: all through these
+## clips, but rising through the raise and falling through the lower, with the
+## arms. The game eases toward it (so other clips ease out).
+static func hold_weight(anim_name: String, at: float) -> float:
+	if anim_name == "Combat_ss_raise" or anim_name == "Combat_ss_lower":
+		var u := clampf(at / float(SS_CLIPS["ss_raise"]["length"]), 0.0, 1.0)
+		u = u * u * (3.0 - 2.0 * u)
+		return u if anim_name == "Combat_ss_raise" else 1.0 - u
+	if not _held_by_clip.has(anim_name):
+		_held_by_clip[anim_name] = 1.0 if anim_name.begins_with("Combat_ss_") or anim_name.begins_with("Combat_sp2_") else 0.0
+	return _held_by_clip[anim_name]
+
+
+## Whether the pieces hang on the hands in a clip, by its name (worked out once).
+static var _held_by_clip := {}
+
+
+## Whether a clip's hold changes as it plays (the raise and the lower).
+static func hold_moves(anim_name: String) -> bool:
+	return anim_name == "Combat_ss_raise" or anim_name == "Combat_ss_lower"
+
+
+## Between where a piece was held (`a`) and where the hand holds it (`b`).
+static func blend(a: Transform3D, b: Transform3D, w: float) -> Transform3D:
+	if w <= 0.0:
+		return a
+	if w >= 1.0:
+		return b
+	var q := a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), w)
+	return Transform3D(Basis(q), a.origin.lerp(b.origin, w))
+
+
+## From the left hand to the shield's middle (as soldier.gd held it, 9A).
+const SHIELD_OFFSET := Vector3(0.05, 0.21, 0.14)
+
+
+static func shield_hold(hand: Transform3D, offset: Vector3) -> Transform3D:
+	var face := hand.basis.orthonormalized().z
+	face.y *= 0.35   # (a shield stays near upright, whichever way the wrist turns)
+	if face.length() < 0.05:
+		face = Vector3.FORWARD
+	var basis := Basis.looking_at(face.normalized(), Vector3.UP, true)
+	return Transform3D(basis, hand.origin + basis * offset)
+
+
+## Fills each key's missing fields from the guard it starts and ends on (the
+## spear-and-shield clips are written as changes from their guard).
+static func _filled(spec: Dictionary) -> Dictionary:
+	var guard: Dictionary = SP2_GUARD if spec.get("two", false) else SS_GUARD
+	var out := spec.duplicate()
+	var keys := []
+	for k in spec["keys"]:
+		var full := guard.duplicate()
+		full["w"] = 1.0
+		if not full.has("l"):
+			full["l"] = Vector3.ZERO   # (worked out from the right hand)
+			full["lb"] = Vector3.FORWARD
+		full.merge(k, true)
+		keys.append(full)
+	out["keys"] = keys
+	return out
 
 
 # ---------- Baking ----------
@@ -187,7 +368,7 @@ static func _bake(sk: Skeleton3D, base: Animation, spec: Dictionary) -> Animatio
 		var time := length * f / frames
 		var k := _key_at(keys, float(f) / frames)
 		var base_t := fmod(time, base.length) if spec["loop"] else fmod(time * 0.5, base.length)
-		var pose := _pose(sk, base, rot_track, pos_track, base_t, k)
+		var pose := _pose(sk, base, rot_track, pos_track, base_t, k, spec.get("two", false))
 		for b in out_rot:
 			anim.rotation_track_insert_key(out_rot[b], time, (pose["local"][b] as Transform3D).basis.get_rotation_quaternion())
 		anim.position_track_insert_key(out_pos, time, (pose["local"][pelvis] as Transform3D).origin)
@@ -221,7 +402,7 @@ static func _key_at(keys: Array, u: float) -> Dictionary:
 
 ## The pose at one moment: the base clip's, then the key applied. Returns
 ## {"local": Array[Transform3D] by bone}.
-static func _pose(sk: Skeleton3D, base: Animation, rot_track: Dictionary, pos_track: Dictionary, t: float, k: Dictionary) -> Dictionary:
+static func _pose(sk: Skeleton3D, base: Animation, rot_track: Dictionary, pos_track: Dictionary, t: float, k: Dictionary, two := false) -> Dictionary:
 	var n := sk.get_bone_count()
 	var local := []
 	local.resize(n)
@@ -230,6 +411,7 @@ static func _pose(sk: Skeleton3D, base: Animation, rot_track: Dictionary, pos_tr
 		var q: Quaternion = base.rotation_track_interpolate(rot_track[i], t) if rot_track.has(i) else rest.basis.get_rotation_quaternion()
 		var p: Vector3 = base.position_track_interpolate(pos_track[i], t) if pos_track.has(i) else rest.origin
 		local[i] = Transform3D(Basis(q), p)
+	var idle := local.duplicate()
 	var b := func(name: String) -> int: return sk.find_bone(name)
 	# Weight: the pelvis shifts (in its parent's space, which is the model's here).
 	var pelvis: int = b.call("pelvis")
@@ -251,7 +433,26 @@ static func _pose(sk: Skeleton3D, base: Animation, rot_track: Dictionary, pos_tr
 	# The arms, by IK: the right hand to "r" with the blade along "b"; the left to "l".
 	_arm(sk, local, g, "_r", k["r"], k["b"], Vector3(-0.35, -0.55, -0.3))
 	g = _globals(sk, local)
-	_arm(sk, local, g, "_l", k["l"], k["lb"], Vector3(0.35, -0.6, -0.2))
+	if two:
+		# Phase 9B: the left hand on the haft, ahead of the right (both grips
+		# 0.07 along their hand from the bone, as the game holds the spear).
+		var hr: Transform3D = g[b.call("hand_r")]
+		var grip_r := hr.origin + hr.basis.orthonormalized().y * 0.07
+		var blade := (k["b"] as Vector3).normalized()
+		var target := grip_r + blade * 0.36
+		_arm(sk, local, g, "_l", target, blade, Vector3(0.35, -0.6, -0.2))
+		g = _globals(sk, local)
+		var hl: Transform3D = g[b.call("hand_l")]
+		_arm(sk, local, g, "_l", target - hl.basis.orthonormalized().y * 0.07, blade, Vector3(0.35, -0.6, -0.2))
+	else:
+		_arm(sk, local, g, "_l", k["l"], k["lb"], Vector3(0.35, -0.6, -0.2))
+	# Phase 9B: part way from the rig's Idle (a raise, a lower).
+	var w: float = k.get("w", 1.0)
+	if w < 1.0:
+		for i in local.size():
+			var a: Transform3D = idle[i]
+			var c: Transform3D = local[i]
+			local[i] = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(c.basis.get_rotation_quaternion(), w)), a.origin.lerp(c.origin, w))
 	return {"local": local}
 
 
