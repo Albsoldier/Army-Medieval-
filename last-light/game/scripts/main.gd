@@ -353,7 +353,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--guardPatrol="):
 			patrol_flag = arg.trim_prefix("--guardPatrol=")
-	Soldier.use_patrol = patrol_flag != "0"
+	Soldier.use_patrol = patrol_flag != "0"   # Phase 10D: ?guardPatrol=0 is guard duty as before   # Phase 10C: ?villagerRoutines=0 is the settlers' wandering as before   # Phase 10B: ?enemyAI=0 is the wolves' and raiders' AI as before
 	var aiopt_flag := PerfOverlay.url_value("aiOptimization")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--aiOptimization="):
@@ -361,7 +361,7 @@ func _ready() -> void:
 	# Phase 10F: ?aiOptimization=0 is the AI's updates as before (every NPC every frame).
 	ai_optimization = aiopt_flag != "0"
 	Soldier.stuck_recovery = ai_optimization
-	Settler.cheap_updates = ai_optimization   # Phase 10D: ?guardPatrol=0 is guard duty as before   # Phase 10C: ?villagerRoutines=0 is the settlers' wandering as before   # Phase 10B: ?enemyAI=0 is the wolves' and raiders' AI as before
+	Settler.cheap_updates = ai_optimization
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
 	var centurion_model := PerfOverlay.url_value("centurion")

@@ -165,17 +165,18 @@ func at_home() -> bool:
 	return pos.distance_to(home) < 14.0 or (c != h and maxi(absi(c.x - h.x), absi(c.y - h.y)) <= 1)
 
 
+## Phase 10F: route searches made (both kinds) and their time, for the benchmarks.
+static var nav_searches := 0
+static var nav_usec := 0
+## Phase 10F: a flight search that found no way waits for the refresh before
+## it is tried again. ?aiOptimization=0 turns this off (main.gd sets it).
+static var cheap_updates := true
+var _route_failed := false
+
+
 ## The way home as tile centres, ending on a tile beside the cottage, found by
 ## searching outwards over walkable tiles (no cutting corners round obstacles).
 ## Empty if there's no way within ROUTE_RADIUS tiles.
-## Phase 10F: route searches made (both kinds) and their time, for the benchmarks.
-static var nav_searches := 0
-## Phase 10F: ?aiOptimization=0 turns this off (main.gd sets it).
-static var cheap_updates := true
-var _route_failed := false
-static var nav_usec := 0
-
-
 func _route_home() -> Array:
 	var t0 := Time.get_ticks_usec()
 	var r := _route_home_search()
