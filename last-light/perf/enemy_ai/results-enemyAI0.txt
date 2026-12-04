@@ -1,0 +1,9 @@
+ENEMY_MODE ai=false open=(8200.0, 8200.0)
+ENEMY_RESULT {"crowd_avg":0.53,"crowd_max":3,"enemy_blows_struck":14,"enemy_overlap_pairs_per_frame":0.39,"health_lost":-22.0,"scenario":"pack_vs_squad","seconds":12.0,"soldiers_left":6,"target_switches_per_enemy_per_min":98.7,"wolves_killed":8}
+ENEMY_RESULT {"crowd_avg":0.0,"crowd_max":0,"enemy_blows_struck":0,"enemy_overlap_pairs_per_frame":0.0,"scenario":"between_two","seconds":8.0,"target_switches_per_enemy_per_min":52.5}
+ENEMY_RESULT {"crowd_avg":0.0,"crowd_max":0,"enemy_blows_struck":0,"enemy_overlap_pairs_per_frame":0.0,"scenario":"unreachable","seconds":12.0,"seconds_until_it_reached_the_one_outside":"never (12 s)","target_switches_per_enemy_per_min":0.0}
+ENEMY_RESULT {"crowd_avg":0.0,"crowd_max":0,"enemy_blows_struck":0,"enemy_overlap_pairs_per_frame":0.0,"obstacle":"tree","scenario":"tree_in_the_way","seconds":8.0,"seconds_until_it_got_round":"never (8 s)","target_switches_per_enemy_per_min":0.0}
+ENEMY_RESULT {"crowd_avg":0.92,"crowd_max":4,"enemy_blows_struck":120,"enemy_overlap_pairs_per_frame":0.5,"health_lost":1370.8,"missed_ready_in_reach_frames":0,"of_which_target_elsewhere":0,"raiders_killed_of_18":4,"ready_frames":0,"rounds":3,"scenario":"raiders","seconds":42.0,"soldiers_left_of_24":3,"target_switches_per_enemy_per_min":111.9}
+ENEMY_RESULT {"crowd_avg":0.0,"crowd_max":0,"enemy_blows_struck":0,"enemy_overlap_pairs_per_frame":0.0,"formation_gap_3s_after":2.5,"scenario":"formation_attacked","seconds":16.0,"soldiers_left":12,"target_switches_per_enemy_per_min":5.6,"wolves_left":0}
+ENEMY_RESULT {"crowd_avg":1.47,"crowd_max":9,"enemy_blows_struck":73,"enemy_overlap_pairs_per_frame":3.9,"scenario":"large_battle","seconds":16.0,"soldiers_left":37,"target_switches_per_enemy_per_min":21.5,"wolves_killed":40}
+ENEMY_AI_COST {"20_enemies_20_soldiers_ms":0.671,"40_enemies_40_soldiers_ms":1.128,"80_enemies_60_soldiers_ms":2.832}
