@@ -225,7 +225,32 @@ That's **within about ±0.6 ms a frame** for up to 100 soldiers. The direct timi
 
 ## Browser benchmark
 
-BROWSER_PLACEHOLDER
+Chromium, WebGL 2 over ANGLE on llvmpipe, **a software renderer, not a GPU**. The exported web build ran `?bench=1`, two runs in each mode in alternating order (`perf/formations/web-bench-*.json`). The village scenes have 10 and 30 soldiers standing in the village.
+
+| Scene | 10A: frame ms avg (two runs) | `?formations=0` (two runs) | Video memory (both modes) |
+|---|---|---|---|
+| empty_area | 785, 803 | 717, 874 | 50.1 MB |
+| forest | 1255, 1267 | 1094, 1329 | 49.8 MB |
+| village | 783, 912 | 771, 863 | 58.4 MB |
+| village_10_soldiers | 713, 758 | 667, 724 | 64.6 MB |
+| village_30_soldiers | 872, 841 | 819, 862 | 70.3 MB |
+| night_village_30_soldiers | 978, 895 | 864, 924 | 70.5 MB |
+| area_transitions | 831, 946 | 881, 949 | 59.7 / 59.6 MB |
+
+- **The scenes differ by as much between runs of the same mode as between modes.** For example, empty_area: 717 and 874 ms with formations off.
+- **Averaged over both runs:**
+  - village_30_soldiers: 857 against 841 ms (+2 %);
+  - night_village_30_soldiers: 936 against 894 ms (+5 %);
+  - empty_area, which has no soldiers: 794 against 796 ms.
+- **Video memory is identical.**
+- **Load time:** 18.8 s and 18.8 s against 18.0 s and 18.6 s.
+- **Download:** `index.pck` gzipped is 9,236,846 B, about +8 KB against 9B's build (scripts only).
+
+**Browser smoke** (`perf/run_combat_test.cjs`, both modes):
+- the game starts, bakes its clips and plays (`browser-formations*-*.jpg`);
+- the only console error in both modes is the 404 for CI's `wasm-gz.js` loader, which the local test server doesn't serve (as in 9B).
+
+A new game starts with no soldiers, so the formations themselves were exercised natively.
 
 ---
 
