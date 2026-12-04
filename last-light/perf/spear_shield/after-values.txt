@@ -1,0 +1,2 @@
+COMBAT_BAKE_MS 223.195
+COMBAT_VALUES {"legionary":{"cooldown":0.8,"damage":1},"spear":{"cooldown":0.45,"damage":3,"stamina":88.0},"sword":{"cooldown":0.3,"damage":10,"stamina":94.0}}

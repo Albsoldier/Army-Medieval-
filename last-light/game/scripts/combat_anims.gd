@@ -265,12 +265,22 @@ static func spear_basis(hand: Basis) -> Basis:
 ## clips, but rising through the raise and falling through the lower, with the
 ## arms. The game eases toward it (so other clips ease out).
 static func hold_weight(anim_name: String, at: float) -> float:
-	match anim_name:
-		"Combat_ss_raise", "Combat_ss_lower":
-			var u := clampf(at / float(SS_CLIPS["ss_raise"]["length"]), 0.0, 1.0)
-			u = u * u * (3.0 - 2.0 * u)
-			return u if anim_name == "Combat_ss_raise" else 1.0 - u
-	return 1.0 if anim_name.begins_with("Combat_ss_") or anim_name.begins_with("Combat_sp2_") else 0.0
+	if anim_name == "Combat_ss_raise" or anim_name == "Combat_ss_lower":
+		var u := clampf(at / float(SS_CLIPS["ss_raise"]["length"]), 0.0, 1.0)
+		u = u * u * (3.0 - 2.0 * u)
+		return u if anim_name == "Combat_ss_raise" else 1.0 - u
+	if not _held_by_clip.has(anim_name):
+		_held_by_clip[anim_name] = 1.0 if anim_name.begins_with("Combat_ss_") or anim_name.begins_with("Combat_sp2_") else 0.0
+	return _held_by_clip[anim_name]
+
+
+## Whether the pieces hang on the hands in a clip, by its name (worked out once).
+static var _held_by_clip := {}
+
+
+## Whether a clip's hold changes as it plays (the raise and the lower).
+static func hold_moves(anim_name: String) -> bool:
+	return anim_name == "Combat_ss_raise" or anim_name == "Combat_ss_lower"
 
 
 ## Between where a piece was held (`a`) and where the hand holds it (`b`).

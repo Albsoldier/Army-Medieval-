@@ -659,6 +659,7 @@ func _animate_spear_shield(delta: float) -> void:
 		_body.play_once("ss_lower")
 	else:
 		_body.play("run" if _moving else "idle")
-	var at: float = _body.anim.current_animation_position if _body.anim.is_playing() else 0.0
-	var want := CombatAnims.hold_weight(str(_body._current), at)
+	current = _body._current
+	var at: float = _body.anim.current_animation_position if CombatAnims.hold_moves(current) else 0.0
+	var want := CombatAnims.hold_weight(current, at)
 	_hold = move_toward(_hold, want, delta * 6.0)

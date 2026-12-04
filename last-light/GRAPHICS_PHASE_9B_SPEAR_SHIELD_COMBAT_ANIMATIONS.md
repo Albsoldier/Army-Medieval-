@@ -85,7 +85,7 @@ The player (a spear in **both hands**, no shield). The left hand is worked out f
 
 | File | Change |
 |---|---|
-| `game/scripts/combat_anims.gd` | The `SS_CLIPS` (11 clips) and their guards. The `spear_shield` switch. `has_spear_shield`, `spear_basis`, `shield_hold`, `hold_weight`, `blend`, `SHIELD_OFFSET`. The baking takes a two-handed grip (`"two"`) and the Idle weight (`"w"`). The cache key includes the switch. **The 9A clips are unchanged.** |
+| `game/scripts/combat_anims.gd` | The `SS_CLIPS` (11 clips) and their guards. The `spear_shield` switch. `has_spear_shield`, `spear_basis`, `shield_hold`, `hold_weight` (cached per clip), `hold_moves`, `blend`, `SHIELD_OFFSET`. The baking takes a two-handed grip (`"two"`) and the Idle weight (`"w"`). The cache key includes the switch. **The 9A clips are unchanged.** |
 | `game/scripts/soldier.gd` | `_ss`, `_hold` and `_strikes`. `_strike` alternates the thrusts. `hurt` plays the blow on the shield. `_animate_spear_shield` handles raise, guard or wall, and lower. Spear and shield are hung on the hands as `_hold` says. **Damage, cooldowns, targeting and movement are untouched.** |
 | `game/scripts/player.gd` | `_ss` and `_thrusts`. The spear guard, the two thrusts in turn and the spear block. The spear on the grip (eased by 9A's `_align`). |
 | `game/scripts/main.gd` | The `?spearShieldAnimations=0` switch (URL or command line), set before any character is made. |
@@ -127,16 +127,149 @@ Each "recording" is a strip of frames taken from the running game, left to right
 
 ## Performance
 
-PERF_PLACEHOLDER
+All measurements are on this machine's **llvmpipe, a software renderer, not a GPU**. Absolute frame times are far slower than on any graphics card; the comparisons between modes are what count. **A GPU benchmark wasn't possible here.**
+
+### Per-soldier cost (script)
+
+9B adds a little script work per soldier per frame: choosing the clip and hanging the spear and shield on the hands (one basis built, one `looking_at`, a blend while easing). `soldier._animate` was timed directly with 40 legionaries and centurions on guard: the best of 5 × 50 frames, three runs each (`perf/spear_shield/anim-cost.txt`).
+
+| Mode | µs per soldier per frame |
+|---|---|
+| 9B | 8.6 / 7.2 / 7.3 |
+| `?spearShieldAnimations=0` (9A) | 4.8 / 4.6 / 4.5 |
+
+That's **about +3 µs per soldier**: roughly 0.1–0.15 ms per frame for 40 soldiers natively, and perhaps two to three times that in the browser's GDScript.
+
+A first version cost 8–14 µs. The clip-name test is now looked up once per clip, and the playback position is read only during the raise and the lower.
+
+### A fight of 40 soldiers
+
+`tools/combat_shots.gd --perf-only`: 40 legionaries and centurions all fighting 12 wolves, all 40 in combat clips. Two runs per mode, alternated (`perf/spear_shield/crowd-perf.txt`).
+
+| Mode | Process ms (median / p90) | Draw calls (median) |
+|---|---|---|
+| 9B | 468 / 508, 487 / 532 | 461, 430 |
+| `?spearShieldAnimations=0` | 496 / 553, 532 / 591 | 443, 475 |
+
+**Within run-to-run noise.** The software renderer is dominated by drawing. Draw calls are unchanged: the spear and shield are still drawn by 4E.5's KitBatcher, one MultiMesh per kind of piece. Moving them on the hands changes only the transforms the batcher reads.
+
+### Baking (load time)
+
+The clips are baked once per session, the first time a character on the rig appears.
+
+| | 9B (18 clips) | 9A (7 clips) |
+|---|---|---|
+| Native | 176–223 ms | 63–86 ms |
+| Browser (WebGL 2, software) | 216.9 ms | 93.3 ms |
+
+That's **about +120–140 ms, once**, during loading.
+
+### Memory and model complexity
+
+- **Unchanged:** meshes, skeletons, bones, materials and draw calls.
+- **Added:** eleven more baked clips, held once per rig and shared by every character on it. Each has one rotation track per bone the rig's Idle moves or the clip turns, plus the pelvis's position track, at 30 frames a second.
+- **Video memory:** the browser benchmark reports identical video memory in every scene (below).
+
+### Browser benchmark
+
+Chromium, WebGL 2 over ANGLE on llvmpipe (software). It ran `?bench=1&combatbench=1`: the usual scenes plus `melee_30`, thirty soldiers fighting (`perf/spear_shield/web-bench-*.json`).
+
+| Scene | 9B: frame ms avg / video memory | 9A mode: frame ms avg / video memory |
+|---|---|---|
+| melee_30 | 729 / 56.4 MB | 686 / 56.4 MB |
+| empty_area | 801 / 50.1 MB | 740 / 50.1 MB |
+| forest | 1078 / 50.2 MB | 1121 / 50.2 MB |
+| village_30_soldiers | 856 / 69.4 MB | 825 / 69.4 MB |
+| night_village_30_soldiers | 955 / 69.4 MB | 889 / 69.4 MB |
+| area_transitions | 907 / 58.5 MB | 941 / 58.4 MB |
+
+- **melee_30:** +6 %.
+- **empty_area** (no soldiers at all): +8 %.
+- **forest** and **area_transitions:** faster with 9B.
+
+So the differences are the drift of a ~1 fps software run, not the clips. **Video memory is identical.** Load time was 18.2 s against 18.8 s.
+
+### Download
+
+`index.pck` gzipped is **9,228,655 B**, about **+8 KB** against 9A's build (9,220,462 B). That's scripts only.
 
 ---
 
 ## Test results
 
-TESTS_PLACEHOLDER
+### Smoke test (`tools/smoke_test.gd`)
+
+| Mode | Passed | 9B checks |
+|---|---|---|
+| Default | **378 of 378** | Player spear: `sp2_thrust` and `sp2_thrust_high` in turn. Legionary: `ss_thrust` and `ss_thrust_high` in turn. A bite plays `ss_block` and does **exactly the harm it did** (0.5 of 0.5). On guard, the spear lies along the hand (0.999 of 1). Spear damage and cooldown unchanged. |
+| `--spearShieldAnimations=0` | **378 of 378** | The 9A thrust for both, no spear-and-shield clips on the rig, the same damage and harm. |
+| `--combatAnimations=0` | **377 of 377** | As before 9A: the old slash, no flinch. The 9B check is skipped, as there are no combat clips. |
+
+The three grass checks that failed on `main` in 9A's runs passed in these runs.
+
+### Gameplay values
+
+The same blows were measured in the game in both modes (`perf/spear_shield/after-values.txt`, `before-values.txt`). They are **identical**:
+
+| | 9B | `?spearShieldAnimations=0` |
+|---|---|---|
+| Player spear | damage 3, cooldown 0.45 s, stamina 100 → 88 | the same |
+| Player sword | damage 10, cooldown 0.3 s, stamina 100 → 94 | the same |
+| Legionary strike | damage 1, cooldown 0.8 s | the same |
+
+Hits stay instant and in reach (`main._attack`, `soldier.tick`). Blocking (`main._block`) wasn't touched. AI, movement, saves, the backend and networking weren't touched.
+
+### Clipping and hand alignment
+
+`tools/pose_lab.gd --who=legionary --measure` checks every sampled frame of every clip (`perf/spear_shield/clip-check.txt`):
+
+- **The spear never passes through the shield:** 0 of 40 points along the haft are inside the board in any frame.
+- **The chest stays behind the shield:** 0.26–0.40 m behind the board in all 9B clips.
+- **The spear is along the hand:** the haft's direction matches the right hand's Z (0.999, smoke check). The skeleton pose and the bone follower agree exactly (`follower_z` = `skeleton_z`, checked while debugging).
+- **The shield keeps 9A's offset** from the left hand.
+
+The pose strips show no clipping from the front three-quarter or the side. The two-handed player clips keep both fists on the haft.
+
+### Transitions
+
+A soldier made to engage, then disengage, plays `ss_raise`, `ss_guard`, `ss_lower` and then `Idle`. Meanwhile the spear and shield's hold goes 0 → 0.31 → 0.83 → 1.00 and back 1.00 → 0.69 → 0.17 → 0, with no jump.
+
+In the in-game sequences the following were all seen without snapping:
+- guard ↔ thrust ↔ overhand thrust;
+- a bite ↔ guard;
+- march ↔ raise ↔ guard ↔ lower;
+- standing ↔ running: Run, the pieces easing back to their usual angles.
+
+### NPCs and crowds
+
+- **Legionaries and centurions:** both get the clips. The centurion was checked in `shield_hit` and the wall.
+- **The rest:** cavalry, archers and raiders are unchanged.
+- **Crowds:** 40 soldiers all in 9B clips were measured above; eight fighting three wolves are in `compare_soldiers.jpg`.
+
+### Browser
+
+The game was exported for the web (`--export-release "Web"`) and run in Chromium on WebGL 2 (software renderer) through `perf/run_combat_test.cjs`, in both modes. Screenshots are `perf/spear_shield/browser-*.jpg`.
+
+- **The game starts** and bakes its clips: "Combat clips baked: 18 in 216.9 ms" (9A mode: 7 in 93.3 ms).
+- **Block and swing work.** A new game has no spear or soldiers yet, so the spear and shield clips themselves were checked natively.
+- **One console error in both modes:** a 404 for `wasm-gz.js`. That's the loader CI copies next to the export, and my local test server didn't have it. It's not from the game and the same with 9B off.
+
+### Multiplayer
+
+The game has no real-time multiplayer, so there's nothing to keep in step.
 
 ---
 
 ## Known issues
 
-ISSUES_PLACEHOLDER
+1. **Holding soldiers turn back to their ordered facing between blows.** This is existing AI behaviour (`_move_toward` in "hold" mode), not changed here. A held group attacked from the side faces its order between thrusts. Their shields turn with them, so the shield isn't always toward the enemy.
+2. **The blow on the shield is a look, not a block.** Soldiers have no blocking mechanic and the brief forbids new mechanics, so a bitten soldier raises the shield (`ss_block`) **and still takes the full harm**. It plays only when standing and not mid-attack.
+3. **Moving soldiers don't keep the shield up.** Running plays the rig's Run, and the spear and shield ease back to their march angles. An advance with the shield raised would need a new upper-body layer or clip.
+4. **Grip details at close range:**
+   - In the overhand thrust the point leaves the fist on the thumb side, as in the underhand grip. A real overhand grip has it on the little-finger side.
+   - The left hand behind the shield is turned to face the shield, not modelled gripping its handle. It's hidden by the board from most angles.
+   - At game camera distances neither shows.
+5. **The player has no shield.** That's unchanged by design: the player's spear is two-handed instead. First person still shows 9A's procedural spear thrust.
+6. **Load time:** baking adds about 120–140 ms once per session (above).
+7. **9A's published pose strips were drawn a few frames late.** The pose tool now holds the animation still while each frame is drawn. Before this phase the clip kept playing between the seek and the capture, so 9A's published strips (`perf/combat/pose_*`) can show the body a few frames later than the weapon placed on it. The game was never affected. The 9B strips use the fix.
+8. **Software rendering only:** all performance figures are from llvmpipe; there was no GPU to test on.
