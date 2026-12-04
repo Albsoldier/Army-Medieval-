@@ -320,7 +320,12 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--villagerRoutines="):
 			routines_flag = arg.trim_prefix("--villagerRoutines=")
-	Settler.use_routines = routines_flag != "0"   # Phase 10C: ?villagerRoutines=0 is the settlers' wandering as before   # Phase 10B: ?enemyAI=0 is the wolves' and raiders' AI as before
+	Settler.use_routines = routines_flag != "0"
+	var patrol_flag := PerfOverlay.url_value("guardPatrol")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--guardPatrol="):
+			patrol_flag = arg.trim_prefix("--guardPatrol=")
+	Soldier.use_patrol = patrol_flag != "0"   # Phase 10D: ?guardPatrol=0 is guard duty as before   # Phase 10C: ?villagerRoutines=0 is the settlers' wandering as before   # Phase 10B: ?enemyAI=0 is the wolves' and raiders' AI as before
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
 	var centurion_model := PerfOverlay.url_value("centurion")
@@ -4856,6 +4861,7 @@ func _reassign_slots() -> void:
 			group[i].formation = formation
 		if Soldier.use_formations:
 			_match_slots(group)
+	_guard_timer = 0.0   # (Phase 10D: posts handed out again next frame)
 
 
 ## Z: line, shield wall, wedge.
@@ -5045,6 +5051,11 @@ func _tick_army(delta: float) -> void:
 	if Soldier.use_formations:
 		army_trail.record(player.pos, player.facing)
 		_update_marches(delta)
+	if Soldier.use_patrol and Soldier.use_formations:
+		_guard_timer -= delta
+		if _guard_timer <= 0.0:
+			_guard_timer = GUARD_REPLAN
+			_plan_guard_duty()
 	var centurions := soldiers.filter(func(so): return so.kind == "centurion" and not so.dead)
 	for s in soldiers:
 		s.inspired = false
@@ -5064,6 +5075,106 @@ func _tick_army(delta: float) -> void:
 		s.set_shown(s.pos.distance_to(player.pos) < Soldier.DRAW_DISTANCE)
 	if Soldier.use_formations:
 		_space_soldiers(delta)
+
+
+# ---------- Phase 10D: guard posts and patrols ----------
+
+## Soldiers on guard (T) take posts at your own defences near the guard point
+## (archer towers, gates, oil gates, the barracks), at most two to a post, on
+## the inner side, looking out; one in four (not archers) walks a patrol from
+## post to post round the guard point, spread out along it. Without defences
+## near, or for guards beyond the posts, the guard rings as before, and a
+## patrol walks round the ring. Worked out every few seconds (buildings come
+## and go), from the guard point and the buildings only: nothing is saved.
+const GUARD_SPOTS := ["archer_tower", "gate", "oil_gate", "barracks"]
+const GUARD_AREA := 220.0   # defences this close to the guard point get posts
+const GUARD_REPLAN := 3.0
+var _guard_timer := 0.0
+
+
+func _plan_guard_duty() -> void:
+	var groups := {}
+	for s in soldiers:
+		if s.dead:
+			continue
+		if s.mode != "guard":
+			s.guard_post = Vector2.INF
+			s.patrol_route = []
+			continue
+		var key := Vector2i(int(s.guard_point.x), int(s.guard_point.y))
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(s)
+	for key in groups:
+		var group: Array = groups[key]
+		group.sort_custom(func(a, b): return a.slot < b.slot)
+		var centre: Vector2 = group[0].guard_point
+		# The posts: one beside each defence near, in order round the guard point.
+		var posts := []
+		for b in buildings.values():
+			if b.kind in GUARD_SPOTS and b.pos.distance_to(centre) < GUARD_AREA:
+				var post := _guard_post_at(b.pos, centre)
+				if post[0] != Vector2.INF:
+					posts.append(post)
+		posts.sort_custom(func(a, b): return (a[0] - centre).angle() < (b[0] - centre).angle())
+		# The patrol: round the posts (two or more), or else round the ring.
+		var route := []
+		for p in posts:
+			route.append(p[0])
+		if route.size() < 2:
+			route = []
+			var r := 18.0 * _guard_rings(group.size()) + 14.0
+			for k in 6:
+				var at := centre + Vector2.from_angle(k * TAU / 6.0) * r
+				if world.is_walkable(at):
+					route.append(at)
+		var patrollers := []
+		if group.size() >= 3 and route.size() >= 2:
+			for i in range(group.size() - 1, -1, -1):
+				if patrollers.size() >= maxi(group.size() / 4, 1):
+					break
+				if group[i].kind != "archer":
+					patrollers.append(group[i])
+		var k := 0
+		var spot := 0
+		for s in group:
+			if s in patrollers:
+				var start: int = (patrollers.find(s) * route.size()) / patrollers.size()
+				if s.patrol_route != route:
+					s.patrol_route = route
+					s.patrol_i = start
+				s.guard_post = Vector2.INF
+				continue
+			s.patrol_route = []
+			if spot < posts.size() * 2 and not posts.is_empty():
+				var p: Array = posts[spot % posts.size()]
+				var second := spot >= posts.size()   # the second guard at a post stands to its side
+				s.guard_post = p[0] + ((p[1] as Vector2).orthogonal() * 12.0 if second else Vector2.ZERO)
+				s.guard_face = p[1]
+				spot += 1
+			else:
+				s.guard_post = Vector2.INF   # the ring, as before
+			k += 1
+
+
+## A post beside a defence: on its inner side (toward the guard point), else
+## to either side, else its outer side; looking out. [where, facing] or INF.
+func _guard_post_at(at: Vector2, centre: Vector2) -> Array:
+	var out := (at - centre).normalized() if at.distance_to(centre) > 1.0 else Vector2.UP
+	for c in [at - out * 22.0, at + out.orthogonal() * 22.0, at - out.orthogonal() * 22.0, at + out * 22.0]:
+		if world.is_walkable(c):
+			return [c, out]
+	return [Vector2.INF, out]
+
+
+## How many rings a guard of n soldiers stands in (6, 12, 18 ... to a ring).
+func _guard_rings(n: int) -> int:
+	var ring := 1
+	var room := 6
+	while n > room:
+		ring += 1
+		room += ring * 6
+	return ring
 
 
 # ---------- Phase 10A: formations on the move ----------

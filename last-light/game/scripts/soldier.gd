@@ -161,6 +161,24 @@ var _progress := 1.0            # how much of its step the last move made (block
 var _stuck := 0.0
 var _fall_in := 0.0             # seconds left going to the middle line first (unsticking)
 var _fall_in_point := Vector2.ZERO
+
+# ---------- Phase 10D (GRAPHICS_PHASE_10D_GUARD_PATROL_SYSTEMS.md) ----------
+## Developers: ?guardPatrol=0 (or --guardPatrol=0) is guard duty as before
+## (rings round the guard point; set by main.gd before any soldier is made).
+static var use_patrol := true
+## On guard (T): its post beside one of your towers, gates or barracks, and
+## the way it faces from there (main.gd hands these out), or INF: the ring.
+var guard_post := Vector2.INF
+var guard_face := Vector2.ZERO
+## A patrol: the posts it walks round, in order, and which it's going to.
+var patrol_route: Array = []
+var patrol_i := 0
+var _patrol_wait := 0.0          # seconds left watching at this waypoint
+var _patrol_trying := 0.0        # seconds spent trying to reach this waypoint
+var _watch_dir := Vector2.ZERO   # where it is looking now (a sweep round the way its post faces)
+var _watch_base := Vector2.ZERO
+var _watch_timer := 0.0
+var _duty_rng := RandomNumberGenerator.new()
 var _work_timer := 1.0
 
 
@@ -356,6 +374,8 @@ func tick(delta: float, leader: Vector2, leader_facing: Vector2, wolves: Array) 
 			goal = pos + (target.pos - pos).normalized() * (dist - reach * 0.85)
 	if use_formations and target == null and mode != "work":
 		_march_to(goal, delta, float(stats["speed"]))   # Phase 10A: into place in the formation
+		if use_patrol and mode == "guard":
+			_guard_duty(delta)
 	else:
 		_settled = false
 		_move_toward(goal, delta, (4.0 if mode == "work" else 10.0) if target == null else 2.0, float(stats["speed"]))
@@ -461,6 +481,14 @@ func _post(leader: Vector2, leader_facing: Vector2) -> Vector2:
 			index -= ring * 6
 			ring += 1
 		var angle := index * TAU / (ring * 6) + ring * 0.5
+		if use_patrol and use_formations and (not patrol_route.is_empty() or guard_post != Vector2.INF):
+			# Phase 10D: a patrol's next waypoint, or its post; looking out from there.
+			_centre = guard_point
+			var at: Vector2 = patrol_route[patrol_i % patrol_route.size()] if not patrol_route.is_empty() else guard_post
+			var face: Vector2 = guard_face if patrol_route.is_empty() else ((at - guard_point).normalized() if at.distance_to(guard_point) > 1.0 else Vector2.UP)
+			_watch_base = face
+			_ahead = _watch_dir if _watch_dir != Vector2.ZERO else face
+			return _walkable_post(at, guard_point)
 		if use_formations:
 			_ahead = Vector2.from_angle(angle)   # a ring faces outward, all round
 			_centre = guard_point
@@ -575,6 +603,47 @@ func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float, boo
 			landing = world.random_walkable_near(goal, 4.0, 60.0, rng)
 		if landing != Vector2.INF and world.is_walkable(landing):
 			pos = landing
+
+
+# ---------- Phase 10D: guard duty ----------
+
+## At its post or waypoint: looking about (a new look every few seconds, up to
+## 65 degrees either side of the way its post faces); on patrol, on to the next
+## waypoint after a while, or past one it can't reach. Fighting is as before:
+## the target, the chase (only near the guard point) and the blow are the
+## soldier's usual ones, and afterwards _post brings it back to its post.
+func _guard_duty(delta: float) -> void:
+	if _duty_rng.seed == 0:
+		_duty_rng.seed = hash(soldier_name + "/guard") | 1
+	if _settled:
+		_watch_timer -= delta
+		if _watch_timer <= 0.0 and _watch_base != Vector2.ZERO:
+			_watch_timer = _duty_rng.randf_range(2.5, 5.5)
+			_watch_dir = _watch_base.rotated(_duty_rng.randf_range(-1.13, 1.13))
+	else:
+		_watch_dir = Vector2.ZERO   # walking: eyes on the way
+	if patrol_route.is_empty():
+		return
+	if _settled:
+		_patrol_trying = 0.0
+		if _patrol_wait <= 0.0:
+			_patrol_wait = _duty_rng.randf_range(4.0, 8.0)   # arrived: a look round, then on
+		else:
+			_patrol_wait -= delta
+			if _patrol_wait <= 0.0:
+				patrol_i = (patrol_i + 1) % patrol_route.size()
+				_settled = false
+				_watch_dir = Vector2.ZERO
+	else:
+		_patrol_wait = 0.0
+		_patrol_trying += delta
+		if _patrol_trying > PATROL_GIVE_UP:
+			# Can't get there (blocked, walled off): on to the next one.
+			_patrol_trying = 0.0
+			patrol_i = (patrol_i + 1) % patrol_route.size()
+
+
+const PATROL_GIVE_UP := 12.0   # seconds trying to reach a waypoint before going on to the next
 
 
 # ---------- Phase 10A: moving as a formation ----------
