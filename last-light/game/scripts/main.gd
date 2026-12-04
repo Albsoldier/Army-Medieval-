@@ -11,6 +11,7 @@ const Api = preload("res://scripts/api.gd")
 const SaveGame = preload("res://scripts/save_game.gd")
 const Structure = preload("res://scripts/structure.gd")
 const Soldier = preload("res://scripts/soldier.gd")
+const FormationTrail = preload("res://scripts/formation_trail.gd")
 const Boat = preload("res://scripts/boat.gd")
 const Gear = preload("res://scripts/gear.gd")
 const Raider = preload("res://scripts/raider.gd")
@@ -220,6 +221,10 @@ var _camp_nodes := {}  # camp id -> the camp's tents
 var _wolf_kinds_seen := {}  # tougher wolves are announced the first time
 var _station_open := ""  # the crafting station whose panel is open
 var formation := "line"  # Z cycles: line, shield wall, wedge
+## Phase 10A: the path you walked (your army forms up along it), and the
+## groups marching to an order, each kept together on the way.
+var army_trail = FormationTrail.new()
+var marches: Array = []
 var selected: Array = []  # soldiers picked with a drag box
 var _sel_timer := 0.0  # Phase 8D: the selection panel refreshes four times a second, not every frame
 ## Phase 8D: the kit each kind of soldier carries (what soldier.gd builds on him).
@@ -299,7 +304,14 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--spearShieldAnimations="):
 			spear_shield_flag = arg.trim_prefix("--spearShieldAnimations=")
-	CombatAnims.spear_shield = spear_shield_flag != "0"   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
+	CombatAnims.spear_shield = spear_shield_flag != "0"
+	var formations_flag := PerfOverlay.url_value("formations")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--formations="):
+			formations_flag = arg.trim_prefix("--formations=")
+	# Phase 10A: ?formations=0 is the soldiers' movement and formations as before.
+	Soldier.use_formations = formations_flag != "0"
+	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
 	var centurion_model := PerfOverlay.url_value("centurion")
 	for arg in OS.get_cmdline_user_args():
@@ -4570,6 +4582,7 @@ func _spawn_soldier(pos: Vector2, hp: float, mode: String, guard_point: Vector2,
 	s.guard_point = guard_point
 	s.formation = formation
 	s.slot = soldiers.size()
+	s.trail = army_trail
 	entities.add_child(s)
 	soldiers.append(s)
 	return s
@@ -4607,6 +4620,8 @@ func _reassign_slots() -> void:
 			group[i].slot = i
 			group[i].group_size = group.size()
 			group[i].formation = formation
+		if Soldier.use_formations:
+			_match_slots(group)
 
 
 ## Z: line, shield wall, wedge.
@@ -4716,6 +4731,8 @@ func _order_to(target: Vector2) -> void:
 		s.guard_point = target
 		s.order_facing = ahead
 	_reassign_slots()
+	if Soldier.use_formations:
+		_start_march(selected, target, ahead)
 	hud.toast("%d soldier%s march%s there. T calls everyone back." % [selected.size(), "" if selected.size() == 1 else "s", "es" if selected.size() == 1 else ""])
 	_save_timer = SAVE_INTERVAL - 1.0
 
@@ -4791,6 +4808,9 @@ func _ground_under_mouse() -> Vector2:
 
 
 func _tick_army(delta: float) -> void:
+	if Soldier.use_formations:
+		army_trail.record(player.pos, player.facing)
+		_update_marches(delta)
 	var centurions := soldiers.filter(func(so): return so.kind == "centurion" and not so.dead)
 	for s in soldiers:
 		s.inspired = false
@@ -4808,6 +4828,142 @@ func _tick_army(delta: float) -> void:
 			hud.toast("%s is now %s %s! (%d kills)" % [s.soldier_name, "an" if s.ranked_up == "Elite" else "a", s.ranked_up, s.kills])
 			audio.play("discover", s.position, -6.0)
 		s.set_shown(s.pos.distance_to(player.pos) < Soldier.DRAW_DISTANCE)
+	if Soldier.use_formations:
+		_space_soldiers(delta)
+
+
+# ---------- Phase 10A: formations on the move ----------
+
+## Each group sent somewhere marches there as a formation: its place moves
+## from where they stood to the order's point at the pace of its slowest,
+## waiting when the group has strung out (a fight on the way, a tree to get
+## round) and going on when it has closed up (or after a few seconds).
+const MARCH_CLOSED := 24.0   # the group's average distance from their places
+const MARCH_WAIT := 4.0      # seconds it waits for stragglers at most
+
+
+func _update_marches(delta: float) -> void:
+	for m in marches.duplicate():
+		var members: Array = (m["members"] as Array).filter(func(so): return is_instance_valid(so) and not so.dead and so.mode == "hold")
+		m["members"] = members
+		if members.is_empty():
+			marches.erase(m)
+			continue
+		var gap := 0.0
+		for so in members:
+			gap += so.slot_gap
+		gap /= members.size()
+		if gap < MARCH_CLOSED or float(m["wait"]) > MARCH_WAIT:
+			m["progress"] = minf(float(m["progress"]) + float(m["speed"]) * delta, float(m["length"]))
+			m["wait"] = 0.0
+		else:
+			m["wait"] = float(m["wait"]) + delta
+		var done := float(m["progress"]) >= float(m["length"])
+		var anchor: Vector2 = m["from"] + (m["dir"] as Vector2) * float(m["progress"])
+		for so in members:
+			so.march_anchor = Vector2.INF if done else anchor
+		if done:
+			marches.erase(m)
+
+
+## Starts the selected group's march to `target`.
+func _start_march(group: Array, target: Vector2, ahead: Vector2) -> void:
+	for m in marches:
+		for so in group:
+			(m["members"] as Array).erase(so)
+	var centre := Vector2.ZERO
+	var slowest := INF
+	for so in group:
+		centre += so.pos
+		slowest = minf(slowest, float(Soldier.info(so.kind)["speed"]))
+	centre /= group.size()
+	var length := centre.distance_to(target)
+	if length < 24.0:
+		return   # (close by: they just step into place)
+	var dir := (target - centre) / length
+	# The formation starts level with the group's front: no one steps back to form up.
+	var front := 0.0
+	for so in group:
+		front = maxf(front, (so.pos - centre).dot(dir))
+	front = minf(front, length)
+	var start: Vector2 = centre + dir * front
+	var m := {"members": group.duplicate(), "from": start, "dir": dir, "length": length - front,
+		"progress": 0.0, "speed": slowest * 0.85, "wait": 0.0}
+	marches.append(m)
+	for so in group:
+		so.march_anchor = start
+
+
+## Soldiers who come too close (crossing, crowding round a fight) ease apart.
+## A grid of 12-pixel cells: each soldier looks only at its neighbours.
+const SPACING := 8.0
+
+
+func _space_soldiers(delta: float) -> void:
+	var grid := {}
+	for s in soldiers:
+		if s.dead:
+			continue
+		var c := Vector2i(floori(s.pos.x / 12.0), floori(s.pos.y / 12.0))
+		if not grid.has(c):
+			grid[c] = []
+		grid[c].append(s)
+	for s in soldiers:
+		if s.dead or s._engaged:
+			continue   # (in a fight, soldiers close in as before: the fight is unchanged)
+		var c := Vector2i(floori(s.pos.x / 12.0), floori(s.pos.y / 12.0))
+		var push := Vector2.ZERO
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				for o in grid.get(c + Vector2i(dx, dy), []):
+					if o == s:
+						continue
+					var d: Vector2 = s.pos - o.pos
+					var l := d.length()
+					if l < SPACING:
+						push += (d / l if l > 0.01 else Vector2.from_angle(s.slot * 2.4)) * (SPACING - l)
+		if push != Vector2.ZERO:
+			var to: Vector2 = s.pos + push.limit_length(40.0 * delta)
+			if world.is_walkable(to):
+				s.pos = to
+
+
+## Hands out the places in a group so that each soldier takes a place near
+## where it already stands (the front places choosing first), keeping kinds
+## in their order: on a new order or formation, no one runs across the group.
+func _match_slots(group: Array) -> void:
+	var n := group.size()
+	if n < 2 or group[0].mode == "work":
+		return
+	var calc = group[0]
+	var places := []
+	var place_mid := Vector2.ZERO
+	var mid := Vector2.ZERO
+	for i in n:
+		var p: Vector2 = calc.slot_place(i, n, player.pos, player.facing)
+		places.append(p)
+		place_mid += p
+		mid += group[i].pos
+	place_mid /= n
+	mid /= n
+	var start := 0
+	while start < n:
+		var end := start
+		while end < n and group[end].kind == group[start].kind:
+			end += 1
+		var free: Array = group.slice(start, end)
+		for i in range(start, end):
+			var want: Vector2 = places[i] - place_mid
+			var best = free[0]
+			var best_d := INF
+			for so in free:
+				var d: float = (so.pos - mid).distance_squared_to(want)
+				if d < best_d:
+					best_d = d
+					best = so
+			best.slot = i
+			free.erase(best)
+		start = end
 
 
 func _on_soldier_fallen(s: Soldier) -> void:

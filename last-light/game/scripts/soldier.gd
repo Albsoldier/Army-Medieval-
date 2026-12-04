@@ -85,7 +85,14 @@ const KINDS := {
 const KIND_ORDER := ["centurion", "legionary", "cavalry", "archer"]
 ## [rank name, kills needed]. Each rank adds 20% health; Elite and Hero hit harder.
 const RANKS := [["Recruit", 0], ["Veteran", 3], ["Elite", 8], ["Hero", 15]]
-const FORMATIONS := ["line", "shield wall", "wedge"]
+## The formations Z cycles through. Phase 10A (GRAPHICS_PHASE_10A_SOLDIER_FORMATIONS.md)
+## adds the column and the compact block, and makes the shield wall a wide,
+## shallow defensive front; with ?formations=0, the three as before.
+static var FORMATIONS := ["line", "shield wall", "wedge"]
+const FORMATIONS_10A := ["line", "column", "compact", "shield wall", "wedge"]
+## Developers: ?formations=0 (or --formations=0) is the soldiers' movement and
+## formations as before 10A (set by main.gd before any soldier is made).
+static var use_formations := true
 const PRAENOMINA := ["Marcus", "Gaius", "Lucius", "Titus", "Quintus", "Publius", "Gnaeus", "Aulus", "Decimus",
 	"Sextus", "Servius", "Tiberius", "Manius", "Spurius", "Numerius", "Appius", "Kaeso", "Vibius"]
 const NOMINA := ["Varro", "Cassius", "Flavius", "Junius", "Valerius", "Antonius", "Cornelius", "Aurelius",
@@ -137,6 +144,23 @@ var _shown := true
 var _thrust := 0.0
 var _detour_time := 0.0
 var _detour_side := 1.0
+# Phase 10A: moving as a formation.
+## The army's trail (formation_trail.gd), for following you; set by main.gd.
+var trail: RefCounted = null
+## Where a marching group's formation is now (main.gd moves it), or INF.
+var march_anchor := Vector2.INF
+## How far this soldier is from its place (main.gd keeps a march together by it).
+var slot_gap := 0.0
+var _ahead := Vector2.ZERO      # the way the formation faces at this soldier's place
+var _centre := Vector2.ZERO     # the formation's middle line, level with this soldier's place
+var _raw_post := Vector2.INF    # the last place worked out, before moving it off a tree
+var _adj_post := Vector2.ZERO   # ... and where it went
+var _settled := false           # standing in place (hysteresis: no shuffling)
+var _in_reach := false          # a target within reach this frame
+var _progress := 1.0            # how much of its step the last move made (blocked: low)
+var _stuck := 0.0
+var _fall_in := 0.0             # seconds left going to the middle line first (unsticking)
+var _fall_in_point := Vector2.ZERO
 var _work_timer := 1.0
 
 
@@ -309,6 +333,8 @@ func tick(delta: float, leader: Vector2, leader_facing: Vector2, wolves: Array) 
 			target = wolf
 
 	_engaged = target != null
+	_in_reach = false
+	slot_gap = pos.distance_to(home)
 	var killed: Wolf = null
 	var goal := home
 	if target != null:
@@ -316,6 +342,7 @@ func tick(delta: float, leader: Vector2, leader_facing: Vector2, wolves: Array) 
 		var dist := pos.distance_to(target.pos)
 		if dist <= reach:
 			goal = pos
+			_in_reach = true
 			facing = (target.pos - pos).normalized()
 			if _cooldown <= 0.0:
 				_cooldown = float(stats["cooldown"])
@@ -327,7 +354,11 @@ func tick(delta: float, leader: Vector2, leader_facing: Vector2, wolves: Array) 
 		elif kind == "archer":
 			# Archers close in only until the wolf is in range.
 			goal = pos + (target.pos - pos).normalized() * (dist - reach * 0.85)
-	_move_toward(goal, delta, (4.0 if mode == "work" else 10.0) if target == null else 2.0, float(stats["speed"]))
+	if use_formations and target == null and mode != "work":
+		_march_to(goal, delta, float(stats["speed"]))   # Phase 10A: into place in the formation
+	else:
+		_settled = false
+		_move_toward(goal, delta, (4.0 if mode == "work" else 10.0) if target == null else 2.0, float(stats["speed"]))
 	# Workers swing their axe, pick or hoe when they're at the job.
 	if mode == "work" and target == null and pos.distance_to(home) < 8.0:
 		if work_at.distance_to(pos) > 1.0:
@@ -430,8 +461,26 @@ func _post(leader: Vector2, leader_facing: Vector2) -> Vector2:
 			index -= ring * 6
 			ring += 1
 		var angle := index * TAU / (ring * 6) + ring * 0.5
+		if use_formations:
+			_ahead = Vector2.from_angle(angle)   # a ring faces outward, all round
+			_centre = guard_point
+			return _walkable_post(guard_point + _ahead * (18.0 * ring), guard_point)
 		return guard_point + Vector2.from_angle(angle) * (18.0 * ring)
 	var spot := formation_offset(slot, group_size, formation)  # x: to the side, y: rows back
+	if use_formations:
+		if mode == "hold":
+			# At the order's point, or where the marching formation has got to.
+			var ahead_h := order_facing.normalized() if order_facing.length() > 0.1 else Vector2.UP
+			_ahead = ahead_h
+			_centre = (march_anchor if march_anchor != Vector2.INF else guard_point) - ahead_h * spot.y
+			return _walkable_post(_centre + ahead_h.orthogonal() * spot.x, _centre)
+		if trail != null:
+			# Laid out along the path you walked, not straight behind where you face.
+			var at: Array = trail.call("sample", 22.0 + spot.y)
+			var back_t: Vector2 = at[1]
+			_ahead = -back_t
+			_centre = at[0]
+			return _walkable_post(_centre + back_t.orthogonal() * spot.x, _centre)
 	if mode == "hold":
 		var ahead := order_facing.normalized() if order_facing.length() > 0.1 else Vector2.UP
 		return guard_point - ahead * spot.y + ahead.orthogonal() * spot.x
@@ -442,6 +491,27 @@ func _post(leader: Vector2, leader_facing: Vector2) -> Vector2:
 ## A place in a formation, in game pixels: x is to the side of the centre,
 ## y is how far behind the front row.
 static func formation_offset(i: int, n: int, shape: String) -> Vector2:
+	if use_formations:
+		match shape:
+			"column":
+				# Two abreast (three for a big army), file after file: for paths and gaps.
+				var cols := 2 if n <= 16 else 3
+				var r := i / cols
+				var in_row := mini(n - r * cols, cols)
+				return Vector2((float(i % cols) - (in_row - 1) / 2.0) * 12.0, r * 14.0)
+			"compact":
+				# A close square block: the army kept together.
+				var cols := maxi(int(ceil(sqrt(float(maxi(n, 1))))), 1)
+				var r := i / cols
+				var in_row := mini(n - r * cols, cols)
+				return Vector2((float(i % cols) - (in_row - 1) / 2.0) * 11.0, r * 11.0)
+			"shield wall":
+				# Defensive: a wide front, shoulder to shoulder, at most three deep.
+				var rows := 3 if n >= 12 else (2 if n >= 4 else 1)
+				var cols := int(ceil(float(maxi(n, 1)) / rows))
+				var r := i / cols
+				var in_row := mini(n - r * cols, cols)
+				return Vector2((float(i % cols) - (in_row - 1) / 2.0) * 10.0, r * 11.0)
 	match shape:
 		"shield wall":
 			# A tight block, shoulder to shoulder.
@@ -463,15 +533,17 @@ static func formation_offset(i: int, n: int, shape: String) -> Vector2:
 	return Vector2((float(i % 10) - (in_line - 1) / 2.0) * 14.0, r * 16.0)
 
 
-func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float) -> void:
+func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float, boost := true) -> void:
 	var to_goal := goal - pos
 	_moving = to_goal.length() > stop_at
 	if not _moving:
-		if mode == "hold" and order_facing.length() > 0.1:
+		_progress = 1.0
+		# (10A: a soldier striking keeps facing what it strikes.)
+		if mode == "hold" and order_facing.length() > 0.1 and not (use_formations and _in_reach):
 			facing = order_facing.normalized()
 		return
 	facing = to_goal.normalized()
-	var pace := speed * (1.4 if to_goal.length() > 120.0 else 1.0)
+	var pace := speed * (1.4 if boost and to_goal.length() > 120.0 else 1.0)
 	var step := facing * minf(pace * delta, to_goal.length())
 	var before := pos
 	var next_x := pos + Vector2(step.x, 0)
@@ -480,6 +552,7 @@ func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float) -> 
 	var next_y := pos + Vector2(0, step.y)
 	if world.is_walkable(next_y):
 		pos = next_y
+	_progress = pos.distance_to(before) / maxf(step.length(), 0.001)
 	if pos.distance_to(before) < step.length() * 0.3:
 		# Blocked by a tree or a rock: step round it, keeping to one side.
 		if _detour_time <= 0.0:
@@ -502,6 +575,81 @@ func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float) -> 
 			landing = world.random_walkable_near(goal, 4.0, 60.0, rng)
 		if landing != Vector2.INF and world.is_walkable(landing):
 			pos = landing
+
+
+# ---------- Phase 10A: moving as a formation ----------
+
+## Your place, moved toward the formation's middle line if it is on a tree,
+## a rock or a wall (worked out again only when the place has moved).
+func _walkable_post(p: Vector2, centre: Vector2) -> Vector2:
+	if _raw_post != Vector2.INF and p.distance_to(_raw_post) < 3.0:
+		return _adj_post + (p - _raw_post)
+	_raw_post = p
+	_adj_post = p
+	if not world.is_walkable(p):
+		for t in [0.66, 0.33, 0.0]:
+			var q := centre.lerp(p, t)
+			if world.is_walkable(q):
+				_adj_post = q
+				break
+	return _adj_post
+
+
+## Where slot `i` of `n` would be (for handing out places), without
+## disturbing this soldier's own.
+func slot_place(i: int, n: int, leader: Vector2, leader_facing: Vector2) -> Vector2:
+	var keep := [slot, group_size, _raw_post, _adj_post, _ahead, _centre]
+	slot = i
+	group_size = n
+	_raw_post = Vector2.INF
+	var p := _post(leader, leader_facing)
+	slot = keep[0]
+	group_size = keep[1]
+	_raw_post = keep[2]
+	_adj_post = keep[3]
+	_ahead = keep[4]
+	_centre = keep[5]
+	return p
+
+
+## Into place: slowing as it arrives, standing once there (until the place
+## moves well away: no shuffling), catching up smoothly when left behind,
+## turning to face the formation's way, and, if stuck behind something, going
+## to the formation's middle line (ground the group walked) first.
+const SETTLE := 2.5     # close enough: stand
+const UNSETTLE := 9.0   # moved this far off: walk again
+
+
+func _march_to(goal: Vector2, delta: float, speed: float) -> void:
+	slot_gap = pos.distance_to(goal)
+	if _fall_in > 0.0:
+		_fall_in -= delta
+		if pos.distance_to(_fall_in_point) > 6.0:
+			goal = _fall_in_point
+		else:
+			_fall_in = 0.0
+	var gap := pos.distance_to(goal)
+	if _settled and gap < UNSETTLE:
+		_moving = false
+		if _ahead.length() > 0.1:
+			facing = facing.slerp(_ahead, minf(delta * 5.0, 1.0)).normalized()
+		return
+	_settled = false
+	if gap < SETTLE:
+		_settled = true
+		_moving = false
+		return
+	# Slow in the last stretch; up to half again as fast when far behind.
+	var pace := speed * clampf(gap / 26.0, 0.35, 1.0) * (1.0 + clampf((gap - 40.0) / 200.0, 0.0, 0.5))
+	_move_toward(goal, delta, 0.0, pace, false)
+	if _moving and _progress < 0.3:
+		_stuck += delta
+	else:
+		_stuck = maxf(_stuck - delta * 2.0, 0.0)
+	if _stuck > 1.2 and _fall_in <= 0.0 and _centre.distance_to(pos) > 8.0 and world.is_walkable(_centre):
+		_stuck = 0.0
+		_fall_in = 1.5
+		_fall_in_point = _centre
 
 
 # ---------- Looks ----------

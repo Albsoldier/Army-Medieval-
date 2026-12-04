@@ -910,7 +910,20 @@ func _run_game() -> void:
 			spots[Soldier.formation_offset(i, 30, shape)] = true
 		_check(spots.size() == 30, "the %s formation gives everyone their own place" % shape)
 	main._cycle_formation()
-	_check(main.formation == "shield wall" and main.soldiers[0].formation == "shield wall", "Z changes the formation")
+	var z_next: String = Soldier.FORMATIONS[1]   # (shield wall; with Phase 10A, the column)
+	_check(main.formation == z_next and main.soldiers[0].formation == z_next, "Z changes the formation (to the %s)" % z_next)
+	# Phase 10A: the army forms up along the path you walked, so turning on the
+	# spot moves no one's place (before 10A, the whole formation swung round you).
+	var f10_follower = null
+	for so in main.soldiers:
+		if so.mode == "follow" and not so.dead:
+			f10_follower = so
+			break
+	if Soldier.use_formations and f10_follower:
+		var f10_a: Vector2 = f10_follower._post(main.player.pos, main.player.facing)
+		var f10_b: Vector2 = f10_follower._post(main.player.pos, -main.player.facing)
+		_check(f10_follower.trail != null and f10_a.distance_to(f10_b) < 0.5,
+			"formations: turning on the spot doesn't swing the army round you (%.1f px)" % f10_a.distance_to(f10_b))
 	main._set_selection(main.soldiers.slice(0, 5))
 	_check(main.selected.size() == 5 and main.soldiers[0].selected, "soldiers can be selected")
 	# Somewhere with an open straight path, so the check is about orders, not the terrain.
