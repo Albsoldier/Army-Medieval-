@@ -148,10 +148,17 @@ func tick(delta: float, target: Vector2, _fires: Array, _night: bool) -> bool:
 	if home != Vector2.INF and (target.distance_to(home) > GUARD_LEASH or pos.distance_to(home) > GUARD_LEASH * 1.2):
 		goal = home
 		hunting = false
+	ai_hunting = hunting
+	# Phase 10B: to its own place round the target, standing there facing it.
+	var placed := use_ai and hunting and ai_goal != Vector2.INF
+	if placed:
+		goal = ai_goal
 	var to_goal := goal - pos
-	_moving = to_goal.length() > (14.0 if hunting else 20.0)
+	_moving = to_goal.length() > ((2.0 if placed else 14.0) if hunting else 20.0)
 	if to_goal.length() > 1.0:
 		facing = to_goal.normalized()
+	if placed and not _moving and target.distance_to(pos) > 1.0:
+		facing = (target - pos).normalized()
 	var heading := facing
 	_detour = maxf(_detour - delta, 0.0)
 	if _detour > 0.0:
@@ -161,10 +168,19 @@ func tick(delta: float, target: Vector2, _fires: Array, _night: bool) -> bool:
 	var before := pos
 	_slide(velocity * delta)
 	# A purge raider stuck on a tree or rock (not a wall: walls get hacked) steps around it.
-	if purge and _moving and _detour <= 0.0 and blocked_cell == Vector2i(-1, -1) \
+	if (purge or use_ai) and _moving and _detour <= 0.0 and blocked_cell == Vector2i(-1, -1) \
 			and pos.distance_to(before) < speed * delta * 0.3:
+		# (Phase 10B: every raider, not only a purge's, toward the side with open ground.)
 		_detour = 0.8
-		_detour_dir = facing.orthogonal() * (1.0 if randf() < 0.5 else -1.0)
+		var side := 1.0 if randf() < 0.5 else -1.0
+		if use_ai:
+			var left_ok := world.is_walkable(pos + facing.orthogonal() * 14.0, true)
+			var right_ok := world.is_walkable(pos - facing.orthogonal() * 14.0, true)
+			if left_ok != right_ok:
+				side = 1.0 if left_ok else -1.0
+		_detour_dir = facing.orthogonal() * side
+	if use_ai:
+		_ai_track(delta, target)
 	_on_guard = hunting and pos.distance_to(target) < 40.0
 	_animate(delta)
 	if hunting and bite_cooldown <= 0.0 and pos.distance_to(target) < 18.0:
