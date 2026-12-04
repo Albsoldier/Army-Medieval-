@@ -1,0 +1,5 @@
+AI_QA_MODE aiOptimization=false
+AI_QA {"all_wolves_down_after_s":4.4,"check":"far_battle","soldier_hp_lost":19.3,"soldiers_left":10,"wolf_blows":7,"wolves_killed":8}
+AI_QA {"arrived_after_s":"not in 12 s","check":"far_walk","distance_px":300,"unsticks":0,"you_away_px":900.0}
+AI_QA {"arrived_after_s":"not in 12 s","check":"near_walk","distance_px":300,"unsticks":0,"you_away_px":90.0}
+AI_QA_DONE

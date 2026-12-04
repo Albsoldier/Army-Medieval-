@@ -1,0 +1,6 @@
+AI_QA_MODE aiOptimization=false
+AI_QA {"check":"far_village_day","fields":6,"harvests":24,"indoors_share_at_night":1.0,"settlers":12}
+# far_battle line removed: in this run the test cleared the wolves before the fight (tool bug, fixed); see qa_b*.txt and qa_bb*.txt
+AI_QA {"arrived_after_s":"not in 12 s","check":"far_walk","distance_px":300,"unsticks":0,"you_away_px":900.0}
+AI_QA {"arrived_after_s":"not in 12 s","check":"near_walk","distance_px":300,"unsticks":0,"you_away_px":90.0}
+AI_QA_DONE
