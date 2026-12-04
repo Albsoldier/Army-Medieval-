@@ -3,7 +3,7 @@
 ## --aiOptimization=0 and compare:
 ##   far_village_day   a built village 900 px from you, 12 settlers, a whole game
 ##                     day at real speed: wheat harvested, settlers indoors at night
-##   far_battle        6 legionaries and 8 tough wolves (6x hp, test only) fighting
+##   far_battle        10 legionaries and 8 grey and timber wolves fighting
 ##                     900 px from you: wolves killed, soldiers left, wolf blows,
 ##                     soldiers' health lost, time taken
 ##   far_walk          a soldier sent 300 px past two corners, 900 px from you:
@@ -56,7 +56,8 @@ func _run() -> void:
 	bench._build_village(_centre)
 	print("AI_QA_MODE aiOptimization=", main.ai_optimization)
 	if not OS.get_cmdline_user_args().has("--walk-only"):
-		await _far_village_day()
+		if not OS.get_cmdline_user_args().has("--battle-only"):
+			await _far_village_day()
 		await _far_battle()
 	await _far_walk(900.0, "far_walk")
 	await _far_walk(90.0, "near_walk")
@@ -120,23 +121,22 @@ func _far_village_day() -> void:
 
 func _far_battle() -> void:
 	var at := _centre + Vector2(420, 0)
+	bench._go(at + Vector2(0, 900))   # (first: it clears enemies away)
 	for so in main.soldiers.duplicate():
 		so.queue_free()
 	main.soldiers.clear()
-	for i in 6:
-		main._spawn_soldier(at + Vector2(-25 + i * 10, 0), -1.0, "hold", at, "legionary")
+	for i in 10:
+		main._spawn_soldier(at + Vector2(-45 + i * 10, 0), -1.0, "hold", at, "legionary")
 	main._reassign_slots()
 	var wolves := []
 	for i in 8:
 		var w = Wolf.new()
 		w.world = main.world
-		w.kind = "dire" if i % 2 == 0 else "timber"   # (tough: a fight that lasts)
+		w.kind = "timber" if i % 4 == 0 else "grey"
 		w.pos = at + Vector2.from_angle(i * TAU / 8.0) * 110.0
 		main.entities.add_child(w)
-		w.hp *= 6   # (after _ready, which sets it: a fight that lasts, for the test only)
 		main.wolves.append(w)
 		wolves.append(w)
-	bench._go(at + Vector2(0, 900))
 	var blows := [0]
 	var last_cd := {}
 	var t := [0.0]
@@ -152,6 +152,8 @@ func _far_battle() -> void:
 				if w.bite_cooldown > float(last_cd.get(id, 0.0)) + 0.05:
 					blows[0] += 1
 				last_cd[id] = w.bite_cooldown
+		if OS.get_cmdline_user_args().has("--debug") and Engine.get_process_frames() % 10 == 0:
+			print("BATTLE t=%.2f %s" % [t[0], wolves.map(func(w): return ("gone" if not is_instance_valid(w) else "%d%s@%d" % [w.hp, "d" if w.dead else "", int(w.pos.distance_to(at))]))])
 		if done[0] < 0.0 and wolves.all(func(w): return not is_instance_valid(w) or w.dead):
 			done[0] = t[0]
 	await _play(30.0, each)
