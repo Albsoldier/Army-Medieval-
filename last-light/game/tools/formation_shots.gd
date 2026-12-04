@@ -72,6 +72,7 @@ func _run() -> void:
 	await _scenario("march", _march)
 	await _scenario("forest", _forest_route)
 	await _scenario("combat", _combat)
+	await _scenario("village", _village)
 	await _scenario("large_100", _large)
 	if _only.is_empty() or "ai_cost" in _only:
 		await _ai_cost()
@@ -466,36 +467,65 @@ func _forest_route() -> void:
 
 
 ## Wolves (held where they are) round a following army: the soldiers break
-## off to fight them; blows are counted.
+## off to fight them; the damage they do is counted (each wolf's last known
+## health: one the game removes is counted as it last was).
 func _combat() -> void:
 	_army(20, _open, "line")
 	main.zoom = 1.6
 	await _play(3.0)
-	var hp0 := 0.0
 	var wolves := []
+	var last_hp := []
 	for i in 5:
 		var wolf = Wolf.new()
 		wolf.world = main.world
 		wolf.pos = _open + Vector2(-80 + i * 40, 60 + (i % 2) * 20)
-		wolf.hp = 1000000
-		wolf.speed = 0.0
 		main.entities.add_child(wolf)
+		wolf.hp = 1000000   # (after it joins the scene: its _ready sets its health)
+		wolf.speed = 0.0
 		main.wolves.append(wolf)
 		wolves.append(wolf)
-		hp0 += wolf.hp
+		last_hp.append(1000000)
 	var pinned := func():
 		for i in wolves.size():
-			wolves[i].pos = _open + Vector2(-80 + i * 40, 60 + (i % 2) * 20)
-			wolves[i].knock = Vector2.ZERO
-	await _play(8.0, pinned, 2.0)
-	var dealt := 0.0
-	for wolf in wolves:
-		dealt += 1000000 - wolf.hp
+			if is_instance_valid(wolves[i]):
+				wolves[i].pos = _open + Vector2(-80 + i * 40, 60 + (i % 2) * 20)
+				wolves[i].knock = Vector2.ZERO
+				last_hp[i] = wolves[i].hp
+	var counting := func():
+		pinned.call()
+		for so in main.soldiers:
+			_rec["insp_n"] = int(_rec.get("insp_n", 0)) + 1
+			if so.inspired:
+				_rec["insp"] = int(_rec.get("insp", 0)) + 1
+	await _play(8.0, counting, 2.0)
+	pinned.call()
+	var dealt := 0
+	var gone := 0
+	for i in wolves.size():
+		dealt += 1000000 - int(last_hp[i])
+		if not is_instance_valid(wolves[i]):
+			gone += 1
 	var engaged := 0
 	for s in main.soldiers:
 		if s._engaged:
 			engaged += 1
-	_rec["extra"] = {"damage_dealt_in_8s": dealt, "engaged_at_end": engaged}
+	_rec["extra"] = {"damage_dealt_in_8s": dealt, "engaged_at_end": engaged, "wolves_removed_by_game": gone,
+		"inspired_share": snappedf(float(_rec.get("insp", 0)) / maxf(float(_rec.get("insp_n", 1)), 1.0), 0.001)}
+
+
+## A column following you through a village: houses, a barracks, walls.
+func _village() -> void:
+	var at := _open + Vector2(0, -420)
+	bench._go(at)
+	bench._build_village(at)
+	_army(20, at + Vector2(-260, 0), "column" if "column" in Soldier.FORMATIONS else "line")
+	main.zoom = 1.8
+	await _play(1.5)
+	_walk([at + Vector2(-60, 0), at + Vector2(0, 60), at + Vector2(120, 40), at + Vector2(240, -40)])
+	await _play(10.0, _steer, 1.6)
+	_release()
+	await _play(4.0, Callable(), 2.0)
+	_rec["extra"] = {"formation": main.formation, "structures": main.buildings.size()}
 
 
 ## A hundred soldiers following you round the route.

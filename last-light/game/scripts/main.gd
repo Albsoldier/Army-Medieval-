@@ -4902,8 +4902,8 @@ func _space_soldiers(delta: float) -> void:
 			grid[c] = []
 		grid[c].append(s)
 	for s in soldiers:
-		if s.dead:
-			continue
+		if s.dead or s._engaged:
+			continue   # (in a fight, soldiers close in as before: the fight is unchanged)
 		var c := Vector2i(floori(s.pos.x / 12.0), floori(s.pos.y / 12.0))
 		var push := Vector2.ZERO
 		for dx in range(-1, 2):
