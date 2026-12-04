@@ -278,7 +278,32 @@ The per-NPC store is two metadata values on far NPCs only.
 
 ## 9. Browser / WebGL2
 
-WEB_SECTION_PENDING
+**Setup:** Chromium, WebGL 2 over ANGLE on llvmpipe, **a software renderer, not a GPU**.
+- The exported web build ran `?bench=1&perf=1`.
+- Two runs in each mode, in the order 10F, off, off, 10F.
+- Raw data: `perf/ai_optimization/web-bench-aiOptimization-*.json`.
+
+| Scene | 10F: frame ms avg (two runs) | `?aiOptimization=0` (two runs) | Video memory (both modes) |
+|---|---|---|---|
+| empty_area | 733, 672 | 700, 686 | 50.1 MB |
+| forest | 1000, 947 | 1045, 1034 | 49.8 MB |
+| village | 725, 630 | 784, 766 | 58.4 MB |
+| village_10_soldiers | 717, 633 | 687, 634 | 64.6 MB |
+| village_30_soldiers | 741, 733 | 778, 752 | 70.3 MB |
+| night_village_30_soldiers | 802, 797 | 847, 811 | 70.5 MB |
+| area_transitions | 854, 794 | 877, 771 | 59.8–60.0 MB |
+
+- **No scene is slower with 10F.** The 10F column is a little lower in most rows, but the runs overlap: village_10_soldiers was 687 and 634 ms off against 717 and 633 ms on.
+  - The browser benchmark's soldiers follow you, so they're near and never thinned.
+  - Its frames are dominated by software rendering (~630–1050 ms).
+  - So this run shows that **nothing got slower**, not an AI gain. The AI's own gains were measured natively (section 6).
+- **Video memory is identical.**
+- **Load time:** 17.0 and 16.2 s with 10F, against 18.1 and 17.1 s off.
+- **Download:** `index.pck` gzipped is 9,259,553 B, about +2.6 KB against 10D's build (scripts only).
+
+**Browser smoke** (`perf/run_combat_test.cjs`, both modes):
+- the game starts, bakes its 18 combat clips (210 / 205 ms) and plays (`browser-aiOptimization*-*.jpg`);
+- the only console error in both modes is the 404 for CI's `wasm-gz.js` loader, which the local test server doesn't serve (as in 9B–10D).
 
 ---
 
