@@ -68,6 +68,12 @@ func _run() -> void:
 		" fields=", main._fields.size())
 	RenderingServer.render_loop_enabled = false
 	main.process_mode = Node.PROCESS_MODE_DISABLED   # (the village is ticked here, in fixed steps)
+	if OS.get_cmdline_user_args().has("--film-only"):
+		main.process_mode = Node.PROCESS_MODE_INHERIT
+		await _film()
+		print("VILLAGE_DONE")
+		quit(0)
+		return
 	await _day("village")
 	await _wheat(3)
 	# The same village with only two of its fields (another mix of places).
@@ -329,9 +335,16 @@ func _cost() -> void:
 ## Frames of the village at the four parts of the day (the village run a
 ## while into each first, at real speed).
 func _film() -> void:
-	main.zoom = 2.2
-	main.cam_yaw = 0.0
-	bench._go(_centre + Vector2(0, 60))
+	# Close in on the village's middle (its fields and gathering place), from the south-east.
+	main.zoom = 1.25
+	main.cam_yaw = deg_to_rad(30.0)
+	var places: Dictionary = main._routine_places()
+	var look: Vector2 = places["gather"] if places["gather"] != Vector2.INF else _centre
+	for f in places["field"]:
+		look += f
+	look /= 1.0 + places["field"].size()
+	bench._go(look)
+	main.player.visible = false   # (the camera on the village, not on you)
 	for part in [["morning", 0.03], ["day", 0.3], ["evening", 0.63], ["night", 0.78]]:
 		main.process_mode = Node.PROCESS_MODE_DISABLED
 		await _run_clock(part[1] - 0.04, part[1])
