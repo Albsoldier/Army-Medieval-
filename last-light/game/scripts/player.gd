@@ -155,6 +155,8 @@ func _ready() -> void:
 	_left_hand = _body.bone_follower("Palm.L")
 	if CombatAnims.enabled and use_ranger:
 		_combat = CombatAnims.install(_body)
+		if _combat:
+			_body.set_manual()   # advanced in tick_visuals, before the blade is placed
 	_torso = _body.bone_follower("Torso")
 	_neck = _body.bone_follower("Neck")
 	if use_ranger:
@@ -354,6 +356,7 @@ func tick_visuals(delta: float) -> void:
 				_body.play("idle")
 		else:
 			_body.play("idle" if riding else ("run" if _moving else "idle"))
+	_body.advance(delta)   # Phase 9A: this frame's pose, before the gear goes on it
 	if riding:
 		Horse.animate(_mount_look, delta, 1.0 if _moving else 0.0)
 		# Sit in the saddle, whatever the horse's gait.

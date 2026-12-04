@@ -133,6 +133,7 @@ static func install(body) -> bool:
 			clips[name] = _bake(sk, base, CLIPS[name])
 		_baked[key] = clips
 		bake_ms += (Time.get_ticks_usec() - t0) / 1000.0
+		print("Combat clips baked: %d in %.1f ms" % [clips.size(), bake_ms])
 	var lib: AnimationLibrary = ap.get_animation_library(&"")
 	for name in _baked[key]:
 		var full := "Combat_%s" % name

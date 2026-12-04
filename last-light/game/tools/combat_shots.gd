@@ -55,6 +55,7 @@ func _run() -> void:
 	for i in 4:
 		await process_frame
 	main.zoom = 0.6
+	main.hud._help.visible = false
 	print("COMBAT_BAKE_MS ", main.CombatAnims.bake_ms)
 	await _values()
 	await _sequence("cuts", _cuts)
@@ -99,16 +100,18 @@ func _sequence(name: String, fn: Callable) -> void:
 	await fn.call(frames)
 	if frames.is_empty():
 		return
-	var w: int = frames[0].get_width() / 2
-	var h: int = frames[0].get_height() / 2
+	# Each frame cropped to the middle of the screen, where the fight is (full detail).
+	var full_w: int = frames[0].get_width()
+	var full_h: int = frames[0].get_height()
+	var w: int = full_w / 2
+	var h: int = full_h / 2
 	var cols := mini(frames.size(), 6)
 	var rows := int(ceil(frames.size() / float(cols)))
 	var strip := Image.create(w * cols, h * rows, false, Image.FORMAT_RGBA8)
 	for i in frames.size():
 		var f: Image = frames[i]
 		f.convert(Image.FORMAT_RGBA8)
-		f.resize(w, h, Image.INTERPOLATE_BILINEAR)
-		strip.blit_rect(f, Rect2i(0, 0, w, h), Vector2i((i % cols) * w, (i / cols) * h))
+		strip.blit_rect(f, Rect2i(full_w / 4, full_h / 4 - full_h / 12, w, h), Vector2i((i % cols) * w, (i / cols) * h))
 	strip.save_png(_dir.path_join(name + ".png"))
 	print("COMBAT_SEQ ", name, " frames ", frames.size())
 	_clear()
