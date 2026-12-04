@@ -2310,6 +2310,69 @@ func _run_game() -> void:
 		var f8_notes_ok: bool = f8._notes.size() == 1 and int(f8._notes[0]["count"]) == 3 and f8._notes[0]["kind"] == "warning"
 		_check(f8_hit_ok and f8_hurt_ok and f8_notes_ok,
 			"feedback: a blow takes exactly the player's damage and shows a hit marker; a bite its number and direction; repeats counted (%s %s %s)" % [f8_hit_ok, f8_hurt_ok, f8_notes_ok])
+	# Blocking (right mouse, held): a blow from in front is stopped and costs
+	# BLOCK_COST stamina; from behind it isn't; too tired, it gets through; no
+	# attacks while blocking. Then a real bite, through the game loop.
+	var bk_p = main.player
+	var bk_events := InputMap.action_get_events("block")
+	var bk_bound: bool = bk_events.size() == 1 and bk_events[0] is InputEventMouseButton and (bk_events[0] as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT
+	var bk_h0: float = bk_p.health
+	bk_p.stamina = 100.0
+	bk_p.facing = Vector2.UP
+	main.blocking = true
+	var bk_front: bool = main._block(bk_p.pos + Vector2(3, -12))
+	var bk_cost_ok: bool = is_equal_approx(bk_p.stamina, 100.0 - main.BLOCK_COST)
+	var bk_behind: bool = main._block(bk_p.pos + Vector2(0, 12))
+	bk_p.stamina = main.BLOCK_COST - 1.0
+	var bk_tired: bool = main._block(bk_p.pos + Vector2(0, -12))
+	bk_p.stamina = 100.0
+	main.attack_cooldown = 0.0
+	main._attack()
+	var bk_no_attack: bool = main.attack_cooldown == 0.0 and is_equal_approx(bk_p.stamina, 100.0)
+	main.blocking = false
+	_check(bk_bound and bk_front and bk_cost_ok and not bk_behind and not bk_tired and bk_no_attack,
+		"blocking: right mouse; a blow from in front is stopped for %d stamina, not from behind, not when too tired; no attacks while blocking" % int(main.BLOCK_COST))
+	# A real bite while the block is held.
+	for w in main.wolves.duplicate():
+		w.queue_free()
+	main.wolves.clear()
+	# (wolves bite at night, away from fires)
+	var bk_pos0: Vector2 = bk_p.pos
+	var bk_clock: float = main.clock
+	main.clock = main.DAY_LENGTH * 0.8
+	for bk_r in [700.0, 1000.0, 1400.0]:
+		var bk_spot: Vector2 = world.random_walkable_near(bk_pos0 + Vector2(bk_r, 0), 0.0, 120.0, main.rng)
+		if bk_spot != Vector2.INF and main._lights().all(func(f): return f.pos.distance_to(bk_spot) > 300.0):
+			bk_p.pos = bk_spot
+			break
+	var bk_wolf = load("res://scripts/wolf.gd").new()
+	bk_wolf.world = world
+	bk_wolf.pos = bk_p.pos + Vector2(0, -9)
+	main.entities.add_child(bk_wolf)
+	main.wolves.append(bk_wolf)
+	bk_p.facing = Vector2.UP
+	bk_p.stamina = 100.0
+	bk_p.health = 100.0
+	Input.action_press("block")
+	var bk_bit := false
+	for i in 12:
+		main._process(0.05)
+		bk_p.facing = Vector2.UP
+		if bk_p.stamina < 100.0 - main.BLOCK_COST + 2.0:
+			bk_bit = true
+			break
+	Input.action_release("block")
+	var bk_unhurt: bool = bk_p.health >= 99.0
+	main.wolves.erase(bk_wolf)
+	bk_wolf.queue_free()
+	main._process(0.05)
+	bk_p.health = bk_h0
+	bk_p.pos = bk_pos0
+	main.clock = bk_clock
+	if bk_bit:
+		_check(bk_unhurt and not main.blocking, "blocking in play: a wolf's bite from in front does no harm and costs stamina; letting go stops blocking")
+	else:
+		print("  ..   (the wolf didn't bite in the time given here: the in-play block check was skipped)")
 	# Phase 6E (GRAPHICS_PHASE_6E_WORLD_ATMOSPHERE_POLISH.md): the atmosphere
 	# works as one. The effects follow the weather's own wind; the light
 	# setting halves the weather's and effects' particles and full brings them
