@@ -2405,6 +2405,17 @@ func _run_game() -> void:
 			a9_sol_ok = str(a9_sol._body._current) == "Combat_thrust"
 		_check(a9_cuts == ["Combat_slash_h", "Combat_slash_d", "Combat_slash_v"] and a9_numbers and a9_sol_ok and a9p._combat,
 			"combat animations: the sword's three cuts in turn %s, a legionary's thrust, damage and cooldown unchanged" % [a9_cuts])
+	# A raider struck (not killed) flinches with its rig's own hit reaction; the blow is wolf.gd's, unchanged.
+	var a9_r = main._spawn_raider("raider", a9p.pos + Vector2(400, 400))
+	await process_frame
+	var a9_hp: int = a9_r.hp
+	a9_r._body._oneshot = 0.0
+	a9_r.hurt(1, a9p.pos)
+	var a9_flinch: bool = str(a9_r._body._current).contains("HitRecieve")
+	_check(a9_r.hp == a9_hp - 1 and a9_flinch == main.CombatAnims.enabled,
+		"raiders: a blow takes its damage%s" % (" and they flinch (HitRecieve)" if main.CombatAnims.enabled else ", no flinch with --combatAnimations=0"))
+	main.wolves.erase(a9_r)
+	a9_r.queue_free()
 	a9p.equipped = a9_was
 	a9p.sword_tier = a9_tier
 	a9p._body._oneshot = 0.0

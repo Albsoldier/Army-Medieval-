@@ -58,6 +58,11 @@ func _run() -> void:
 	main.hud._help.visible = false
 	print("COMBAT_BAKE_MS ", main.CombatAnims.bake_ms)
 	await _values()
+	if OS.get_cmdline_user_args().has("--perf-only"):
+		await _perf()
+		print("COMBAT_DONE")
+		quit(0)
+		return
 	await _sequence("cuts", _cuts)
 	await _sequence("stance", _stance)
 	await _sequence("block", _block)
@@ -85,6 +90,7 @@ func _wolf(at: Vector2, frozen := true) -> Node:
 	if frozen:
 		wolf.speed = 0.0
 		wolf.hp = 100000
+		wolf.set_meta("pin", at)   # held where it stands (blows still knock it: undone each frame)
 	return wolf
 
 
@@ -103,15 +109,20 @@ func _sequence(name: String, fn: Callable) -> void:
 	# Each frame cropped to the middle of the screen, where the fight is (full detail).
 	var full_w: int = frames[0].get_width()
 	var full_h: int = frames[0].get_height()
-	var w: int = full_w / 2
-	var h: int = full_h / 2
+	var whole := name == "first_person"   # (the blade is at the screen's edge: keep the whole frame)
+	var w: int = full_w if whole else full_w / 2
+	var h: int = full_h if whole else full_h / 2
 	var cols := mini(frames.size(), 6)
 	var rows := int(ceil(frames.size() / float(cols)))
-	var strip := Image.create(w * cols, h * rows, false, Image.FORMAT_RGBA8)
+	var strip := Image.create((w / 2 if whole else w) * cols, (h / 2 if whole else h) * rows, false, Image.FORMAT_RGBA8)
 	for i in frames.size():
 		var f: Image = frames[i]
 		f.convert(Image.FORMAT_RGBA8)
-		strip.blit_rect(f, Rect2i(full_w / 4, full_h / 4 - full_h / 12, w, h), Vector2i((i % cols) * w, (i / cols) * h))
+		if whole:
+			f.resize(w / 2, h / 2, Image.INTERPOLATE_BILINEAR)
+			strip.blit_rect(f, Rect2i(0, 0, w / 2, h / 2), Vector2i((i % cols) * w / 2, (i / cols) * h / 2))
+		else:
+			strip.blit_rect(f, Rect2i(full_w / 4, full_h / 4 - full_h / 12, w, h), Vector2i((i % cols) * w, (i / cols) * h))
 	strip.save_png(_dir.path_join(name + ".png"))
 	print("COMBAT_SEQ ", name, " frames ", frames.size())
 	_clear()
@@ -127,6 +138,10 @@ func _film(frames: Array, seconds: float, step: float) -> void:
 	var next := 0.0
 	while t < seconds:
 		var t0 := Time.get_ticks_msec()
+		for w in main.wolves:
+			if is_instance_valid(w) and w.has_meta("pin"):
+				w.pos = w.get_meta("pin")
+				w.knock = Vector2.ZERO
 		await process_frame
 		t += maxf((Time.get_ticks_msec() - t0) / 1000.0, 0.001)
 		if t >= next:
@@ -207,7 +222,7 @@ func _soldiers(frames: Array) -> void:
 	for i in 3:
 		_wolf(_start + Vector2(-40 + i * 40, -60))
 	main.cam_yaw = deg_to_rad(-20.0)
-	for i in 30:
+	for i in 6:
 		await process_frame
 	await _film(frames, 3.0, 0.25)
 
@@ -224,6 +239,14 @@ func _raiders(frames: Array) -> void:
 	main.attack_cooldown = 0.0
 	main._attack()   # a blow: the raider flinches
 	await _film(frames, 0.75, 0.15)
+
+
+## The held wolves back where they were (blows knock them away).
+func _pin() -> void:
+	for w in main.wolves:
+		if is_instance_valid(w) and w.has_meta("pin"):
+			w.pos = w.get_meta("pin")
+			w.knock = Vector2.ZERO
 
 
 ## The blade on the hand: the sword's grip point against the hand bone, this frame.
@@ -276,10 +299,12 @@ func _perf() -> void:
 	for i in 12:
 		_wolf(_start + Vector2(randf_range(-120, 120), randf_range(-90, 90)))
 	for i in 60:
+		_pin()
 		await process_frame
 	var proc := []
 	var dc := []
 	for i in 120:
+		_pin()
 		await process_frame
 		proc.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 		dc.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))

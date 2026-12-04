@@ -1,0 +1,4 @@
+after run 1: COMBAT_PERF {"bake_ms":60.8,"draw_calls_median":470,"engaged":40,"in_combat_clips":40,"process_ms_median":502.39,"process_ms_p90":588.25,"soldiers":40,"wolves":12}
+after run 2: COMBAT_PERF {"bake_ms":60.0,"draw_calls_median":439,"engaged":40,"in_combat_clips":40,"process_ms_median":500.87,"process_ms_p90":591.58,"soldiers":40,"wolves":12}
+before run 1: COMBAT_PERF {"bake_ms":0.0,"draw_calls_median":443,"engaged":40,"in_combat_clips":0,"process_ms_median":517.73,"process_ms_p90":597.63,"soldiers":40,"wolves":12}
+before run 2: COMBAT_PERF {"bake_ms":0.0,"draw_calls_median":442,"engaged":40,"in_combat_clips":0,"process_ms_median":460.05,"process_ms_p90":516.23,"soldiers":40,"wolves":12}
