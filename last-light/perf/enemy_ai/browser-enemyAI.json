@@ -1,0 +1,8 @@
+{
+ "logs": [
+  "Combat clips baked: 18 in 376.1 ms"
+ ],
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)"
+ ]
+}

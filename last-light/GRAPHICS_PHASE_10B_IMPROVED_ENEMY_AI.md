@@ -211,7 +211,35 @@ Frames are filmed by day while the game is held still; the fights themselves run
 
 ## Browser benchmark
 
-BROWSER_PLACEHOLDER
+Chromium, WebGL 2 over ANGLE on llvmpipe, **a software renderer, not a GPU**. The exported web build ran `?bench=1&combatbench=1`, two runs in each mode in alternating order (10B, off, off, 10B). The scenes include `melee_30` (thirty soldiers fighting wolves) and villages with 10 and 30 soldiers (`perf/enemy_ai/web-bench-*.json`).
+
+| Scene | 10B: frame ms avg (two runs) | `?enemyAI=0` (two runs) | Video memory (both modes) |
+|---|---|---|---|
+| melee_30 | 804, 781 | 763, 762 | 56.4 MB |
+| empty_area | 813, 865 | 778, 801 | 50.1 MB |
+| forest | 1541, 1245 | 1113, 1207 | 50.2 MB |
+| village | 894, 810 | 923, 870 | 57.6 MB |
+| village_10_soldiers | 750, 765 | 801, 784 | 63.7 MB |
+| village_30_soldiers | 896, 849 | 908, 871 | 69.4 MB |
+| night_village_30_soldiers | 957, 952 | 998, 927 | 69.4 MB |
+| area_transitions | 933, 984 | 970, 946 | 58.5 / 58.4 MB |
+
+- **melee_30:** 10B averages 792 against 762 ms (+4 %).
+- **empty_area:** +6 %, a scene with no enemies at all.
+- **The village scenes:** 3–4 % faster with 10B.
+- **Forest:** varied by 300 ms between two runs of the same mode.
+
+So the differences are the drift of a ~1 fps software run, not the AI. That agrees with the direct AI timing above, which is smaller than a frame's noise here. **Video memory is identical.**
+
+**Other measurements:**
+- **Load time:** 21.2 and 19.6 s against 18.7 and 18.2 s. The first run of the session was the slowest, and the browser's clip-baking time varied between runs the same way (376 ms and 246 ms for the same 18 clips). Nothing in 10B runs at load.
+- **Download:** `index.pck` gzipped is 9,244,896 B, about +8 KB against 10A's build (scripts only).
+
+**Browser smoke** (`perf/run_combat_test.cjs`, both modes):
+- the game starts, bakes its clips and plays (`browser-enemyAI*-*.jpg`);
+- the only console error in both modes is the 404 for CI's `wasm-gz.js` loader, which the local test server doesn't serve (as in 9B and 10A).
+
+A new game starts by day with no enemies near, so the fights themselves were exercised natively and in `melee_30`.
 
 ---
 
