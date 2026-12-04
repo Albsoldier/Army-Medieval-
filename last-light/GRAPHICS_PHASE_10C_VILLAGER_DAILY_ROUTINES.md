@@ -193,13 +193,33 @@ All timings are from llvmpipe, a software renderer, not a GPU.
 | What | Files (`perf/villager_routines/`) |
 |---|---|
 | **Top-down plan** of where every settler is at morning, day, evening and night, before (top) and after (bottom). Green: hoeing. Blue: otherwise. Grey line: to its own cottage. Orange ring: the gathering place. | `plan_four_times.png` |
-| In-game frames at the four times of day, before over after | FRAMES_PLACEHOLDER |
+| In-game frames at the four times of day, before over after | `compare_four_times.jpg` (morning, day, evening and night, left to right; before on top), `before_/after_four_times.jpg`. **These are hard to read:** at the game's camera the tower and cottage roofs hide much of the village, and the night is dark. **The plan above shows the routine far more clearly.** |
 
 ---
 
 ## Browser benchmark
 
-BROWSER_PLACEHOLDER
+Chromium, WebGL 2 over ANGLE on llvmpipe, **a software renderer, not a GPU**. The exported web build ran `?bench=1`, two runs in each mode in alternating order (10C, off, off, 10C). The "village" scene is the benchmark's built village with **its settlers living their day** (`perf/villager_routines/web-bench-*.json`).
+
+| Scene | 10C: frame ms avg (two runs) | `?villagerRoutines=0` (two runs) | Video memory (both modes) |
+|---|---|---|---|
+| village | 799, 1012 | 879, 1070 | 58.4 MB |
+| village_10_soldiers | 798, 840 | 771, 803 | 64.6 MB |
+| village_30_soldiers | 899, 949 | 894, 1043 | 70.3 MB |
+| night_village_30_soldiers | 983, 1001 | 999, 1052 | 70.5 MB |
+| empty_area | 862, 900 | 796, 793 | 50.1 MB |
+| forest | 1079, 1392 | 1275, 1122 | 49.8 MB |
+| area_transitions | 946, 968 | 992, 1028 | 59.2 / 59.6 MB |
+
+- **The village scene:** 906 against 975 ms on average. Faster with 10C, but within the spread between two runs of the same mode (forest: 1079 and 1392 ms). **Video memory is identical.**
+- **Load time:** 20.9 and 21.3 s against 19.3 and 19.5 s. 10C runs nothing at load; its scripts add about 6 KB. 10B's browser run showed the same pattern (21.2 and 19.6 s against 18.7 and 18.2 s). The difference is reported as measured, **not explained**.
+- **Download:** `index.pck` gzipped is 9,251,133 B, about +6 KB against 10B's build (scripts only).
+
+**Browser smoke** (`perf/run_combat_test.cjs`, both modes):
+- the game starts, bakes its clips and plays (`browser-routines*-*.jpg`);
+- the only console error in both modes is the 404 for CI's `wasm-gz.js` loader, which the local test server doesn't serve (as in 9B–10B).
+
+A new game has no village, so the routines themselves were exercised natively and in the benchmark's village.
 
 ---
 
