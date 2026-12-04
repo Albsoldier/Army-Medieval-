@@ -50,9 +50,12 @@ var facing := Vector2.DOWN
 static var use_routines := true
 ## The parts of the day, as fractions of the game clock's day (the clock
 ## starts at dawn: night falls at 0.58-0.68 and lasts until 0.92-1.0).
-const MORNING_END := 0.15
-const DAY_END := 0.50
-const EVENING_END := 0.64
+## A farmer's day: up at dawn, in the fields from early morning until dusk
+## (the hoeing is the wheat's: a day holds as much of it as the wandering
+## gave), together at dusk, home through the night.
+const MORNING_END := 0.06
+const DAY_END := 0.58
+const EVENING_END := 0.66
 const NIGHT_END := 0.95
 var period := ""                 # this settler's part of the day: "morning", "day", "evening", "night"
 var _shift := 0.0                # its own few minutes earlier or later (not all at once)
@@ -262,9 +265,10 @@ func period_at(day_t: float) -> String:
 
 ## The routine: the same things settlers already do (walk to the village's
 ## places, stand about, hoe the wheat, go home), at the right times of day.
-##   morning  out of the house: to the stores (chests, smokehouse) and a
-##            neighbour's door, then out to the fields
-##   day      in the fields, hoeing, with a walk to the stores or a house now and then
+##   morning  at dawn, out of the house: to the stores (chests, smokehouse)
+##            or a neighbour's door, then out to the fields
+##   day      in the fields, hoeing in long stints, with a walk to the
+##            stores or a house now and then
 ##   evening  together at the village's gathering place (its campfire, or the
 ##            middle cottage), standing in a loose ring, talking
 ##   night    home: by its own door, staying close (still outdoors, so the
@@ -290,10 +294,11 @@ func _routine(delta: float, day_t: float, places: Dictionary, fields: Array) -> 
 		if pos.distance_to(_goal) < 4.0:
 			_arrive()
 		elif not _walk(target, delta, SPEED):
-			# Blocked. Going home, it finds the way round (the flight's route
-			# search); anywhere else it gives up on this place and stands a while.
-			if period == "night" and _home_route.is_empty():
-				_home_route = _route_home()
+			# Blocked (a wall, a cottage): it finds the way round with the same
+			# tile search it uses to run home, once; if there's none (or that
+			# way is blocked too), it gives that place up and stands a while.
+			if _home_route.is_empty():
+				_home_route = _route_near(_goal)
 				if _home_route.is_empty():
 					_give_up()
 			else:
@@ -330,9 +335,9 @@ func _choose(places: Dictionary, fields: Array) -> void:
 	var spot := Vector2.INF
 	match period:
 		"morning":
-			if r < 0.4 and not stores.is_empty():
+			if r < 0.25 and not stores.is_empty():
 				spot = stores[_rng.randi() % stores.size()]
-			elif r < 0.6 and not houses.is_empty():
+			elif r < 0.35 and not houses.is_empty():
 				spot = houses[_rng.randi() % houses.size()]
 			elif not field_list.is_empty():
 				spot = field_list[_rng.randi() % field_list.size()]
@@ -363,9 +368,51 @@ func _choose(places: Dictionary, fields: Array) -> void:
 	if spot == Vector2.INF:
 		_rest = _rng.randf_range(2.0, 4.0)   # nowhere to go for now: stand a while
 		return
-	# Beside the place (on a field: on it), as the wandering did.
+	# Beside the place (on a field: on it), as the wandering did; a working
+	# day's stint in a field is a long one.
 	_goal = spot + Vector2.from_angle(_rng.randf() * TAU) * (_rng.randf_range(2.0, 6.0) if _goal_is_field else _rng.randf_range(14.0, 26.0))
-	_rest = _rng.randf_range(5.0, 12.0) if _goal_is_field else _rng.randf_range(3.0, 7.0)
+	if _goal_is_field:
+		_rest = _rng.randf_range(12.0, 24.0)
+	else:
+		_rest = _rng.randf_range(3.0, 7.0)
+
+
+## The way to `target` as tile centres (the same search as _route_home, within
+## ROUTE_RADIUS tiles of here), ending on the target's tile or one beside it.
+## Empty if there's no way.
+func _route_near(target: Vector2) -> Array:
+	var start := world.cell_of(pos)
+	var t := world.cell_of(target)
+	var came := {start: start}
+	var queue: Array = [start]
+	var head := 0
+	var found := Vector2i(-99999, -99999)
+	while head < queue.size():
+		var c: Vector2i = queue[head]
+		head += 1
+		if maxi(absi(c.x - t.x), absi(c.y - t.y)) <= 1:
+			found = c
+			break
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+				Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+			var n: Vector2i = c + d
+			if came.has(n) or maxi(absi(n.x - start.x), absi(n.y - start.y)) > ROUTE_RADIUS:
+				continue
+			if not world.is_walkable(world.cell_center(n)):
+				continue
+			if d.x != 0 and d.y != 0 and not (world.is_walkable(world.cell_center(c + Vector2i(d.x, 0)))
+					and world.is_walkable(world.cell_center(c + Vector2i(0, d.y)))):
+				continue
+			came[n] = c
+			queue.append(n)
+	if found.x == -99999:
+		return []
+	var path: Array = [target] if world.is_walkable(target) else []
+	var at := found
+	while at != start:
+		path.push_front(world.cell_center(at))
+		at = came[at]
+	return path
 
 
 func _arrive() -> void:
