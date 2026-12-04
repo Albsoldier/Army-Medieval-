@@ -168,6 +168,12 @@ var _fall_in_point := Vector2.ZERO
 static var use_patrol := true
 ## Phase 10F: places checked for open ground (10A's _walkable_post), for the benchmarks.
 static var place_checks := 0
+## Phase 10F: a soldier stuck on a corner (no headway for over a second) takes
+## a side lane round it, a tile or two to one side, with open ground beyond,
+## before falling in on the middle line (which ran into the same corner, and
+## left it stuck for good). Off with ?aiOptimization=0 (as before).
+static var stuck_recovery := true
+static var unsticks := 0
 ## On guard (T): its post beside one of your towers, gates or barracks, and
 ## the way it faces from there (main.gd hands these out), or INF: the ring.
 var guard_post := Vector2.INF
@@ -718,10 +724,34 @@ func _march_to(goal: Vector2, delta: float, speed: float) -> void:
 		_stuck += delta
 	else:
 		_stuck = maxf(_stuck - delta * 2.0, 0.0)
+	if stuck_recovery and _stuck > 1.2 and _fall_in <= 0.0:
+		var lane := _side_lane(goal)
+		if lane != Vector2.INF:
+			_stuck = 0.0
+			_fall_in = 1.5
+			_fall_in_point = lane
+			unsticks += 1
+			return
 	if _stuck > 1.2 and _fall_in <= 0.0 and _centre.distance_to(pos) > 8.0 and world.is_walkable(_centre):
 		_stuck = 0.0
 		_fall_in = 1.5
 		_fall_in_point = _centre
+
+
+## Phase 10F: a point beside you (16 or 32 px, nearer first, then the other
+## side) you can walk to, with open ground a tile beyond it towards `goal`.
+## A handful of tile checks, only when stuck. Vector2.INF: none.
+func _side_lane(goal: Vector2) -> Vector2:
+	var ahead := (goal - pos).normalized()
+	if ahead.length() < 0.5:
+		return Vector2.INF
+	var side := ahead.orthogonal()
+	for d in [16.0, 32.0]:
+		for sgn in [_detour_side, -_detour_side]:
+			var p: Vector2 = pos + side * sgn * d
+			if world.is_walkable(p) and world.is_walkable(pos + side * sgn * d * 0.5) and world.is_walkable(p + ahead * 16.0):
+				return p
+	return Vector2.INF
 
 
 # ---------- Looks ----------

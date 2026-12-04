@@ -357,6 +357,7 @@ func _ready() -> void:
 			aiopt_flag = arg.trim_prefix("--aiOptimization=")
 	# Phase 10F: ?aiOptimization=0 is the AI's updates as before (every NPC every frame).
 	ai_optimization = aiopt_flag != "0"
+	Soldier.stuck_recovery = ai_optimization
 	Settler.cheap_updates = ai_optimization   # Phase 10D: ?guardPatrol=0 is guard duty as before   # Phase 10C: ?villagerRoutines=0 is the settlers' wandering as before   # Phase 10B: ?enemyAI=0 is the wolves' and raiders' AI as before
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
