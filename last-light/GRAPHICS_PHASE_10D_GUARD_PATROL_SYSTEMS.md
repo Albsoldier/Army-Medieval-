@@ -216,7 +216,7 @@ Chromium, WebGL 2 over ANGLE on llvmpipe, **a software renderer, not a GPU**. Th
 | forest | 1069, 1061 | 1213, 1079 | 49.8 MB |
 | area_transitions | 846, 864 | 820, 875 | 59.8 / 60.0 MB |
 
-- **Every scene is within run-to-run spread.** For example, night_village_30_soldiers was 840 and 922 ms with formations off.
+- **Every scene is within run-to-run spread.** For example, night_village_30_soldiers was 840 and 922 ms with guard duty off.
 - **Video memory is identical.**
 - **Load time:** 16.3 and 17.6 s against 18.8 and 16.7 s.
 - **Download:** `index.pck` gzipped is 9,256,970 B, about +6 KB against 10C's build (scripts only).
