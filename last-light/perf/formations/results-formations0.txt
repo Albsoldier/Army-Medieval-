@@ -1,0 +1,13 @@
+FORM_MODE formations=false list=["line", "shield wall", "wedge"] open=(8200.0, 8200.0) forest=(8360.0, 8200.0)
+FORM_RESULT {"flips_per_1000_moves":3.8,"formation":"line","frames":5236,"gap_avg":74.2,"gap_worst_frame":120.8,"jumps":36,"overlap_pairs_per_frame":13.76,"scenario":"route_line","soldiers":20,"stuck_at_end":8}
+FORM_RESULT {"flips_per_1000_moves":1.3,"formation":"shield wall","frames":5515,"gap_avg":48.1,"gap_worst_frame":90.9,"jumps":17,"overlap_pairs_per_frame":8.23,"scenario":"route_shield_wall","soldiers":20,"stuck_at_end":5}
+FORM_RESULT {"flips_per_1000_moves":0.9,"formation":"wedge","frames":4973,"gap_avg":39.1,"gap_worst_frame":117.0,"jumps":22,"overlap_pairs_per_frame":3.67,"scenario":"route_wedge","soldiers":20,"stuck_at_end":3}
+FORM_RESULT {"avg_moved_after_turning_px":93.3,"flips_per_1000_moves":0.4,"frames":3710,"gap_avg":13.1,"gap_worst_frame":101.2,"jumps":18,"overlap_pairs_per_frame":2.59,"scenario":"turn_on_spot","soldiers":20,"stuck_at_end":0}
+FORM_RESULT {"flips_per_1000_moves":2.4,"formations_seen":"wedge","frames":2985,"gap_avg":17.6,"gap_worst_frame":65.0,"jumps":18,"overlap_pairs_per_frame":1.99,"scenario":"change_while_moving","soldiers":20,"stuck_at_end":0}
+FORM_RESULT {"flips_per_1000_moves":5.4,"frames":5264,"gap_avg":23.4,"gap_worst_frame":190.1,"jumps":36,"overlap_pairs_per_frame":4.64,"scenario":"regroup","seconds_to_form_up":"not within 12 s","soldiers":20,"stuck_at_end":1}
+FORM_RESULT {"flips_per_1000_moves":2.1,"frames":5972,"gap_avg":23.8,"gap_worst_frame":345.4,"jumps":21,"max_spread_on_the_march_px":92.6,"overlap_pairs_per_frame":1.57,"scenario":"march","seconds_to_arrive_formed":2.1,"soldiers":20,"stuck_at_end":0}
+FORM_RESULT {"flips_per_1000_moves":25.5,"formation":"line","frames":5111,"gap_avg":13.3,"gap_worst_frame":65.3,"jumps":21,"overlap_pairs_per_frame":2.28,"scenario":"forest","soldiers":20,"stuck_at_end":0}
+FORM_RESULT {"damage_dealt_in_8s":410,"engaged_at_end":20,"flips_per_1000_moves":27.0,"frames":3572,"gap_avg":18.3,"gap_worst_frame":63.2,"inspired_share":0.75,"jumps":19,"overlap_pairs_per_frame":9.73,"scenario":"combat","soldiers":20,"stuck_at_end":0,"wolves_removed_by_game":0}
+FORM_RESULT {"flips_per_1000_moves":64.2,"formation":"line","frames":4309,"gap_avg":16.0,"gap_worst_frame":68.1,"jumps":16,"overlap_pairs_per_frame":2.5,"scenario":"village","soldiers":20,"structures":46,"stuck_at_end":1}
+FORM_RESULT {"flips_per_1000_moves":7.3,"formation":"line","frames":1728,"gap_avg":31.2,"gap_worst_frame":183.4,"jumps":98,"overlap_pairs_per_frame":31.98,"scenario":"large_100","soldiers":100,"stuck_at_end":3}
+FORM_AI {"100_moving_ms":4.788,"100_standing_ms":3.069,"25_moving_ms":0.643,"25_standing_ms":0.493,"50_moving_ms":1.519,"50_standing_ms":0.927}
