@@ -1361,7 +1361,7 @@ func _tick_wolves(delta: float) -> void:
 						hud.toast("A howl rolls across the island…")
 	var lights := _lights()
 	if Wolf.use_ai:
-		_enemy_prepare()
+		_enemy_prepare(delta)
 	for wolf in wolves.duplicate():
 		if not wolves.has(wolf):
 			continue  # gone this frame (a purge ended)
@@ -1447,6 +1447,8 @@ const ENEMY_GIVE_UP := 3.0     # seconds getting no nearer before a target count
 const ENEMY_RETRY := 5.0       # ... and how long before it is tried again
 const ENEMY_SURROUND := 70.0   # closer than this, attackers take places round their target
 var _enemy_claims := {}        # target -> how many enemies are after it
+const ENEMY_RING_EVERY := 0.12  # seconds between sharing out the places round each target
+var _enemy_ring_timer := 0.0
 
 
 func _enemy_gone(t: Node) -> bool:
@@ -1462,8 +1464,12 @@ func _enemy_gone(t: Node) -> bool:
 ## Once a frame: who is after whom, and each attacker's place round its target.
 ## Close attackers on one target spread round it (in the order they stand,
 ## at least a set angle apart) at just inside their striking reach.
-func _enemy_prepare() -> void:
+func _enemy_prepare(delta: float) -> void:
 	_enemy_claims.clear()
+	_enemy_ring_timer -= delta
+	var rearrange := _enemy_ring_timer <= 0.0
+	if rearrange:
+		_enemy_ring_timer = ENEMY_RING_EVERY
 	var by_target := {}
 	for wolf in wolves:
 		wolf.ai_goal = Vector2.INF
@@ -1471,10 +1477,15 @@ func _enemy_prepare() -> void:
 		if wolf.dead or _enemy_gone(t):
 			continue
 		_enemy_claims[t] = int(_enemy_claims.get(t, 0)) + 1
-		if wolf.ai_hunting and wolf.pos.distance_to(t.pos) < ENEMY_SURROUND:
+		if not (wolf.ai_hunting and wolf.pos.distance_to(t.pos) < ENEMY_SURROUND):
+			wolf.ai_ring_angle = INF
+			continue
+		if rearrange or wolf.ai_ring_angle == INF:
 			if not by_target.has(t):
 				by_target[t] = []
 			by_target[t].append(wolf)
+		else:
+			wolf.ai_goal = t.pos + Vector2.from_angle(wolf.ai_ring_angle) * (12.6 if wolf.is_raider() else 9.1)
 	for t in by_target:
 		var group: Array = by_target[t]
 		var centre: Vector2 = t.pos
@@ -1493,8 +1504,9 @@ func _enemy_prepare() -> void:
 			shift = ((first + last) - (angles[0][0] + angles[-1][0])) / 2.0
 		for a in angles:
 			var wolf = a[1]
-			var reach := 18.0 if wolf.is_raider() else 13.0
-			wolf.ai_goal = centre + Vector2.from_angle(a[0] + shift) * reach * 0.7
+			wolf.ai_ring_angle = a[0] + shift
+			# Just inside its striking reach (a wolf's 13 px, a raider's 18).
+			wolf.ai_goal = centre + Vector2.from_angle(wolf.ai_ring_angle) * (12.6 if wolf.is_raider() else 9.1)
 
 
 ## This enemy's target this frame: kept between decisions; a new one chosen

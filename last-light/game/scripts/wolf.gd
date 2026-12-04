@@ -56,6 +56,7 @@ var _ai_detour := 0.0        # seconds left stepping round an obstacle
 var _ai_side := 1.0
 var _ai_still := false       # at its place round the target: standing, not running on the spot
 var ai_hunting := true       # after its target (not fleeing fire or day, not going back to camp)
+var ai_ring_angle := INF     # its bearing in the ring round its target (worked out a few times a second)
 
 
 ## Which kind of wolf comes out on a given night: grey wolves at first, then
@@ -234,16 +235,21 @@ func _ai_after_move(delta: float, before: Vector2, velocity: Vector2, target: Ve
 ## Its timers, and whether it is getting any nearer its target.
 func _ai_track(delta: float, target: Vector2) -> void:
 	ai_hit_age += delta
-	for id in ai_unreachable.keys():
-		ai_unreachable[id] = float(ai_unreachable[id]) - delta
-		if float(ai_unreachable[id]) <= 0.0:
-			ai_unreachable.erase(id)
+	if not ai_unreachable.is_empty():
+		_ai_tick_unreachable(delta)
 	var d := pos.distance_to(target)
 	if d < _ai_closest - 6.0:
 		_ai_closest = d
 		_ai_no_gain = 0.0
 	else:
 		_ai_no_gain += delta
+
+
+func _ai_tick_unreachable(delta: float) -> void:
+	for id in ai_unreachable.keys():
+		ai_unreachable[id] = float(ai_unreachable[id]) - delta
+		if float(ai_unreachable[id]) <= 0.0:
+			ai_unreachable.erase(id)
 
 
 ## Starts afresh on a new target.

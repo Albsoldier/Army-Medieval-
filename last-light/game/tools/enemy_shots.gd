@@ -4,7 +4,7 @@
 ## raiders, a large battle, and what the AI costs. With --enemyAI=0, the same
 ## before. Measured every frame:
 ##   switches   how often an enemy changes whom it is after (per enemy per minute)
-##   crowd      the most enemies within 10 pixels of one target (piling on)
+##   crowd      the most enemies within striking reach (+2 px) of one target
 ##   overlaps   pairs of enemies closer than 5 pixels
 ##   bites      blows landed by the enemies; and soldiers' kills
 ## Rendering is off between captured frames (the game held still while a frame
@@ -129,6 +129,8 @@ func _reset() -> void:
 	for c in main.buildings.keys():
 		main._remove_structure(c)
 	main.player.health = 100.0
+	if not main.alive:
+		print("ENEMY_WARNING the player died in this scenario")
 	await process_frame
 
 
@@ -171,7 +173,7 @@ func _measure() -> void:
 		if _last_target.has(id) and _last_target[id] != t:
 			_rec["switches"] = int(_rec["switches"]) + 1
 		_last_target[id] = t
-		if t != null and is_instance_valid(t) and wolf.pos.distance_to(t.pos) < 10.0:
+		if t != null and is_instance_valid(t) and wolf.pos.distance_to(t.pos) < (20.0 if wolf.is_raider() else 15.0):
 			targets[t] = int(targets.get(t, 0)) + 1
 	_rec["enemies"] = maxi(int(_rec.get("enemies", 0)), alive)
 	var crowd := 0
@@ -207,6 +209,7 @@ func _play(seconds: float, each := Callable(), capture := 0.0) -> void:
 		if each.is_valid():
 			each.call()
 		_night()
+		main.player.health = 100.0   # (you aren't the subject here: kept alive, so the game goes on)
 		await process_frame
 		t += main.get_process_delta_time()
 		_measure()
