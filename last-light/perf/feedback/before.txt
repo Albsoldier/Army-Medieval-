@@ -1,0 +1,35 @@
+FEEDBACK_LAYOUT hit_1920x1080 viewport (1280.0, 720.0) classic hint '' toasts 2
+FEEDBACK_LAYOUT kill_1920x1080 viewport (1280.0, 720.0) classic hint '' toasts 1
+FEEDBACK_LAYOUT bitten_1920x1080 viewport (1280.0, 720.0) classic hint '' toasts 0
+FEEDBACK_LAYOUT low_health_1920x1080 viewport (1280.0, 720.0) classic hint '' toasts 0
+FEEDBACK_LAYOUT prompt_tree_1920x1080 viewport (1280.0, 720.0) classic hint 'E: pick berries' toasts 0
+FEEDBACK_LAYOUT prompt_fire_1920x1080 viewport (1280.0, 720.0) classic hint 'E: cook meat' toasts 0
+FEEDBACK_LAYOUT gather_1920x1080 viewport (1280.0, 720.0) classic hint 'E: chop tree' toasts 3
+FEEDBACK_LAYOUT messages_1920x1080 viewport (1280.0, 720.0) classic hint '' toasts 6
+FEEDBACK_LAYOUT hit_1280x720 viewport (1280.0, 720.0) classic hint '' toasts 0
+FEEDBACK_LAYOUT kill_1280x720 viewport (1280.0, 720.0) classic hint '' toasts 1
+FEEDBACK_LAYOUT bitten_1280x720 viewport (1280.0, 720.0) classic hint '' toasts 0
+FEEDBACK_LAYOUT low_health_1280x720 viewport (1280.0, 720.0) classic hint '' toasts 0
+FEEDBACK_LAYOUT prompt_tree_1280x720 viewport (1280.0, 720.0) classic hint 'E: chop tree' toasts 0
+FEEDBACK_LAYOUT prompt_fire_1280x720 viewport (1280.0, 720.0) classic hint 'E: cook meat' toasts 0
+FEEDBACK_LAYOUT gather_1280x720 viewport (1280.0, 720.0) classic hint 'E: chop tree' toasts 3
+FEEDBACK_LAYOUT messages_1280x720 viewport (1280.0, 720.0) classic hint '' toasts 6
+FEEDBACK_LAYOUT hit_1024x768 viewport (1280.0, 960.0) classic hint '' toasts 0
+FEEDBACK_LAYOUT kill_1024x768 viewport (1280.0, 960.0) classic hint '' toasts 1
+FEEDBACK_LAYOUT bitten_1024x768 viewport (1280.0, 960.0) classic hint '' toasts 0
+FEEDBACK_LAYOUT low_health_1024x768 viewport (1280.0, 960.0) classic hint '' toasts 0
+FEEDBACK_LAYOUT prompt_tree_1024x768 viewport (1280.0, 960.0) classic hint 'E: chop tree' toasts 0
+FEEDBACK_LAYOUT prompt_fire_1024x768 viewport (1280.0, 960.0) classic hint 'E: cook meat' toasts 0
+FEEDBACK_LAYOUT gather_1024x768 viewport (1280.0, 960.0) classic hint '' toasts 3
+FEEDBACK_LAYOUT messages_1024x768 viewport (1280.0, 960.0) classic hint '' toasts 6
+FEEDBACK_LAYOUT hit_1440x900 viewport (1280.0, 800.0) classic hint '' toasts 0
+FEEDBACK_LAYOUT kill_1440x900 viewport (1280.0, 800.0) classic hint '' toasts 1
+FEEDBACK_LAYOUT bitten_1440x900 viewport (1280.0, 800.0) classic hint '' toasts 0
+FEEDBACK_LAYOUT low_health_1440x900 viewport (1280.0, 800.0) classic hint '' toasts 0
+FEEDBACK_LAYOUT prompt_tree_1440x900 viewport (1280.0, 800.0) classic hint 'E: chop tree' toasts 0
+FEEDBACK_LAYOUT prompt_fire_1440x900 viewport (1280.0, 800.0) classic hint 'E: cook meat' toasts 0
+FEEDBACK_LAYOUT gather_1440x900 viewport (1280.0, 800.0) classic hint '' toasts 1
+FEEDBACK_LAYOUT messages_1440x900 viewport (1280.0, 800.0) classic hint '' toasts 6
+FEEDBACK_VALUES {"attack_cooldown":0.45,"inventory":{"wood":1},"last_damage":"wolves","player_health":93.0,"stamina":94.0,"wolf_hp_after":9.0,"wolf_hp_before":10.0}
+FEEDBACK_PERF {"bitten":{"frame_draw_calls":382},"gather":{"frame_draw_calls":392},"hit":{"frame_draw_calls":384},"messages":{"frame_draw_calls":386},"prompt_tree":{"frame_draw_calls":390}}
+FEEDBACK_DONE

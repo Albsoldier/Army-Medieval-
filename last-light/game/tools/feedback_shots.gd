@@ -71,9 +71,16 @@ func _run() -> void:
 		for m in MOMENTS:
 			await _moment(m)
 			await RenderingServer.frame_post_draw
+			if OS.get_cmdline_user_args().has("--debug") and hud.feedback_on():
+				for mk in hud._feedback._marks:
+					print("DBG mark t=%s at=%s screen=%s" % [mk["t"], mk["at"], hud._feedback._screen(mk["at"])])
+				for fl in hud._feedback._floats:
+					print("DBG float t=%s screen=%s" % [fl["t"], hud._feedback._screen(fl["at"])])
 			var name := "%s_%dx%d" % [m, sz.x, sz.y]
 			root.get_texture().get_image().save_png(_dir.path_join(name + ".png"))
 			_layout(name)
+			if hud.feedback_on():
+				hud._feedback.set_process(true)
 			await _settle()
 	root.get_window().size = Vector2i(1280, 720)
 	for i in 4:
@@ -167,7 +174,10 @@ func _moment(m: String) -> void:
 				hud.toast(t)
 				for k in 2:
 					await process_frame
-	# Combat moments are caught at once (a hit marker lasts a fifth of a second).
+	# Combat moments are caught as they happen: the layer's timers are held for
+	# the picture (a hit marker lasts a fifth of a second, a few frames here).
+	if m in ["hit", "kill", "bitten"] and hud.feedback_on():
+		hud._feedback.set_process(false)
 	for i in (1 if m in ["hit", "kill", "bitten"] else 6):
 		main.clock = main.DAY_LENGTH * 0.3
 		main._update_hint()

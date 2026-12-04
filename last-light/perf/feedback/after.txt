@@ -1,0 +1,36 @@
+FEEDBACK_LAYOUT hit_1920x1080 viewport (1280.0, 720.0) notes 2 box [P: (14.0, 512.0), S: (626.0, 68.0)] on_screen true overlapping [] prompt false floats 1 marks 1
+FEEDBACK_LAYOUT kill_1920x1080 viewport (1280.0, 720.0) notes 1 box [P: (14.0, 546.0), S: (626.0, 34.0)] on_screen true overlapping [] prompt false floats 1 marks 1
+FEEDBACK_LAYOUT bitten_1920x1080 viewport (1280.0, 720.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt false floats 2 marks 0
+FEEDBACK_LAYOUT low_health_1920x1080 viewport (1280.0, 720.0) notes 1 box [P: (14.0, 546.0), S: (626.0, 34.0)] on_screen true overlapping [] prompt false floats 0 marks 0
+FEEDBACK_LAYOUT prompt_tree_1920x1080 viewport (1280.0, 720.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt true floats 0 marks 0
+FEEDBACK_LAYOUT prompt_fire_1920x1080 viewport (1280.0, 720.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt true floats 0 marks 0
+FEEDBACK_LAYOUT gather_1920x1080 viewport (1280.0, 720.0) notes 2 box [P: (14.0, 512.0), S: (626.0, 68.0)] on_screen true overlapping [] prompt true floats 1 marks 0
+FEEDBACK_LAYOUT messages_1920x1080 viewport (1280.0, 720.0) notes 4 box [P: (14.0, 444.0), S: (626.0, 136.0)] on_screen true overlapping [] prompt false floats 0 marks 0
+FEEDBACK_LAYOUT hit_1280x720 viewport (1280.0, 720.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt false floats 1 marks 1
+FEEDBACK_LAYOUT kill_1280x720 viewport (1280.0, 720.0) notes 1 box [P: (14.0, 546.0), S: (626.0, 34.0)] on_screen true overlapping [] prompt false floats 1 marks 1
+FEEDBACK_LAYOUT bitten_1280x720 viewport (1280.0, 720.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt false floats 2 marks 0
+FEEDBACK_LAYOUT low_health_1280x720 viewport (1280.0, 720.0) notes 1 box [P: (14.0, 546.0), S: (626.0, 34.0)] on_screen true overlapping [] prompt false floats 0 marks 0
+FEEDBACK_LAYOUT prompt_tree_1280x720 viewport (1280.0, 720.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt true floats 0 marks 0
+FEEDBACK_LAYOUT prompt_fire_1280x720 viewport (1280.0, 720.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt true floats 0 marks 0
+FEEDBACK_LAYOUT gather_1280x720 viewport (1280.0, 720.0) notes 1 box [P: (14.0, 546.0), S: (626.0, 34.0)] on_screen true overlapping [] prompt true floats 1 marks 0
+FEEDBACK_LAYOUT messages_1280x720 viewport (1280.0, 720.0) notes 4 box [P: (14.0, 444.0), S: (626.0, 136.0)] on_screen true overlapping [] prompt false floats 0 marks 0
+FEEDBACK_LAYOUT hit_1024x768 viewport (1280.0, 960.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt false floats 1 marks 1
+FEEDBACK_LAYOUT kill_1024x768 viewport (1280.0, 960.0) notes 1 box [P: (14.0, 786.0), S: (626.0, 34.0)] on_screen true overlapping [] prompt false floats 1 marks 1
+FEEDBACK_LAYOUT bitten_1024x768 viewport (1280.0, 960.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt false floats 2 marks 0
+FEEDBACK_LAYOUT low_health_1024x768 viewport (1280.0, 960.0) notes 1 box [P: (14.0, 786.0), S: (626.0, 34.0)] on_screen true overlapping [] prompt false floats 0 marks 0
+FEEDBACK_LAYOUT prompt_tree_1024x768 viewport (1280.0, 960.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt true floats 0 marks 0
+FEEDBACK_LAYOUT prompt_fire_1024x768 viewport (1280.0, 960.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt true floats 0 marks 0
+FEEDBACK_LAYOUT gather_1024x768 viewport (1280.0, 960.0) notes 1 box [P: (14.0, 786.0), S: (626.0, 34.0)] on_screen true overlapping [] prompt false floats 1 marks 0
+FEEDBACK_LAYOUT messages_1024x768 viewport (1280.0, 960.0) notes 4 box [P: (14.0, 684.0), S: (626.0, 136.0)] on_screen true overlapping [] prompt false floats 0 marks 0
+FEEDBACK_LAYOUT hit_1440x900 viewport (1280.0, 800.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt false floats 1 marks 1
+FEEDBACK_LAYOUT kill_1440x900 viewport (1280.0, 800.0) notes 1 box [P: (14.0, 626.0), S: (626.0, 34.0)] on_screen true overlapping [] prompt false floats 1 marks 1
+FEEDBACK_LAYOUT bitten_1440x900 viewport (1280.0, 800.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt false floats 2 marks 0
+FEEDBACK_LAYOUT low_health_1440x900 viewport (1280.0, 800.0) notes 1 box [P: (14.0, 626.0), S: (626.0, 34.0)] on_screen true overlapping [] prompt false floats 0 marks 0
+FEEDBACK_LAYOUT prompt_tree_1440x900 viewport (1280.0, 800.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt true floats 0 marks 0
+FEEDBACK_LAYOUT prompt_fire_1440x900 viewport (1280.0, 800.0) notes 0 box [P: (0.0, 0.0), S: (0.0, 0.0)] on_screen true overlapping [] prompt true floats 0 marks 0
+FEEDBACK_LAYOUT gather_1440x900 viewport (1280.0, 800.0) notes 1 box [P: (14.0, 626.0), S: (626.0, 34.0)] on_screen true overlapping [] prompt false floats 0 marks 0
+FEEDBACK_LAYOUT messages_1440x900 viewport (1280.0, 800.0) notes 4 box [P: (14.0, 524.0), S: (626.0, 136.0)] on_screen true overlapping [] prompt false floats 0 marks 0
+FEEDBACK_VALUES {"attack_cooldown":0.45,"inventory":{"wood":1},"last_damage":"wolves","player_health":93.0,"stamina":94.0,"wolf_hp_after":9.0,"wolf_hp_before":10.0}
+FEEDBACK_PERF {"bitten":{"frame_draw_calls":386,"layer_draw_calls":4},"gather":{"frame_draw_calls":391,"layer_draw_calls":3},"hit":{"frame_draw_calls":386,"layer_draw_calls":2},"idle_processing":false,"idle_redraws_in_30_frames":0,"messages":{"frame_draw_calls":378,"layer_draw_calls":4},"prompt_tree":{"frame_draw_calls":393,"layer_draw_calls":5}}
+FEEDBACK_INPUT {"at_most_five":true,"gather_by_key_adds_up":true,"kinds":true,"low_health_once":true,"prompt_at_tree":true,"prompt_hides_out_of_reach":true,"repeats_counted":true,"space_hit_marks":true}
+FEEDBACK_DONE

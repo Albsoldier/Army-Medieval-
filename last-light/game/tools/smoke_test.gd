@@ -2283,9 +2283,9 @@ func _run_game() -> void:
 	var f8p = main.player
 	var f8_h0: float = f8p.health
 	if not hud.feedback_on():
-		var f8_n: int = hud._toasts.get_child_count()
 		hud.toast("Feedback check.")
-		_check(hud._feedback == null and hud._toasts.get_child_count() == f8_n + 1, "--feedbackUI=0: messages are the old toasts")
+		var f8_last = hud._toasts.get_child(hud._toasts.get_child_count() - 1)   # (the old list keeps at most six)
+		_check(hud._feedback == null and f8_last is Label and (f8_last as Label).text == "Feedback check.", "--feedbackUI=0: messages are the old toasts")
 	else:
 		var f8 = hud._feedback
 		var f8_wolf = load("res://scripts/wolf.gd").new()
