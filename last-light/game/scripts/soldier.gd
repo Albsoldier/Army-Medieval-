@@ -56,6 +56,9 @@ const KitBatcher = preload("res://scripts/kit_batcher.gd")
 const CombatAnims = preload("res://scripts/combat_anims.gd")
 var _combat := false
 var _engaged := false
+var _ss := false        # Phase 9B: the spear and shield clips are in (legionaries, centurions)
+var _hold := 0.0        # Phase 9B: how much the spear and shield hang on the hands (eased)
+var _strikes := 0       # Phase 9B: thrusts low and high in turn
 
 const MAX_ARMY := 100
 const PER_BARRACKS := 10
@@ -201,6 +204,7 @@ func _ready() -> void:
 	_head = _body.bone_follower("Head")
 	if CombatAnims.enabled and uses_new_model():
 		_combat = CombatAnims.install(_body)
+		_ss = _combat and kind in ["legionary", "centurion"] and CombatAnims.has_spear_shield(_body)
 	match kind:
 		"archer":
 			_build_archer()
@@ -354,7 +358,11 @@ func _strike(target: Wolf) -> void:
 		"cavalry":
 			_thrust = 1.0  # a lance thrust from the saddle
 		_:
-			if _combat:
+			if _ss:
+				# Phase 9B: low and high in turn, the shield turning aside to let it through.
+				_body.play_once("ss_thrust" if _strikes % 2 == 0 else "ss_thrust_high", 1.0)
+				_strikes += 1
+			elif _combat:
 				_body.play_once("thrust", 1.0)   # behind the shield, the hips driving it
 			else:
 				_body.play_once("slash", 1.6)
@@ -379,6 +387,8 @@ func _shoot(at: Vector3) -> void:
 func hurt(amount: float) -> bool:
 	hp -= amount
 	_hurt = 0.2
+	if _ss and hp > 0.0 and _body._oneshot <= 0.0 and not _moving:
+		_body.play_once("ss_block")   # Phase 9B: the blow lands on the shield (only the look: the damage is as before)
 	if hp <= 0.0 and not dead:
 		dead = true
 		selected = false
@@ -595,6 +605,8 @@ func _animate(delta: float) -> void:
 		_body.play("idle")
 		Horse.animate(_horse_look, delta, 1.0 if _moving else 0.0)
 		_body.position = Vector3(0, maxf(Horse.saddle_height(_horse_look) - 0.84, 0.2), -0.05)
+	elif _ss:
+		_animate_spear_shield(delta)
 	elif _combat and _engaged and not _moving:
 		_body.play("spear_guard")
 	else:
@@ -607,11 +619,19 @@ func _animate(delta: float) -> void:
 			_spear.global_transform = Transform3D(turn * Basis(Vector3.RIGHT, PI / 2 - 0.08), _right_hand.global_position + turn * Vector3(0, 0, 0.5 * _thrust))
 		else:
 			_spear.global_transform = Transform3D(turn * Basis(Vector3.RIGHT, PI / 2 - 0.3), _right_hand.global_position)
+			if _hold > 0.0:
+				# Phase 9B: in the spear and shield clips, the haft along the hand.
+				_spear.global_transform = CombatAnims.blend(_spear.global_transform,
+					Transform3D(CombatAnims.spear_basis(_right_hand.global_transform.basis), _right_hand.global_position), _hold)
 	if _shield and _left_hand:
 		# Held in front, slightly turned; a shield wall locks them square.
 		var angle := 0.0 if formation == "shield wall" and mode != "guard" else 0.35
 		var lift := NEW_SHIELD_LIFT if uses_new_model() else 0.0
-		_shield.global_transform = Transform3D(turn * Basis(Vector3.UP, angle), _left_hand.global_position + turn * Vector3(0.05, 0.05 + lift, 0.14))
+		var held := Transform3D(turn * Basis(Vector3.UP, angle), _left_hand.global_position + turn * Vector3(0.05, 0.05 + lift, 0.14))
+		if _hold > 0.0:
+			# Phase 9B: facing the way the clip turns the forearm.
+			held = CombatAnims.blend(held, CombatAnims.shield_hold(_left_hand.global_transform, CombatAnims.SHIELD_OFFSET), _hold)
+		_shield.global_transform = held
 	if _bow and _left_hand:
 		_bow.global_transform = Transform3D(turn * Basis(Vector3.UP, PI / 2), _left_hand.global_position)
 	if _helmet and _head:
@@ -619,3 +639,26 @@ func _animate(delta: float) -> void:
 			_helmet.global_transform = Transform3D(turn.scaled(Vector3.ONE * NEW_HELMET_SCALE), _head.global_position + Vector3(0, 0.06 + NEW_HELMET_LIFT, 0))
 		else:
 			_helmet.global_transform = Transform3D(turn, _head.global_position + Vector3(0, 0.06, 0))
+
+
+## Phase 9B: on guard behind the shield when a fight is on and they stand (the
+## shield raised first, a shield wall square on), lowered when it is over; the
+## spear and shield follow the hands as the clips move them.
+const _SS_UP := ["Combat_ss_guard", "Combat_ss_wall", "Combat_ss_thrust", "Combat_ss_thrust_high", "Combat_ss_block", "Combat_ss_raise"]
+
+
+func _animate_spear_shield(delta: float) -> void:
+	var current: String = _body._current
+	if _engaged and not _moving:
+		if _body._oneshot <= 0.0:
+			if current in _SS_UP:
+				_body.play("ss_wall" if formation == "shield wall" and mode != "guard" else "ss_guard")
+			else:
+				_body.play_once("ss_raise")
+	elif not _moving and current in _SS_UP and _body._oneshot <= 0.0:
+		_body.play_once("ss_lower")
+	else:
+		_body.play("run" if _moving else "idle")
+	var at: float = _body.anim.current_animation_position if _body.anim.is_playing() else 0.0
+	var want := CombatAnims.hold_weight(str(_body._current), at)
+	_hold = move_toward(_hold, want, delta * 6.0)

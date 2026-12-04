@@ -82,6 +82,8 @@ var combat_near := false   # set by main.gd: an enemy close, or a fight just now
 var block_pose := false    # set by main.gd: blocking
 var _combat := false       # the combat clips are in
 var _cut := 0              # which cut comes next
+var _ss := false           # Phase 9B: the two-handed spear clips are in
+var _thrusts := 0          # Phase 9B: spear thrusts low and high in turn
 var _align := 0.0          # 0: tools held as before; 1: turning with the hand (in combat clips)
 const SURVIVOR := "res://models/adventurer.glb"
 ## Character prototype (phase 4C, GRAPHICS_CHARACTER_PROTOTYPE.md): the player
@@ -155,6 +157,7 @@ func _ready() -> void:
 	_left_hand = _body.bone_follower("Palm.L")
 	if CombatAnims.enabled and use_ranger:
 		_combat = CombatAnims.install(_body)
+		_ss = _combat and CombatAnims.has_spear_shield(_body)
 		if _combat:
 			_body.set_manual()   # advanced in tick_visuals, before the blade is placed
 	_torso = _body.bone_follower("Torso")
@@ -347,11 +350,12 @@ func tick_visuals(delta: float) -> void:
 			# Phase 9A: blocking holds the guard (walking, not running, when moving);
 			# near a fight, standing on guard; otherwise as before.
 			if block_pose:
-				_body.play("walk" if _moving else "block")
+				# Phase 9B: with the spear, its haft held across in both hands.
+				_body.play("walk" if _moving else ("sp2_block" if _ss and holding("spear") else "block"))
 			elif _moving:
 				_body.play("run")
 			elif combat_near:
-				_body.play("spear_guard" if holding("spear") else "combat_idle")
+				_body.play(("sp2_guard" if _ss else "spear_guard") if holding("spear") else "combat_idle")
 			else:
 				_body.play("idle")
 		else:
@@ -386,6 +390,9 @@ func tick_visuals(delta: float) -> void:
 		var want := 1.0 if _combat and str(_body._current).begins_with("Combat_") else 0.0
 		_align = move_toward(_align, want, delta * 8.0)
 		var grip := _hand_grip() if _align > 0.0 else Transform3D()
+		if _spear.visible and _ss:
+			# Phase 9B: in both hands, the haft along the grip (eased in and out like the blades).
+			_spear.global_transform = _held(_spear.global_transform, grip)
 		if _sword.visible:
 			_sword.global_transform = _held(Transform3D(turn * Basis(Vector3.RIGHT, 0.7), _right_hand.global_position), grip)
 		for tool in [_axe, _pickaxe]:
@@ -496,7 +503,12 @@ func swing() -> void:
 				_cut += 1
 				return
 			"spear":
-				_body.play_once("thrust", 1.0)
+				if _ss:
+					# Phase 9B: low and high in turn, both hands on the haft.
+					_body.play_once("sp2_thrust" if _thrusts % 2 == 0 else "sp2_thrust_high", 1.0)
+					_thrusts += 1
+				else:
+					_body.play_once("thrust", 1.0)
 				return
 			"axe", "pickaxe":
 				_body.play_once("slash_d", 1.15)
