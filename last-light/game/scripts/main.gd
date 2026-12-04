@@ -5109,18 +5109,25 @@ func _plan_guard_duty() -> void:
 		var group: Array = groups[key]
 		group.sort_custom(func(a, b): return a.slot < b.slot)
 		var centre: Vector2 = group[0].guard_point
-		# The posts: one beside each defence near, in order round the guard point.
+		# The posts: one beside each defence near (two side by side, such as
+		# a pair of gates, share one), in order round the guard point.
 		var posts := []
-		for b in buildings.values():
-			if b.kind in GUARD_SPOTS and b.pos.distance_to(centre) < GUARD_AREA:
-				var post := _guard_post_at(b.pos, centre)
-				if post[0] != Vector2.INF:
+		for bl in buildings.values():
+			if bl.kind in GUARD_SPOTS and bl.pos.distance_to(centre) < GUARD_AREA:
+				var post := _guard_post_at(bl.pos, centre)
+				if post[0] == Vector2.INF:
+					continue
+				var near := false
+				for q in posts:
+					if (q[0] as Vector2).distance_to(post[0]) < 24.0:
+						near = true
+				if not near:
 					posts.append(post)
-		posts.sort_custom(func(a, b): return (a[0] - centre).angle() < (b[0] - centre).angle())
+		posts.sort_custom(func(x, y): return (x[0] - centre).angle() < (y[0] - centre).angle())
 		# The patrol: round the posts (two or more), or else round the ring.
 		var route := []
-		for p in posts:
-			route.append(p[0])
+		for q in posts:
+			route.append(q[0])
 		if route.size() < 2:
 			route = []
 			var r := 18.0 * _guard_rings(group.size()) + 14.0
@@ -5128,33 +5135,54 @@ func _plan_guard_duty() -> void:
 				var at := centre + Vector2.from_angle(k * TAU / 6.0) * r
 				if world.is_walkable(at):
 					route.append(at)
+		# Who patrols: one in four (not archers), chosen by name, so the same
+		# soldiers after a reload. Then each post takes the nearest free guard
+		# (twice: two to a post); the rest stand in the ring, as before.
 		var patrollers := []
 		if group.size() >= 3 and route.size() >= 2:
-			for i in range(group.size() - 1, -1, -1):
-				if patrollers.size() >= maxi(group.size() / 4, 1):
-					break
-				if group[i].kind != "archer":
-					patrollers.append(group[i])
-		var k := 0
-		var spot := 0
-		for s in group:
-			if s in patrollers:
-				var start: int = (patrollers.find(s) * route.size()) / patrollers.size()
-				if s.patrol_route != route:
-					s.patrol_route = route
-					s.patrol_i = start
-				s.guard_post = Vector2.INF
+			var by_name: Array = group.filter(func(so): return so.kind != "archer")
+			by_name.sort_custom(func(x, y): return hash(x.soldier_name) < hash(y.soldier_name))
+			patrollers = by_name.slice(0, mini(maxi(group.size() / 4, 1), by_name.size()))
+		var free: Array = group.filter(func(so): return not so in patrollers)
+		# A guard keeps the post it has while that post is still there (no
+		# trading places every few seconds); the free posts go to the nearest.
+		var taken := {}   # "post index:round" -> the guard on it
+		for so in free.duplicate():
+			if so.guard_post == Vector2.INF:
 				continue
-			s.patrol_route = []
-			if spot < posts.size() * 2 and not posts.is_empty():
-				var p: Array = posts[spot % posts.size()]
-				var second := spot >= posts.size()   # the second guard at a post stands to its side
-				s.guard_post = p[0] + ((p[1] as Vector2).orthogonal() * 12.0 if second else Vector2.ZERO)
-				s.guard_face = p[1]
-				spot += 1
+			for i in posts.size():
+				for round in 2:
+					var spot: Vector2 = posts[i][0] + ((posts[i][1] as Vector2).orthogonal() * 12.0 if round == 1 else Vector2.ZERO)
+					var spot_key := "%d:%d" % [i, round]
+					if not taken.has(spot_key) and spot.distance_to(so.guard_post) < 1.0:
+						taken[spot_key] = so
+						so.guard_face = posts[i][1]
+						free.erase(so)
+		for so in free:
+			so.guard_post = Vector2.INF
+		for round in 2:
+			for i in posts.size():
+				var q: Array = posts[i]
+				if free.is_empty():
+					break
+				if taken.has("%d:%d" % [i, round]):
+					continue
+				var best = free[0]
+				for so in free:
+					if so.pos.distance_squared_to(q[0]) < best.pos.distance_squared_to(q[0]) \
+							or (so.pos.distance_squared_to(q[0]) == best.pos.distance_squared_to(q[0]) and so.soldier_name < best.soldier_name):
+						best = so
+				# The second guard at a post stands to its side.
+				best.guard_post = q[0] + ((q[1] as Vector2).orthogonal() * 12.0 if round == 1 else Vector2.ZERO)
+				best.guard_face = q[1]
+				free.erase(best)
+		for so in group:
+			if so in patrollers:
+				if so.patrol_route != route:
+					so.patrol_route = route
+					so.patrol_i = (patrollers.find(so) * route.size()) / patrollers.size()
 			else:
-				s.guard_post = Vector2.INF   # the ring, as before
-			k += 1
+				so.patrol_route = []
 
 
 ## A post beside a defence: on its inner side (toward the guard point), else

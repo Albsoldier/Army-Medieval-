@@ -912,7 +912,48 @@ func _run_game() -> void:
 	main._cycle_formation()
 	var z_next: String = Soldier.FORMATIONS[1]   # (shield wall; with Phase 10A, the column)
 	_check(main.formation == z_next and main.soldiers[0].formation == z_next, "Z changes the formation (to the %s)" % z_next)
-	# Phase 10A: the army forms up along the path you walked, so turning on the
+	# Phase 10D (GRAPHICS_PHASE_10D_GUARD_PATROL_SYSTEMS.md): soldiers on guard
+	# near one of your defences (here the barracks) take posts beside it, each
+	# its own, and one in four walks a patrol; with --guardPatrol=0, the ring
+	# as before (no posts, no patrols).
+	var d10_spot = null
+	for b in main.buildings.values():
+		if b.kind in main.GUARD_SPOTS:
+			d10_spot = b
+			break
+	var d10_squad: Array = main.soldiers.filter(func(so): return not so.dead and so.kind != "archer").slice(0, 4)
+	if d10_spot != null and d10_squad.size() == 4:
+		var d10_was := []
+		for so in d10_squad:
+			d10_was.append([so.mode, so.guard_point])
+			so.mode = "guard"
+			so.guard_point = d10_spot.pos + Vector2(0, 60)
+		main._reassign_slots()
+		if Soldier.use_patrol:
+			main._plan_guard_duty()   # (as the army's tick does: only with guard duty on)
+		else:
+			for i in 10:
+				main._tick_army(0.1)
+		var d10_posts := {}
+		var d10_patrols := 0
+		for so in d10_squad:
+			if so.guard_post != Vector2.INF:
+				d10_posts[Vector2i(so.guard_post)] = true
+			if not so.patrol_route.is_empty():
+				d10_patrols += 1
+		var d10_posted := d10_squad.filter(func(so): return so.guard_post != Vector2.INF).size()
+		if Soldier.use_patrol:
+			_check(d10_posted >= 1 and d10_posts.size() == d10_posted and d10_patrols == 1,
+				"guard duty: posts beside your defences, each its own (%d), one on patrol (%d)" % [d10_posted, d10_patrols])
+		else:
+			_check(d10_posted == 0 and d10_patrols == 0, "--guardPatrol=0: guards ring the guard point as before (no posts, no patrols)")
+		for i in d10_squad.size():
+			d10_squad[i].mode = d10_was[i][0]
+			d10_squad[i].guard_point = d10_was[i][1]
+		main._reassign_slots()
+		if Soldier.use_patrol:
+			main._plan_guard_duty()
+		# Phase 10A: the army forms up along the path you walked, so turning on the
 	# spot moves no one's place (before 10A, the whole formation swung round you).
 	var f10_follower = null
 	for so in main.soldiers:
