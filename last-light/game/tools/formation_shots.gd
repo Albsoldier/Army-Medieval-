@@ -256,6 +256,8 @@ func _capture() -> void:
 	await RenderingServer.frame_post_draw
 	_frames.append(root.get_texture().get_image())
 	RenderingServer.render_loop_enabled = false
+	_last_pos = {}   # (a drawn frame is a long one: its step isn't counted as a jump)
+	_last_dir = {}
 
 
 func _save_strip(name: String) -> void:
