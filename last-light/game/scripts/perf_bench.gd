@@ -81,6 +81,30 @@ func _run() -> void:
 		for s in main.soldiers.duplicate():
 			main.soldiers.erase(s)
 			s.queue_free()
+	# Phase 9A (GRAPHICS_PHASE_9A_MELEE_COMBAT_ANIMATIONS.md), only with
+	# ?combatbench=1 (or --combatbench): thirty legionaries and centurions in a
+	# fight round you, a dozen wolves held where they stand (they don't move or
+	# fall, so the fight lasts the measurement): on guard, thrusting.
+	if "--combatbench" in OS.get_cmdline_user_args() or PerfOverlay.url_flag("combatbench"):
+		var bench_wolves := []
+		while main.soldiers.size() < 30:
+			_recruit(1, "centurion" if main.soldiers.size() % 6 == 5 else "legionary")
+		for i in 12:
+			var w = load("res://scripts/wolf.gd").new()
+			w.world = main.world
+			w.pos = main.player.pos + Vector2(cos(i * 0.52) * 70.0, sin(i * 0.52) * 70.0)
+			w.speed = 0.0
+			w.hp = 1000000
+			main.entities.add_child(w)
+			main.wolves.append(w)
+			bench_wolves.append(w)
+		await _measure("melee_30")
+		for w in bench_wolves:
+			main.wolves.erase(w)
+			w.queue_free()
+		for s in main.soldiers.duplicate():
+			main.soldiers.erase(s)
+			s.queue_free()
 	# Ships (GRAPHICS_SHIPS.md), only with ?shipbench=1 (or --shipbench): open
 	# sea, then you aboard a galley, then four more galleys round you, then a
 	# shipwreck on its shore.

@@ -84,6 +84,23 @@ func tick(delta: float) -> void:
 	_oneshot = maxf(_oneshot - delta, 0.0)
 
 
+## Phase 9A: the owner advances the animation itself (advance()), so what it
+## places on the bones afterwards (a blade in the hand) uses this frame's pose,
+## not last frame's.
+var manual := false
+
+
+func set_manual() -> void:
+	if anim:
+		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		manual = true
+
+
+func advance(delta: float) -> void:
+	if manual and anim:
+		anim.advance(delta)
+
+
 func flash(on: bool) -> void:
 	if on == _flashing:
 		return

@@ -49,6 +49,13 @@ static var use_new_shields := true
 const Horse = preload("res://scripts/horse.gd")
 ## Phase 4E.5: the kit is drawn in batches, one per kind of piece (kit_batcher.gd).
 const KitBatcher = preload("res://scripts/kit_batcher.gd")
+## Phase 9A (GRAPHICS_PHASE_9A_MELEE_COMBAT_ANIMATIONS.md): legionaries and
+## centurions (the shared rig) thrust with the spear behind the shield instead
+## of the rig's leaping sword spin, stand on guard while an enemy is in sight,
+## and chop at work. The clips are baked once and shared (combat_anims.gd).
+const CombatAnims = preload("res://scripts/combat_anims.gd")
+var _combat := false
+var _engaged := false
 
 const MAX_ARMY := 100
 const PER_BARRACKS := 10
@@ -192,6 +199,8 @@ func _ready() -> void:
 	_right_hand = _body.bone_follower("Palm.R")
 	_left_hand = _body.bone_follower("Palm.L")
 	_head = _body.bone_follower("Head")
+	if CombatAnims.enabled and uses_new_model():
+		_combat = CombatAnims.install(_body)
 	match kind:
 		"archer":
 			_build_archer()
@@ -295,6 +304,7 @@ func tick(delta: float, leader: Vector2, leader_facing: Vector2, wolves: Array) 
 			best = d
 			target = wolf
 
+	_engaged = target != null
 	var killed: Wolf = null
 	var goal := home
 	if target != null:
@@ -321,7 +331,7 @@ func tick(delta: float, leader: Vector2, leader_facing: Vector2, wolves: Array) 
 		_work_timer -= delta
 		if _work_timer <= 0.0:
 			_work_timer = WORK_STROKE
-			_body.play_once("slash", 1.1)
+			_body.play_once("slash_d" if _combat else "slash", 1.1)
 			worked = true
 	_animate(delta)
 	return killed
@@ -344,7 +354,10 @@ func _strike(target: Wolf) -> void:
 		"cavalry":
 			_thrust = 1.0  # a lance thrust from the saddle
 		_:
-			_body.play_once("slash", 1.6)
+			if _combat:
+				_body.play_once("thrust", 1.0)   # behind the shield, the hips driving it
+			else:
+				_body.play_once("slash", 1.6)
 
 
 ## An arrow that flies to the target (the hit itself is instant).
@@ -582,6 +595,8 @@ func _animate(delta: float) -> void:
 		_body.play("idle")
 		Horse.animate(_horse_look, delta, 1.0 if _moving else 0.0)
 		_body.position = Vector3(0, maxf(Horse.saddle_height(_horse_look) - 0.84, 0.2), -0.05)
+	elif _combat and _engaged and not _moving:
+		_body.play("spear_guard")
 	else:
 		_body.play("run" if _moving else "idle")
 	_body.flash(_hurt > 0.0)

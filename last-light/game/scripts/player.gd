@@ -73,6 +73,16 @@ var hurt_flash := 0.0
 var swing_time := 0.0
 
 const CharacterModel = preload("res://scripts/character_model.gd")
+## Phase 9A (GRAPHICS_PHASE_9A_MELEE_COMBAT_ANIMATIONS.md): combat clips on the
+## ranger's rig (combat_anims.gd): a guard stance near enemies, three sword cuts
+## in turn (horizontal, diagonal, overhead), a spear thrust, a block; the blade
+## turns with the hand in them. ?combatAnimations=0 is the animation before.
+const CombatAnims = preload("res://scripts/combat_anims.gd")
+var combat_near := false   # set by main.gd: an enemy close, or a fight just now
+var block_pose := false    # set by main.gd: blocking
+var _combat := false       # the combat clips are in
+var _cut := 0              # which cut comes next
+var _align := 0.0          # 0: tools held as before; 1: turning with the hand (in combat clips)
 const SURVIVOR := "res://models/adventurer.glb"
 ## Character prototype (phase 4C, GRAPHICS_CHARACTER_PROTOTYPE.md): the player
 ## is a ranger built from Quaternius's CC0 character kits (models/player, made
@@ -143,6 +153,10 @@ func _ready() -> void:
 	}, {"Shirt": {"color": Color("3b4f35")}})  # a dark green field jacket
 	_right_hand = _body.bone_follower("Palm.R")
 	_left_hand = _body.bone_follower("Palm.L")
+	if CombatAnims.enabled and use_ranger:
+		_combat = CombatAnims.install(_body)
+		if _combat:
+			_body.set_manual()   # advanced in tick_visuals, before the blade is placed
 	_torso = _body.bone_follower("Torso")
 	_neck = _body.bone_follower("Neck")
 	if use_ranger:
@@ -329,7 +343,20 @@ func tick_visuals(delta: float) -> void:
 	_model.rotation.y = lerp_angle(_model.rotation.y, atan2(facing.x, facing.y), minf(delta * 12.0, 1.0))
 	_body.tick(delta)
 	if not dead:
-		_body.play("idle" if riding else ("run" if _moving else "idle"))
+		if _combat and not riding and not on_boat:
+			# Phase 9A: blocking holds the guard (walking, not running, when moving);
+			# near a fight, standing on guard; otherwise as before.
+			if block_pose:
+				_body.play("walk" if _moving else "block")
+			elif _moving:
+				_body.play("run")
+			elif combat_near:
+				_body.play("spear_guard" if holding("spear") else "combat_idle")
+			else:
+				_body.play("idle")
+		else:
+			_body.play("idle" if riding else ("run" if _moving else "idle"))
+	_body.advance(delta)   # Phase 9A: this frame's pose, before the gear goes on it
 	if riding:
 		Horse.animate(_mount_look, delta, 1.0 if _moving else 0.0)
 		# Sit in the saddle, whatever the horse's gait.
@@ -354,12 +381,17 @@ func tick_visuals(delta: float) -> void:
 		if _spear.visible:
 			# Held low and pointing forward, tipped slightly up.
 			_spear.global_transform = Transform3D(turn * Basis(Vector3.RIGHT, PI / 2 - 0.3), _right_hand.global_position)
+		# Phase 9A: in the combat clips the blade (or haft) turns with the hand,
+		# easing in and out as they start and end; otherwise held as before.
+		var want := 1.0 if _combat and str(_body._current).begins_with("Combat_") else 0.0
+		_align = move_toward(_align, want, delta * 8.0)
+		var grip := _hand_grip() if _align > 0.0 else Transform3D()
 		if _sword.visible:
-			_sword.global_transform = Transform3D(turn * Basis(Vector3.RIGHT, 0.7), _right_hand.global_position)
+			_sword.global_transform = _held(Transform3D(turn * Basis(Vector3.RIGHT, 0.7), _right_hand.global_position), grip)
 		for tool in [_axe, _pickaxe]:
 			if tool.visible:
 				# Held by the end of the haft, head up and a little forward.
-				tool.global_transform = Transform3D(turn * Basis(Vector3.RIGHT, 0.5), _right_hand.global_position - turn * Vector3(0, 0.08, 0))
+				tool.global_transform = _held(Transform3D(turn * Basis(Vector3.RIGHT, 0.5), _right_hand.global_position - turn * Vector3(0, 0.08, 0)), grip)
 	_torch.visible = torch_time > 0.0 and not dead
 	if _torch_embers:
 		_torch_embers.set_meta("lit", _torch.visible)
@@ -430,6 +462,18 @@ func place_view_model(cam: Camera3D, delta: float) -> void:
 		_spear.global_transform = Transform3D(b * Basis(Vector3.RIGHT, -PI / 2 + 0.12) * Basis(Vector3.FORWARD, 0.08), thrust)
 	for tool in [_axe, _pickaxe, _sword]:
 		if tool.visible:
+			if tool == _sword and _combat and _fp_swing > 0.0 and cut_kind() != 2:
+				# Phase 9A: the cut across (0) sweeps right to left, the blade laid
+				# flat; the diagonal (1) falls from high right to low left.
+				var p := 1.0 - _fp_swing
+				var arc := sin(p * PI)
+				var kind := cut_kind()
+				var from := Vector3(0.42, -0.36, -0.6) if kind == 0 else Vector3(0.4, -0.18, -0.62)
+				var to := Vector3(-0.32, -0.4, -0.7) if kind == 0 else Vector3(-0.22, -0.62, -0.72)
+				var at := o + b * (from.lerp(to, smoothstep(0.0, 1.0, p)) + Vector3(0, 0, -0.12 * arc) + sway)
+				var roll := (1.25 if kind == 0 else 0.7) - 0.25 * p
+				tool.global_transform = Transform3D(b * Basis(Vector3.FORWARD, roll) * Basis(Vector3.RIGHT, -1.1 - 0.5 * arc), at)
+				continue
 			# Head forward and up, not in your face; a swing tips it further forward.
 			tool.global_transform = Transform3D(b * Basis(Vector3.RIGHT, -0.9 - 0.8 * chop) * Basis(Vector3.FORWARD, 0.3), hand)
 	if _torch.visible:
@@ -441,8 +485,48 @@ func place_view_model(cam: Camera3D, delta: float) -> void:
 func swing() -> void:
 	swing_time = 0.15
 	_fp_swing = 1.0
-	if not dead:
-		_body.play_once("punch" if equipped == "hands" else "slash", 2.2 if equipped == "sword" else 1.6)
+	if dead:
+		return
+	if _combat and not riding:
+		# Phase 9A: the sword's three cuts in turn; a thrust with the spear; a
+		# diagonal chop with the axe and pick; fists as before.
+		match equipped:
+			"sword":
+				_body.play_once(["slash_h", "slash_d", "slash_v"][_cut % 3], 1.0)
+				_cut += 1
+				return
+			"spear":
+				_body.play_once("thrust", 1.0)
+				return
+			"axe", "pickaxe":
+				_body.play_once("slash_d", 1.15)
+				return
+	_body.play_once("punch" if equipped == "hands" else "slash", 2.2 if equipped == "sword" else 1.6)
+
+
+## The cut the first-person view shows (0 across, 1 diagonal, 2 overhead).
+func cut_kind() -> int:
+	return (_cut - 1) % 3 if _combat and holding("sword") else 2
+
+
+## Where the right hand grips, as it is this frame (read from the skeleton's
+## pose, not the bone attachment, which follows a frame behind).
+func _hand_grip() -> Transform3D:
+	var sk: Skeleton3D = _body.skeleton
+	var i := sk.find_bone("hand_r") if sk else -1
+	if i < 0:
+		return _right_hand.global_transform
+	var g := sk.global_transform * sk.get_bone_global_pose(i)
+	var b := g.basis.orthonormalized()
+	return Transform3D(b * Basis(Vector3.RIGHT, PI / 2), g.origin + b.y * 0.07 * g.basis.get_scale().y)
+
+
+## A tool's place: as it used to be held, eased toward the grip as `_align` rises.
+func _held(old: Transform3D, grip: Transform3D) -> Transform3D:
+	if _align <= 0.0:
+		return old
+	var q := old.basis.get_rotation_quaternion().slerp(grip.basis.get_rotation_quaternion(), _align)
+	return Transform3D(Basis(q), old.origin.lerp(grip.origin, _align))
 
 
 ## Puts a tool in your hand ("hands" puts it away). Returns false if you don't have it.

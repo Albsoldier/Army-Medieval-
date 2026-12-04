@@ -2373,6 +2373,52 @@ func _run_game() -> void:
 		_check(bk_unhurt and not main.blocking, "blocking in play: a wolf's bite from in front does no harm and costs stamina; letting go stops blocking")
 	else:
 		print("  ..   (the wolf didn't bite in the time given here: the in-play block check was skipped)")
+	# Phase 9A (GRAPHICS_PHASE_9A_MELEE_COMBAT_ANIMATIONS.md): sword swings
+	# play the three cuts in turn, a legionary thrusts, and the numbers (damage,
+	# cooldown) are what they were; with --combatAnimations=0, the old slash.
+	var a9p = main.player
+	var a9_was: String = a9p.equipped
+	var a9_tier: int = a9p.sword_tier
+	a9p.sword_tier = maxi(a9p.sword_tier, 0)
+	a9p.equipped = "sword"
+	var a9_cd: float = a9p.attack_cooldown()
+	var a9_dmg: int = a9p.attack_damage()
+	var a9_cuts := []
+	for i in 3:
+		a9p._body._oneshot = 0.0
+		a9p.swing()
+		a9_cuts.append(str(a9p._body._current))
+	var a9_numbers: bool = is_equal_approx(a9_cd, load("res://scripts/gear.gd").SWORD_COOLDOWN) and a9_dmg == a9p.attack_damage()
+	var a9_sol = null
+	for so in main.soldiers:
+		if so.kind == "legionary" and so._body.anim != null:
+			a9_sol = so
+			break
+	if not main.CombatAnims.enabled:
+		_check(a9_cuts[0].ends_with("Sword_Slash") and a9_cuts[1].ends_with("Sword_Slash") and a9_numbers,
+			"--combatAnimations=0: the sword plays the old slash, same damage and cooldown")
+	else:
+		var a9_sol_ok := true
+		if a9_sol and a9_sol._combat:
+			a9_sol._body._oneshot = 0.0
+			a9_sol._strike(load("res://scripts/wolf.gd").new())
+			a9_sol_ok = str(a9_sol._body._current) == "Combat_thrust"
+		_check(a9_cuts == ["Combat_slash_h", "Combat_slash_d", "Combat_slash_v"] and a9_numbers and a9_sol_ok and a9p._combat,
+			"combat animations: the sword's three cuts in turn %s, a legionary's thrust, damage and cooldown unchanged" % [a9_cuts])
+	# A raider struck (not killed) flinches with its rig's own hit reaction; the blow is wolf.gd's, unchanged.
+	var a9_r = main._spawn_raider("raider", a9p.pos + Vector2(400, 400))
+	await process_frame
+	var a9_hp: int = a9_r.hp
+	a9_r._body._oneshot = 0.0
+	a9_r.hurt(1, a9p.pos)
+	var a9_flinch: bool = str(a9_r._body._current).contains("HitRecieve")
+	_check(a9_r.hp == a9_hp - 1 and a9_flinch == main.CombatAnims.enabled,
+		"raiders: a blow takes its damage%s" % (" and they flinch (HitRecieve)" if main.CombatAnims.enabled else ", no flinch with --combatAnimations=0"))
+	main.wolves.erase(a9_r)
+	a9_r.queue_free()
+	a9p.equipped = a9_was
+	a9p.sword_tier = a9_tier
+	a9p._body._oneshot = 0.0
 	# Phase 6E (GRAPHICS_PHASE_6E_WORLD_ATMOSPHERE_POLISH.md): the atmosphere
 	# works as one. The effects follow the weather's own wind; the light
 	# setting halves the weather's and effects' particles and full brings them

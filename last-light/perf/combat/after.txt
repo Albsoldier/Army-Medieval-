@@ -1,0 +1,10 @@
+COMBAT_BAKE_MS 96.921
+COMBAT_VALUES {"legionary":{"cooldown":0.8,"damage":1},"spear":{"cooldown":0.45,"damage":3,"stamina":88.0},"sword":{"cooldown":0.3,"damage":10,"stamina":94.0}}
+COMBAT_SEQ cuts frames 18
+COMBAT_SEQ stance frames 7
+COMBAT_SEQ block frames 2
+COMBAT_SEQ spear frames 9
+COMBAT_SEQ first_person frames 5
+COMBAT_SEQ soldiers frames 13
+COMBAT_SEQ raiders frames 8
+COMBAT_PERF {"bake_ms":96.9,"draw_calls_median":364,"engaged":0,"in_combat_clips":37,"process_ms_median":461.94,"process_ms_p90":506.05,"soldiers":40,"wolves":0}
