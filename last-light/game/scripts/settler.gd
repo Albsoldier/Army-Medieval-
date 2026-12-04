@@ -127,6 +127,8 @@ func tick(delta: float, danger: Vector2, spots: Array, fields: Array, day_t := -
 	if hidden and not (use_routines and day_t >= 0.0 and period_at(day_t) == "night"):
 		_set_hidden(false)
 		_rest = _rng.randf_range(1.0, 3.0)
+		if use_routines and day_t >= 0.0:
+			_step_outside()
 	if use_routines and day_t >= 0.0:
 		_routine(delta, day_t, places, fields)
 		return
@@ -332,6 +334,29 @@ func _routine(delta: float, day_t: float, places: Dictionary, fields: Array) -> 
 			face = home
 		if face != Vector2.INF and face.distance_to(pos) > 2.0:
 			facing = facing.slerp((face - pos).normalized(), minf(delta * 3.0, 1.0)).normalized()
+
+
+## Out of the door: onto the open tile beside the cottage nearest its own
+## side (the cottage's own tile can't be walked on: from there every step is
+## blocked). Before 10C a settler came out onto the cottage's tile itself.
+func _step_outside() -> void:
+	var h := world.cell_of(home)
+	var best := Vector2.INF
+	var best_d := INF
+	var want := home + Vector2.from_angle(_gather_angle) * 16.0
+	for r in [1, 2]:
+		for dx in range(-r, r + 1):
+			for dy in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r:
+					continue
+				var c := world.cell_center(h + Vector2i(dx, dy))
+				if world.is_walkable(c) and c.distance_to(want) < best_d:
+					best_d = c.distance_to(want)
+					best = c
+		if best != Vector2.INF:
+			break
+	if best != Vector2.INF:
+		pos = best
 
 
 ## Where to go next, for this part of the day.

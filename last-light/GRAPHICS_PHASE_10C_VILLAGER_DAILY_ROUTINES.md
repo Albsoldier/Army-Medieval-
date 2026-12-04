@@ -39,15 +39,20 @@ Each settler's day is divided by the **game clock**, which is unchanged. The clo
 | **Morning** | 0.95 → 0.06 (dawn) | 1 min 46 s | Out of the house. A quarter go to the stores (a chest or the smokehouse), one in ten to a neighbour's door, the rest straight to the fields. |
 | **Day** | 0.06 → 0.58 | 8 min 19 s | **In the fields, hoeing**, in long stints (12–24 s at a time). Now and then a walk to the stores or a cottage. |
 | **Evening** | 0.58 → 0.66 (dusk) | 1 min 17 s | **Together at the village's gathering place:** its campfire (the one nearest the middle of the village, within 160 px), or else the middle cottage. Each stands at its own place in a loose ring (20–30 px out), facing the middle, for 8–16 s at a time. One in seven visits a cottage instead. |
-| **Night** | 0.66 → 0.95 | 4 min 38 s | **Home:** by its own door (16–22 px from the cottage), facing it, moving a step now and then (every 12–25 s). |
+| **Night** | 0.66 → 0.95 | 4 min 38 s | **Home and indoors.** It walks home (round anything in the way) and goes in at its door: the game's own "indoors" state, out of sight. In the morning it comes out at its own moment, onto the open tile beside its cottage nearest its own side. |
 
 **Who decides:** the routine is `settler._routine()`. Main passes it the time of day and the village's places (`main._routine_places()`, worked out every 3 s along with the old wandering's spots).
 
-### Why night is spent outdoors, not inside
+### Night indoors: what it changes
 
-In this game, being inside (`hidden`) makes a settler **invisible and out of the wolves' reach**. Sending everyone indoors at night would change who the wolves hunt at night: a combat and balance change.
+In this game being indoors (`hidden`) means **out of sight and out of the wolves' reach**. This is the same state settlers used when they ran home from danger.
 
-So at night settlers stay **by their doors, outdoors**, and danger still sends them running inside exactly as before. That part of `tick()` runs first and is untouched.
+**With routines, settlers spend the night indoors**, at your request (review of the first version). It's a deliberate gameplay change: **at night wolves no longer find settlers outside**, so they go for you, your soldiers or no one.
+- **A settler still out at nightfall** (on its way home) is in danger as before.
+- **Danger still sends any settler running inside.**
+- **With `?villagerRoutines=0`**, settlers wander all night and are hunted, as before.
+
+**One fix this needed.** When a settler came out of its cottage, it was placed on the cottage's own tile, which can't be walked on, so every step was blocked. Before 10C this only happened after hiding from danger, and rarely mattered. With a night indoors every morning, nobody could leave the house. With routines, a settler coming out now steps onto the open tile beside its cottage nearest its own side (`_step_outside`). **With the switch off, it comes out as before.**
 
 ### Not all at once
 
@@ -80,6 +85,7 @@ So at night settlers stay **by their doors, outdoors**, and danger still sends t
 | Standing about | The wandering's rests, Idle animation |
 | Hoeing a field (and harvesting it when ripe) | `tending`, the hoeing stroke, and `main._tick_village`'s growth and harvest, **unchanged** |
 | Going home | `home`, and the route search of `_route_home` (copied as `_route_near` so it can end at any place) |
+| Indoors for the night | The existing "indoors" state (`hidden`, `_set_hidden`), used before for hiding from danger |
 | Standing together at the campfire or a cottage | A campfire or cottage that's already there, Idle animation, facing it |
 | Hiding from danger | Unchanged, and still first |
 
@@ -91,10 +97,10 @@ So at night settlers stay **by their doors, outdoors**, and danger still sends t
 
 | File | Change |
 |---|---|
-| `game/scripts/settler.gd` | `use_routines` (the switch); the day's parts (`MORNING_END`, `DAY_END`, `EVENING_END`, `NIGHT_END`); `period`, `_shift`, `_gather_angle`, `_fails`, `_home_route`. `tick()` takes the time of day and the places (defaults keep the old call working). New: `_routine`, `_choose`, `period_at`, `_route_near`, `_arrive` and `_give_up`. **The old wandering and the flight home are unchanged** and run when the switch is off. |
+| `game/scripts/settler.gd` | `use_routines` (the switch); the day's parts (`MORNING_END`, `DAY_END`, `EVENING_END`, `NIGHT_END`); `period`, `_shift`, `_gather_angle`, `_fails`, `_home_route`. At night it goes indoors and stays in until its morning. `tick()` takes the time of day and the places (defaults keep the old call working). New: `_routine`, `_choose`, `period_at`, `_route_near`, `_step_outside`, `_arrive` and `_give_up`. **The old wandering and the flight home are unchanged** and run when the switch is off. |
 | `game/scripts/main.gd` | The `?villagerRoutines=0` switch. `_tick_village` passes the time of day and `_village_places`, and builds `_routine_places()` (fields, stores, cottages, the gathering place, the fields' share of a working day). New: `ROUTINE_FIELD_FACTOR`. |
 | `game/tools/village_shots.gd` *(new)* | The test tool (below). |
-| `game/tools/smoke_test.gd` | A 10C check: the parts of the day, and a settler by its own door at night, outdoors. |
+| `game/tools/smoke_test.gd` | A 10C check: the parts of the day, a settler indoors at night, and out again by day. |
 | `perf/villager_routines/` | Frames, plans, results, smoke output and browser results. |
 
 **No changes** to the save format, models, world generation, combat, buildings, resources, the backend or networking.
@@ -123,32 +129,36 @@ All numbers are from `perf/villager_routines/results-routines.txt` (10C) and `re
 
 ### The day, part by part (12 settlers, the village with 6 fields)
 
-| Part of the day | 10C: walking / standing / hoeing | Before | 10C: from home / from the gathering place | Before |
+| Part of the day | 10C: walking / standing / hoeing / indoors | Before: walking / standing / hoeing | 10C: from home / from the gathering place | Before |
 |---|---|---|---|---|
-| Morning | 0.17 / 0.35 / 0.48 | 0.21 / 0.18 / 0.61 | 46 / 56 px | 44 / 52 px |
-| Day | 0.09 / 0.17 / **0.74** | 0.21 / 0.17 / 0.62 | 48 / 51 px | 47 / 49 px |
-| Evening | 0.04 / **0.82** / 0.14 | 0.21 / 0.19 / 0.59 | 48 / **32 px** | 46 / 58 px |
-| Night | 0.01 / **0.99** / 0.00 | 0.22 / 0.17 / 0.61 | **21 px** / 40 px | 48 / 54 px |
+| Morning | 0.15 / 0.24 / 0.55 / 0.06 | 0.21 / 0.18 / 0.61 | 46 / 56 px | 44 / 52 px |
+| Day | 0.09 / 0.17 / **0.74** / 0.00 | 0.21 / 0.17 / 0.62 | 48 / 51 px | 47 / 49 px |
+| Evening | 0.04 / **0.79** / 0.14 / 0.03 | 0.21 / 0.19 / 0.59 | 47 / **32 px** | 46 / 58 px |
+| Night | 0.01 / 0.12 / 0.00 / **0.87** | 0.22 / 0.17 / 0.61 | **4 px** (home) / 49 px | 48 / 54 px |
 
 - **Before:** every part of the day was the same.
-- **With 10C:** **the fields by day**, **together at dusk** (32 px from the gathering place, against 58), and **home at night** (21 px from their own cottage, against 48).
-- **Less purposeless walking:** a new destination 2–4 times a minute per settler, against 11–13.
+- **With 10C:**
+  - **the fields by day**;
+  - **together at dusk** (32 px from the gathering place, against 58);
+  - **indoors at night** (87 % of settler-time).
+- **The rest at night:** two of these twelve settlers can't get home (see below), which accounts for the remaining 12 % standing.
+- **Less purposeless walking:** settlers choose a new destination a few times a minute, against 11–13 before.
 
 ### The wheat (the economy)
 
-The rules are **unchanged**: a hoed field grows twice as fast, and a ripe field a settler hoes is harvested into your chests. What changes is **when** settlers hoe. Before, they hoed 61 % of the time all day **and all night**. With 10C they hoe from dawn to dusk only.
+The rules are **unchanged**: a hoed field grows twice as fast, and a ripe field a settler hoes is harvested into your chests. What changes is **when** settlers hoe. Before, they hoed 61 % of the time all day **and all night**. With 10C they hoe from dawn to dusk, and are indoors at night.
 
 | | 10C | Before |
 |---|---|---|
-| 6 fields: hoeing per day (settler-seconds) | 5203 | 7055 |
-| 6 fields: **wheat per day over 3 days** | **216.7** | **233.3** (−7 %) |
-| 6 fields: wheat on day 1 | 220 | 240 |
-| 2 fields: hoeing per day | 4651 | 4862 |
-| 2 fields: **wheat on day 1** | **130** | **120** (+8 %) |
+| 6 fields: hoeing per day (settler-seconds) | 5277 | 7055 |
+| 6 fields: **wheat per day over 3 days** | **213.3** | **233.3** (−9 %) |
+| 6 fields: wheat on day 1 | 230 | 240 |
+| 2 fields: hoeing per day | 5124 | 4862 |
+| 2 fields: **wheat on day 1** | **150** | **120** (+25 %) |
 
-- **Field share tuned:** the working day's share of field walks is set from the village's own mix of places (`ROUTINE_FIELD_FACTOR`, so a village with fewer fields isn't over-worked).
-- **Tuning history:** a first version of the routine gave only **−40 %** hoeing, because its working day was too short. The day was reshaped into a farmer's day (dawn to dusk, long stints) and tuned against these measurements.
-- **What remains, −7 % / +8 %:** mostly fields that ripen at night waiting for the morning to be harvested. The old wandering hoed and harvested them at night.
+- **Field share tuned:** the working day's share of field walks is set from the village's own mix of places (`ROUTINE_FIELD_FACTOR`).
+- **What remains:** mostly fields that ripen at night waiting for the morning to be harvested. The old wandering hoed and harvested them at night. With two fields, a working day spent mostly in the fields harvests them sooner.
+- **One-day results vary:** the two-field figure is from one day, and an earlier one-day run gave 130 against 120.
 
 ### An unreachable place
 
@@ -156,12 +166,12 @@ A chest walled in with stone, over a working day (336 game seconds):
 
 | | 10C | Before |
 |---|---|---|
-| Times a settler set out for it | **7** | 64 |
-| Longest a settler spent on it before giving up | 3.5 s | 5.3 s |
+| Times a settler set out for it | **6** | 64 |
+| Longest a settler spent on it before giving up | 1.9 s | 5.3 s |
 
 **No settler got stuck.** Each gives a blocked place up after trying the way round once, and waits longer before its next choice each time it fails.
 
-**Trapped settlers:** two of the twelve, placed by the test's setup inside an enclosure of cottages and walls, can't reach anything in either mode. They stand (10C) or try in vain (before), as before.
+**Trapped settlers:** two of the twelve, placed by the test's setup inside an enclosure of cottages and walls, can't reach anything (their own cottage included) in either mode. They stand outside (10C) or try in vain (before), as before.
 
 ### Save and load
 
@@ -178,11 +188,11 @@ Best of 3 × 60 frames, settlers at work and at the evening gathering.
 
 | Settlers | 10C (day / evening) | Before (day / evening) |
 |---|---|---|
-| 8 | 0.070 / 0.066 ms | 0.061 / 0.061 ms |
-| 24 | 0.28 / 0.32 ms | 0.19 / 0.16 ms |
-| 48 | 0.49 / 0.50 ms | 0.32 / 0.36 ms |
+| 8 | 0.062 / 0.060 ms | 0.061 / 0.061 ms |
+| 24 | 0.21 / 0.21 ms | 0.19 / 0.16 ms |
+| 48 | 0.45 / 0.43 ms | 0.32 / 0.36 ms |
 
-That's about **+0.1–0.17 ms a frame** for 24–48 settlers. An earlier run measured 0.37 ms against 0.70 ms at 48 settlers, the other way round, so the direct timings vary by about this much.
+That's **up to about +0.1 ms a frame** for 48 settlers. The direct timings vary run to run by about this much: an earlier run measured 0.37 ms against 0.70 ms at 48 settlers, the other way round. A settler indoors at night does no work at all.
 
 **Work per settler per frame:** a few comparisons for the part of the day, plus the existing walking. Choices are made only when a settler arrives or finishes standing (every 3–25 s each, staggered). Places are worked out every 3 s for the whole village, as the old spots were. A route search runs only when a walk is blocked, once. **No physics queries.**
 
@@ -192,7 +202,7 @@ All timings are from llvmpipe, a software renderer, not a GPU.
 
 | What | Files (`perf/villager_routines/`) |
 |---|---|
-| **Top-down plan** of where every settler is at morning, day, evening and night, before (top) and after (bottom). Green: hoeing. Blue: otherwise. Grey line: to its own cottage. Orange ring: the gathering place. | `plan_four_times.png` |
+| **Top-down plan** of where every settler is at morning, day, evening and night, before (top) and after (bottom). Green: hoeing. Blue: otherwise. Grey line: to its own cottage. Orange ring: the gathering place. Settlers indoors are counted, not drawn: **all 12 at night** in this run. | `plan_four_times.png` |
 | In-game frames at the four times of day, before over after | `compare_four_times.jpg` (morning, day, evening and night, left to right; before on top), `before_/after_four_times.jpg`. **These are hard to read:** at the game's camera the tower and cottage roofs hide much of the village, and the night is dark. **The plan above shows the routine far more clearly.** |
 
 ---
@@ -237,7 +247,7 @@ A new game has no village, so the routines themselves were exercised natively an
 
 | Test | Result |
 |---|---|
-| Smoke test, default | **383 of 383**, including the new routine check. |
+| Smoke test, default | **383 of 383**, including the routine check (indoors at night, out again by day). |
 | Smoke test, `--villagerRoutines=0` | **382 of 382** (the 10C check is skipped). |
 | Morning, day, evening and night routines | The day's measurements and the plan (above). |
 | Moving between existing places | Above. |
@@ -252,13 +262,14 @@ A new game has no village, so the routines themselves were exercised natively an
 
 ## Known limitations
 
-1. **The wheat changes a little.** It's −7 % a day for the 6-field village over 3 days and +8 % for a 2-field village on one day. The rules are the same, but settlers now hoe by day only. The figures are measured; other villages will differ a little either way.
-2. **Night is outdoors.** Going indoors would make settlers invisible to wolves, a balance change, so they stand by their doors. Danger still sends them inside, as before.
-3. **No new animation:** "talking" at the evening gathering is standing together facing the middle, on the existing Idle.
-4. **Short route search:** the way round obstacles reaches 14 tiles, as running home did. A place beyond a long wall is given up, not reached.
-5. **Trapped settlers stay trapped:** a settler shut in by buildings can't reach anything, as before.
-6. **The evening gathering needs a place:** it uses the village's campfire, or failing that its middle cottage. A village with no buildings has no routine places, and its settlers stand about.
-7. **Software rendering only:** all figures are from llvmpipe; there was no GPU to test on.
+1. **The wheat changes.** It's −9 % a day for the 6-field village over 3 days and +25 % for a 2-field village on one day. The rules are the same, but settlers now hoe by day only. The figures are measured; other villages will differ either way.
+2. **Night is indoors, so wolves find no settlers outside at night.** This is a deliberate balance change, made at your request. Settlers still out at nightfall, and any caught out by danger, are at risk as before.
+3. **The browser benchmark predates the indoors change.** It was measured with settlers outdoors at night. The change only removes work, since a settler indoors does nothing, so it wasn't re-run.
+4. **No new animation:** "talking" at the evening gathering is standing together facing the middle, on the existing Idle.
+5. **Short route search:** the way round obstacles reaches 14 tiles, as running home did. A place beyond a long wall is given up, not reached.
+6. **Trapped settlers stay trapped:** a settler shut in by buildings can't reach anything, its cottage included, as before. Such a settler spends the night outside.
+7. **The evening gathering needs a place:** it uses the village's campfire, or failing that its middle cottage. A village with no buildings has no routine places, and its settlers stand about.
+8. **Software rendering only:** all figures are from llvmpipe; there was no GPU to test on.
 
 ## No unsupported gameplay systems
 
