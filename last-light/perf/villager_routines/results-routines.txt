@@ -1,0 +1,17 @@
+VILLAGE_MODE routines=true
+VILLAGE_BUILT structures=46 settlers=12 fields=6
+VILLAGE_DAY {"avg_from_gathering_px":55.9,"avg_from_home_px":46.0,"destinations_per_settler_per_min":4.0,"game_seconds":106.0,"hoeing":0.55,"indoors":0.06,"part":"morning","standing":0.24,"standing_between_places":0.24,"standing_goal_not_moving":0.0,"village":"village","walking":0.15}
+VILLAGE_DAY {"avg_from_gathering_px":51.2,"avg_from_home_px":47.5,"destinations_per_settler_per_min":3.1,"game_seconds":499.0,"hoeing":0.74,"indoors":0.0,"part":"day","standing":0.17,"standing_between_places":0.17,"standing_goal_not_moving":0.0,"village":"village","walking":0.09}
+VILLAGE_DAY {"avg_from_gathering_px":32.4,"avg_from_home_px":47.2,"destinations_per_settler_per_min":3.9,"game_seconds":77.0,"hoeing":0.14,"indoors":0.03,"part":"evening","standing":0.79,"standing_between_places":0.79,"standing_goal_not_moving":0.0,"village":"village","walking":0.04}
+VILLAGE_DAY {"avg_from_gathering_px":48.5,"avg_from_home_px":4.1,"destinations_per_settler_per_min":0.2,"game_seconds":278.0,"hoeing":0.0,"indoors":0.87,"part":"night","standing":0.12,"standing_between_places":0.12,"standing_goal_not_moving":0.0,"village":"village","walking":0.01}
+VILLAGE_WHEAT {"fields":6,"harvests_per_day":23,"hoeing_settler_seconds_per_day":5277.0,"settlers":12,"village":"village","wheat_per_day":230}
+VILLAGE_WHEAT_DAYS {"days":3,"fields":6,"harvests":64,"settlers":12,"wheat":640,"wheat_per_day":213.3}
+VILLAGE_DAY {"avg_from_gathering_px":34.1,"avg_from_home_px":50.0,"destinations_per_settler_per_min":3.4,"game_seconds":106.0,"hoeing":0.63,"indoors":0.06,"part":"morning","standing":0.22,"standing_between_places":0.22,"standing_goal_not_moving":0.0,"village":"two_fields","walking":0.09}
+VILLAGE_DAY {"avg_from_gathering_px":29.5,"avg_from_home_px":54.4,"destinations_per_settler_per_min":3.2,"game_seconds":499.0,"hoeing":0.7,"indoors":0.0,"part":"day","standing":0.23,"standing_between_places":0.23,"standing_goal_not_moving":0.0,"village":"two_fields","walking":0.07}
+VILLAGE_DAY {"avg_from_gathering_px":29.9,"avg_from_home_px":51.4,"destinations_per_settler_per_min":3.9,"game_seconds":77.0,"hoeing":0.12,"indoors":0.04,"part":"evening","standing":0.78,"standing_between_places":0.78,"standing_goal_not_moving":0.0,"village":"two_fields","walking":0.06}
+VILLAGE_DAY {"avg_from_gathering_px":47.9,"avg_from_home_px":4.9,"destinations_per_settler_per_min":0.2,"game_seconds":278.0,"hoeing":0.0,"indoors":0.87,"part":"night","standing":0.12,"standing_between_places":0.12,"standing_goal_not_moving":0.0,"village":"two_fields","walking":0.01}
+VILLAGE_WHEAT {"fields":2,"harvests_per_day":15,"hoeing_settler_seconds_per_day":5124.0,"settlers":12,"village":"two_fields","wheat_per_day":150}
+VILLAGE_BLOCKED {"game_seconds":336.0,"longest_spent_on_it_s":1.9,"set_out_for_the_walled_chest":6}
+VILLAGE_SAVE {"period_after_load":"evening","period_before":"evening","row_fields":7,"same_home":true}
+VILLAGE_COST {"24_settlers_day_ms":0.205,"24_settlers_evening_ms":0.21,"48_settlers_day_ms":0.453,"48_settlers_evening_ms":0.433,"8_settlers_day_ms":0.062,"8_settlers_evening_ms":0.06}
+VILLAGE_DONE
