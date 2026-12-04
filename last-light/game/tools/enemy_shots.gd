@@ -37,7 +37,7 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			_only = a.trim_prefix("--only=").split(",")
-	create_timer(2400.0).timeout.connect(func(): quit(1))
+	create_timer(900.0).timeout.connect(func(): quit(1))
 	_run.call_deferred()
 
 
@@ -46,6 +46,10 @@ func _run() -> void:
 	root.add_child(main)
 	for i in 5:
 		await process_frame
+	if main.get("hud") == null:
+		print("ENEMY_FAILED the game didn't load (a script error above)")
+		quit(1)
+		return
 	if main.hud.is_modal():
 		main.hud._choose(0)
 	for i in 5:
@@ -390,7 +394,21 @@ func _raiders() -> void:
 		var n0: int = main.wolves.size()
 		var h0 := _health()
 		var dbg := func():
-			if OS.get_cmdline_user_args().has("--debug") and round == 0 and Engine.get_process_frames() % 40 == 0:
+			if OS.get_cmdline_user_args().has("--debug"):
+				for r in main.wolves:
+					if not is_instance_valid(r) or r.dead:
+						continue
+					var near := 1e9
+					for so in main.soldiers:
+						if not so.dead:
+							near = minf(near, r.pos.distance_to(so.pos))
+					_rec["ready_frames"] = int(_rec.get("ready_frames", 0)) + (1 if r.bite_cooldown <= 0.0 else 0)
+					if r.bite_cooldown <= 0.0 and near < 18.0:
+						_rec["missed"] = int(_rec.get("missed", 0)) + 1
+						var t = _current_target(r)
+						if t and r.pos.distance_to(t.pos) >= 18.0:
+							_rec["missed_other_target"] = int(_rec.get("missed_other_target", 0)) + 1
+			if OS.get_cmdline_user_args().has("--debug") and round == 0 and Engine.get_process_frames() % 40 == 0 and false:
 				for r in main.wolves.slice(0, 3):
 					if is_instance_valid(r) and not r.dead:
 						var t = _current_target(r)
@@ -407,7 +425,8 @@ func _raiders() -> void:
 			wolf.queue_free()
 		main.wolves.clear()
 		await process_frame
-	_rec["extra"] = {"rounds": 3, "raiders_killed_of_18": killed, "soldiers_left_of_24": left, "health_lost": snappedf(lost, 0.1)}
+	_rec["extra"] = {"missed_ready_in_reach_frames": _rec.get("missed", 0), "of_which_target_elsewhere": _rec.get("missed_other_target", 0), "ready_frames": _rec.get("ready_frames", 0),
+		"rounds": 3, "raiders_killed_of_18": killed, "soldiers_left_of_24": left, "health_lost": snappedf(lost, 0.1)}
 
 
 ## Twelve soldiers following you in a line (Phase 10A), six wolves coming at

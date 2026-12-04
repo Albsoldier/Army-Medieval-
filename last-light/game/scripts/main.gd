@@ -1516,10 +1516,10 @@ func _enemy_prepare(delta: float) -> void:
 		var gap := minf(TAU / maxf(group.size(), 1.0), deg_to_rad(70.0))
 		for i in range(1, rel.size()):
 			rel[i][0] = maxf(rel[i][0], rel[i - 1][0] + gap)
-		var shift := ((raw_first + raw_last) - (rel[0][0] + rel[-1][0])) / 2.0
+		var shift: float = ((raw_first + raw_last) - (rel[0][0] + rel[-1][0])) / 2.0
 		for r in rel:
 			var wolf = r[1]
-			var own := (wolf.pos - centre).angle()
+			var own: float = (wolf.pos - centre).angle()
 			var want: float = base + r[0] + shift
 			want = own + clampf(wrapf(want - own, -PI, PI), -PI / 3.0, PI / 3.0)
 			wolf.ai_ring_angle = want

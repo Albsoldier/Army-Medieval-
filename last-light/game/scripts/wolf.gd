@@ -217,8 +217,8 @@ func _ai_velocity(delta: float, target: Vector2, scared: bool) -> Vector2:
 ## for a while (behind water, a wall) so main.gd can choose another.
 func _ai_after_move(delta: float, before: Vector2, velocity: Vector2, target: Vector2) -> void:
 	var wanted := velocity.length() * delta
-	if wanted > 0.01 and pos.distance_to(before) < wanted * 0.3:
-		_ai_blocked += delta
+	if wanted > 0.01 and pos.distance_to(before) < wanted * 0.3 and knock.length() <= 10.0:
+		_ai_blocked += delta   # (pushing at something; being knocked back by a blow doesn't count)
 	else:
 		_ai_blocked = maxf(_ai_blocked - delta, 0.0)
 	if _ai_blocked > 0.35 and _ai_detour <= 0.0:

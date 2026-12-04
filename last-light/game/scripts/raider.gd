@@ -169,7 +169,8 @@ func tick(delta: float, target: Vector2, _fires: Array, _night: bool) -> bool:
 	_slide(velocity * delta)
 	# A purge raider stuck on a tree or rock (not a wall: walls get hacked) steps around it.
 	if (purge or use_ai) and _moving and _detour <= 0.0 and blocked_cell == Vector2i(-1, -1) \
-			and pos.distance_to(before) < speed * delta * 0.3:
+			and pos.distance_to(before) < speed * delta * 0.3 and not (use_ai and knock.length() > 10.0):
+		# (10B: being knocked back by a blow isn't being stuck.)
 		# (Phase 10B: every raider, not only a purge's, toward the side with open ground.)
 		_detour = 0.8
 		var side := 1.0 if randf() < 0.5 else -1.0
