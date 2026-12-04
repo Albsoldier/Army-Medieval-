@@ -550,6 +550,8 @@ func _ready() -> void:
 
 	hud.set_island(island_name, "a permanent island")
 	hud.setup_maps(world, _map_markers)
+	hud.set_feedback_camera(camera)   # Phase 8F
+	hud.feedback_audio = audio
 	hud.setup_hotbar(_on_hotbar_slot)
 	hud.set_backpack_action(_open_inventory)
 	hud.set_crosshair(first_person)
@@ -1211,9 +1213,14 @@ func _tick_survival(delta: float) -> void:
 		player.health = minf(player.health + 0.4 * delta, 100.0)
 
 
-func _hurt(amount: float, cause: String) -> void:
+func _hurt(amount: float, cause: String, from := Vector2.INF) -> void:
 	player.health = maxf(player.health - amount, 0.0)
 	last_damage = cause
+	# Phase 8F: the blow's number rises off you; a mark at the screen's edge points to its source.
+	if amount >= 1.0 and hud.feedback_on():
+		hud.feedback_float("-%d" % int(round(amount)), player.position + Vector3(0, 2.1, 0), Color(1.0, 0.42, 0.34), "", 20)
+		if from != Vector2.INF:
+			hud.feedback_hurt_from(world.to_3d(from), player.position)
 	if amount >= 5.0:
 		audio.play("hurt", player.position)
 		player.hurt_flash = 0.25
@@ -1303,7 +1310,11 @@ func _tick_wolves(delta: float) -> void:
 				audio.play("hit" if raider else "wolf_bite", wolf.position, -2.0)
 				if victim == null:
 					# Armour stops part of every blow.
-					_hurt(wolf.bite * (1.0 - player.armour_reduction()), "raiders" if raider else "wolves")
+					_hurt(wolf.bite * (1.0 - player.armour_reduction()), "raiders" if raider else "wolves", wolf.pos)
+					if player.armour_reduction() > 0.0 and hud.feedback_on():
+						# Phase 8F: what the armour took (the same numbers, shown).
+						hud.feedback_float("armour %d" % int(round(wolf.bite * player.armour_reduction())),
+							player.position + Vector3(0.5, 1.6, 0), Color(0.72, 0.78, 0.84), "cuirass", 13)
 				elif victim.hurt(wolf.bite):
 					_on_soldier_fallen(victim)
 		# Only purge raiders break walls: they hack their way to the vault.
@@ -1573,7 +1584,8 @@ func _interact() -> void:
 			var amount := int(gained[item])
 			amount *= _tool_bonus(item)
 			player.add_item(item, amount)
-			hud.toast("+%d %s" % [amount, ITEM_NAMES[item]])
+			# Phase 8F: the gain rises off what you gathered; the notifications add it up.
+			hud.feedback_gain(item, amount, ITEM_NAMES[item], world.to_3d(world.cell_center(cell)))
 
 
 ## How much you gather per hit with the right tool in hand: an axe gives 20 wood,
@@ -1696,6 +1708,9 @@ func _attack() -> void:
 		if wolf.pos.distance_to(player.pos) <= reach:
 			wolf.hurt(damage, player.pos)
 			audio.play("hit", wolf.position)
+			# Phase 8F: the blow lands: its number, and a marker on the enemy (bigger if it falls).
+			hud.feedback_hit(wolf.position + Vector3(0, 0.8, 0), wolf.hp <= 0)
+			hud.feedback_float("-%d" % damage, wolf.position + Vector3(0, 1.4, 0), Color(1.0, 0.88, 0.55), "", 20)
 			if wolf.hp <= 0:
 				_kill_wolf(wolf, false)
 
@@ -1859,8 +1874,11 @@ func _update_hint() -> void:
 	var place := _nearest(poi_nodes.values(), pos, 48.0)
 	if build_mode:
 		hud.show_building_card({}, Callable())
+		hud.feedback_prompt("", Vector3.INF)
 		return  # the build bar uses the hint line
 	var card_of: Structure = null   # Phase 8D: the building whose card shows
+	var hint_at := Vector3.INF   # Phase 8F: where the hinted thing is (its prompt goes above it)
+	var hint_hold := false
 	var boat := _nearest(boats, pos, 36.0)
 	var horse_near := _nearest(tame_horses, pos, 30.0)
 	if horse_near == null:
@@ -1872,17 +1890,22 @@ func _update_hint() -> void:
 	elif horse_near != null:
 		var hn: Horse = horse_near
 		hint = "E: your horse (ride, saddlebags)" if not hn.wild else "E: offer %d berries to the wild horse (trust %d / %d)" % [Horse.BERRIES_PER_FEED, hn.trust, Horse.FEEDS_TO_TAME]
+		hint_at = hn.position + Vector3(0, 1.6, 0)
 	elif _nearest(buildings.values().filter(func(b): return b.kind == "dock"), pos, 24.0) != null:
 		hint = "E: use the dock (boats)"
 		card_of = _nearest(buildings.values().filter(func(b): return b.kind == "dock"), pos, 24.0)
+		hint_at = card_of.position + Vector3(0, 1.0, 0)
 	elif boat != null:
 		hint = "E: board the %s" % (boat as Boat).display_name().to_lower()
+		hint_at = (boat as Node3D).position + Vector3(0, 1.4, 0)
 	elif trace != null:
 		var t: Trace = trace
+		hint_at = t.position + Vector3(0, 0.9, 0)
 		hint = {"note": "E: read the note", "grave": "E: read the grave", "stash": "E: open the stash",
 			"bag": "E: pick up your belongings"}.get(t.kind, "")
 	elif fire != null:
 		var f: Campfire = fire
+		hint_at = f.position + Vector3(0, 1.0, 0)
 		if not f.is_lit():
 			hint = "E: relight fire (2 wood)"
 		elif player.count("raw_meat") > 0:
@@ -1891,6 +1914,7 @@ func _update_hint() -> void:
 			hint = "E: add wood to the fire"
 	elif place != null:
 		var pl: Poi = place
+		hint_at = pl.position + Vector3(0, 2.0, 0)
 		if pl.kind == "shrine":
 			hint = "E: rest at %s" % pl.display_name()
 		elif poi_looted.has(pl.poi_id()):
@@ -1906,6 +1930,8 @@ func _update_hint() -> void:
 			"gold_rock": "E: mine gold" if player.holding("pickaxe") else ("Gold: take your pickaxe in hand (4)" if player.has_pickaxe else "Gold: you need a pickaxe")}.get(world.prop_type(cell), "")
 		if world.prop_type(cell) == "bush" and world.season == "winter":
 			hint = "A bare bush. Nothing grows in winter."
+		hint_at = world.to_3d(world.cell_center(cell)) + Vector3(0, 1.8 if world.prop_type(cell) == "tree" else 1.0, 0)
+		hint_hold = true   # E held keeps chopping, mining and picking
 	elif is_night() and not _near_lit_fire(pos) and player.torch_time <= 0.0:
 		hint = "It's dark and cold. Build a campfire (C) or light a torch (I)."
 	if not hud.management_classic:
@@ -1914,6 +1940,11 @@ func _update_hint() -> void:
 			hint = ""
 		else:
 			hud.show_building_card({}, Callable())
+	# Phase 8F: the prompt above the thing (its key and action), not the line of text.
+	if not hud.is_modal() and hud.feedback_prompt(hint, hint_at, hint_hold):
+		hint = ""
+	elif hud.feedback_on():
+		hud.feedback_prompt("", Vector3.INF)
 	hud.set_hint(hint)
 
 

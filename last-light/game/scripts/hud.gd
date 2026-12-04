@@ -69,6 +69,12 @@ static var management_classic := false
 ## --menusUI=0) is the game before: those as plain dialogs.
 const MenuView = preload("res://scripts/hud_menus.gd")
 static var menus_classic := false
+## Phase 8F (GRAPHICS_PHASE_8F_GAMEPLAY_FEEDBACK_POLISH.md): hit markers,
+## rising numbers and gains, the edge mark toward what bit you, the prompt
+## above what you can use, and notification cards (hud_feedback.gd).
+## Developers: ?feedbackUI=0 (or --feedbackUI=0) is the feedback before.
+const FeedbackLayer = preload("res://scripts/hud_feedback.gd")
+static var feedback_classic := false
 
 
 ## The status card: health and stamina as big bars, then the survival needs
@@ -230,6 +236,10 @@ var _army_center: CenterContainer
 var _army_view: Control
 var _hotbar_wanted := true
 var _menu_view: Control   # Phase 8E
+var _feedback: Control   # Phase 8F (null with ?feedbackUI=0)
+var feedback_audio: Node   # main.gd's audio, for the warning click
+var _warn_click_at := -10.0
+var _low_noted_at := -100.0
 
 
 func _ready() -> void:
@@ -258,6 +268,11 @@ func _ready() -> void:
 		if arg.begins_with("--menusUI="):
 			menus_arg = arg.trim_prefix("--menusUI=")
 	menus_classic = menus_arg == "0"
+	var fb_arg := PerfOverlay.url_value("feedbackUI")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--feedbackUI="):
+			fb_arg = arg.trim_prefix("--feedbackUI=")
+	feedback_classic = fb_arg == "0"
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -276,6 +291,10 @@ func _ready() -> void:
 	else:
 		_build_medieval_status()
 	_build_hint_and_toasts()
+	if not feedback_classic:
+		_feedback = FeedbackLayer.new()
+		_feedback.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_root.add_child(_feedback)
 	_build_help()
 	_build_maps()
 	_build_hotbar()
@@ -491,6 +510,9 @@ func toast(text: String) -> void:
 		_store_view.set_message(text)   # the storage screen says it in its footer too
 	if _inv_view and _inv_view_center.visible:
 		_inv_view.set_message(text)   # Phase 8B: the screen covers the toasts; it says it in its footer too
+	if _feedback:
+		notify(text, note_kind(text))   # Phase 8F: a notification card
+		return
 	var l := _label(14, Color(1, 1, 1))
 	l.text = text
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
@@ -614,6 +636,121 @@ func _set_low_health(low: bool) -> void:
 	if low != _vignette_low:
 		_vignette_low = low
 		set_process(true)
+		# Phase 8F: say it once as it happens (not again for 30 s), with what helps.
+		var now := Time.get_ticks_msec() / 1000.0
+		if low and _feedback and now - _low_noted_at > 30.0:
+			_low_noted_at = now
+			notify("Badly hurt: eat, warm up by a fire, or use a healing salve (Q).", "danger")
+
+
+# ---------- Phase 8F: gameplay feedback (hud_feedback.gd) ----------
+
+## Kinds of message, by the words in them (presentation only).
+const DANGER_WORDS := ["has fallen", "you died", "raid", "purge", "attack", "wolves are", "badly hurt", "howl"]
+const WARNING_WORDS := ["needs ", "need ", "can't", "cannot", "no room", "is full", "are full", "nothing", "don't",
+	"bare", "take your", "too ", "not during", "already", "only ", "first.", "isn't", "aren't", "no longer", "couldn't", "out of"]
+const SUCCESS_WORDS := ["you build", "built", "joined", "you make", "you craft", "you smelt", "you forge", "saved",
+	"is now", "tamed", "pitched", "you patch", "you take down", "you bring down", "your soldiers bring down",
+	"harvest", "you light", "you cook", "you smoke", "you buy", "launched", "welcome back", "you learn"]
+
+
+func note_kind(text: String) -> String:
+	var low := text.to_lower()
+	if text.begins_with("+"):
+		return "item"
+	for w in DANGER_WORDS:
+		if low.contains(w):
+			return "danger"
+	for w in WARNING_WORDS:
+		if low.contains(w):
+			return "warning"
+	for w in SUCCESS_WORDS:
+		if low.contains(w):
+			return "success"
+	return "info"
+
+
+## A notification card (Phase 8F). Warnings make the soft UI click (on the
+## sound effects' bus, so the Sound setting silences it), at most twice a second.
+func notify(text: String, kind := "info", icon := "", item := "", amount := 0) -> void:
+	if _feedback == null:
+		toast(text)
+		return
+	if icon == "" and kind in ["info", "item"]:
+		icon = _item_icon(text)
+	_sync_notice_rect()
+	_feedback.notify(text, kind, icon, item, amount)
+	var now := Time.get_ticks_msec() / 1000.0
+	if kind == "warning" and feedback_audio and now - _warn_click_at > 0.5:
+		_warn_click_at = now
+		feedback_audio.play("ui", Vector3.INF, -12.0)
+
+
+## The icon of the item a message names (the panels' own word list).
+func _item_icon(text: String) -> String:
+	var low := text.to_lower()
+	for pair in PanelView.ICON_WORDS:
+		if low.contains(pair[0]):
+			return pair[1]
+	return ""
+
+
+func _sync_notice_rect() -> void:
+	if _feedback:
+		var r := _toasts.get_global_rect()
+		_feedback.notice_rect = Rect2(r.position.x, r.position.y, maxf(r.size.x, 520.0), r.size.y)
+
+
+func feedback_on() -> bool:
+	return _feedback != null
+
+
+func set_feedback_camera(cam: Camera3D) -> void:
+	if _feedback:
+		_feedback.camera = cam
+
+
+## Gathered or looted: the gain rises from where it came from, and the
+## notifications add it up ("+60 Wood" after three swings).
+func feedback_gain(item: String, amount: int, item_name: String, at: Vector3) -> void:
+	if _feedback == null:
+		toast("+%d %s" % [amount, item_name])
+		return
+	_feedback.float_text("+%d" % amount, at + Vector3(0, 1.2, 0), Color(1.0, 0.92, 0.7), item, 16)
+	notify(item_name, "item", item, item, amount)
+
+
+func feedback_float(text: String, at: Vector3, color: Color, icon := "", size := 16) -> void:
+	if _feedback:
+		_feedback.float_text(text, at, color, icon, size)
+
+
+func feedback_hit(at: Vector3, kill: bool) -> void:
+	if _feedback:
+		_feedback.hit_marker(at, kill)
+
+
+func feedback_hurt_from(from: Vector3, to: Vector3) -> void:
+	if _feedback:
+		_feedback.hurt_from(from, to)
+
+
+## The interaction prompt: "E: chop tree" above the tree. Returns false (and
+## shows nothing) when the hint isn't an action with a place.
+func feedback_prompt(hint: String, at: Vector3, hold := false) -> bool:
+	if _feedback == null:
+		return false
+	if hint == "" or at == Vector3.INF:
+		_feedback.set_prompt("", "", Vector3.ZERO)
+		return false
+	var key := ""
+	var label := hint
+	if hint.length() > 3 and hint[1] == ":" and hint[0] == hint[0].to_upper():
+		key = hint.left(1)
+		label = hint.substr(2).strip_edges()
+	label = label.left(1).to_upper() + label.substr(1)
+	_feedback.set_prompt(key, label, at, hold and key != "")
+	return true
 
 
 func _process(delta: float) -> void:

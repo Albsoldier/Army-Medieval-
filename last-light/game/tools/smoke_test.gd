@@ -2275,6 +2275,41 @@ func _run_game() -> void:
 		_check(e8_ok and e8_applied and e8_save_ok and e8_asks and main.rng.state == e8_rng and main.player.inventory == e8_inv,
 			"menus: pause stops time, settings apply and are kept, Save writes the save, the save screen shows it, Load and Start over ask first, Resume resumes (%s)" % [
 			"ok %s applied %s save %s asks %s" % [e8_ok, e8_applied, e8_save_ok, e8_asks]])
+	# Phase 8F (GRAPHICS_PHASE_8F_GAMEPLAY_FEEDBACK_POLISH.md): feedback hangs
+	# on the game's own events and changes none of its numbers: a blow on a wolf
+	# takes exactly the player's damage and shows a marker; a bite shows its
+	# number and where it came from; repeated messages are counted; the prompt
+	# replaces the hint line. With --feedbackUI=0, the toasts and hint as before.
+	var f8p = main.player
+	var f8_h0: float = f8p.health
+	if not hud.feedback_on():
+		var f8_n: int = hud._toasts.get_child_count()
+		hud.toast("Feedback check.")
+		_check(hud._feedback == null and hud._toasts.get_child_count() == f8_n + 1, "--feedbackUI=0: messages are the old toasts")
+	else:
+		var f8 = hud._feedback
+		var f8_wolf = load("res://scripts/wolf.gd").new()
+		f8_wolf.world = world
+		f8_wolf.pos = f8p.pos + f8p.facing * 14.0
+		main.entities.add_child(f8_wolf)
+		main.wolves.append(f8_wolf)
+		f8_wolf.hp = 100
+		var f8_marks: int = f8.marks_shown
+		main.attack_cooldown = 0.0
+		main._attack()
+		var f8_hit_ok: bool = is_equal_approx(f8_wolf.hp, 100.0 - f8p.attack_damage()) and f8.marks_shown == f8_marks + 1
+		main.wolves.erase(f8_wolf)
+		f8_wolf.queue_free()
+		var f8_arrows: int = f8._arrows.size()
+		main._hurt(6.0, "wolves", f8p.pos + Vector2(40, 0))
+		var f8_hurt_ok: bool = is_equal_approx(f8p.health, maxf(f8_h0 - 6.0, 0.0)) and f8._arrows.size() == f8_arrows + 1
+		f8p.health = f8_h0
+		f8._notes.clear()
+		for i in 3:
+			hud.toast("A torch needs 1 wood.")
+		var f8_notes_ok: bool = f8._notes.size() == 1 and int(f8._notes[0]["count"]) == 3 and f8._notes[0]["kind"] == "warning"
+		_check(f8_hit_ok and f8_hurt_ok and f8_notes_ok,
+			"feedback: a blow takes exactly the player's damage and shows a hit marker; a bite its number and direction; repeats counted (%s %s %s)" % [f8_hit_ok, f8_hurt_ok, f8_notes_ok])
 	# Phase 6E (GRAPHICS_PHASE_6E_WORLD_ATMOSPHERE_POLISH.md): the atmosphere
 	# works as one. The effects follow the weather's own wind; the light
 	# setting halves the weather's and effects' particles and full brings them

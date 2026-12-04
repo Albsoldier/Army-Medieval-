@@ -85,6 +85,10 @@ const ICONS := {
 	"m_door": '<path d="M12 60 L12 14 C12 4 52 4 52 14 L52 60Z" fill="#8d8d86" stroke="INK" stroke-width="4" stroke-linejoin="round"/><path d="M19 60 L19 17 C19 10 45 10 45 17 L45 60Z" fill="#7a5230" stroke="INK" stroke-width="3.5" stroke-linejoin="round"/><path d="M32 12 L32 60 M19 30 L45 30 M19 46 L45 46" stroke="#4a3220" stroke-width="3"/><circle cx="39" cy="38" r="3" fill="#d9b04c" stroke="INK" stroke-width="2"/>',
 	"m_person": '<circle cx="32" cy="20" r="12" fill="#d9b48a" stroke="INK" stroke-width="4"/><path d="M8 60 C8 42 18 34 32 34 C46 34 56 42 56 60Z" fill="#6e3a2a" stroke="INK" stroke-width="4" stroke-linejoin="round"/><path d="M20 16 C22 6 42 6 44 16 C38 12 26 12 20 16Z" fill="#5a3d22" stroke="INK" stroke-width="2.5"/>',
 	"m_horn": '<path d="M6 22 L20 22 L46 8 L46 56 L20 42 L6 42Z" fill="#b08a3a" stroke="INK" stroke-width="4" stroke-linejoin="round"/><path d="M52 20 C58 26 58 38 52 44" fill="none" stroke="INK" stroke-width="6" stroke-linecap="round"/><path d="M52 20 C58 26 58 38 52 44" fill="none" stroke="#e8dcc0" stroke-width="3" stroke-linecap="round"/><path d="M20 22 L20 42" stroke="#7a5a2a" stroke-width="3"/>',
+	# --- Phase 8F: notifications ---
+	"n_check": '<circle cx="32" cy="32" r="26" fill="#4e8a4a" stroke="INK" stroke-width="4"/><path d="M19 33 L28 42 L46 22" stroke="#eaf6dc" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+	"n_warn": '<path d="M32 6 L60 56 L4 56Z" fill="#d9a03a" stroke="INK" stroke-width="4" stroke-linejoin="round"/><path d="M32 22 L32 40" stroke="INK" stroke-width="7" stroke-linecap="round"/><circle cx="32" cy="48" r="4" fill="INK"/>',
+	"n_danger": '<path d="M12 52 L44 20" stroke="INK" stroke-width="9" stroke-linecap="round"/><path d="M52 52 L20 20" stroke="INK" stroke-width="9" stroke-linecap="round"/><path d="M12 52 L44 20" stroke="#c9cfd6" stroke-width="5" stroke-linecap="round"/><path d="M52 52 L20 20" stroke="#c9cfd6" stroke-width="5" stroke-linecap="round"/><path d="M40 10 L54 10 L54 24Z M24 10 L10 10 L10 24Z" fill="#b8322a" stroke="INK" stroke-width="3" stroke-linejoin="round"/>',
 }
 
 static var _atlas: ImageTexture
