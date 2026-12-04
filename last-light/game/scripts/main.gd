@@ -236,15 +236,18 @@ var ai_usec := {"enemies": 0, "army": 0, "village": 0}
 static var ai_optimization := true
 const AI_FAR := 720.0          # beyond this from you (the soldiers' drawing distance): far
 const AI_FAR_EVERY := 4
-var _ai_frame := 0
 var ai_ticked := 0             # NPCs updated this frame (for the benchmarks)
 
 
-## Whether a far NPC (`id`, its instance id) is updated this frame; adds the
-## frame's time to `acc` (its own store) either way. Returns the time to update by, or -1.
+## Whether a far NPC is updated this time; keeps the time that passed in its
+## own store (ai_acc) either way, and counts its own steps (ai_n, starting at
+## a point in the cycle set by its instance id: staggered, and the same
+## whoever calls the tick). Returns the time to update by, or -1.
 func _far_step(npc: Object, delta: float) -> float:
 	var acc: float = npc.get_meta("ai_acc", 0.0) + delta
-	if (_ai_frame + npc.get_instance_id()) % AI_FAR_EVERY != 0:
+	var n: int = int(npc.get_meta("ai_n", npc.get_instance_id() % AI_FAR_EVERY)) + 1
+	npc.set_meta("ai_n", n)
+	if n % AI_FAR_EVERY != 0:
 		npc.set_meta("ai_acc", acc)
 		return -1.0
 	npc.set_meta("ai_acc", 0.0)
@@ -870,7 +873,6 @@ func _process(delta: float) -> void:
 		# Phase 10F: each AI system's time this frame (microseconds), for the
 		# benchmarks and the developer overlay. Four clock reads a frame.
 		var ai_t0 := Time.get_ticks_usec()
-		_ai_frame += 1
 		ai_ticked = 0
 		_tick_wolves(delta)
 		var ai_t1 := Time.get_ticks_usec()

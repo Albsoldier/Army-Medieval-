@@ -953,6 +953,23 @@ func _run_game() -> void:
 		main._reassign_slots()
 		if Soldier.use_patrol:
 			main._plan_guard_duty()
+	# Phase 10F (GRAPHICS_PHASE_10F_AI_OPTIMIZATION_QA.md): an NPC far from you
+	# is updated one time in four, with all the time that passed (none lost);
+	# with --aiOptimization=0, every NPC every frame and no 10F extras.
+	if main.ai_optimization:
+		var f10_npc := RefCounted.new()
+		var f10_steps := []
+		for i in 8:
+			var f10_d: float = main._far_step(f10_npc, 0.1)
+			if f10_d >= 0.0:
+				f10_steps.append(f10_d)
+		var f10_sum: float = f10_npc.get_meta("ai_acc", 0.0)   # (and what waits for the next)
+		for d in f10_steps:
+			f10_sum += d
+		_check(f10_steps.size() == 2 and absf(f10_sum - 0.8) < 0.001 and Soldier.stuck_recovery and main.Settler.cheap_updates,
+			"AI optimization: a far NPC is updated one time in four, with all the time that passed (%d updates in 8, %.2f s of 0.80)" % [f10_steps.size(), f10_sum])
+	else:
+		_check(not Soldier.stuck_recovery and not main.Settler.cheap_updates, "--aiOptimization=0: every NPC updated every frame, as before")
 		# Phase 10A: the army forms up along the path you walked, so turning on the
 	# spot moves no one's place (before 10A, the whole formation swung round you).
 	var f10_follower = null
