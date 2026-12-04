@@ -3,8 +3,9 @@
 ## --aiOptimization=0 and compare:
 ##   far_village_day   a built village 900 px from you, 12 settlers, a whole game
 ##                     day at real speed: wheat harvested, settlers indoors at night
-##   far_battle        10 legionaries and 8 wolves fighting 900 px from you:
-##                     wolves killed, soldiers left, blows struck, time taken
+##   far_battle        6 legionaries and 8 tough wolves (6x hp, test only) fighting
+##                     900 px from you: wolves killed, soldiers left, wolf blows,
+##                     soldiers' health lost, time taken
 ##   far_walk          a soldier sent 300 px past two corners, 900 px from you:
 ##                     time to arrive (and side lanes taken round a corner)
 ##   near_walk         the same, you 90 px off (updated every frame)
@@ -122,8 +123,8 @@ func _far_battle() -> void:
 	for so in main.soldiers.duplicate():
 		so.queue_free()
 	main.soldiers.clear()
-	for i in 10:
-		main._spawn_soldier(at + Vector2(-45 + i * 10, 0), -1.0, "hold", at, "legionary")
+	for i in 6:
+		main._spawn_soldier(at + Vector2(-25 + i * 10, 0), -1.0, "hold", at, "legionary")
 	main._reassign_slots()
 	var wolves := []
 	for i in 8:
@@ -132,6 +133,7 @@ func _far_battle() -> void:
 		w.kind = "dire" if i % 2 == 0 else "timber"   # (tough: a fight that lasts)
 		w.pos = at + Vector2.from_angle(i * TAU / 8.0) * 110.0
 		main.entities.add_child(w)
+		w.hp *= 6   # (after _ready, which sets it: a fight that lasts, for the test only)
 		main.wolves.append(w)
 		wolves.append(w)
 	bench._go(at + Vector2(0, 900))
@@ -139,6 +141,7 @@ func _far_battle() -> void:
 	var last_cd := {}
 	var t := [0.0]
 	var done := [-1.0]
+	var hp0: float = main.soldiers.reduce(func(a, s): return a + s.hp, 0.0)
 	var each := func():
 		main.clock = main.DAY_LENGTH * 0.75
 		main.wolf_spawn_timer = 1e9
@@ -154,6 +157,7 @@ func _far_battle() -> void:
 	await _play(30.0, each)
 	print("AI_QA ", JSON.stringify({"check": "far_battle", "wolves_killed": wolves.filter(func(w): return not is_instance_valid(w) or w.dead).size(),
 		"soldiers_left": main.soldiers.filter(func(s): return not s.dead).size(), "wolf_blows": blows[0],
+		"soldier_hp_lost": snappedf(hp0 - main.soldiers.reduce(func(a, s): return a + (0.0 if s.dead else s.hp), 0.0), 0.1),
 		"all_wolves_down_after_s": snappedf(done[0], 0.1) if done[0] >= 0.0 else "not in 30 s"}))
 
 
