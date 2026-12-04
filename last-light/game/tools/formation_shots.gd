@@ -240,9 +240,8 @@ func _play(seconds: float, steer := Callable(), capture := 0.0) -> void:
 	while t < seconds:
 		if steer.is_valid():
 			steer.call()
-		var t0 := Time.get_ticks_usec()
 		await process_frame
-		t += clampf((Time.get_ticks_usec() - t0) / 1e6, 0.001, 0.05)
+		t += main.get_process_delta_time()   # (game time: a drawn frame is a long one)
 		_measure()
 		if capture > 0.0 and t >= next_cap:
 			next_cap += capture
@@ -250,6 +249,9 @@ func _play(seconds: float, steer := Callable(), capture := 0.0) -> void:
 
 
 func _capture() -> void:
+	# The game is held still while a frame is drawn (a drawn frame takes long on
+	# a software renderer: the army mustn't take one long stride in it).
+	main.process_mode = Node.PROCESS_MODE_DISABLED
 	main.clock = main.DAY_LENGTH * 0.32
 	RenderingServer.render_loop_enabled = true
 	await process_frame
@@ -257,7 +259,8 @@ func _capture() -> void:
 	_frames.append(root.get_texture().get_image())
 	RenderingServer.render_loop_enabled = false
 	await process_frame   # (the frame after a drawn one is long too)
-	_last_pos = {}   # (a drawn frame is a long one: its step isn't counted as a jump)
+	main.process_mode = Node.PROCESS_MODE_INHERIT
+	_last_pos = {}
 	_last_dir = {}
 
 
@@ -398,9 +401,8 @@ func _regroup() -> void:
 	var t := 0.0
 	var formed := -1.0
 	while t < 12.0:
-		var t0 := Time.get_ticks_usec()
 		await process_frame
-		t += clampf((Time.get_ticks_usec() - t0) / 1e6, 0.001, 0.05)
+		t += main.get_process_delta_time()   # (game time: a drawn frame is a long one)
 		_measure()
 		var gap := 0.0
 		for s in main.soldiers:
@@ -424,9 +426,8 @@ func _march() -> void:
 	var arrive := -1.0
 	var t := 0.0
 	while t < 14.0:
-		var t0 := Time.get_ticks_usec()
 		await process_frame
-		t += clampf((Time.get_ticks_usec() - t0) / 1e6, 0.001, 0.05)
+		t += main.get_process_delta_time()   # (game time: a drawn frame is a long one)
 		_measure()
 		var c := Vector2.ZERO
 		for s in main.soldiers:
