@@ -44,9 +44,29 @@ var _route_age := 0.0
 var _rng := RandomNumberGenerator.new()
 var facing := Vector2.DOWN
 
+# ---------- Phase 10C (GRAPHICS_PHASE_10C_VILLAGER_DAILY_ROUTINES.md) ----------
+## Developers: ?villagerRoutines=0 (or --villagerRoutines=0) is the settlers'
+## wandering as before (set by main.gd before any settler is made).
+static var use_routines := true
+## The parts of the day, as fractions of the game clock's day (the clock
+## starts at dawn: night falls at 0.58-0.68 and lasts until 0.92-1.0).
+const MORNING_END := 0.15
+const DAY_END := 0.50
+const EVENING_END := 0.64
+const NIGHT_END := 0.95
+var period := ""                 # this settler's part of the day: "morning", "day", "evening", "night"
+var _shift := 0.0                # its own few minutes earlier or later (not all at once)
+var _gather_angle := 0.0         # its place in the evening gathering
+var _fails := 0                  # destinations it couldn't reach, lately
+var _home_route: Array = []      # tile centres home (the flight's route search, reused)
+
 
 func _ready() -> void:
 	_rng.seed = hash(settler_name) + look
+	# Phase 10C: each settler keeps the same habits every day (from its name).
+	var h := absi(hash(settler_name + "/routine"))
+	_shift = (float(h % 1000) / 1000.0 - 0.5) * 0.05   # its own +-2.5 % of the day (24 s of 16 min) earlier or later
+	_gather_angle = float((h / 1000) % 360) * TAU / 360.0
 	_model = Node3D.new()
 	add_child(_model)
 	_body = CharacterModel.new()
@@ -71,7 +91,10 @@ func _ready() -> void:
 
 ## danger: the nearest enemy (Vector2.INF if none). spots: places worth
 ## walking to (fields first, then houses and chests). fields: field positions.
-func tick(delta: float, danger: Vector2, spots: Array, fields: Array) -> void:
+## Phase 10C: `day_t` (0-1, the game clock's time of day) and `places`
+## (fields, stores, houses and the evening's gathering place) for the routine;
+## day_t < 0 (or ?villagerRoutines=0) is the wandering as before.
+func tick(delta: float, danger: Vector2, spots: Array, fields: Array, day_t := -1.0, places := {}) -> void:
 	tending = false
 	if dead:
 		_body.tick(delta)
@@ -100,6 +123,9 @@ func tick(delta: float, danger: Vector2, spots: Array, fields: Array) -> void:
 	if hidden:
 		_set_hidden(false)
 		_rest = _rng.randf_range(1.0, 3.0)
+	if use_routines and day_t >= 0.0:
+		_routine(delta, day_t, places, fields)
+		return
 	if _goal == Vector2.INF:
 		_rest -= delta
 		if _rest <= 0.0 and not spots.is_empty():
@@ -218,3 +244,142 @@ func _animate(delta: float, action: String) -> void:
 	_body.flash(_hurt > 0.0)
 	if _hat and _head:
 		_hat.global_transform = Transform3D(Basis(Vector3.UP, _model.rotation.y), _head.global_position + Vector3(0, 0.04, 0))
+
+
+# ---------- Phase 10C: the day's routine ----------
+
+## Which part of the day it is for this settler (its own shift applied).
+func period_at(day_t: float) -> String:
+	var t := fposmod(day_t + _shift, 1.0)
+	if t >= NIGHT_END or t < MORNING_END:
+		return "morning"
+	if t < DAY_END:
+		return "day"
+	if t < EVENING_END:
+		return "evening"
+	return "night"
+
+
+## The routine: the same things settlers already do (walk to the village's
+## places, stand about, hoe the wheat, go home), at the right times of day.
+##   morning  out of the house: to the stores (chests, smokehouse) and a
+##            neighbour's door, then out to the fields
+##   day      in the fields, hoeing, with a walk to the stores or a house now and then
+##   evening  together at the village's gathering place (its campfire, or the
+##            middle cottage), standing in a loose ring, talking
+##   night    home: by its own door, staying close (still outdoors, so the
+##            night's dangers are as before; it runs inside when one comes)
+func _routine(delta: float, day_t: float, places: Dictionary, fields: Array) -> void:
+	var now := period_at(day_t)
+	if now != period:
+		# A new part of the day: finish the step it's on, then the new routine.
+		period = now
+		_home_route.clear()
+		if _goal != Vector2.INF and not _goal_is_field:
+			_goal = Vector2.INF
+			_rest = _rng.randf_range(0.5, 2.5)   # (each a moment apart)
+	if _goal == Vector2.INF:
+		_rest -= delta
+		if _rest <= 0.0:
+			_choose(places, fields)
+	var action := "idle"
+	if _goal != Vector2.INF:
+		var target := _goal
+		if not _home_route.is_empty():
+			target = _home_route[0]
+		if pos.distance_to(_goal) < 4.0:
+			_arrive()
+		elif not _walk(target, delta, SPEED):
+			# Blocked. Going home, it finds the way round (the flight's route
+			# search); anywhere else it gives up on this place and stands a while.
+			if period == "night" and _home_route.is_empty():
+				_home_route = _route_home()
+				if _home_route.is_empty():
+					_give_up()
+			else:
+				_home_route.clear()
+				_give_up()
+		else:
+			action = "walk"
+			_fails = maxi(_fails - 1, 0) if pos.distance_to(_goal) < 8.0 else _fails
+			if not _home_route.is_empty() and pos.distance_to(target) < 3.0:
+				_home_route.pop_front()
+	if _goal == Vector2.INF and _goal_is_field and _rest > 0.0:
+		tending = true  # hoeing the wheat
+		action = "work"
+	_animate(delta, action)
+	# Standing about: turn to face the gathering (evening) or the house (night).
+	if _goal == Vector2.INF and not tending and _rest > 0.0:
+		var face := Vector2.INF
+		if period == "evening" and places.get("gather", Vector2.INF) != Vector2.INF:
+			face = places["gather"]
+		elif period == "night":
+			face = home
+		if face != Vector2.INF and face.distance_to(pos) > 2.0:
+			facing = facing.slerp((face - pos).normalized(), minf(delta * 3.0, 1.0)).normalized()
+
+
+## Where to go next, for this part of the day.
+func _choose(places: Dictionary, fields: Array) -> void:
+	var stores: Array = places.get("store", [])
+	var houses: Array = places.get("house", [])
+	var field_list: Array = places.get("field", [])
+	var gather: Vector2 = places.get("gather", Vector2.INF)
+	_goal_is_field = false
+	var r := _rng.randf()
+	var spot := Vector2.INF
+	match period:
+		"morning":
+			if r < 0.4 and not stores.is_empty():
+				spot = stores[_rng.randi() % stores.size()]
+			elif r < 0.6 and not houses.is_empty():
+				spot = houses[_rng.randi() % houses.size()]
+			elif not field_list.is_empty():
+				spot = field_list[_rng.randi() % field_list.size()]
+				_goal_is_field = true
+		"day":
+			var to_field: float = places.get("field_share", 0.7)
+			if r < to_field and not field_list.is_empty():
+				spot = field_list[_rng.randi() % field_list.size()]
+				_goal_is_field = true
+			elif r < to_field + (1.0 - to_field) * 0.5 and not stores.is_empty():
+				spot = stores[_rng.randi() % stores.size()]
+			elif not houses.is_empty():
+				spot = houses[_rng.randi() % houses.size()]
+		"evening":
+			if gather != Vector2.INF and r < 0.85:
+				# Its own place in a loose ring round the gathering place.
+				_goal = gather + Vector2.from_angle(_gather_angle + _rng.randf_range(-0.25, 0.25)) * _rng.randf_range(20.0, 30.0)
+				_rest = _rng.randf_range(8.0, 16.0)
+				return
+			if not houses.is_empty():
+				spot = houses[_rng.randi() % houses.size()]
+		"night":
+			# By its own door (on the side it came from), shifting a little now and then.
+			var side := (pos - home).normalized() if pos.distance_to(home) > 1.0 else Vector2.from_angle(_gather_angle)
+			_goal = home + side.rotated(_rng.randf_range(-0.4, 0.4)) * _rng.randf_range(16.0, 22.0)
+			_rest = _rng.randf_range(12.0, 25.0)
+			return
+	if spot == Vector2.INF:
+		_rest = _rng.randf_range(2.0, 4.0)   # nowhere to go for now: stand a while
+		return
+	# Beside the place (on a field: on it), as the wandering did.
+	_goal = spot + Vector2.from_angle(_rng.randf() * TAU) * (_rng.randf_range(2.0, 6.0) if _goal_is_field else _rng.randf_range(14.0, 26.0))
+	_rest = _rng.randf_range(5.0, 12.0) if _goal_is_field else _rng.randf_range(3.0, 7.0)
+
+
+func _arrive() -> void:
+	_goal = Vector2.INF
+	_home_route.clear()
+	_fails = 0
+	if _rest <= 0.0:
+		_rest = _rng.randf_range(3.0, 7.0)
+
+
+## Couldn't get there: stand a moment, longer each time (no rushing at the
+## same blocked place over and over); a field it couldn't reach isn't hoed.
+func _give_up() -> void:
+	_goal = Vector2.INF
+	_goal_is_field = false
+	_fails += 1
+	_rest = minf(1.0 + _fails * 1.5, 8.0)

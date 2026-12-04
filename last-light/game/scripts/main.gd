@@ -315,7 +315,12 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--enemyAI="):
 			enemy_ai_flag = arg.trim_prefix("--enemyAI=")
-	Wolf.use_ai = enemy_ai_flag != "0"   # Phase 10B: ?enemyAI=0 is the wolves' and raiders' AI as before
+	Wolf.use_ai = enemy_ai_flag != "0"
+	var routines_flag := PerfOverlay.url_value("villagerRoutines")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--villagerRoutines="):
+			routines_flag = arg.trim_prefix("--villagerRoutines=")
+	Settler.use_routines = routines_flag != "0"   # Phase 10C: ?villagerRoutines=0 is the settlers' wandering as before   # Phase 10B: ?enemyAI=0 is the wolves' and raiders' AI as before
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
 	var centurion_model := PerfOverlay.url_value("centurion")
@@ -4036,10 +4041,13 @@ func _tick_village(delta: float) -> void:
 				_village_spots.append(b.pos)
 			if b.kind == "field":
 				_village_spots.append(b.pos)  # fields count twice: that's where the work is
+		if Settler.use_routines:
+			_village_places = _routine_places()
 	var field_spots := _fields.map(func(f): return f.pos)
+	var day_t := clock / DAY_LENGTH if Settler.use_routines else -1.0
 	for st in settlers:
 		var foe := _nearest_enemy(st.pos, Settler.DANGER)
-		st.tick(delta, foe.pos if foe != null else Vector2.INF, _village_spots, field_spots)
+		st.tick(delta, foe.pos if foe != null else Vector2.INF, _village_spots, field_spots, day_t, _village_places)
 		if st.tending:
 			var f: Structure = _nearest(_fields, st.pos, 14.0)
 			if f != null:
@@ -4047,6 +4055,59 @@ func _tick_village(delta: float) -> void:
 					_harvest_field(f, false)
 				elif growing:
 					f.set_growth(f.growth + delta / Structure.GROW_TIME)  # tended wheat grows twice as fast
+
+
+## Phase 10C: the village's places for the settlers' routine (worked out every
+## 3 s with the wandering's spots): its fields, its stores (chests and the
+## smokehouse), its cottages, and where they gather of an evening: the
+## campfire nearest the middle of the village (within 160 px of it), or else
+## the cottage nearest the middle. And how much of a working day goes to the
+## fields: as much as the wandering gave them (fields counted twice among the
+## places), so the wheat is hoed as much as it was.
+var _village_places := {}
+
+
+func _routine_places() -> Dictionary:
+	var fields := []
+	var stores := []
+	var houses := []
+	var mid := Vector2.ZERO
+	var n := 0
+	for b in buildings.values():
+		match b.kind:
+			"field":
+				fields.append(b.pos)
+			"chest", "smokehouse":
+				stores.append(b.pos)
+			"house":
+				houses.append(b.pos)
+			_:
+				continue
+		mid += b.pos
+		n += 1
+	var gather := Vector2.INF
+	if n > 0:
+		mid /= n
+		var fire = _nearest(campfires, mid, 160.0)
+		if fire != null:
+			gather = fire.pos
+		else:
+			var best := INF
+			for h in houses:
+				if (h as Vector2).distance_to(mid) < best:
+					best = (h as Vector2).distance_to(mid)
+					gather = h
+	var weight := 2.0 * fields.size() + houses.size() + stores.size()
+	var old_share := 2.0 * fields.size() / weight if weight > 0.0 else 0.0
+	return {"field": fields, "store": stores, "house": houses, "gather": gather,
+		"field_share": clampf(old_share * ROUTINE_FIELD_FACTOR, 0.0, 0.95)}
+
+
+## The fields' share of a working day's walks, against the wandering's share
+## of all its walks (the routine keeps the fields to morning and day: about
+## half the day). Set so the hoeing per day matches the wandering's (measured:
+## GRAPHICS_PHASE_10C_VILLAGER_DAILY_ROUTINES.md, "the wheat").
+const ROUTINE_FIELD_FACTOR := 1.9
 
 
 ## How much food your chests hold that settlers will eat.
