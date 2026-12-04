@@ -165,6 +165,8 @@ func _day(label: String) -> void:
 			if st.tending:
 				p["hoe"] += 1
 				tending_total[0] += STEP
+			elif st.hidden:
+				p["indoors"] = int(p.get("indoors", 0)) + 1
 			elif st._moving and st._goal != Vector2.INF:
 				p["walk"] += 1
 			else:
@@ -186,7 +188,7 @@ func _day(label: String) -> void:
 		var n := maxf(float(p["samples"]), 1.0)
 		var hours: float = float(p["samples"]) / main.settlers.size() * STEP   # seconds of game time
 		print("VILLAGE_DAY ", JSON.stringify({"village": label, "part": part, "game_seconds": snappedf(hours, 1.0),
-			"walking": snappedf(p["walk"] / n, 0.01), "standing": snappedf(p["stand"] / n, 0.01), "hoeing": snappedf(p["hoe"] / n, 0.01),
+			"walking": snappedf(p["walk"] / n, 0.01), "indoors": snappedf(int(p.get("indoors", 0)) / n, 0.01), "standing": snappedf(p["stand"] / n, 0.01), "hoeing": snappedf(p["hoe"] / n, 0.01),
 			"avg_from_home_px": snappedf(p["home_dist"] / n, 0.1), "avg_from_gathering_px": snappedf(p["gather_dist"] / n, 0.1),
 			"standing_between_places": snappedf(int(p.get("between_places", 0)) / n, 0.01),
 			"standing_goal_not_moving": snappedf(int(p.get("goal_not_moving", 0)) / n, 0.01),
@@ -364,7 +366,7 @@ func _film() -> void:
 		await _run_clock(float(part[1]) - 0.03, float(part[1]))
 		var here := []
 		for st in main.settlers:
-			here.append([snappedf(st.pos.x, 0.1), snappedf(st.pos.y, 0.1), snappedf(st.home.x, 0.1), snappedf(st.home.y, 0.1), st.tending])
+			here.append([snappedf(st.pos.x, 0.1), snappedf(st.pos.y, 0.1), snappedf(st.home.x, 0.1), snappedf(st.home.y, 0.1), st.tending, st.hidden])
 		plan[part[0]] = here
 	var buildings := []
 	for b in main.buildings.values():

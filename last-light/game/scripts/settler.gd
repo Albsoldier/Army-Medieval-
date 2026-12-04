@@ -123,7 +123,8 @@ func tick(delta: float, danger: Vector2, spots: Array, fields: Array, day_t := -
 		_animate(delta, "run")
 		return
 	_route.clear()
-	if hidden:
+	# (Phase 10C: at night, with the routine, a settler stays indoors.)
+	if hidden and not (use_routines and day_t >= 0.0 and period_at(day_t) == "night"):
 		_set_hidden(false)
 		_rest = _rng.randf_range(1.0, 3.0)
 	if use_routines and day_t >= 0.0:
@@ -271,10 +272,13 @@ func period_at(day_t: float) -> String:
 ##            stores or a house now and then
 ##   evening  together at the village's gathering place (its campfire, or the
 ##            middle cottage), standing in a loose ring, talking
-##   night    home: by its own door, staying close (still outdoors, so the
-##            night's dangers are as before; it runs inside when one comes)
+##   night    home and indoors (the same "indoors" as hiding from danger:
+##            out of sight and out of reach) until its morning
 func _routine(delta: float, day_t: float, places: Dictionary, fields: Array) -> void:
 	var now := period_at(day_t)
+	if hidden:
+		period = now   # indoors for the night: nothing to do until morning
+		return
 	if now != period:
 		# A new part of the day: finish the step it's on, then the new routine.
 		period = now
@@ -286,6 +290,12 @@ func _routine(delta: float, day_t: float, places: Dictionary, fields: Array) -> 
 		_rest -= delta
 		if _rest <= 0.0:
 			_choose(places, fields)
+	# Night: home, and in through the door (the same "indoors" as hiding from danger).
+	if period == "night" and at_home():
+		_goal = Vector2.INF
+		_home_route.clear()
+		_set_hidden(true)
+		return
 	var action := "idle"
 	if _goal != Vector2.INF:
 		var target := _goal
@@ -360,10 +370,10 @@ func _choose(places: Dictionary, fields: Array) -> void:
 			if not houses.is_empty():
 				spot = houses[_rng.randi() % houses.size()]
 		"night":
-			# By its own door (on the side it came from), shifting a little now and then.
-			var side := (pos - home).normalized() if pos.distance_to(home) > 1.0 else Vector2.from_angle(_gather_angle)
-			_goal = home + side.rotated(_rng.randf_range(-0.4, 0.4)) * _rng.randf_range(16.0, 22.0)
-			_rest = _rng.randf_range(12.0, 25.0)
+			# Home to its cottage (the way round anything in between found as
+			# for any place); it goes in at the door (see _routine).
+			_goal = home
+			_rest = 0.0
 			return
 	if spot == Vector2.INF:
 		_rest = _rng.randf_range(2.0, 4.0)   # nowhere to go for now: stand a while

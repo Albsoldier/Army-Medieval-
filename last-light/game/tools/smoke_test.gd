@@ -1361,8 +1361,8 @@ func _run_game() -> void:
 				for i in 5:
 					main._tick_village(0.1)
 			# Phase 10C (GRAPHICS_PHASE_10C_VILLAGER_DAILY_ROUTINES.md): the
-			# settlers keep the day's routine: in the fields by day, home at
-			# night (still outdoors: hidden only from danger, as before). With
+			# settlers keep the day's routine: in the fields by day, indoors at
+			# home at night, out again in the morning. With
 			# --villagerRoutines=0, the wandering as before.
 			if load("res://scripts/settler.gd").use_routines:
 				var c10_clock: float = main.clock
@@ -1372,8 +1372,12 @@ func _run_game() -> void:
 				for i in 600:
 					main._tick_village(0.1)
 				var c10_home: float = c10.pos.distance_to(c10.home)
-				_check(c10_parts == ["day", "evening", "night", "morning"] and c10_home < 40.0 and not c10.hidden,
-					"settlers' day: %s; at night by their own door (%.0f px), outdoors" % [c10_parts, c10_home])
+				var c10_indoors: bool = c10.hidden
+				main.clock = 0.2 * main.DAY_LENGTH   # (and out again by day)
+				for i in 50:
+					main._tick_village(0.1)
+				_check(c10_parts == ["day", "evening", "night", "morning"] and c10_indoors and not c10.hidden,
+					"settlers' day: %s; indoors at night (%s), out again by day (%s)" % [c10_parts, c10_indoors, not c10.hidden])
 				main.clock = c10_clock
 			village_count = main.settlers.size()
 	world.set_season(w_season_before)
