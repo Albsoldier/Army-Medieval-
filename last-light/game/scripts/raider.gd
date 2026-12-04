@@ -48,6 +48,9 @@ static func raider_info(k: String) -> Dictionary:
 	return RAIDERS.get(k, RAIDERS["raider"])
 
 
+const CombatAnims = preload("res://scripts/combat_anims.gd")
+var _on_guard := false
+
 func is_raider() -> bool:
 	return true
 
@@ -73,6 +76,7 @@ func _ready() -> void:
 	_model.add_child(_body)
 	_body.build(SURVIVOR, float(stats["height"]), false, {
 		"idle": ["Man_Idle", "Idle"], "run": ["Man_Run", "Run"], "attack": ["Man_SwordSlash", "Sword_Slash"],
+		"guard": ["Idle_Sword"], "hit": ["HitRecieve"],
 		"death": ["Man_Death", "Death"],
 	}, {"Shirt": {"color": stats["shirt"]}, "Pants": {"color": stats["pants"]},
 		"LightBrown": {"color": stats["shirt"]}, "DarkBrown": {"color": stats["pants"]}})
@@ -161,6 +165,7 @@ func tick(delta: float, target: Vector2, _fires: Array, _night: bool) -> bool:
 			and pos.distance_to(before) < speed * delta * 0.3:
 		_detour = 0.8
 		_detour_dir = facing.orthogonal() * (1.0 if randf() < 0.5 else -1.0)
+	_on_guard = hunting and pos.distance_to(target) < 40.0
 	_animate(delta)
 	if hunting and bite_cooldown <= 0.0 and pos.distance_to(target) < 18.0:
 		bite_cooldown = 1.1
@@ -173,7 +178,10 @@ func _animate(delta: float) -> void:
 	position = world.to_3d(pos)
 	_model.rotation.y = lerp_angle(_model.rotation.y, atan2(facing.x, facing.y), minf(delta * 10.0, 1.0))
 	_body.tick(delta)
-	_body.play("run" if _moving else "idle")
+	if CombatAnims.enabled and _on_guard and not _moving and _body.has_action("guard"):
+		_body.play("guard")   # Phase 9A: the rig's own sword stance, close to whoever it fights
+	else:
+		_body.play("run" if _moving else "idle")
 	_body.flash(hurt_flash > 0.0)
 	var turn := Basis(Vector3.UP, _model.rotation.y)
 	if _right_hand:
@@ -182,6 +190,14 @@ func _animate(delta: float) -> void:
 		_shield.global_transform = Transform3D(turn, _left_hand.global_position + turn * Vector3(0.04, 0.05, 0.12))
 	if _head and _helmet:
 		_helmet.global_transform = Transform3D(turn, _head.global_position + Vector3(0, 0.05, 0))
+
+
+## Phase 9A: a blow that doesn't kill makes the raider flinch (the rig's own
+## hit reaction; the damage and knock-back are wolf.gd's, unchanged).
+func hurt(damage: int, from: Vector2) -> void:
+	super.hurt(damage, from)
+	if CombatAnims.enabled and hp > 0 and _body.has_action("hit"):
+		_body.play_once("hit", 1.3)
 
 
 func die() -> float:

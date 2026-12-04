@@ -24,7 +24,8 @@ const Weather = preload("res://scripts/weather.gd")
 const Ambience = preload("res://scripts/ambience.gd")
 const Effects = preload("res://scripts/effects.gd")
 const GpuValidation = preload("res://scripts/gpu_validation.gd")
-const BuildPalette = preload("res://scripts/hud_build.gd")  # Phase 8D: the build groups
+const BuildPalette = preload("res://scripts/hud_build.gd")
+const CombatAnims = preload("res://scripts/combat_anims.gd")  # Phase 9A  # Phase 8D: the build groups
 ## The sun's shadow setups compared in GRAPHICS_SHADOWS.md: cascades (splits)
 ## and shadow-map atlas size. All keep the 70 m shadow distance.
 const SUN_SHADOWS := {
@@ -150,6 +151,7 @@ var blocking := false
 ## right turn it, up and down tilt it, on top of the tilt the zoom gives.
 var tp_tilt := 0.0  # radians
 var _tired_said_at := -10.0
+var _fought_ms := -100000  # Phase 9A: when you last swung at something (the stance holds a moment after)
 var sky_mat: ProceduralSkyMaterial
 
 var seed_value := 0
@@ -288,6 +290,11 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--legionary="):
 			legionary_model = arg.trim_prefix("--legionary=")
+	var combat_flag := PerfOverlay.url_value("combatAnimations")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--combatAnimations="):
+			combat_flag = arg.trim_prefix("--combatAnimations=")
+	CombatAnims.enabled = combat_flag != "0"   # Phase 9A: ?combatAnimations=0 is the animation before
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
 	var centurion_model := PerfOverlay.url_value("centurion")
 	for arg in OS.get_cmdline_user_args():
@@ -806,6 +813,9 @@ func _process(delta: float) -> void:
 		_update_build_preview()
 		if player.health <= 0.0:
 			_die()
+	# Phase 9A: the player's stance: on guard near an enemy or just after a fight, blocking.
+	player.combat_near = started and alive and (_nearest(wolves, player.pos, 150.0) != null or Time.get_ticks_msec() - _fought_ms < 2500)
+	player.block_pose = blocking
 	_update_camera(delta)
 	if weather:
 		weather.global_position = camera.global_position + Vector3(0, 9, 0)
@@ -1757,6 +1767,7 @@ func _remove_trace(t: Trace) -> void:
 func _attack() -> void:
 	if attack_cooldown > 0.0 or blocking:
 		return
+	_fought_ms = Time.get_ticks_msec()
 	attack_cooldown = player.attack_cooldown()
 	# Tired arms swing slower.
 	if player.stamina < Player.SWING_COST:
