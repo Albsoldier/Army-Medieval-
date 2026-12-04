@@ -166,6 +166,8 @@ var _fall_in_point := Vector2.ZERO
 ## Developers: ?guardPatrol=0 (or --guardPatrol=0) is guard duty as before
 ## (rings round the guard point; set by main.gd before any soldier is made).
 static var use_patrol := true
+## Phase 10F: places checked for open ground (10A's _walkable_post), for the benchmarks.
+static var place_checks := 0
 ## On guard (T): its post beside one of your towers, gates or barracks, and
 ## the way it faces from there (main.gd hands these out), or INF: the ring.
 var guard_post := Vector2.INF
@@ -655,6 +657,7 @@ func _walkable_post(p: Vector2, centre: Vector2) -> Vector2:
 		return _adj_post + (p - _raw_post)
 	_raw_post = p
 	_adj_post = p
+	place_checks += 1   # (Phase 10F: counted for the benchmarks)
 	if not world.is_walkable(p):
 		for t in [0.66, 0.33, 0.0]:
 			var q := centre.lerp(p, t)

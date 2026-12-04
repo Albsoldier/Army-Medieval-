@@ -113,9 +113,13 @@ func tick(delta: float, danger: Vector2, spots: Array, fields: Array, day_t := -
 			_set_hidden(true)
 		else:
 			_route_age += delta
-			if _route.is_empty() or _route_age > ROUTE_REFRESH:
+			# (Phase 10F: a search that found no way is not run again every frame:
+			# it waits for the refresh, as a found route does. Meanwhile it runs
+			# straight for home, as it did when the search came back empty.)
+			if (_route.is_empty() and not (cheap_updates and _route_failed)) or _route_age > ROUTE_REFRESH:
 				_route = _route_home()
 				_route_age = 0.0
+				_route_failed = _route.is_empty()
 			var target: Vector2 = _route[0] if not _route.is_empty() else home
 			_walk(target, delta, FLEE_SPEED)
 			if not _route.is_empty() and pos.distance_to(target) < 3.0:
@@ -164,7 +168,23 @@ func at_home() -> bool:
 ## The way home as tile centres, ending on a tile beside the cottage, found by
 ## searching outwards over walkable tiles (no cutting corners round obstacles).
 ## Empty if there's no way within ROUTE_RADIUS tiles.
+## Phase 10F: route searches made (both kinds) and their time, for the benchmarks.
+static var nav_searches := 0
+## Phase 10F: ?aiOptimization=0 turns this off (main.gd sets it).
+static var cheap_updates := true
+var _route_failed := false
+static var nav_usec := 0
+
+
 func _route_home() -> Array:
+	var t0 := Time.get_ticks_usec()
+	var r := _route_home_search()
+	nav_searches += 1
+	nav_usec += Time.get_ticks_usec() - t0
+	return r
+
+
+func _route_home_search() -> Array:
 	var start := world.cell_of(pos)
 	var h := world.cell_of(home)
 	var came := {start: start}
@@ -416,6 +436,14 @@ func _choose(places: Dictionary, fields: Array) -> void:
 ## ROUTE_RADIUS tiles of here), ending on the target's tile or one beside it.
 ## Empty if there's no way.
 func _route_near(target: Vector2) -> Array:
+	var t0 := Time.get_ticks_usec()
+	var r := _route_near_search(target)
+	nav_searches += 1
+	nav_usec += Time.get_ticks_usec() - t0
+	return r
+
+
+func _route_near_search(target: Vector2) -> Array:
 	var start := world.cell_of(pos)
 	var t := world.cell_of(target)
 	var came := {start: start}

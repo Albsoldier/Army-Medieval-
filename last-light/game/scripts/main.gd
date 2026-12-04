@@ -224,6 +224,31 @@ var formation := "line"  # Z cycles: line, shield wall, wedge
 ## Phase 10A: the path you walked (your army forms up along it), and the
 ## groups marching to an order, each kept together on the way.
 var army_trail = FormationTrail.new()
+## Phase 10F: the last frame's AI time per system (microseconds): enemies
+## (_tick_wolves), army (_tick_army), village (_tick_defences + _tick_village).
+var ai_usec := {"enemies": 0, "army": 0, "village": 0}
+## Phase 10F (GRAPHICS_PHASE_10F_AI_OPTIMIZATION_QA.md): NPCs beyond drawing
+## distance (soldiers, settlers, wolves and raiders far from you) are updated
+## every AI_FAR_EVERY frames instead of every frame, each in its own frame of
+## the cycle (staggered), with all the time that passed: they walk as far,
+## their cooldowns and the wheat they hoe count the same game time. Developers:
+## ?aiOptimization=0 (or --aiOptimization=0) updates every NPC every frame, as before.
+static var ai_optimization := true
+const AI_FAR := 720.0          # beyond this from you (the soldiers' drawing distance): far
+const AI_FAR_EVERY := 4
+var _ai_frame := 0
+var ai_ticked := 0             # NPCs updated this frame (for the benchmarks)
+
+
+## Whether a far NPC (`id`, its instance id) is updated this frame; adds the
+## frame's time to `acc` (its own store) either way. Returns the time to update by, or -1.
+func _far_step(npc: Object, delta: float) -> float:
+	var acc: float = npc.get_meta("ai_acc", 0.0) + delta
+	if (_ai_frame + npc.get_instance_id()) % AI_FAR_EVERY != 0:
+		npc.set_meta("ai_acc", acc)
+		return -1.0
+	npc.set_meta("ai_acc", 0.0)
+	return acc
 var marches: Array = []
 var selected: Array = []  # soldiers picked with a drag box
 var _sel_timer := 0.0  # Phase 8D: the selection panel refreshes four times a second, not every frame
@@ -325,7 +350,14 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--guardPatrol="):
 			patrol_flag = arg.trim_prefix("--guardPatrol=")
-	Soldier.use_patrol = patrol_flag != "0"   # Phase 10D: ?guardPatrol=0 is guard duty as before   # Phase 10C: ?villagerRoutines=0 is the settlers' wandering as before   # Phase 10B: ?enemyAI=0 is the wolves' and raiders' AI as before
+	Soldier.use_patrol = patrol_flag != "0"
+	var aiopt_flag := PerfOverlay.url_value("aiOptimization")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--aiOptimization="):
+			aiopt_flag = arg.trim_prefix("--aiOptimization=")
+	# Phase 10F: ?aiOptimization=0 is the AI's updates as before (every NPC every frame).
+	ai_optimization = aiopt_flag != "0"
+	Settler.cheap_updates = ai_optimization   # Phase 10D: ?guardPatrol=0 is guard duty as before   # Phase 10C: ?villagerRoutines=0 is the settlers' wandering as before   # Phase 10B: ?enemyAI=0 is the wolves' and raiders' AI as before
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
 	var centurion_model := PerfOverlay.url_value("centurion")
@@ -834,10 +866,21 @@ func _process(delta: float) -> void:
 		for fire in campfires:
 			fire.tick(delta)
 		_tick_survival(delta)
+		# Phase 10F: each AI system's time this frame (microseconds), for the
+		# benchmarks and the developer overlay. Four clock reads a frame.
+		var ai_t0 := Time.get_ticks_usec()
+		_ai_frame += 1
+		ai_ticked = 0
 		_tick_wolves(delta)
+		var ai_t1 := Time.get_ticks_usec()
 		_tick_army(delta)
+		var ai_t2 := Time.get_ticks_usec()
 		_tick_defences(delta)
 		_tick_village(delta)
+		var ai_t3 := Time.get_ticks_usec()
+		ai_usec["enemies"] = ai_t1 - ai_t0
+		ai_usec["army"] = ai_t2 - ai_t1
+		ai_usec["village"] = ai_t3 - ai_t2
 		_sel_timer += delta
 		if _sel_timer >= 0.25 and (not selected.is_empty() or hud.is_selection_open()):
 			_refresh_selection_panel()
@@ -1375,6 +1418,12 @@ func _tick_wolves(delta: float) -> void:
 	for wolf in wolves.duplicate():
 		if not wolves.has(wolf):
 			continue  # gone this frame (a purge ended)
+		var w_delta := delta
+		if ai_optimization and not wolf.dead and wolf.pos.distance_to(player.pos) > AI_FAR:
+			w_delta = _far_step(wolf, delta)
+			if w_delta < 0.0:
+				continue   # (Phase 10F: far from you, its turn comes soon, with this time)
+		ai_ticked += 1
 		# Each wolf goes for whoever is closest: you or one of your soldiers.
 		var target_pos := player.pos
 		var victim: Soldier = null
@@ -1383,7 +1432,7 @@ func _tick_wolves(delta: float) -> void:
 		if Wolf.use_ai:
 			# Phase 10B: the same choice (the closest), made every few tenths of a
 			# second, kept unless another is clearly closer, sharing out a pack.
-			var t: Node = _enemy_target(wolf, delta)
+			var t: Node = _enemy_target(wolf, w_delta)
 			target_pos = t.pos
 			best = wolf.pos.distance_to(target_pos)
 			if t is Soldier:
@@ -1415,7 +1464,7 @@ func _tick_wolves(delta: float) -> void:
 			villager = null
 			at_vault = true
 			wolf.ai_goal = Vector2.INF   # (10B: straight for the vault)
-		if wolf.tick(delta, target_pos, lights, night):
+		if wolf.tick(w_delta, target_pos, lights, night):
 			if at_vault:
 				_purge_steal(wolf)
 			elif villager != null:
@@ -1438,7 +1487,7 @@ func _tick_wolves(delta: float) -> void:
 		# Only purge raiders break walls: they hack their way to the vault.
 		if raider and wolf.purge and buildings.has(wolf.blocked_cell):
 			var wall: Structure = buildings[wolf.blocked_cell]
-			if wall.kind != "vault" and wall.damage((8.0 if wall.kind == "stone_wall" else 22.0) * delta):
+			if wall.kind != "vault" and wall.damage((8.0 if wall.kind == "stone_wall" else 22.0) * w_delta):
 				hud.toast("Raiders broke through your %s!" % wall.display_name().to_lower())
 				_remove_structure(wall.cell)
 		var far: float = wolf.pos.distance_to(player.pos)
@@ -4051,15 +4100,21 @@ func _tick_village(delta: float) -> void:
 	var field_spots := _fields.map(func(f): return f.pos)
 	var day_t := clock / DAY_LENGTH if Settler.use_routines else -1.0
 	for st in settlers:
+		var st_delta := delta
+		if ai_optimization and not st.dead and st.pos.distance_to(player.pos) > AI_FAR:
+			st_delta = _far_step(st, delta)
+			if st_delta < 0.0:
+				continue   # (Phase 10F: far from you, its turn comes soon, with this time)
+		ai_ticked += 1
 		var foe := _nearest_enemy(st.pos, Settler.DANGER)
-		st.tick(delta, foe.pos if foe != null else Vector2.INF, _village_spots, field_spots, day_t, _village_places)
+		st.tick(st_delta, foe.pos if foe != null else Vector2.INF, _village_spots, field_spots, day_t, _village_places)
 		if st.tending:
 			var f: Structure = _nearest(_fields, st.pos, 14.0)
 			if f != null:
 				if f.is_ripe():
 					_harvest_field(f, false)
 				elif growing:
-					f.set_growth(f.growth + delta / Structure.GROW_TIME)  # tended wheat grows twice as fast
+					f.set_growth(f.growth + st_delta / Structure.GROW_TIME)  # tended wheat grows twice as fast
 
 
 ## Phase 10C: the village's places for the settlers' routine (worked out every
@@ -5058,13 +5113,19 @@ func _tick_army(delta: float) -> void:
 			_plan_guard_duty()
 	var centurions := soldiers.filter(func(so): return so.kind == "centurion" and not so.dead)
 	for s in soldiers:
+		var s_delta := delta
+		if ai_optimization and not s.dead and not s.selected and s.pos.distance_to(player.pos) > AI_FAR:
+			s_delta = _far_step(s, delta)
+			if s_delta < 0.0:
+				continue   # (far: its turn comes in a frame or three, with this frame's time)
+		ai_ticked += 1
 		s.inspired = false
 		if s.kind != "centurion":
 			for c in centurions:
 				if c.pos.distance_to(s.pos) < Soldier.INSPIRE_RADIUS:
 					s.inspired = true
 					break
-		var killed: Wolf = s.tick(delta, player.pos, player.facing, wolves)
+		var killed: Wolf = s.tick(s_delta, player.pos, player.facing, wolves)
 		if killed != null and wolves.has(killed):
 			_kill_wolf(killed, true)
 		if s.worked:
