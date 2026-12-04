@@ -1442,7 +1442,7 @@ func _tick_wolves(delta: float) -> void:
 # ---------- Phase 10B: the enemies' decisions ----------
 
 const ENEMY_THINK := 0.3       # seconds between an enemy's choices of target (staggered)
-const ENEMY_KEEP := 1.25       # a new target must be this much better to switch to
+const ENEMY_KEEP := 12.0       # a new target must be this many pixels nearer to switch to
 const ENEMY_GIVE_UP := 3.0     # seconds getting no nearer before a target counts as out of reach
 const ENEMY_RETRY := 5.0       # ... and how long before it is tried again
 const ENEMY_SURROUND := 40.0   # closer than this, attackers take places round their target
@@ -1502,7 +1502,7 @@ func _enemy_prepare(delta: float) -> void:
 		# Bearings measured from the group's own average direction (no wrap at
 		# +-180 degrees), spread at least a set angle apart in the order they
 		# stand, the spread centred where they are, and no one sent more than
-		# 60 degrees round from where it stands (no circling to the far side).
+		# 40 degrees round from where it stands (no circling to the far side).
 		var mean := Vector2.ZERO
 		for wolf in group:
 			mean += (wolf.pos - centre).normalized()
@@ -1513,7 +1513,8 @@ func _enemy_prepare(delta: float) -> void:
 		rel.sort_custom(func(x, y): return x[0] < y[0])
 		var raw_first: float = rel[0][0]
 		var raw_last: float = rel[-1][0]
-		var gap := minf(TAU / maxf(group.size(), 1.0), deg_to_rad(70.0))
+		# (a body's width apart at that distance: about 35 degrees)
+		var gap := minf(TAU / maxf(group.size(), 1.0), deg_to_rad(35.0))
 		for i in range(1, rel.size()):
 			rel[i][0] = maxf(rel[i][0], rel[i - 1][0] + gap)
 		var shift: float = ((raw_first + raw_last) - (rel[0][0] + rel[-1][0])) / 2.0
@@ -1521,7 +1522,7 @@ func _enemy_prepare(delta: float) -> void:
 			var wolf = r[1]
 			var own: float = (wolf.pos - centre).angle()
 			var want: float = base + r[0] + shift
-			want = own + clampf(wrapf(want - own, -PI, PI), -PI / 3.0, PI / 3.0)
+			want = own + clampf(wrapf(want - own, -PI, PI), -deg_to_rad(40.0), deg_to_rad(40.0))
 			wolf.ai_ring_angle = want
 			# Just inside its striking reach (a wolf's 13 px, a raider's 18).
 			wolf.ai_goal = centre + Vector2.from_angle(want) * (12.6 if wolf.is_raider() else 9.1)
@@ -1582,7 +1583,7 @@ func _enemy_target(wolf, delta: float) -> Node:
 		# Nothing it can reach: the closest, as before (and try them all again).
 		wolf.ai_unreachable.clear()
 		pick = nearest
-	elif valid and cur_score <= pick_score * ENEMY_KEEP:
+	elif valid and cur_score <= pick_score + ENEMY_KEEP:
 		pick = cur
 	if pick != cur:
 		if cur != null and _enemy_claims.has(cur):
