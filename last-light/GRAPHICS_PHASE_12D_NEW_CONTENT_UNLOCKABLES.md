@@ -4,11 +4,11 @@
 **Working tree:** clean at the start; nothing overwritten.
 
 **Comparison switch:** `?unlockables=0` (or `--unlockables=0` natively) gives:
-- **none of the new content offered:** no recipes, gear tiers or Beacon in the stations and build palette;
+- **none of the new content offered:** no recipes, gear tiers, shields or Beacon in the stations and build palette (the stations list every tier as before);
 - **no Catalogue,** no U key and no pause-menu entry;
 - **no unlocking.**
 
-**Nothing is taken away:** gear already made and Beacons already built stay, and work. A save's unlocks are **written back exactly as they were loaded**.
+**Nothing is taken away:** gear already made and Beacons already built stay, and work. A saved shield is kept in the save, unshown and unused. A save's unlocks are **written back exactly as they were loaded**.
 
 Nothing has been merged and there is no pull request. The work stops here for review.
 
@@ -21,7 +21,7 @@ Nothing has been merged and there is no pull request. The work stops here for re
 | **Phase 12A** (levels, skills) | **Integrated** (#77) |
 | **Phase 12B** (objectives, milestones) | **Integrated** (#78) |
 | **Phase 12C** (quests) | **Integrated** (#79) |
-| **Equipment** (`gear.gd`, `player.gd`) | Spears in 5 tiers (wooden → gilded) and swords in 3 (iron → gilded), each tier its own modelled weapon (`models/weapons/`, original work, phase 4E). Armour in 4 tiers, drawn by the ranger's armour shell in each tier's colours. Saved **by tier index**. Hotbar: hands, spear, axe, pickaxe, sword. **There is no shield or off-hand slot for the player:** the left hand carries the torch (8C). |
+| **Equipment** (`gear.gd`, `player.gd`) | Spears in 5 tiers (wooden → gilded) and swords in 3 (iron → gilded), each tier its own modelled weapon (`models/weapons/`, original work, phase 4E). Armour in 4 tiers, drawn by the ranger's armour shell in each tier's colours. Saved **by tier index**. Hotbar: hands, spear, axe, pickaxe, sword. **No shield for the player** (the left hand carries the torch, 8C), but the player's ranger is on the **same rig as the legionaries**, so 9B's spear-and-shield clips are already baked for it. |
 | **Unused models in the repo** | `spear_officer.res` (the soldiers' officer spear), `spear_lance.res`, `spear_pilum.res`, the soldiers' and raiders' shields |
 | **Items** | 15 kinds: food (berries, raw, cooked, smoked meat, bread, wheat), salve, materials, gold. Eaten with F or from the inventory. |
 | **Crafting** | By hand (campfire, torch, spears); stations (workbench, forge, smokehouse) with recipe lists (`Structure.RECIPES`) and gear by tier (`Gear.recipes_for`) |
@@ -44,12 +44,24 @@ Each unlockable is **real content added to the game's own systems**: a gear tier
 | **Hearty stew** | A **new food item** (inventory, F, the inventory screen's Eat, icons, notes) | Smokehouse | 2 raw meat, 2 wheat, 2 berries | **+55 hunger, +15 warmth, +5 sanity.** The first food F eats. Not settler food, so the village's economy is unchanged. |
 | **Beacon** | A **new building**: a stone base, a column, an iron brazier and a great fire. Built from shapes in code like the other buildings, with its own light, embers and crackle. | Build palette, page 2 (Defences) | 10 stone, 6 wood, 2 iron | Burns forever. **Wolves keep away from it twice as far as from a torch post** (160 against 80). It lights the night for your sanity like a torch post. 220 health, blocks everyone, **at most 4**. |
 
-**Not added, and why:**
-- **Shields:** the player has no off-hand slot (the left hand holds the torch). Adding one would need new equipment slots and animations, not content.
-- **The lance and pilum:** soldiers' weapons, too long for the player's grip and animations (9A/9B).
-- **New swords:** all three sword models are already the three tiers.
+| **Pilum** | A seventh spear tier: the **legionaries' pilum model** (`spear_pilum.res`, the same length as the player's spears) | Forge | 4 steel, 3 iron, 2 wood | **16 damage** |
+| **Lance** | An eighth spear tier: the **cavalry's lance model** (`spear_lance.res`, 0.6 m longer) | Forge | 5 steel, 3 gold, 4 wood | **18 damage, reach 44** (spears: 34), **a strike every 0.60 s** (spears: 0.45) |
+| **War sword** | A fourth sword tier: a **new model**, a long broad fullered blade with a bronze cross-guard (`war_sword.res`) | Forge | 5 steel, 2 iron, 1 hide | **18 damage, reach 30** (swords: 27), **a strike every 0.36 s** (swords: 0.30) |
+| **Ember blade** | A fifth sword tier: a **new model**, a dark-steel diamond blade with gilded fittings (`ember_blade.res`) | Forge | 5 steel, 4 gold, 1 hide | **21 damage** (gilded sword: 15) |
+| **Shields** (new kind of gear, 4 tiers) | The soldiers' and raiders' **shield models**: round shield (raiders'), Legion scutum, **Chieftain's shield** (unlockable), **Centurion's scutum** (unlockable) | Round shield: workbench (6 wood, 2 hide). Others: forge (scutum 3 iron, 6 wood, 2 hide; chieftain's 3 steel, 5 wood, 2 hide; centurion's 4 steel, 2 gold, 5 wood) | Blocking (right mouse) costs **11 / 8 / 6 / 4 stamina** a blow instead of 15, and covers **70° / 80° / 84° / 90°** each side instead of 60° |
 
-**Balance:** each new tier is one step above the best before it (spear 12 → 14, armour 75% → 80%). Enemy health and damage are unchanged. **The five original spear tiers' damage is unchanged:** the smoke test's balance guard now checks those five exactly.
+**How a shield is carried:**
+- **on the left arm while you hold a spear or a sword;**
+- **on your back** with empty hands, the axe or the pickaxe, or **while the left hand holds a torch**;
+- with a spear and a shield on the arm you fight as the legionaries do: **9B's one-handed spear-and-shield clips** (guard, low and high thrusts, and blocking square behind the shield), the shield turning with the forearm;
+- with a sword, 9A's sword clips, the shield held in front as the soldiers hold theirs;
+- in first person it sits at the lower left, and comes up to the middle while you block.
+
+Shields are a **new kind of gear** (`Gear.SHIELD`), saved by tier in `player.gear.shield` beside the others. The two lower shields need no unlock (as the iron and steel tiers need none); the top two are unlockables.
+
+**Earlier draft of this report:** it listed shields, the lance and pilum, and new swords as "not added". **They are now added** (above). The pilum turned out to be the same length as the player's spears (1.87 m against 1.86 m), and the player's rig already had the shield clips.
+
+**Balance:** each new tier is a step above the one before it (spears 12 → 14 → 16 → 18, swords 15 → 18 → 21, armour 75% → 80%). The lance and war sword trade speed for reach. Shields only change **blocking**, which already costs stamina and stops only blows from in front. Enemy health and damage are unchanged. **The original five spears' and three swords' damage is unchanged:** the smoke test's balance guards check those exactly.
 
 **Saves:** the tiers are **appended**, so every saved tier keeps its meaning. The old clamps (`Gear.SPEAR.size() - 1`) take the new tiers in their stride.
 
@@ -61,11 +73,11 @@ Each unlockable is **real content added to the game's own systems**: a gear tier
 
 | Requirement | Reads | Used by |
 |---|---|---|
-| **level n** | 12A `prog.level` | Officer's spear (8), Beacon (6) |
+| **level n** | 12A `prog.level` | Officer's spear (8), Beacon (6), War sword (7), Pilum (9), Ember blade (10) |
 | **skill rank** | 12A `prog.rank` | Hearty stew (Forager 1) |
-| **objective** | 12B `obj.done` | Beacon (Keeper's Light: find a lighthouse) |
-| **milestone tier** | 12B `obj.milestone_tier` | Hearty stew (Founder 1: 2 settlers) |
-| **quest** | 12C `quests.done` | Officer's spear (Wreckers' Tide), Ember-forged armour (The Last Light) |
+| **objective** | 12B `obj.done` | Beacon (Keeper's Light: find a lighthouse), War sword and Chieftain's shield (Chieftain's Fall: defeat a raider chief), Pilum (Hold the Line: build a barracks, recruit soldiers) |
+| **milestone tier** | 12B `obj.milestone_tier` | Hearty stew (Founder 1: 2 settlers), Lance (Warlord 1: 5 soldiers at once), Centurion's scutum (Warlord 1 and Camp Breaker 1: a raider camp cleared) |
+| **quest** | 12C `quests.done` | Officer's spear (Wreckers' Tide), Ember-forged armour, Lance and Ember blade (The Last Light) |
 | **places searched** (exploration) | `poi_looted` by place type | Pitch torch (a ruin's finds taken: "the watchmen's way") |
 
 **When requirements are checked:** only when something that could meet them happens:
@@ -77,12 +89,13 @@ Each unlockable is **real content added to the game's own systems**: a gear tier
 - a place's finds taken;
 - the game starting.
 
-It's five unlockables with at most two requirements each, so **nothing runs per frame.**
+It's eleven unlockables with at most two requirements each, so **nothing runs per frame.**
 
 **Unlocking happens once.** The unlocked set is kept, so content once unlocked stays, and checking again does nothing (tested).
 
 **Locked content can't be had:**
 - stations show it "Locked" with what's left to do, and the button is disabled;
+- **stations list the next three tiers of each kind above yours** (or the one you have, "Owned", when nothing is above it), so the longer lists still fit; shields go in whichever column is shorter. With `?unlockables=0`, every tier is listed as before;
 - the build palette's card says "Locked: …";
 - `_make`, `_make_gear` and `_try_build` refuse it whichever way it's asked for (tested).
 
@@ -97,13 +110,13 @@ It's five unlockables with at most two requirements each, so **nothing runs per 
 
 **Where:**
 - **U**, or the **Unlocks tab** of the character screen: Character · Progression · Journal · Quests · **Unlocks (n new)**. The five tabs are narrowed to fit.
-- the **pause menu** ("Catalogue · U · n of 5 unlocked");
+- the **pause menu** ("Catalogue · U · n of 11 unlocked");
 - **U or Esc closes it.**
 
-**Left:** the unlockables by category (Equipment, Items, Buildings). Each shows its icon, "Unlocked" or "Locked · n of m requirements met", and a NEW badge, padlock or check.
+**Left:** the eleven unlockables by category (Equipment, Items, Buildings), one line each so they all fit: icon, name, and a NEW badge, a check, or "n / m" requirements met with a padlock. (Hovering says "Locked · n of m requirements met".)
 
 **Middle: the preview,** in a niche like 8C's portrait:
-- **Equipment:** your survivor (8C's preview, your own look) **holding the officer's spear** or **wearing the ember-forged armour**, through a stand-in carrying only that piece (`preview_proxy.gd`);
+- **Equipment:** your survivor (8C's preview, your own look) **holding the spear or sword**, **wearing the armour**, or with **the shield on the arm**, through a stand-in carrying only that piece (`preview_proxy.gd`);
 - **Pitch torch:** your survivor holding it lit;
 - **Beacon:** the **game's own building node** in a small world of its own, fire and embers included, turning slowly (`building_preview.gd`);
 - **Stew:** its icon, large.
@@ -157,7 +170,7 @@ Below the preview: where it's made, and its cost. Locked previews are dimmed.
 - **New `src/unlocks.js`:** `PUT /api/save` refuses (**400 `bad_unlocks`**):
   - unknown unlocks;
   - **an unlock whose requirements the same save doesn't show met:** a level or skill in its `progression`, an objective or milestone in its `objectives`, a quest in its `quests`, places searched in `places.looted`;
-  - **locked content present anyway:** the sixth spear or fifth armour in `player.gear`, or a Beacon among `structures`, without its unlock.
+  - **locked content present anyway:** a gated gear tier held in `player.gear` (the officer's spear, pilum, lance, war sword, ember blade, ember-forged armour, chieftain's shield or centurion's scutum), or a Beacon among `structures`, without its unlock. Only the tier actually held is checked, since a better tier can be made without the ones between: a lance without the pilum's unlock is accepted.
 - **No schema change, no new endpoint, no extra requests, no secrets.**
 - **`test/unlocks.test.js`** reads `game/scripts/unlocks.gd` and checks every requirement and gated item matches.
 
@@ -245,17 +258,21 @@ Draw calls in each scene are the same within ±3 (the benchmark builds no Beacon
 | File | Change |
 |---|---|
 | `game/scripts/unlocks.gd` | **New.** The unlockables, their requirements, unlocking once, save and repair |
-| `game/scripts/gear.gd` | Officer's spear (spear tier 6), Ember-forged armour (armour tier 5), appended |
-| `game/scripts/player.gd` | The officer spear model as the sixth spear; `stew` in the inventory |
+| `game/scripts/gear.gd` | Officer's spear, Pilum, Lance (spear tiers 6–8), War sword, Ember blade (sword tiers 4–5), Ember-forged armour (armour tier 5), appended; **shields** (`SHIELD`, 4 tiers); per-tier reach and strike interval; `KINDS` |
+| `game/scripts/player.gd` | The officer spear, pilum and lance models as spears 6–8; the two new swords; **the shield** (on the arm or back, the 9B clips behind it, first person); reach and strike interval per tier; `stew` in the inventory |
+| `game/scripts/character_preview.gd` | The shield, on the arm or back |
+| `game/tools/build_weapon_models.gd` | `TARGETS=newswords`: the war sword and ember blade (only those two files are written) |
+| `game/models/weapons/war_sword.res`, `ember_blade.res` | **New.** The two sword models |
 | `game/scripts/structure.gd` | The Beacon (type, model, light, embers, radius, lit); its page and order; the pitch torch and stew recipes |
-| `game/scripts/main.gd` | `?unlockables`; requirements read from 12A/12B/12C and places searched; checks at each event; locked content refused (make, gear, build) and shown locked (stations, palette); the pitch torch; the stew (eat, lists, inventory); beacons as lights (sanity, wolves) with their own cap; Catalogue data; U; pause menu; controls; save and load |
-| `game/scripts/hud_character.gd` | The Unlocks tab and Catalogue page, its previews |
+| `game/scripts/main.gd` | `?unlockables`; blocking with a shield (cost and arc); shields made, saved, restored from a bag, and listed (inventory, equipment); stations list the next tiers, and shields; requirements read from 12A/12B/12C and places searched; checks at each event; locked content refused (make, gear, build) and shown locked (stations, palette); the pitch torch; the stew (eat, lists, inventory); beacons as lights (sanity, wolves) with their own cap; Catalogue data; U; pause menu; controls; save and load |
+| `game/scripts/hud_character.gd` | The Unlocks tab and Catalogue page (one-line rows), its previews (swords, shields); the shield among "On you" |
+| `game/scripts/hud_inventory.gd` | The shield's equipment row |
 | `game/scripts/preview_proxy.gd`, `building_preview.gd` | **New.** Catalogue previews |
 | `game/scripts/hud.gd` | U opens, turns to or closes the Catalogue |
-| `game/scripts/hud_icons.gd` | Icons: `b_beacon`, `stew` |
-| `game/scripts/hud_build.gd`, `hud_status.gd`, `hud_panel.gd` | The Beacon's group; the stew in the status strip and panels |
+| `game/scripts/hud_icons.gd` | Icons: `b_beacon`, `stew`, `shield` |
+| `game/scripts/hud_build.gd`, `hud_status.gd`, `hud_panel.gd` | The Beacon's group; the stew in the status strip and panels; icons for the new gear's rows |
 | `game/tools/unlocks_test.gd`, `unlocks_shots.gd` | **New.** Behaviour test; screenshots and measurements |
-| `game/tools/smoke_test.gd` | 12D check; the spear-balance guard checks the five original spears |
+| `game/tools/smoke_test.gd` | 12D checks (unlocking; a shield's block); the balance guards check the five original spears and three original swords |
 | `server/src/unlocks.js`, `server/test/unlocks.test.js` | **New.** Cloud-save unlock rules and tests |
 | `server/src/app.js` | `PUT /api/save` checks unlocks |
 | `perf/run_catalogue_test.cjs` | **New.** Browser test |
@@ -266,19 +283,19 @@ Draw calls in each scene are the same within ±3 (the benchmark builds no Beacon
 ## Asset licensing and credits
 
 **No new third-party assets.**
-- **Officer's spear model** (`models/weapons/spear_officer.res`): **original work** of this project, made by `game/tools/build_weapon_models.gd` in phase 4E.2 (see `game/models/CREDITS.md`, "Weapons"). It was already in the repository for the soldiers; 12D gives it to the player.
+- **Officer's spear, pilum and lance models** (`models/weapons/spear_officer.res`, `spear_pilum.res`, `spear_lance.res`) and **the four shields** (`shield_raider.res`, `scutum.res`, `shield_chief.res`, `scutum_centurion.res`): **original work** of this project, made by `game/tools/build_weapon_models.gd` in phase 4E.2 (see `game/models/CREDITS.md`, "Weapons"). They were already in the repository for the soldiers and raiders; 12D gives them to the player.
+- **War sword and ember blade** (`war_sword.res`, `ember_blade.res`): **new original models**, made in this phase by the same tool (`TARGETS=newswords`), on the existing weapons material and atlas. No other file was rewritten.
 - **Ember-forged armour:** the ranger's existing armour shell (phase 4C, see `CREDITS.md`) in new colours. No new asset.
 - **Beacon:** built from shapes in code (`structure.gd`, `Art.cylinder`, `Art.box`, `Art.sphere`), like the other buildings drawn that way. Original. Its embers use 6D's ember effect.
-- **Icons** (`b_beacon`, `stew`): original SVG drawn in `hud_icons.gd`, in the existing icon set's style.
+- **Icons** (`b_beacon`, `stew`, `shield`): original SVG drawn in `hud_icons.gd`, in the existing icon set's style.
 
 ---
 
 ## Known limitations
 
-- **Not supported:**
-  - **Shields:** the player has no off-hand slot.
-  - **Lance and pilum:** too long for the player's spear animations.
-  - **New swords:** there are no new sword models.
+- **Shields with a sword** use 9A's sword clips, with the shield held at the soldiers' fixed angle; there are no sword-and-shield clips of their own. With a spear, 9B's clips are used.
+- **The lance** is held like the other spears. Its longer haft reaches further behind the hand, and in the two-handed clips (shield on the back) it can pass close to the body.
+- **A shield only changes blocking.** It doesn't stop blows you don't block, and it isn't drawn on the hotbar (it isn't held; it goes with the weapon).
 - **The server trusts a self-consistent save.** It checks that unlocks follow from the rest of the save, but it can't see play (as in 12A–12C).
 - **Stew** has an icon in the Catalogue, not a 3D preview.
 - **The screenshot tool** grants unlocks directly, so one requirement row in the `late_*` shots shows an empty box (see section 4).
