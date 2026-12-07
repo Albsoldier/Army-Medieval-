@@ -15,6 +15,7 @@ const Progression = preload("res://scripts/progression.gd")
 const Objectives = preload("res://scripts/objectives.gd")
 const Quests = preload("res://scripts/quests.gd")
 const Unlocks = preload("res://scripts/unlocks.gd")
+const Rewards = preload("res://scripts/rewards.gd")
 const FormationTrail = preload("res://scripts/formation_trail.gd")
 const Boat = preload("res://scripts/boat.gd")
 const Gear = preload("res://scripts/gear.gd")
@@ -274,6 +275,16 @@ static var use_unlockables := true
 var unlocks = Unlocks.new()
 var _unlocks_raw: Variant = null
 const MAX_BEACONS := 4   # (lights are expensive in the browser renderer, as for torch posts)
+## Phase 12E (GRAPHICS_PHASE_12E_REWARDS_SYSTEM.md): one ledger and history for
+## every reward (scripts/rewards.gd), reward cards, the Rewards page (O), and
+## the rewards 12E adds: supplies at levels, charting every place of a kind,
+## achievements. ?rewards=0 (or --rewards=0): none of that; the Journal's and
+## Quest log's claims and a place's finds work exactly as before, and a save's
+## rewards are written back exactly as they were.
+static var use_rewards := true
+var rewards = Rewards.new()
+var _rewards_raw: Variant = null
+var _rewards_busy := false     # (a reward's experience can level you up, which checks again)
 const AI_FAR := 720.0          # beyond this from you (the soldiers' drawing distance): far
 const AI_FAR_EVERY := 4
 var ai_ticked := 0             # NPCs updated this frame (for the benchmarks)
@@ -424,6 +435,11 @@ func _ready() -> void:
 		if arg.begins_with("--unlockables="):
 			unlock_flag = arg.trim_prefix("--unlockables=")
 	use_unlockables = unlock_flag != "0"
+	var reward_flag := PerfOverlay.url_value("rewards")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--rewards="):
+			reward_flag = arg.trim_prefix("--rewards=")
+	use_rewards = reward_flag != "0"
 	Player.use_shields = use_unlockables   # Phase 12D: shields are 12D's (a saved one is kept with it off)
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
@@ -790,6 +806,7 @@ func _setup_input() -> void:
 	_bind("journal", [KEY_J])     # Phase 12B: the Journal (objectives and milestones)
 	_bind("quests", [KEY_L])      # Phase 12C: the Quest log
 	_bind("catalogue", [KEY_U])   # Phase 12D: the Catalogue of unlockables
+	_bind("rewards", [KEY_O])     # Phase 12E: the Rewards page (achievements, history)
 	if not InputMap.has_action("block"):
 		InputMap.add_action("block")   # hold the right mouse button
 		var right := InputEventMouseButton.new()
@@ -823,6 +840,7 @@ func _begin_run() -> void:
 	started = true
 	_quest_start_main()   # Phase 12C: the story's chapter (if none is under way)
 	_unlock_check()   # Phase 12D: what's already earned (an older save) unlocks now
+	_rewards_check()   # Phase 12E: likewise, rewards already earned are paid now
 	if _resumed:
 		hud.toast("Welcome back. Day %d on %s." % [day, island_name])
 	else:
@@ -1055,6 +1073,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_quests()
 	elif event.is_action_pressed("catalogue"):
 		_open_catalogue()
+	elif event.is_action_pressed("rewards"):
+		_open_rewards()
 	elif event.is_action_pressed("demolish"):
 		_ask_demolish()
 	elif _slot_pressed(event) >= 0:
@@ -1459,6 +1479,10 @@ func _block(from: Vector2) -> bool:
 			hud.toast("Too tired to block! Let your stamina recover.")
 		return false
 	player.spend_stamina(cost)
+	if use_rewards and player.shield_on_arm():
+		rewards.count("blocks")   # Phase 12E: the Shieldbearer
+		if int(rewards.stats["blocks"]) == 50:
+			_rewards_check()
 	audio.play("hit", player.position, -3.0, 0.25)
 	hud.feedback_float("Blocked", player.position + Vector3(0, 2.1, 0), Color(0.8, 0.86, 0.95), "shield" if player.shield_on_arm() else "armour", 15)
 	return true
@@ -2056,7 +2080,10 @@ func _on_level_up(levels: int) -> void:
 	var msg := "Level %d! +%d skill point%s." % [prog.level, pts, "" if pts == 1 else "s"]
 	if not hud.character_classic:
 		msg += " Spend %s on your Progression page (K)." % ("it" if prog.points() == 1 else "them")
-	hud.toast(msg)
+	if use_rewards and started:
+		_rewards_check()   # Phase 12E: the level's reward (its point, and supplies at some levels), on a card
+	else:
+		hud.toast(msg)
 	hud.feedback_float("Level %d" % prog.level, player.position + Vector3(0, 2.6, 0), Color(0.96, 0.8, 0.38), "xp", 26)
 	_save_timer = SAVE_INTERVAL - 1.0
 	_unlock_check()   # Phase 12D: a level can unlock content
@@ -2136,6 +2163,7 @@ func _tick_progression(delta: float) -> void:
 				_obj_completed(obj.building_raised())   # Phase 12B: it stands (not undone)
 			if use_quests and started:
 				_quests_changed(quests.refresh())   # Phase 12C
+			_rewards_check()   # Phase 12E: the Fortress, the Lamplighter
 	_build_pending = waiting
 
 
@@ -2286,7 +2314,14 @@ func _claim_reward(what: String) -> String:
 	for item in items:
 		player.add_item(item, int(items[item]))
 	var title: String = Quests.quest(id)["title"] if parts[0] == "quest" else (Objectives.objective(id)["title"] if parts[0] == "obj" else "%s, tier %d" % [Objectives.milestone(id)["title"], int(obj.ms_claimed[id])])
-	hud.toast("Reward for %s: %d experience%s." % [title, gained, (", " + _items_text(items)) if not items.is_empty() else ""])
+	if use_rewards:
+		# Phase 12E: into the ledger (the same key 12A paid it under), on a card.
+		var cat: String = {"quest": "quest", "obj": "objective", "ms": "milestone"}[parts[0]]
+		var reason: String = {"quest": "Quest finished", "obj": "Objective done", "ms": "Milestone reached"}[parts[0]]
+		if rewards.record(str(r["key"]), cat, title, reason, gained, items, day, time_label()):
+			_show_reward_cards([rewards.history[-1]])
+	else:
+		hud.toast("Reward for %s: %d experience%s." % [title, gained, (", " + _items_text(items)) if not items.is_empty() else ""])
 	audio.play("craft")
 	_save_timer = SAVE_INTERVAL - 1.0
 	hud.refresh_character(_character_model())
@@ -2703,6 +2738,7 @@ func _req_text(r: Array) -> String:
 ## Unlocks what's now met, once each, and says so (one notice for several).
 ## Returns the ids unlocked. Nothing with ?unlockables=0 or before the game starts.
 func _unlock_check() -> Array:
+	_rewards_check.call_deferred()   # Phase 12E: whatever could unlock content can complete an achievement
 	if not use_unlockables or not started:
 		return []
 	var got: Array = unlocks.check(_unlock_met)
@@ -2762,6 +2798,263 @@ func _catalogue_model() -> Dictionary:
 			"reqs": reqs, "where": where, "cost_text": _items_text(cost) if not cost.is_empty() else "free", "stat": stat,
 			"gear": u.get("gear", ""), "tier": int(u.get("tier", -1)), "building": u.get("building", "")})
 	return {"list": list, "unlocked": unlocks.unlocked.size(), "total": Unlocks.UNLOCKS.size(), "new": unlocks.new.size(), "world": world}
+
+
+# ---------- Phase 12E: rewards ----------
+
+## Pays a reward 12E adds (a level's, a chart's, an achievement's) once: its
+## experience under the same key through 12A (so it's never paid twice even
+## without this ledger), its items into your pack, and a line in the history.
+## Returns the history entry, or {} if it was already paid.
+func _grant(key: String, category: String, title: String, reason: String, xp_source: String, xp: int, items: Dictionary, points := 0) -> Dictionary:
+	if not use_rewards or rewards.has(key):
+		return {}
+	for item in items:
+		if int(items[item]) < 0:
+			return {}   # (never: the tables hold no negative amounts)
+	# The ledger first, then the payment: a reward recorded is never paid again.
+	if not rewards.record(key, category, title, reason, 0, items, day, time_label(), points):
+		return {}
+	var e: Dictionary = rewards.history[-1]
+	var gained := _xp(xp_source, xp, key) if xp > 0 else 0
+	if use_progression:
+		prog.firsts[key] = true   # (12A's one-off keys: kept even for a reward without experience)
+	e["xp"] = gained
+	for item in items:
+		player.add_item(item, int(items[item]))
+	_save_timer = SAVE_INTERVAL - 1.0
+	return e
+
+
+## Pays every reward 12E adds that's now earned, once: each level reached,
+## each kind of place charted, each achievement. Called on the events that
+## could earn one (and when a game starts, for what an older save had earned).
+## Nothing with ?rewards=0 or before the game starts.
+func _rewards_check() -> void:
+	if not use_rewards or not started or _rewards_busy:
+		return
+	_rewards_busy = true
+	var paid := []
+	for round in 3:   # (a reward's experience can reach a level, whose reward is paid in the next round)
+		var before := paid.size()
+		_rewards_round(paid)
+		if paid.size() == before:
+			break
+	_rewards_busy = false
+	if not paid.is_empty():
+		audio.play("discover")
+		_show_reward_cards(paid)
+		if hud.is_character_open():
+			hud.refresh_character(_character_model())
+
+
+func _rewards_round(paid: Array) -> void:
+	# Levels: each one's skill point (12A's) and, at some, supplies.
+	if use_progression:
+		for lv in range(2, prog.level + 1):
+			var key: String = "level:%d" % lv
+			if rewards.has(key):
+				continue
+			var items: Dictionary = Rewards.LEVEL_REWARDS.get(lv, {})
+			var e: Dictionary = _grant(key, "level", "Level %d" % lv, "Level reached", "", 0, items, Progression.POINTS_PER_LEVEL)
+			if not e.is_empty():
+				paid.append(e)
+	# Charts: every place of one kind found.
+	for kind in Rewards.CHARTS:
+		var key: String = "chart:" + kind
+		if rewards.has(key):
+			continue
+		var cp := _chart_progress(kind)
+		if cp[0] >= cp[1]:
+			var c: Array = Rewards.CHARTS[kind]
+			var e: Dictionary = _grant(key, "exploration", "Every %s charted" % Rewards.CHART_NAMES[kind].trim_suffix("s") if kind != "ruins" else "All the ruins charted",
+				"All %d %s found" % [cp[1], Rewards.CHART_NAMES[kind]], "exploration", int(c[0]), c[1])
+			if not e.is_empty():
+				paid.append(e)
+	# Achievements.
+	for a in Rewards.ACHIEVEMENTS:
+		var key: String = "ach:" + str(a["id"])
+		if rewards.has(key):
+			continue
+		var ap := _ach_progress(a)
+		if ap[0] >= ap[1]:
+			var e: Dictionary = _grant(key, "achievement", str(a["title"]), str(a["desc"]), "objectives", int(a["xp"]), a["items"])
+			if not e.is_empty():
+				paid.append(e)
+
+
+## Reward cards: one each, or one for several paid at once (an older save
+## catching up, a level and an achievement together), never repeated.
+func _show_reward_cards(entries: Array) -> void:
+	if entries.size() <= 2:
+		for e in entries:
+			hud.reward_card(_reward_card(e))
+		return
+	var xp := 0
+	var items := {}
+	var titles := PackedStringArray()
+	var pts := 0
+	for e in entries:
+		xp += int(e["xp"])
+		pts += int(e["pts"])
+		titles.append(str(e["t"]))
+		for item in e["items"]:
+			items[item] = int(items.get(item, 0)) + int(e["items"][item])
+	hud.reward_card({"key": "batch:%d" % rewards.history.size(), "title": "%d rewards" % entries.size(), "type": "Rewards",
+		"icon": "coin", "lines": _reward_lines(xp, pts, items), "reason": ", ".join(titles.slice(0, 4)) + (" and more" if titles.size() > 4 else ""),
+		"more": "See them all in your Rewards (O)."})
+
+
+func _reward_card(e: Dictionary) -> Dictionary:
+	var icon: String = {"quest": "m_horn", "objective": "m_scroll", "milestone": "m_scroll", "exploration": "m_cog",
+		"level": "xp", "achievement": "coin"}.get(str(e["c"]), "coin")
+	return {"key": str(e["k"]), "title": str(e["t"]), "type": Rewards.CATEGORY_NAMES.get(str(e["c"]), "Reward"), "icon": icon,
+		"lines": _reward_lines(int(e["xp"]), int(e["pts"]), e["items"]), "reason": str(e["r"])}
+
+
+## What a reward gave, as lines for a card or the history ("+60 experience", "2 steel").
+func _reward_lines(xp: int, pts: int, items: Dictionary) -> Array:
+	var lines := []
+	if xp > 0:
+		lines.append({"icon": "xp", "text": "+%d experience" % xp})
+	if pts > 0:
+		lines.append({"icon": "n_check", "text": "+%d skill point%s" % [pts, "" if pts == 1 else "s"]})
+	for item in items:
+		lines.append({"icon": str(item), "text": "%d %s" % [int(items[item]), str(ITEM_NAMES.get(item, item))]})
+	return lines
+
+
+## Places of `kind` found, and how many there are (the island is fixed).
+func _chart_progress(kind: String) -> Array:
+	var n := 0
+	for id in poi_found:
+		if str(id).begins_with(kind + "-"):
+			n += 1
+	return [n, int(World.POI_COUNTS.get(kind, 0))]
+
+
+## An achievement's progress, [have, need], read from the game's own state.
+func _ach_progress(a: Dictionary) -> Array:
+	var c: Array = a["cond"]
+	match str(c[0]):
+		"structures":
+			return [mini(_count(str(c[1])), int(c[2])), int(c[2])]
+		"fortress":
+			return [mini(_count("stone_wall"), int(c[1])) + mini(_count("archer_tower"), int(c[2])), int(c[1]) + int(c[2])]
+		"gear":
+			var want: Dictionary = c[1]
+			var n := 0
+			for kind in want:
+				if _gear_tier(kind) >= int(want[kind]):
+					n += 1
+			return [n, want.size()]
+		"looted_kinds":
+			var kinds: Array = c[1]
+			var seen := {}
+			for id in poi_looted:
+				var k: String = str(id).get_slice("-", 0)
+				if k in kinds:
+					seen[k] = true
+			return [seen.size(), kinds.size()]
+		"quests_all":
+			return [quests.done.size() if use_quests else 0, Quests.QUESTS.size()]
+		"unlocks_all":
+			return [unlocks.unlocked.size() if use_unlockables else 0, Unlocks.UNLOCKS.size()]
+		"skill_max":
+			if use_progression:
+				for s in Progression.SKILLS:
+					if prog.rank(s["id"]) >= int(s["max"]):
+						return [1, 1]
+			return [0, 1]
+		"blocks":
+			return [mini(int(rewards.stats.get("blocks", 0)), int(c[1])), int(c[1])]
+	return [0, 1]
+
+
+func _achievements_done() -> int:
+	var n := 0
+	for a in Rewards.ACHIEVEMENTS:
+		if rewards.has("ach:" + str(a["id"])):
+			n += 1
+	return n
+
+
+## Fills the ledger with rewards the game paid that it doesn't list (a save
+## from before 12E, or played with ?rewards=0): marked as earlier, paid
+## nothing again. Levels with supplies are left for the next check, which pays
+## the supplies (12E's own reward); the others are recorded with their point.
+func _rewards_reconcile() -> void:
+	var filled := [0]   # (a lambda can change an array it captured, not an int)
+	var add := func(key: String, cat: String, title: String, reason: String, xp: int, items: Dictionary, pts := 0) -> void:
+		if not rewards.has(key) and rewards.record(key, cat, title, reason, xp, items, 0, "earlier", pts):
+			filled[0] += 1
+	for id in quests.claimed:
+		var q := Quests.quest(str(id))
+		if not q.is_empty():
+			add.call("quest:" + str(id), "quest", str(q["title"]), "Quest finished", int(q["xp"]), q["items"])
+	for id in obj.claimed:
+		var o := Objectives.objective(str(id))
+		if not o.is_empty():
+			add.call("obj:" + str(id), "objective", str(o["title"]), "Objective done", int(o["xp"]), o["items"])
+	for id in obj.ms_claimed:
+		var m := Objectives.milestone(str(id))
+		if m.is_empty():
+			continue
+		for tier in range(1, int(obj.ms_claimed[id]) + 1):
+			add.call("ms:%s:%d" % [id, tier], "milestone", "%s, tier %d" % [m["title"], tier], "Milestone reached", int(m["xp"][tier - 1]), {})
+	for data in world.pois:
+		if poi_looted.has(data["id"]):
+			add.call("loot:" + str(data["id"]), "exploration", str(data["name"]), "Finds taken", 0, Poi.LOOT.get(str(data["type"]), {}))
+	if use_progression:
+		for lv in range(2, prog.level + 1):
+			# A level's supplies are 12E's own: paid at the next check unless 12A's
+			# one-off keys show them paid already.
+			if not Rewards.LEVEL_REWARDS.has(lv) or prog.firsts.has("level:%d" % lv):
+				add.call("level:%d" % lv, "level", "Level %d" % lv, "Level reached", 0, Rewards.LEVEL_REWARDS.get(lv, {}), Progression.POINTS_PER_LEVEL)
+		# 12E's charts and achievements already paid (12A keeps their keys).
+		for kind in Rewards.CHARTS:
+			if prog.firsts.has("chart:" + kind):
+				add.call("chart:" + kind, "exploration", "Every %s charted" % Rewards.CHART_NAMES[kind], "All found", int(Rewards.CHARTS[kind][0]), Rewards.CHARTS[kind][1])
+		for ach in Rewards.ACHIEVEMENTS:
+			if prog.firsts.has("ach:" + str(ach["id"])):
+				add.call("ach:" + str(ach["id"]), "achievement", str(ach["title"]), str(ach["desc"]), int(ach["xp"]), ach["items"])
+	if filled[0] > 0:
+		rewards.earlier = true
+
+
+func _open_rewards() -> void:
+	if not use_rewards or hud.character_classic or not started:
+		return
+	hud.show_character(_character_model(), _on_inventory_action, player, "rewards")
+
+
+## The Rewards page's data: the achievements (progress, reward, done or not),
+## the history (newest first), the totals, and what the next level brings.
+func _rewards_model() -> Dictionary:
+	var achs := []
+	for a in Rewards.ACHIEVEMENTS:
+		var ap := _ach_progress(a)
+		achs.append({"id": a["id"], "title": a["title"], "desc": a["desc"], "have": ap[0], "need": ap[1],
+			"done": rewards.has("ach:" + str(a["id"])), "lines": _reward_lines(int(a["xp"]), 0, a["items"])})
+	var charts := []
+	for kind in Rewards.CHARTS:
+		var cp := _chart_progress(kind)
+		charts.append({"kind": kind, "name": Rewards.CHART_NAMES[kind], "have": cp[0], "need": cp[1], "done": rewards.has("chart:" + kind)})
+	var hist := []
+	for i in range(rewards.history.size() - 1, -1, -1):
+		var e: Dictionary = rewards.history[i]
+		hist.append({"title": e["t"], "type": Rewards.CATEGORY_NAMES.get(str(e["c"]), ""), "category": e["c"], "reason": e["r"],
+			"lines": _reward_lines(int(e["xp"]), int(e["pts"]), e["items"]),
+			"when": "Before this record" if str(e["at"]) == "earlier" else "Day %d · %s" % [int(e["day"]), str(e["at"])]})
+	var next_lv := -1
+	if use_progression:
+		for lv in Rewards.LEVEL_REWARDS:
+			if int(lv) > prog.level:
+				next_lv = int(lv)
+				break
+	return {"achievements": achs, "done": _achievements_done(), "charts": charts, "history": hist, "totals": rewards.totals(),
+		"next_level": next_lv, "next_items": _reward_lines(0, 0, Rewards.LEVEL_REWARDS.get(next_lv, {})) if next_lv > 0 else [],
+		"earlier": rewards.earlier, "earned": rewards.claimed.size()}
 
 
 ## The Progression page's data: level, experience, points, the values the
@@ -3507,6 +3800,7 @@ func _make_gear(kind: String, tier: int) -> bool:
 		hud.toast("You make a %s (%s) and take it in hand." % [str(g["name"]).to_lower(), Gear.stat_text(kind, tier)])
 	_xp("crafting", Progression.XP_GEAR_BASE + Progression.XP_GEAR_PER_TIER * tier, "gear:%s:%d" % [kind, tier])
 	_obj_refresh()
+	_rewards_check()   # Phase 12E: Armed to the Teeth
 	_save_timer = SAVE_INTERVAL - 1.0
 	return true
 
@@ -3595,6 +3889,7 @@ func _update_pois(delta: float, force: bool = false) -> void:
 			hud.toast("Discovered: %s" % data["name"])
 			_xp("exploration", Progression.XP_PLACE_FOUND, "place:" + id)
 			_obj_refresh()
+			_rewards_check()   # Phase 12E: every place of a kind found
 			_save_timer = SAVE_INTERVAL - 1.0
 
 
@@ -3642,7 +3937,10 @@ func _on_poi_loot(_choice: int, _text: String, place: Poi) -> void:
 	_unlock_check()   # Phase 12D: exploration can unlock content
 	place.refresh()
 	audio.play("craft")
-	hud.toast("You take: %s." % _items_text(loot))
+	if use_rewards and rewards.record("loot:" + place.poi_id(), "exploration", str(place.data.get("name", "A place")), "Finds taken", 0, loot, day, time_label()):
+		_show_reward_cards([rewards.history[-1]])   # Phase 12E
+	else:
+		hud.toast("You take: %s." % _items_text(loot))
 	_save_timer = SAVE_INTERVAL - 1.0
 
 
@@ -4553,7 +4851,8 @@ func _character_model() -> Dictionary:
 		"record": record, "progression": _progression_model() if use_progression else {},
 		"journal": _journal_model() if use_objectives else {},
 		"quests": _quests_model() if use_quests else {},
-		"unlocks": _catalogue_model() if use_unlockables else {}}
+		"unlocks": _catalogue_model() if use_unlockables else {},
+		"rewards": _rewards_model() if use_rewards and started else {}}
 
 
 func _on_inventory_action(action: String) -> void:
@@ -6842,6 +7141,9 @@ func _pause_model() -> Dictionary:
 		var fresh: int = unlocks.new.size()
 		items.insert(1, {"icon": "b_beacon", "label": "Catalogue", "action": "catalogue",
 			"detail": "U · %d of %d unlocked" % [unlocks.unlocked.size(), Unlocks.UNLOCKS.size()] + (" · %d new" % fresh if fresh > 0 else "")})
+	if use_rewards and not hud.character_classic and started:
+		items.insert(1, {"icon": "coin", "label": "Rewards", "action": "rewards",
+			"detail": "O · %d of %d achievements · %d rewards earned" % [_achievements_done(), Rewards.ACHIEVEMENTS.size(), rewards.claimed.size()]})
 	if api.is_online():
 		items.append({"icon": "m_person", "label": "Account", "detail": api.username if api.has_account() else "Play on any device", "action": "account"})
 	items.append({"icon": "m_door", "label": "Main menu", "detail": "Saves first", "action": "main_menu"})
@@ -6868,7 +7170,7 @@ func _settings_model() -> Dictionary:
 	gfx_rows.append({"kind": "info", "label": "Renderer", "about": "Godot 4 Compatibility (WebGL 2 in the browser)"})
 	var keys := []
 	for pair in [["Move", "move_up"], ["Use, chop, pick", "interact"], ["Attack", "attack"], ["Sprint", "sprint"], ["Eat", "eat"],
-			["Healing salve", "use_salve"], ["Inventory", "inventory"], ["Character", "character"], ["Journal", "journal"], ["Quest log", "quests"], ["Catalogue", "catalogue"], ["Map", "map"], ["Build", "build"],
+			["Healing salve", "use_salve"], ["Inventory", "inventory"], ["Character", "character"], ["Journal", "journal"], ["Quest log", "quests"], ["Catalogue", "catalogue"], ["Rewards", "rewards"], ["Map", "map"], ["Build", "build"],
 			["Take down", "demolish"], ["Campfire", "craft_campfire"], ["Torch", "craft_torch"], ["Army: follow / guard", "army"],
 			["Whole army", "select_army"], ["Formation", "formation"], ["First person", "view"], ["Leave a note", "write_note"],
 			["Leave a stash", "leave_stash"], ["Block (in front)", "block"], ["Send soldiers", "#Middle click"],
@@ -6987,6 +7289,9 @@ func _on_menu_action(action: String) -> void:
 		"catalogue":   # Phase 12D
 			hud.hide_menu()
 			_open_catalogue()
+		"rewards":   # Phase 12E
+			hud.hide_menu()
+			_open_rewards()
 		"settings", "saves":
 			if screen in ["title", "pause"]:
 				_menu_from = screen
@@ -7136,6 +7441,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		"objectives": obj.to_dict() if use_objectives else _obj_raw,   # Phase 12B (kept through a death too)
 		"quests": quests.to_dict() if use_quests else _quests_raw,   # Phase 12C (likewise)
 		"unlocks": unlocks.to_dict() if use_unlockables else _unlocks_raw,   # Phase 12D (likewise)
+		"rewards": rewards.to_dict() if use_rewards else _rewards_raw,   # Phase 12E (likewise)
 		"player": {
 			"pos": [player.pos.x, player.pos.y],
 			"facing": [player.facing.x, player.facing.y],
@@ -7360,6 +7666,14 @@ func _apply_save(save: Dictionary) -> bool:
 	# earned unlocks at the next check (marked new in the Catalogue).
 	_unlocks_raw = save.get("unlocks", null)
 	unlocks = Unlocks.from_dict(_unlocks_raw)
+	# Phase 12E: the reward ledger. A save from before 12E (or from a game played
+	# with ?rewards=0) has rewards it doesn't list: they're filled in, unpaid
+	# again, as "earlier"; rewards 12E adds that are already earned are paid at
+	# the first check.
+	_rewards_raw = save.get("rewards", null)
+	rewards = Rewards.from_dict(_rewards_raw)
+	if use_rewards:
+		_rewards_reconcile()
 	return true
 
 

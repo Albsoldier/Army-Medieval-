@@ -86,7 +86,7 @@ func open(m: Dictionary, action: Callable, player: Node3D) -> void:
 	on_action = action
 	confirming = false
 	qabandoning = false
-	if (page == "progression" and not has_progression()) or (page == "journal" and not has_journal()) or (page == "quests" and not has_quests()) or (page == "unlocks" and not has_unlocks()):
+	if (page == "progression" and not has_progression()) or (page == "journal" and not has_journal()) or (page == "quests" and not has_quests()) or (page == "unlocks" and not has_unlocks()) or (page == "rewards" and not has_rewards()):
 		page = "character"
 	close_preview()
 	preview = Preview.new()
@@ -119,6 +119,10 @@ func has_quests() -> bool:
 
 func has_unlocks() -> bool:
 	return not (model.get("unlocks", {}) as Dictionary).is_empty()
+
+
+func has_rewards() -> bool:
+	return not (model.get("rewards", {}) as Dictionary).is_empty()
 
 
 ## Frees the preview and everything it loaded (the screen is closing).
@@ -164,6 +168,10 @@ func _draw() -> void:
 		return
 	if page == "unlocks" and has_unlocks():
 		_draw_unlocks_page()
+		_flush()
+		return
+	if page == "rewards" and has_rewards():
+		_draw_rewards_page()
 		_flush()
 		return
 	draw_style_box(_card, Rect2(664, 300, 300, 244))
@@ -311,7 +319,7 @@ func _draw_record() -> void:
 
 ## The two page tabs (only when there is progression).
 func _tabs() -> void:
-	if not has_progression() and not has_journal() and not has_quests() and not has_unlocks():
+	if not has_progression() and not has_journal() and not has_quests() and not has_unlocks() and not has_rewards():
 		return
 	var tabs := [["character", "Character"]]
 	if has_progression():
@@ -326,9 +334,18 @@ func _tabs() -> void:
 	if has_unlocks():
 		var unew := int(model["unlocks"]["new"])
 		tabs.append(["unlocks", "Unlocks" + ("  (%d)" % unew if unew > 0 else "")])
+	if has_rewards():
+		tabs.append(["rewards", "Rewards"])
 	var x := 160.0
+	# (Phase 12E: six tabs are narrower still, in a smaller font.)
+	var widths: Dictionary = {"character": 110, "progression": 136, "journal": 116, "quests": 108, "unlocks": 110, "rewards": 110}
+	if tabs.size() == 5:
+		widths = {"character": 100, "progression": 124, "journal": 104, "quests": 96, "unlocks": 100, "rewards": 100}
+	elif tabs.size() >= 6:
+		widths = {"character": 86, "progression": 112, "journal": 92, "quests": 84, "unlocks": 86, "rewards": 84}
+	var tab_font := 12 if tabs.size() >= 6 else 13
 	for t in tabs:
-		var r := Rect2(x, 16, ({"character": 100, "progression": 124, "journal": 104, "quests": 96, "unlocks": 100} if tabs.size() >= 5 else {"character": 110, "progression": 136, "journal": 116, "quests": 108, "unlocks": 110})[t[0]], 28)
+		var r := Rect2(x, 16, widths[t[0]], 28)
 		var on: bool = page == t[0]
 		var i := _regions.size()
 		_regions.append([r, "tab", t[0], "%s page" % t[1]])
@@ -336,8 +353,8 @@ func _tabs() -> void:
 		if i == _hover and not on:
 			_rect(r, Color(1, 0.85, 0.5, 0.1))
 		_outline(r, Color(0.85, 0.66, 0.34) if on else Color(0.45, 0.35, 0.21), 1.5)
-		_text(_font, Vector2(r.position.x, r.position.y + 19), str(t[1]), 13, TEXT if on else DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-		x += r.size.x + 8
+		_text(_font, Vector2(r.position.x, r.position.y + 19), str(t[1]), tab_font, TEXT if on else DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		x += r.size.x + (6 if tabs.size() >= 6 else 8)
 
 
 func _xp_text(pg: Dictionary) -> String:
@@ -1076,6 +1093,142 @@ func _free_cat_preview() -> void:
 
 
 const ROW_H := 30.0   # a Catalogue row
+const HIST_ROWS := 9  # Phase 12E: history entries on a page
+var rpage := 0        # Phase 12E: which page of the history (0: the newest)
+
+
+## Phase 12E (GRAPHICS_PHASE_12E_REWARDS_SYSTEM.md): the Rewards page. Left,
+## the achievements (each with its progress, its reward, and a check once
+## earned) and every kind of place charted; right, the history of rewards
+## earned, newest first, a page at a time, with totals and what the next
+## level's supplies are.
+func _draw_rewards_page() -> void:
+	var rm: Dictionary = model["rewards"]
+	for c in [Vector2(8, 8), Vector2(W - 8, 8), Vector2(8, H - 8), Vector2(W - 8, H - 8)]:
+		_icon("rivet", Rect2(c - Vector2(3.5, 3.5), Vector2(7, 7)))
+	_text(_title, Vector2(18, 38), "Character", 22, GOLD)
+	_tabs()
+	_button(Rect2(W - 150, 16, 132, 28), "Inventory  (I)", "inventory")
+	_rect(Rect2(16, 52, W - 32, 1), Color(0.55, 0.42, 0.25, 0.45))
+	# Left: the achievements.
+	var x := 20.0
+	var y := 62.0
+	var achs: Array = rm["achievements"]
+	_header(Vector2(x, y), "Achievements", 452)
+	_text(_font, Vector2(x, y + 12), "%d of %d" % [int(rm["done"]), achs.size()], 10, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 452)
+	y += 24
+	for a in achs:
+		var r := Rect2(x, y, 452, 48)
+		var done: bool = a["done"]
+		var parts := PackedStringArray()
+		for ln in a["lines"]:
+			parts.append(str(ln["text"]))
+		_regions.append([r, "tip", "", "%s\n%s\nReward: %s" % [a["title"], a["desc"], ", ".join(parts)]])
+		_rect(r, Color(0.16, 0.13, 0.06, 0.95) if done else Color(0.1, 0.08, 0.06, 0.6))
+		_outline(r, Color(0.78, 0.6, 0.3) if done else Color(0.3, 0.24, 0.15), 1.2)
+		_icon("coin", Rect2(x + 7, y + 8, 30, 30), Color.WHITE if done else Color(1, 1, 1, 0.35))
+		_text(_font, Vector2(x + 46, y + 19), str(a["title"]), 13, TEXT if done else DIM)
+		_text(_font, Vector2(x + 46, y + 37), _rfit(str(a["desc"]), 250, 10), 10, DIM)
+		var have := int(a["have"])
+		var need := int(a["need"])
+		if done:
+			_icon("n_check", Rect2(r.end.x - 26, y + 15, 18, 18))
+			_text(_font, Vector2(r.end.x - 160, y + 28), _rfit(", ".join(parts), 128, 10), 10, Color(0.62, 0.86, 0.5), HORIZONTAL_ALIGNMENT_RIGHT, 128)
+		else:
+			_rbar(Rect2(r.end.x - 150, y + 12, 104, 8), float(have) / maxf(float(need), 1.0), Color(0.78, 0.62, 0.3))
+			_text(_font, Vector2(r.end.x - 40, y + 20), "%d/%d" % [have, need], 10, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 34)
+			_text(_font, Vector2(r.end.x - 150, y + 38), _rfit(", ".join(parts), 142, 10), 10, Color(DIM, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, 142)
+		y += 51
+	# The charts, as chips under the list.
+	y += 2
+	_text(_font, Vector2(x, y + 10), "CHARTED", 9, DIM)
+	var cx := x + 56
+	for c in rm["charts"]:
+		var label := "%s %d/%d" % [str(c["name"]).capitalize(), int(c["have"]), int(c["need"])]
+		var w := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 14
+		if cx + w > x + 452:
+			cx = x + 56
+			y += 20
+		var chip := Rect2(cx, y, w, 16)
+		_regions.append([chip, "tip", "", "Every %s found: %s" % [c["name"], "rewarded" if c["done"] else "%d of %d so far" % [int(c["have"]), int(c["need"])]]])
+		_rect(chip, Color(0.22, 0.3, 0.14, 0.9) if c["done"] else Color(0.1, 0.08, 0.06, 0.7))
+		_text(_font, Vector2(cx, y + 12), label, 10, TEXT if c["done"] else DIM, HORIZONTAL_ALIGNMENT_CENTER, w)
+		cx += w + 6
+	# Right: the history.
+	var hx := 492.0
+	var hw := W - hx - 20.0
+	var hist: Array = rm["history"]
+	_header(Vector2(hx, 62), "Rewards earned", hw)
+	_text(_font, Vector2(hx, 74), "%d in all" % int(rm["earned"]), 10, DIM, HORIZONTAL_ALIGNMENT_RIGHT, hw)
+	var tot: Dictionary = rm["totals"]
+	var items_n := 0
+	for item in tot["items"]:
+		items_n += int(tot["items"][item])
+	_text(_font, Vector2(hx, 102), "In this record: %d experience  ·  %d skill points  ·  %d items" % [int(tot["xp"]), int(tot["points"]), items_n], 11, TEXT)
+	var nl := int(rm["next_level"])
+	if nl > 0:
+		var np := PackedStringArray()
+		for ln in rm["next_items"]:
+			np.append(str(ln["text"]))
+		_text(_font, Vector2(hx, 120), _rfit("Next supplies at level %d: %s" % [nl, ", ".join(np)], hw, 11), 11, GOLD)
+	var pages := maxi(ceili(hist.size() / float(HIST_ROWS)), 1)
+	rpage = clampi(rpage, 0, pages - 1)
+	var hy := 130.0
+	if hist.is_empty():
+		_wrap(Vector2(hx, hy + 30), "Nothing yet. Rewards from quests, objectives, milestones, places searched, levels and achievements are listed here as you earn them.", 12, DIM, hw, 4)
+	for i in range(rpage * HIST_ROWS, mini((rpage + 1) * HIST_ROWS, hist.size())):
+		var e: Dictionary = hist[i]
+		var r := Rect2(hx, hy, hw, 42)
+		var parts := PackedStringArray()
+		for ln in e["lines"]:
+			parts.append(str(ln["text"]))
+		_regions.append([r, "tip", "", "%s (%s)\n%s\n%s\n%s" % [e["title"], e["type"], e["reason"], ", ".join(parts), e["when"]]])
+		_rect(r, Color(0.1, 0.08, 0.06, 0.6))
+		_outline(r, Color(0.3, 0.24, 0.15), 1.0)
+		var badge := Rect2(hx + 6, hy + 6, 74, 14)
+		_rect(badge, _type_color(str(e["category"])))
+		_text(_font, Vector2(badge.position.x, badge.position.y + 11), str(e["type"]).to_upper(), 8, INK, HORIZONTAL_ALIGNMENT_CENTER, badge.size.x)
+		_text(_font, Vector2(hx + 88, hy + 17), _rfit(str(e["title"]), hw - 96, 12), 12, TEXT)
+		_text(_font, Vector2(hx + 6, hy + 35), _rfit(", ".join(parts) if not parts.is_empty() else str(e["reason"]), hw - 140, 10), 10, Color(0.62, 0.86, 0.5))
+		_text(_font, Vector2(hx + hw - 130, hy + 35), str(e["when"]), 10, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 124)
+		hy += 45
+	if bool(rm["earlier"]):
+		_text(_font, Vector2(hx, H - 38), "Rewards from before this record are listed as \"before this record\".", 10, DIM)
+	if pages > 1:
+		_page_button(Rect2(hx, H - 32, 90, 22), "Newer", -1, rpage > 0)
+		_text(_font, Vector2(hx, H - 16), "Page %d of %d" % [rpage + 1, pages], 10, DIM, HORIZONTAL_ALIGNMENT_CENTER, hw)
+		_page_button(Rect2(hx + hw - 90, H - 32, 90, 22), "Older", 1, rpage < pages - 1)
+
+
+func _page_button(r: Rect2, label: String, step: int, enabled: bool) -> void:
+	var i := _regions.size()
+	_regions.append([r, "rpage" if enabled else "tip", step, ""])
+	_rect(r, Color(0.3, 0.2, 0.09) if enabled else Color(0.12, 0.1, 0.08, 0.85))
+	if i == _hover and enabled:
+		_rect(r, Color(1, 0.85, 0.5, 0.12))
+	_outline(r, Color(0.85, 0.66, 0.34) if enabled else Color(0.3, 0.25, 0.18), 1.5)
+	_text(_font, Vector2(r.position.x, r.position.y + 16), label, 11, TEXT if enabled else DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+## Text cut to `width` with an ellipsis (as the other screens' _fit).
+func _rfit(text: String, width: float, fsize: int) -> String:
+	if _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x <= width:
+		return text
+	var s := text
+	while s.length() > 1 and _font.get_string_size(s + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x > width:
+		s = s.left(s.length() - 1)
+	return s.strip_edges() + "…"
+
+
+func _rbar(r: Rect2, frac: float, color: Color) -> void:
+	_rect(r, Color(0.04, 0.03, 0.02, 0.9))
+	_rect(Rect2(r.position, Vector2(r.size.x * clampf(frac, 0.0, 1.0), r.size.y)), color)
+	_outline(r, Color(0.35, 0.27, 0.16), 1.0)
+
+
+func _type_color(cat: String) -> Color:
+	return {"quest": Color(0.85, 0.66, 0.34), "objective": Color(0.72, 0.62, 0.42), "milestone": Color(0.62, 0.72, 0.5),
+		"exploration": Color(0.5, 0.7, 0.78), "level": Color(0.9, 0.8, 0.45), "achievement": Color(0.95, 0.72, 0.3)}.get(cat, Color(0.7, 0.6, 0.45))
 
 
 func _draw_unlocks_page() -> void:
@@ -1323,6 +1476,9 @@ func _gui_input(event: InputEvent) -> void:
 		"jsel":
 			jchosen = str(_regions[i][2])
 			queue_redraw()
+		"rpage":   # Phase 12E: the history's pages
+			rpage = maxi(rpage + int(_regions[i][2]), 0)
+			queue_redraw()
 		"usel":   # Phase 12D: the Catalogue
 			uchosen = str(_regions[i][2])
 			if _cat_entry(uchosen).get("new", false) and on_action.is_valid():
@@ -1358,7 +1514,8 @@ func _gui_input(event: InputEvent) -> void:
 ## Phase 12A: shows a page ("character", "progression" or "journal"; the last
 ## two only if there is any).
 func show_page(p: String) -> void:
-	page = p if p == "character" or (p == "progression" and has_progression()) or (p == "journal" and has_journal()) or (p == "quests" and has_quests()) or (p == "unlocks" and has_unlocks()) else "character"
+	page = p if p == "character" or (p == "progression" and has_progression()) or (p == "journal" and has_journal()) or (p == "quests" and has_quests()) or (p == "unlocks" and has_unlocks()) or (p == "rewards" and has_rewards()) else "character"
+	rpage = 0
 	qabandoning = false
 	_ensure_cat_preview.call_deferred()
 	confirming = false
