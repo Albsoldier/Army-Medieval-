@@ -57,7 +57,7 @@ const CATEGORY_OF := {
 ## Buildings with a front, which R turns (a quarter turn at a time).
 const FREE_FACING := ["chest", "tent", "barracks", "workbench", "forge", "smokehouse", "vault", "house", "field"]
 const LINES_UP := ["wood_wall", "stone_wall", "gate", "oil_gate"]   # (structure.gd LINES_UP)
-const FACING_NAMES := ["south", "west", "north", "east"]   # quarter turns from the way a model faces (+z)
+const FACING_NAMES := ["south", "east", "north", "west"]   # quarter turns from the way a model faces (+z, south; a turn is +90 degrees about up)
 
 
 static func category(kind: String) -> Dictionary:

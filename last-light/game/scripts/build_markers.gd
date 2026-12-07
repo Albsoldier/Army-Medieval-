@@ -15,7 +15,7 @@
 ## nothing allocated per frame. Hidden, it draws nothing.
 extends Node3D
 
-const FRAME_W := 0.07       # the frame's width, in tiles, close up
+const FRAME_W := 0.09       # the frame's width, in tiles, close up
 const FAR := 20.0           # camera distance beyond which the pin shows
 const LIFT := 0.06          # above the ground, so it isn't lost in it
 const PULSE_TIME := 0.45
@@ -132,7 +132,7 @@ func show_target(at: Vector3, state: String, facing: int, turns: bool, cam_dist:
 	var c: Color = {"ok": OK, "bad": BAD, "existing": EXISTING}.get(state, OK)
 	var far := cam_dist > FAR
 	_mat.albedo_color = Color(c.r, c.g, c.b, 0.95)
-	_fill_mat.albedo_color = Color(c.r, c.g, c.b, 0.26 if far else 0.16)
+	_fill_mat.albedo_color = Color(c.r, c.g, c.b, 0.3 if far else 0.2)
 	var p := at + Vector3(0, LIFT, 0)
 	# Bolder from further out (the frame keeps about the same width on screen).
 	var bold := clampf(cam_dist / 12.0, 1.0, 2.6)
