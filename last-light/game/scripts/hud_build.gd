@@ -25,7 +25,7 @@ const GROUPS := {"wood_wall": "Walls", "stone_wall": "Walls", "gate": "Walls",
 	"torch_post": "Camp", "chest": "Camp", "tent": "Camp", "barracks": "Army",
 	"workbench": "Workshops", "forge": "Workshops", "smokehouse": "Workshops", "dock": "Workshops",
 	"vault": "Treasure", "archer_tower": "Defences", "spike_trap": "Defences", "oil_gate": "Defences",
-	"field": "Village", "house": "Village"}
+	"field": "Village", "house": "Village", "beacon": "Defences"}
 const BLOCKS := {"all": "Blocks everyone", "wolves": "Stops wolves; your people pass", "none": "Can be walked over"}
 
 var model: Dictionary = {}

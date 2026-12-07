@@ -46,13 +46,16 @@ const TYPES := {
 		"about": "Grows wheat in half a day (not in winter). E to harvest when golden."},
 	"house": {"name": "Cottage", "cost": {"wood": 24, "stone": 6}, "hp": 250, "blocks": "all",
 		"about": "Two settlers can live here, if your chests hold food. They pay taxes in gold."},
+	# Phase 12D: unlockable (scripts/unlocks.gd).
+	"beacon": {"name": "Beacon", "cost": {"stone": 10, "wood": 6, "iron": 2}, "hp": 220, "blocks": "all",
+		"about": "A great fire on a stone base. Burns forever; wolves keep away from it twice as far as from a torch post."},
 }
 ## Build menu pages (Tab in build mode turns the page).
 const PAGES := [["wood_wall", "stone_wall", "gate", "torch_post", "chest", "tent", "barracks",
 	"workbench", "forge", "smokehouse", "dock", "vault"],
-	["archer_tower", "spike_trap", "oil_gate", "field", "house"]]
+	["archer_tower", "spike_trap", "oil_gate", "field", "house", "beacon"]]
 const ORDER := ["wood_wall", "stone_wall", "gate", "torch_post", "chest", "tent", "barracks",
-	"workbench", "forge", "smokehouse", "dock", "vault", "archer_tower", "spike_trap", "oil_gate", "field", "house"]
+	"workbench", "forge", "smokehouse", "dock", "vault", "archer_tower", "spike_trap", "oil_gate", "field", "house", "beacon"]
 ## Defences
 const TOWER_RANGE := 160.0  # game pixels
 const TOWER_DAMAGE := 2
@@ -72,6 +75,7 @@ const RECIPES := {
 		{"id": "pickaxe", "name": "Pickaxe", "cost": {"wood": 4, "stone": 4},
 			"about": "20 stone, iron ore or gold for every hit. Needed to mine ore."},
 		{"id": "salve", "name": "Healing salve", "cost": {"berries": 6}, "about": "Press Q to heal 30 health."},
+		{"id": "pitch_torch", "name": "Pitch torch", "cost": {"wood": 2, "hide": 1}, "about": "Lit at once; burns twice as long as a torch (360 s)."},   # Phase 12D: unlockable
 	],
 	"forge": [
 		{"id": "iron", "name": "Smelt iron", "cost": {"ore": 2, "wood": 1}, "about": "Turns 2 iron ore into 1 iron."},
@@ -81,9 +85,11 @@ const RECIPES := {
 	"smokehouse": [
 		{"id": "smoke", "name": "Smoke all raw meat", "cost": {}, "about": "Smoked meat fills 45 hunger."},
 		{"id": "bread", "name": "Bread", "cost": {"wheat": 2}, "about": "Bake a loaf from 2 wheat. Fills 30 hunger."},
+		{"id": "stew", "name": "Hearty stew", "cost": {"raw_meat": 2, "wheat": 2, "berries": 2}, "about": "Fills 55 hunger, warms 15, +5 sanity."},   # Phase 12D: unlockable
 	],
 }
 const TORCH_RADIUS := 80.0
+const BEACON_RADIUS := 160.0   # Phase 12D: twice a torch post's
 ## Walls and gates turn to line up with the walls next to them.
 const LINES_UP := ["wood_wall", "stone_wall", "gate", "oil_gate"]  # game pixels: wolves won't come closer to a lit torch post
 ## Building prototype (phase 4B, GRAPHICS_BUILDING_PROTOTYPE.md): these types
@@ -144,6 +150,8 @@ func setup(p_world: World, p_kind: String, p_cell: Vector2i) -> void:
 	hp = max_hp(kind)
 	if kind == "torch_post":
 		radius = TORCH_RADIUS
+	elif kind == "beacon":
+		radius = BEACON_RADIUS
 
 
 func _ready() -> void:
@@ -159,7 +167,7 @@ func _ready() -> void:
 
 
 func is_lit() -> bool:
-	return kind == "torch_post"
+	return kind == "torch_post" or kind == "beacon"
 
 
 ## Which way the open water lies from this tile (for docks).
@@ -394,6 +402,23 @@ func _build_model() -> void:
 				var glow := Art.omni(Color(1.0, 0.55, 0.2), 2.5, 0.8)
 				glow.position = Vector3(0, 3.0, 0)
 				add_child(glow)
+		"beacon":
+			# Phase 12D: a stone base, an iron brazier, a great fire.
+			_add(Art.cylinder(0.55, 0.65, 0.5, 8), Color("7d786d"), Vector3(0, 0.25, 0))
+			_add(Art.cylinder(0.3, 0.42, 1.6, 8), Color("8a857a"), Vector3(0, 1.3, 0))
+			_add(Art.cylinder(0.5, 0.3, 0.35, 8), Color("3a3a3c"), Vector3(0, 2.25, 0))
+			for i in 4:
+				var a := i * PI / 2.0 + PI / 4.0
+				_add(Art.box(Vector3(0.06, 0.5, 0.06)), Color("2e2e30"), Vector3(cos(a) * 0.42, 2.55, sin(a) * 0.42))
+			_add(Art.sphere(0.36, 4, 8), Color(1.0, 0.55, 0.15), Vector3(0, 2.6, 0), Vector3.ZERO, 4.0, true)
+			_add(Art.sphere(0.2, 3, 6), Color(1.0, 0.85, 0.4), Vector3(0, 2.85, 0), Vector3.ZERO, 5.0, true)
+			var blight := Art.omni(Color(1.0, 0.68, 0.38), BEACON_RADIUS / World.TILE * 1.2, 2.6)
+			blight.position = Vector3(0, 3.0, 0)
+			add_child(blight)
+			var bembers := Effects.make_embers("campfire")
+			if bembers:
+				bembers.position = Vector3(0, 2.7, 0)
+				add_child(bembers)
 		"torch_post":
 			_add(Art.cylinder(0.06, 0.08, 1.8, 6), Color("5a3d22"), Vector3(0, 0.9, 0))
 			_add(Art.cylinder(0.14, 0.1, 0.2, 6), Color("4a4846"), Vector3(0, 1.85, 0))

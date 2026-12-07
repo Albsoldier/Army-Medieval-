@@ -31,7 +31,8 @@ var sprinting := false  # sprinting this frame
 var _winded := false  # ran out: no sprinting until stamina recovers a little
 var _rest_time := 0.0  # seconds since stamina was last spent
 var inventory := {"wood": 0, "stone": 0, "berries": 0, "raw_meat": 0, "cooked_meat": 0,
-	"smoked_meat": 0, "ore": 0, "iron": 0, "hide": 0, "salve": 0, "gold": 0, "steel": 0, "wheat": 0, "bread": 0}
+	"smoked_meat": 0, "ore": 0, "iron": 0, "hide": 0, "salve": 0, "gold": 0, "steel": 0, "wheat": 0, "bread": 0,
+	"stew": 0}   # (Phase 12D: hearty stew, unlockable)
 ## Your best spear, sword and armour, as tiers in gear.gd (-1: none).
 var spear_tier := -1
 var sword_tier := -1
@@ -113,8 +114,10 @@ var _sword_mesh: MeshInstance3D  # the sword shown (new weapons only)
 ## Phase 4E.2: each spear tier is its own modelled spear (wooden: a fire-
 ## hardened point; flint: a knapped head bound on; iron; steel; gilded), one
 ## mesh each. Off with ?spears=0.
+## (Phase 12D: the sixth, the officer's spear, is the soldiers' officer spear model.)
 const SPEAR_MODELS := ["res://models/weapons/spear_wooden.res", "res://models/weapons/spear_flint.res",
-	"res://models/weapons/spear_iron.res", "res://models/weapons/spear_steel.res", "res://models/weapons/spear_gilded.res"]
+	"res://models/weapons/spear_iron.res", "res://models/weapons/spear_steel.res", "res://models/weapons/spear_gilded.res",
+	"res://models/weapons/spear_officer.res"]
 static var use_new_spears := true
 var _spear_mesh: MeshInstance3D  # the spear shown (new spears only)
 var _look_mesh: GeometryInstance3D  # the ranger's mesh (null for the adventurer)

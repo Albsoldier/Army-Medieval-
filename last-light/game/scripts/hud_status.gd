@@ -28,7 +28,7 @@ const WINDED := Color(0.62, 0.55, 0.38)
 ## The pack, in the order shown. The first five are always shown (as the HUD
 ## always did); the rest only when you have some.
 const ITEMS := ["wood", "stone", "berries", "raw_meat", "cooked_meat", "smoked_meat", "bread", "wheat",
-	"ore", "iron", "steel", "hide", "salve", "gold"]
+	"ore", "iron", "steel", "hide", "salve", "gold", "stew"]   # (Phase 12D: stew)
 const ALWAYS := 5
 const NEEDS := ["hunger", "warmth", "sanity"]
 ## What each need does, from the game's own rules (main.gd, player.gd).

@@ -1491,6 +1491,13 @@ func _input(event: InputEvent) -> void:
 			elif ck.physical_keycode in [KEY_I, KEY_TAB]:
 				_char_view.on_action.call("inventory")
 				get_viewport().set_input_as_handled()
+			elif ck.physical_keycode == KEY_U and _char_view.has_unlocks():
+				# Phase 12D: U closes the Catalogue, or turns to it.
+				if _char_view.page == "unlocks":
+					close_character()
+				else:
+					_char_view.show_page("unlocks")
+				get_viewport().set_input_as_handled()
 			elif ck.physical_keycode == KEY_L and _char_view.has_quests():
 				# Phase 12C: L closes the Quest log, or turns to it.
 				if _char_view.page == "quests":

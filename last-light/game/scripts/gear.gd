@@ -10,6 +10,8 @@ const SPEAR := [
 	{"name": "Iron spear", "damage": 5, "cost": {"iron": 3, "wood": 2}, "station": "forge", "tip": Color("9ea2a8"), "shaft": Color("caa472")},
 	{"name": "Steel spear", "damage": 8, "cost": {"steel": 3, "wood": 2}, "station": "forge", "tip": Color("d4dae2"), "shaft": Color("7a5636")},
 	{"name": "Gilded spear", "damage": 12, "cost": {"steel": 3, "gold": 2}, "station": "forge", "tip": Color("e8c25a"), "shaft": Color("5a3d22")},
+	# Phase 12D: unlockable (scripts/unlocks.gd), the soldiers' officer spear model.
+	{"name": "Officer's spear", "damage": 14, "cost": {"steel": 4, "gold": 3, "wood": 2}, "station": "forge", "tip": Color("dfe4ea"), "shaft": Color("6b4a2b")},
 ]
 const SWORD := [
 	{"name": "Iron sword", "damage": 6, "cost": {"iron": 4, "hide": 1}, "station": "forge", "blade": Color("9ea2a8"), "hilt": Color("5a3d22")},
@@ -22,6 +24,8 @@ const ARMOUR := [
 	{"name": "Iron armour", "reduce": 0.45, "warmth": 0.0, "cost": {"iron": 5, "hide": 3}, "station": "forge", "color": Color("7d8186"), "trim": Color("5d6166")},
 	{"name": "Steel armour", "reduce": 0.6, "warmth": 0.0, "cost": {"steel": 5, "hide": 3}, "station": "forge", "color": Color("c4cad2"), "trim": Color("8a9098")},
 	{"name": "Gilded armour", "reduce": 0.75, "warmth": 0.1, "cost": {"steel": 4, "gold": 4, "hide": 2}, "station": "forge", "color": Color("d9bd6a"), "trim": Color("f0cf5a")},
+	# Phase 12D: unlockable (scripts/unlocks.gd): dark tempered steel, ember-red trim.
+	{"name": "Ember-forged armour", "reduce": 0.8, "warmth": 0.3, "cost": {"steel": 5, "gold": 4, "hide": 3}, "station": "forge", "color": Color("4a3a36"), "trim": Color("d4642a")},
 ]
 const SPEAR_REACH := 34.0
 const SWORD_REACH := 27.0
