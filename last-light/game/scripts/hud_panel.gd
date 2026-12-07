@@ -25,7 +25,7 @@ const ROW_H := 40.0
 const PAD := 18.0
 
 ## The icon for a row, by the words in its name (first match wins).
-const ICON_WORDS := [["smoked", "smoked_meat"], ["smoke", "smoked_meat"], ["cooked", "cooked_meat"], ["raw meat", "raw_meat"],
+const ICON_WORDS := [["stew", "stew"], ["shield", "shield"], ["scutum", "shield"], ["pilum", "spear"], ["lance", "spear"], ["blade", "sword"], ["smoked", "smoked_meat"], ["smoke", "smoked_meat"], ["cooked", "cooked_meat"], ["raw meat", "raw_meat"],
 	["bread", "bread"], ["wheat", "wheat"], ["berr", "berries"], ["salve", "salve"], ["iron ore", "ore"], ["ore", "ore"],
 	["steel", "steel"], ["iron", "iron"], ["gold", "gold"], ["hide", "hide"], ["wood", "wood"], ["stone", "stone"],
 	["armour", "cuirass"], ["spear", "spear"], ["sword", "sword"], ["pickaxe", "pickaxe"], ["axe", "axe"],

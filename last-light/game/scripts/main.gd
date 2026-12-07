@@ -14,6 +14,7 @@ const Soldier = preload("res://scripts/soldier.gd")
 const Progression = preload("res://scripts/progression.gd")
 const Objectives = preload("res://scripts/objectives.gd")
 const Quests = preload("res://scripts/quests.gd")
+const Unlocks = preload("res://scripts/unlocks.gd")
 const FormationTrail = preload("res://scripts/formation_trail.gd")
 const Boat = preload("res://scripts/boat.gd")
 const Gear = preload("res://scripts/gear.gd")
@@ -103,7 +104,7 @@ const NIGHT_PACE := 240.0 / DAY_LENGTH
 const INTERACT_RADIUS := 26.0
 const ITEM_NAMES := {
 	"wood": "wood", "stone": "stone", "berries": "berries",
-	"raw_meat": "raw meat", "cooked_meat": "cooked meat", "smoked_meat": "smoked meat",
+	"raw_meat": "raw meat", "cooked_meat": "cooked meat", "smoked_meat": "smoked meat", "stew": "hearty stew",
 	"ore": "iron ore", "iron": "iron", "hide": "wolf hide", "salve": "healing salve", "gold": "gold", "steel": "steel",
 	"wheat": "wheat", "bread": "bread",
 }
@@ -264,6 +265,15 @@ static var use_quests := true
 var quests = Quests.new()
 var _quests_raw: Variant = null
 var _quest_reach := {}   # place ids an active quest's current stage asks you to reach (checked as places are)
+## Phase 12D (GRAPHICS_PHASE_12D_NEW_CONTENT_UNLOCKABLES.md): new content
+## (scripts/unlocks.gd) that unlocks through 12A, 12B, 12C and exploration.
+## ?unlockables=0 (or --unlockables=0): the new content isn't offered (no
+## recipes, gear tiers, building or Catalogue), and a save's unlocks are
+## written back exactly as they were. Gear or buildings you already have stay.
+static var use_unlockables := true
+var unlocks = Unlocks.new()
+var _unlocks_raw: Variant = null
+const MAX_BEACONS := 4   # (lights are expensive in the browser renderer, as for torch posts)
 const AI_FAR := 720.0          # beyond this from you (the soldiers' drawing distance): far
 const AI_FAR_EVERY := 4
 var ai_ticked := 0             # NPCs updated this frame (for the benchmarks)
@@ -409,6 +419,12 @@ func _ready() -> void:
 			quest_flag = arg.trim_prefix("--quests=")
 	use_quests = quest_flag != "0"
 	quests.state_fn = _obj_state
+	var unlock_flag := PerfOverlay.url_value("unlockables")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--unlockables="):
+			unlock_flag = arg.trim_prefix("--unlockables=")
+	use_unlockables = unlock_flag != "0"
+	Player.use_shields = use_unlockables   # Phase 12D: shields are 12D's (a saved one is kept with it off)
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
 	var centurion_model := PerfOverlay.url_value("centurion")
@@ -773,6 +789,7 @@ func _setup_input() -> void:
 	_bind("character", [KEY_K])   # Phase 8C: the character screen
 	_bind("journal", [KEY_J])     # Phase 12B: the Journal (objectives and milestones)
 	_bind("quests", [KEY_L])      # Phase 12C: the Quest log
+	_bind("catalogue", [KEY_U])   # Phase 12D: the Catalogue of unlockables
 	if not InputMap.has_action("block"):
 		InputMap.add_action("block")   # hold the right mouse button
 		var right := InputEventMouseButton.new()
@@ -805,6 +822,7 @@ func _on_name_chosen(choice: int, text: String) -> void:
 func _begin_run() -> void:
 	started = true
 	_quest_start_main()   # Phase 12C: the story's chapter (if none is under way)
+	_unlock_check()   # Phase 12D: what's already earned (an older save) unlocks now
 	if _resumed:
 		hud.toast("Welcome back. Day %d on %s." % [day, island_name])
 	else:
@@ -1035,6 +1053,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_journal()
 	elif event.is_action_pressed("quests"):
 		_open_quests()
+	elif event.is_action_pressed("catalogue"):
+		_open_catalogue()
 	elif event.is_action_pressed("demolish"):
 		_ask_demolish()
 	elif _slot_pressed(event) >= 0:
@@ -1387,7 +1407,7 @@ func _tick_survival(delta: float) -> void:
 			loss *= 1.0 - player.mod("hardy")   # Phase 12A: Hardy
 		player.warmth = clampf(player.warmth - loss * NIGHT_PACE * delta, 0.0, 100.0)
 
-	if near_fire or has_torch or player.lantern_lit() or n < 0.5 or _nearest(_torch_posts(), player.pos, Structure.TORCH_RADIUS) != null:
+	if near_fire or has_torch or player.lantern_lit() or n < 0.5 or _near_light_post(player.pos):
 		player.sanity = minf(player.sanity + 0.05 * NIGHT_PACE * delta, 100.0)
 	else:
 		player.sanity = maxf(player.sanity - 0.35 * NIGHT_PACE * delta, 0.0)
@@ -1421,18 +1441,26 @@ func _hurt(amount: float, cause: String, from := Vector2.INF) -> void:
 func _block(from: Vector2) -> bool:
 	if not blocking:
 		return false
+	# Phase 12D: a shield on your arm covers more of your front, and takes the
+	# blow for less of your stamina (gear.gd SHIELD).
+	var arc := BLOCK_ARC
+	var cost := BLOCK_COST
+	if player.shield_on_arm():
+		var sh := Gear.info("shield", player.shield_tier)
+		arc = float(sh["arc"])
+		cost = BLOCK_COST * (1.0 - float(sh["block"]))
 	var to := from - player.pos
-	if to.length() > 0.01 and player.facing.dot(to.normalized()) < BLOCK_ARC:
+	if to.length() > 0.01 and player.facing.dot(to.normalized()) < arc:
 		return false   # from the side or behind
-	if player.stamina < BLOCK_COST:
+	if player.stamina < cost:
 		var now := Time.get_ticks_msec() / 1000.0
 		if now - _tired_said_at > 3.0:
 			_tired_said_at = now
 			hud.toast("Too tired to block! Let your stamina recover.")
 		return false
-	player.spend_stamina(BLOCK_COST)
+	player.spend_stamina(cost)
 	audio.play("hit", player.position, -3.0, 0.25)
-	hud.feedback_float("Blocked", player.position + Vector3(0, 2.1, 0), Color(0.8, 0.86, 0.95), "armour", 15)
+	hud.feedback_float("Blocked", player.position + Vector3(0, 2.1, 0), Color(0.8, 0.86, 0.95), "shield" if player.shield_on_arm() else "armour", 15)
 	return true
 
 
@@ -1447,7 +1475,7 @@ func _near_lit_fire(pos: Vector2) -> bool:
 func _lights() -> Array:
 	var lights := campfires.duplicate()
 	for b in buildings.values():
-		if b.kind == "torch_post":
+		if b.kind == "torch_post" or b.kind == "beacon":   # (Phase 12D)
 			lights.append(b)
 	return lights
 
@@ -2031,6 +2059,7 @@ func _on_level_up(levels: int) -> void:
 	hud.toast(msg)
 	hud.feedback_float("Level %d" % prog.level, player.position + Vector3(0, 2.6, 0), Color(0.96, 0.8, 0.38), "xp", 26)
 	_save_timer = SAVE_INTERVAL - 1.0
+	_unlock_check()   # Phase 12D: a level can unlock content
 	if hud.is_character_open():
 		hud.refresh_character(_character_model())
 
@@ -2129,6 +2158,7 @@ func _learn_skill(id: String) -> String:
 		hud.toast(why)
 		return why
 	_apply_progression()
+	_unlock_check()   # Phase 12D: a skill can unlock content
 	var sk := Progression.skill(id)
 	audio.play("craft")
 	hud.toast("You learn %s (rank %d of %d): %s %s." % [sk["name"], prog.rank(id), int(sk["max"]),
@@ -2196,6 +2226,7 @@ func _obj_event(type: String, key: String, amount := 1) -> void:
 func _obj_refresh() -> void:
 	if use_objectives and started:
 		_obj_completed(obj.refresh())
+		_unlock_check()   # Phase 12D: a milestone tier (settlers, army...) can unlock content
 	if use_quests and started:
 		_quests_changed(quests.refresh())
 
@@ -2203,6 +2234,7 @@ func _obj_refresh() -> void:
 func _obj_completed(ids: Array) -> void:
 	if ids.is_empty():
 		return
+	_unlock_check()   # Phase 12D: objectives can unlock content
 	var opened := obj.current_main()
 	for id in ids:
 		var o := Objectives.objective(id)
@@ -2310,6 +2342,8 @@ func _quests_changed(r: Dictionary) -> void:
 		hud.toast("Quest complete: %s. Claim your reward in the Quest log%s." % [Quests.quest(id)["title"], "" if hud.character_classic else " (L)"])
 	_quest_start_main()
 	_quest_markers_changed()
+	if not r["done"].is_empty():
+		_unlock_check()   # Phase 12D: quests can unlock content
 	_save_timer = SAVE_INTERVAL - 1.0
 	if hud.is_character_open():
 		hud.refresh_character(_character_model())
@@ -2592,12 +2626,154 @@ func _quests_model() -> Dictionary:
 	return {"quests": list, "claimable": quests.claimable(), "xp_on": use_progression, "side_room": Quests.MAX_ACTIVE_SIDE - quests.active_side().size()}
 
 
+# ---------- Phase 12D: unlockable content ----------
+
+## The build menu's pages: without the beacon when unlockables are off.
+func _build_pages() -> Array:
+	if use_unlockables:
+		return Structure.PAGES
+	return Structure.PAGES.map(func(pg): return (pg as Array).filter(func(k): return Unlocks.for_building(k).is_empty()))
+
+
+## Why content gated by unlockable `u` can't be had now: "" (it's unlocked,
+## or not gated), "hidden" (unlockables are off: not offered at all), or its
+## requirements still to meet, in words.
+func _locked_reason(u: Dictionary) -> String:
+	if u.is_empty():
+		return ""
+	if not use_unlockables:
+		return "hidden"
+	if unlocks.is_unlocked(u["id"]):
+		return ""
+	var left := PackedStringArray()
+	for r in u["reqs"]:
+		if not _unlock_met(r):
+			left.append(_req_text(r))
+	return "; ".join(left)
+
+
+## Whether a requirement is met, read from 12A, 12B, 12C and the places searched.
+func _unlock_met(r: Array) -> bool:
+	match str(r[0]):
+		"level":
+			return use_progression and prog.level >= int(r[1])
+		"skill":
+			return use_progression and prog.rank(str(r[1])) >= int(r[2])
+		"objective":
+			return use_objectives and obj.done.has(str(r[1]))
+		"milestone":
+			return use_objectives and obj.milestone_tier(str(r[1])) >= int(r[2])
+		"quest":
+			return use_quests and quests.done.has(str(r[1]))
+		"looted":
+			return _looted_count(str(r[1])) >= int(r[2])
+	return false
+
+
+func _looted_count(type: String) -> int:
+	if _poi_types.is_empty():
+		for d in world.pois:
+			_poi_types[str(d["id"])] = str(d["type"])
+	var n := 0
+	for id in poi_looted:
+		if str(_poi_types.get(id, "")) == type:
+			n += 1
+	return n
+
+
+## A requirement in words ("Reach level 8", "Finish the quest Wreckers' Tide"...).
+func _req_text(r: Array) -> String:
+	match str(r[0]):
+		"level":
+			return "Reach level %d" % int(r[1])
+		"skill":
+			return "Learn %s (rank %d)" % [Progression.skill(str(r[1])).get("name", r[1]), int(r[2])]
+		"objective":
+			return "Complete the objective %s" % Objectives.objective(str(r[1])).get("title", r[1])
+		"milestone":
+			var m := Objectives.milestone(str(r[1]))
+			return "Reach the milestone %s, tier %d (%d %s)" % [m.get("title", r[1]), int(r[2]), int(m["tiers"][int(r[2]) - 1]), m.get("unit", "")]
+		"quest":
+			return "Finish the quest %s" % Quests.quest(str(r[1])).get("title", r[1])
+		"looted":
+			return "Search %s and take what's there (%d)" % [{"ruins": "a ruin", "cave": "a cave", "shipwreck": "a shipwreck", "lighthouse": "a lighthouse", "shrine": "a shrine"}.get(str(r[1]), "a place"), int(r[2])]
+	return str(r)
+
+
+## Unlocks what's now met, once each, and says so (one notice for several).
+## Returns the ids unlocked. Nothing with ?unlockables=0 or before the game starts.
+func _unlock_check() -> Array:
+	if not use_unlockables or not started:
+		return []
+	var got: Array = unlocks.check(_unlock_met)
+	if got.is_empty():
+		return got
+	var names := PackedStringArray()
+	for id in got:
+		names.append(Unlocks.unlock(id)["name"])
+	audio.play("discover")
+	hud.toast("Unlocked: %s. See %s in your Catalogue%s." % [", ".join(names), "it" if got.size() == 1 else "them", "" if hud.character_classic else " (U)"])
+	_save_timer = SAVE_INTERVAL - 1.0
+	if hud.is_character_open():
+		hud.refresh_character(_character_model())
+	return got
+
+
+func _open_catalogue() -> void:
+	if not use_unlockables or hud.character_classic or not started:
+		return
+	hud.show_character(_character_model(), _on_inventory_action, player, "unlocks")
+
+
+## The Catalogue's data: every unlockable, locked or not, its requirements (met
+## or not), where it's made or built, and what it costs.
+func _catalogue_model() -> Dictionary:
+	var list := []
+	for u in Unlocks.UNLOCKS:
+		var reqs := []
+		for r in u["reqs"]:
+			reqs.append({"text": _req_text(r), "met": _unlock_met(r)})
+		var where := ""
+		var cost := {}
+		var stat := ""
+		match str(u["kind"]):
+			"gear":
+				var g := Gear.info(str(u["gear"]), int(u["tier"]))
+				where = "Forged at a %s" % str(g["station"])
+				cost = g["cost"]
+				stat = Gear.stat_text(str(u["gear"]), int(u["tier"]))
+				if str(u["gear"]) == "armour":
+					stat += ", %d%% against the cold" % int(round(float(g["warmth"]) * 100.0))
+			"recipe":
+				where = "Made at a %s" % str(u["station"])
+				for rr in Structure.RECIPES[u["station"]]:
+					if rr["id"] == u["recipe"]:
+						cost = rr["cost"]
+						stat = str(rr["about"])
+			"building":
+				var info := Structure.info(str(u["building"]))
+				where = "Built in build mode (B), page 2"
+				cost = info["cost"]
+				stat = "%d health · at most %d" % [int(info["hp"]), MAX_BEACONS]
+		var unlocked: bool = unlocks.is_unlocked(u["id"])
+		var met := reqs.filter(func(q): return q["met"]).size()
+		list.append({"id": u["id"], "kind": u["kind"], "category": u["category"], "name": u["name"], "icon": u["icon"], "about": u["about"],
+			"status": "unlocked" if unlocked else ("available" if met == reqs.size() else "locked"), "new": unlocks.new.has(u["id"]),
+			"reqs": reqs, "where": where, "cost_text": _items_text(cost) if not cost.is_empty() else "free", "stat": stat,
+			"gear": u.get("gear", ""), "tier": int(u.get("tier", -1)), "building": u.get("building", "")})
+	return {"list": list, "unlocked": unlocks.unlocked.size(), "total": Unlocks.UNLOCKS.size(), "new": unlocks.new.size(), "world": world}
+
+
 ## The Progression page's data: level, experience, points, the values the
 ## skills change (with and without them), each category's skills, and how much
 ## each everyday activity can still give today.
 func _progression_model() -> Dictionary:
 	var tile := float(World.TILE)
-	var base_cd := Gear.SWORD_COOLDOWN if player.holding("sword") else Gear.SPEAR_COOLDOWN
+	var base_cd := Gear.SPEAR_COOLDOWN
+	if player.holding("sword"):
+		base_cd = Gear.cooldown("sword", player.sword_tier)
+	elif player.holding("spear"):
+		base_cd = Gear.cooldown("spear", player.spear_tier)   # (12D: per tier)
 	var attrs := [
 		{"id": "sword", "skill": "quick_hands", "name": "Strike interval", "base": "%.2f s" % base_cd, "now": "%.2f s" % player.attack_cooldown()},
 		{"id": "cuirass", "skill": "thick_skin", "name": "Bite damage taken", "base": "%d%%" % int(round((1.0 - player.armour_reduction()) * 100.0)),
@@ -2752,7 +2928,7 @@ func _attack() -> void:
 
 
 func _eat() -> void:
-	for item in ["smoked_meat", "cooked_meat", "bread", "berries", "raw_meat"]:
+	for item in ["stew", "smoked_meat", "cooked_meat", "bread", "berries", "raw_meat"]:
 		if player.count(item) > 0:
 			_eat_item(item)
 			return
@@ -2765,6 +2941,11 @@ func _eat_item(item: String) -> void:
 	audio.play("eat")
 	player.add_item(item, -1)
 	match item:
+		"stew":   # Phase 12D
+			player.hunger = minf(player.hunger + 55.0, 100.0)
+			player.warmth = minf(player.warmth + 15.0, 100.0)
+			player.sanity = minf(player.sanity + 5.0, 100.0)
+			hud.toast("You eat a bowl of hearty stew. Warm to the bones.")
 		"smoked_meat":
 			player.hunger = minf(player.hunger + 45.0, 100.0)
 			player.sanity = minf(player.sanity + 5.0, 100.0)
@@ -2992,7 +3173,7 @@ func _refresh_hud() -> void:
 		player.count("raw_meat"), player.count("cooked_meat"),
 	]
 	var extras := PackedStringArray()
-	for item in ["smoked_meat", "bread", "wheat", "ore", "iron", "steel", "hide", "salve", "gold"]:
+	for item in ["stew", "smoked_meat", "bread", "wheat", "ore", "iron", "steel", "hide", "salve", "gold"]:
 		if player.count(item) > 0:
 			extras.append("%s %d" % [ITEM_NAMES[item].capitalize(), player.count(item)])
 	if not extras.is_empty():
@@ -3111,29 +3292,63 @@ func _open_station(kind: String) -> void:
 	var basics := []
 	for r in Structure.RECIPES[kind]:
 		var cost: Dictionary = r["cost"]
+		var lock := _locked_reason(Unlocks.for_recipe(str(r["id"])))   # Phase 12D
+		if lock == "hidden":
+			continue
+		if lock != "":
+			basics.append({"name": str(r["name"]), "detail": "Locked: " + lock, "button": "Locked", "action": "", "enabled": false, "dim": true})
+			continue
 		var owned: bool = TOOLS.has(r["id"]) and player.get(TOOLS[r["id"]])
 		basics.append({"name": str(r["name"]), "detail": "free" if cost.is_empty() else _items_text(cost),
 			"button": "Owned" if owned else "Make", "action": "station:%s:%s" % [kind, r["id"]],
 			"enabled": not owned and (cost.is_empty() or player.can_afford(cost)), "dim": owned})
-	var weapons := []
-	var armour := []
+	# Phase 12D: each kind lists the next few tiers above what you have (at
+	# most GEAR_ROWS; the one you have, "Owned", once there's nothing above
+	# it), so the longer lists still fit. Shields go in whichever column is shorter.
+	var sections := {"weapons": [], "armour": [], "shield": []}
+	var shown := {}
 	for r in Gear.recipes_for(kind):
-		var have: bool = _gear_tier(r["kind"]) >= int(r["tier"])
-		var row := {"name": str(r["name"]), "detail": "%s · %s" % [r["about"], _items_text(r["cost"])],
+		var rk := str(r["kind"])
+		if rk == "shield" and not Player.use_shields:
+			continue
+		var glock := _locked_reason(Unlocks.for_gear(rk, int(r["tier"])))   # Phase 12D
+		if glock == "hidden":
+			continue
+		var sect := "weapons" if rk in ["spear", "sword"] else rk
+		var have: bool = _gear_tier(rk) >= int(r["tier"])
+		if use_unlockables:   # (with ?unlockables=0, every tier as before)
+			if have and int(r["tier"]) != _station_top_tier(kind, rk):
+				continue   # below one you have (or a better one here)
+			if int(shown.get(rk, 0)) >= GEAR_ROWS:
+				continue
+		shown[rk] = int(shown.get(rk, 0)) + 1
+		if glock != "":
+			sections[sect].append({"name": str(r["name"]), "detail": "Locked: " + glock, "button": "Locked", "action": "", "enabled": false, "dim": true})
+			continue
+		sections[sect].append({"name": str(r["name"]), "detail": "%s · %s" % [r["about"], _items_text(r["cost"])],
 			"button": "Owned" if have else "Make", "action": "make:" + str(r["id"]),
-			"enabled": not have and player.can_afford(r["cost"]), "dim": have}
-		if r["kind"] == "armour":
-			armour.append(row)
-		else:
-			weapons.append(row)
+			"enabled": not have and player.can_afford(r["cost"]), "dim": have})
 	var right := []
-	if not weapons.is_empty():
-		right.append({"title": "Weapons", "rows": weapons})
-	if not armour.is_empty():
-		right.append({"title": "Armour", "rows": armour})
-	var about := {"workbench": "Tools and hide armour.", "forge": "Smelt iron and steel, then forge weapons and armour. Gold comes from the islets.",
+	if not sections["weapons"].is_empty():
+		right.append({"title": "Weapons", "rows": sections["weapons"]})
+	if not sections["armour"].is_empty():
+		right.append({"title": "Armour", "rows": sections["armour"]})
+	var about := {"workbench": "Tools, hide armour and a round shield.", "forge": "Smelt iron and steel, then forge weapons, armour and shields. Gold comes from the islets.",
 		"smokehouse": "Smoked meat is the best food."}
-	var columns := [[{"title": "Make", "rows": basics}]]
+	if not Player.use_shields:
+		about["workbench"] = "Tools and hide armour."
+		about["forge"] = "Smelt iron and steel, then forge weapons and armour. Gold comes from the islets."
+	var left := [{"title": "Make", "rows": basics}]
+	if not sections["shield"].is_empty():
+		var shields := {"title": "Shields", "rows": sections["shield"]}
+		var right_rows := 0
+		for s in right:
+			right_rows += (s["rows"] as Array).size() + 1
+		if basics.size() + 1 <= right_rows:
+			left.append(shields)
+		else:
+			right.append(shields)
+	var columns := [left]
 	if not right.is_empty():
 		columns.append(right)
 	hud.show_panel(Structure.info(kind)["name"], str(about.get(kind, "")) + "   Esc to close", columns, _on_station_action)
@@ -3153,10 +3368,41 @@ func _on_station_action(action: String) -> void:
 		_open_station(parts[1])
 
 
+## Phase 12D: how many tiers of each kind of gear a station lists at once.
+const GEAR_ROWS := 3
+
+
+## The best tier of a kind you have that this station makes (-1 if none), to
+## list as "Owned" when nothing above it is left to make.
+func _station_top_tier(station: String, kind: String) -> int:
+	var l := Gear.list_for(kind)
+	var have := _gear_tier(kind)
+	for t in range(l.size() - 1, have, -1):
+		if str(l[t]["station"]) == station:
+			return -2   # something better to make here: list that instead
+	return have if have >= 0 and str(l[have]["station"]) == station else -2
+
+
 ## Makes one recipe from a crafting station. Returns true if something was made.
 func _make(r: Dictionary) -> bool:
 	var id: String = r["id"]
 	var cost: Dictionary = r["cost"]
+	var lock := _locked_reason(Unlocks.for_recipe(id))   # Phase 12D: locked content can't be made
+	if lock != "":
+		hud.toast("%s is locked%s" % [r["name"], (": " + lock) if lock != "hidden" else "."])
+		return false
+	if id == "pitch_torch":   # Phase 12D: lit at once, like a torch made by hand
+		if player.torch_time > 0.0:
+			hud.toast("You're already carrying a lit torch.")
+			return false
+		if not player.can_afford(cost):
+			hud.toast("%s needs %s." % [r["name"], _items_text(cost)])
+			return false
+		player.pay(cost)
+		player.torch_time = 360.0 * (1.0 + player.mod("torchmaker"))
+		audio.play("craft")
+		hud.toast("You light a pitch torch. It will burn a long while.")
+		return true
 	if id.begins_with("gear:"):
 		var parts := id.split(":")
 		return _make_gear(parts[1], int(parts[2]))
@@ -3207,6 +3453,8 @@ func _restore_gear(kind: String, tier: int) -> void:
 			player.sword_tier = maxi(player.sword_tier, tier)
 		"armour":
 			player.armour_tier = maxi(player.armour_tier, tier)
+		"shield":
+			player.shield_tier = maxi(player.shield_tier, tier)
 
 
 func _gear_tier(kind: String) -> int:
@@ -3215,6 +3463,8 @@ func _gear_tier(kind: String) -> int:
 			return player.spear_tier
 		"sword":
 			return player.sword_tier
+		"shield":
+			return player.shield_tier
 	return player.armour_tier
 
 
@@ -3222,7 +3472,11 @@ func _gear_tier(kind: String) -> int:
 ## had, so only a better one can be made. Returns true if it was made.
 func _make_gear(kind: String, tier: int) -> bool:
 	var g := Gear.info(kind, tier)
-	if g.is_empty():
+	if g.is_empty() or (kind == "shield" and not Player.use_shields):
+		return false
+	var lock := _locked_reason(Unlocks.for_gear(kind, tier))   # Phase 12D: locked content can't be made
+	if lock != "":
+		hud.toast("%s is locked%s" % [g["name"], (": " + lock) if lock != "hidden" else "."])
 		return false
 	if _gear_tier(kind) >= tier:
 		hud.toast("You already have %s." % ("a better one" if _gear_tier(kind) > tier else "one"))
@@ -3239,12 +3493,16 @@ func _make_gear(kind: String, tier: int) -> bool:
 		"sword":
 			player.sword_tier = tier
 			player.equip("sword")
+		"shield":
+			player.shield_tier = tier
 		_:
 			player.armour_tier = tier
 			player.armour_on = true
 	audio.play("craft")
 	if kind == "armour":
 		hud.toast("You put on your new %s (%s)." % [str(g["name"]).to_lower(), Gear.stat_text(kind, tier)])
+	elif kind == "shield":
+		hud.toast("You make a %s (%s). It rides on your arm with a spear or a sword: hold the right mouse button to block." % [str(g["name"]).to_lower(), Gear.stat_text(kind, tier)])
 	else:
 		hud.toast("You make a %s (%s) and take it in hand." % [str(g["name"]).to_lower(), Gear.stat_text(kind, tier)])
 	_xp("crafting", Progression.XP_GEAR_BASE + Progression.XP_GEAR_PER_TIER * tier, "gear:%s:%d" % [kind, tier])
@@ -3381,6 +3639,7 @@ func _on_poi_loot(_choice: int, _text: String, place: Poi) -> void:
 		player.add_item(item, int(loot[item]))
 	poi_looted[place.poi_id()] = true
 	place.looted = true
+	_unlock_check()   # Phase 12D: exploration can unlock content
 	place.refresh()
 	audio.play("craft")
 	hud.toast("You take: %s." % _items_text(loot))
@@ -3435,9 +3694,17 @@ func _count(kind: String) -> int:
 func _torch_posts() -> Array:
 	var posts := []
 	for b in buildings.values():
-		if b.kind == "torch_post":
+		if b.kind == "torch_post" or b.kind == "beacon":   # (Phase 12D: beacons too)
 			posts.append(b)
 	return posts
+
+
+## Phase 12D: whether a torch post or beacon lights `at` (each by its own radius).
+func _near_light_post(at: Vector2) -> bool:
+	for b in _torch_posts():
+		if b.pos.distance_to(at) < b.radius:
+			return true
+	return false
 
 
 func _add_structure(kind: String, cell: Vector2i, hp: float = -1.0, items: Dictionary = {}) -> Structure:
@@ -3456,7 +3723,7 @@ func _add_structure(kind: String, cell: Vector2i, hp: float = -1.0, items: Dicti
 	_village_timer = 0.0
 	_line_up_around(cell)
 	StaticBatcher.adopt(b)  # phase 5E.1: drawn in batches, one per kind of mesh per area
-	if kind == "torch_post":
+	if kind == "torch_post" or kind == "beacon":
 		var crackle := audio.make_fire_player()
 		crackle.position = Vector3(0, 2.0, 0)
 		crackle.volume_db = -12.0
@@ -3501,10 +3768,10 @@ func _set_build_mode(on: bool) -> void:
 func _build_input(event: InputEvent) -> bool:
 	var key := event as InputEventKey
 	if key and key.pressed and not key.echo:
-		var page: Array = Structure.PAGES[_build_page()]
+		var page: Array = _build_pages()[_build_page()]
 		if key.physical_keycode == KEY_TAB:
 			# Turn the page: walls and workshops, then defences and the village.
-			var next: Array = Structure.PAGES[(_build_page() + 1) % Structure.PAGES.size()]
+			var next: Array = _build_pages()[(_build_page() + 1) % _build_pages().size()]
 			build_index = Structure.ORDER.find(next[0])
 			return true
 		var n: int = key.physical_keycode - KEY_1
@@ -3536,8 +3803,8 @@ func _build_input(event: InputEvent) -> bool:
 ## Which build-menu page the chosen building is on.
 func _build_page() -> int:
 	var kind: String = Structure.ORDER[build_index]
-	for i in Structure.PAGES.size():
-		if kind in Structure.PAGES[i]:
+	for i in _build_pages().size():
+		if kind in _build_pages()[i]:
 			return i
 	return 0
 
@@ -3568,6 +3835,11 @@ func _build_problem(kind: String, cell: Vector2i) -> String:
 		return "A dock must be at the water's edge."
 	if kind == "torch_post" and _count("torch_post") >= MAX_TORCH_POSTS:
 		return "You have the most torch posts allowed (%d)." % MAX_TORCH_POSTS
+	var block := _locked_reason(Unlocks.for_building(kind))   # Phase 12D: locked buildings can't be built
+	if block != "":
+		return "The %s is locked%s" % [Structure.info(kind)["name"].to_lower(), (": " + block) if block != "hidden" else "."]
+	if kind == "beacon" and _count("beacon") >= MAX_BEACONS:
+		return "You have the most beacons allowed (%d)." % MAX_BEACONS
 	if not player.can_afford(Structure.info(kind)["cost"]):
 		return "Needs %s." % _items_text(Structure.info(kind)["cost"])
 	return ""
@@ -3637,7 +3909,7 @@ func _update_build_preview() -> void:
 		hud.show_build_palette(_build_palette_model(kind, cell, problem), _on_build_palette)
 		return
 	var names := PackedStringArray()
-	var page: Array = Structure.PAGES[_build_page()]
+	var page: Array = _build_pages()[_build_page()]
 	for i in page.size():
 		var n: String = Structure.info(page[i])["name"]
 		var key_name := "0" if i == 9 else ("-" if i == 10 else ("=" if i == 11 else str(i + 1)))
@@ -3654,7 +3926,7 @@ func _update_build_preview() -> void:
 ## _build_action_text), as data.
 func _build_palette_model(kind: String, cell: Vector2i, problem: String) -> Dictionary:
 	var page_i := _build_page()
-	var page: Array = Structure.PAGES[page_i]
+	var page: Array = _build_pages()[page_i]
 	var have := {}
 	for k in Structure.ORDER:
 		for item in Structure.info(k)["cost"]:
@@ -3665,8 +3937,13 @@ func _build_palette_model(kind: String, cell: Vector2i, problem: String) -> Dict
 		var info: Dictionary = Structure.info(k)
 		var cost: Dictionary = info["cost"]
 		var why := ""
-		if k == "torch_post" and _count("torch_post") >= MAX_TORCH_POSTS:
+		var klock := _locked_reason(Unlocks.for_building(k))   # Phase 12D
+		if klock != "":
+			why = "Locked: " + klock
+		elif k == "torch_post" and _count("torch_post") >= MAX_TORCH_POSTS:
 			why = "You have the most torch posts allowed (%d)." % MAX_TORCH_POSTS
+		elif k == "beacon" and _count("beacon") >= MAX_BEACONS:
+			why = "You have the most beacons allowed (%d)." % MAX_BEACONS
 		else:
 			var short := PackedStringArray()
 			for item in cost:
@@ -3865,10 +4142,10 @@ func _open_inventory() -> void:
 		hud.show_inventory_view(_inventory_model(), _on_inventory_action)
 		return
 	var supplies := []
-	for item in ["wood", "stone", "berries", "raw_meat", "cooked_meat", "smoked_meat", "ore", "iron", "steel", "hide", "salve", "gold"]:
+	for item in ["wood", "stone", "berries", "raw_meat", "cooked_meat", "smoked_meat", "stew", "ore", "iron", "steel", "hide", "salve", "gold"]:
 		var n: int = player.count(item)
 		var row := {"name": str(ITEM_NAMES[item]).capitalize(), "detail": "× %d" % n, "dim": n == 0}
-		if item in ["berries", "raw_meat", "cooked_meat", "smoked_meat"]:
+		if item in ["berries", "raw_meat", "cooked_meat", "smoked_meat", "stew"]:
 			row.merge({"button": "Eat", "action": "eat:" + item, "enabled": n > 0})
 		elif item == "salve":
 			row.merge({"button": "Use", "action": "salve", "enabled": n > 0 and player.health < 100.0})
@@ -3893,6 +4170,9 @@ func _open_inventory() -> void:
 		gear.append({"name": Gear.tier_name("armour", player.armour_tier),
 			"detail": "%s · %s" % [Gear.stat_text("armour", player.armour_tier), "worn" if player.armour_on else "packed"],
 			"button": "Take off" if player.armour_on else "Wear", "action": "armour"})
+	if player.has_shield():   # Phase 12D
+		gear.append({"name": Gear.tier_name("shield", player.shield_tier),
+			"detail": "%s · %s" % [Gear.stat_text("shield", player.shield_tier), "on your arm" if player.shield_on_arm() else "on your back"]})
 	if player.lantern:
 		gear.append({"name": "Lantern", "detail": "lit" if player.lantern_on else "shuttered",
 			"button": "Shutter" if player.lantern_on else "Light", "action": "lantern"})
@@ -4065,7 +4345,7 @@ func _store_move(into: bool, item: String, n: int) -> void:
 ## has them (what eating it does in _eat_item(), what it is used for in the
 ## recipes and buildings). Every action is one _on_inventory_action() already
 ## handles. Nothing here changes anything.
-const ITEM_CATEGORY := {"berries": "Food", "raw_meat": "Food", "cooked_meat": "Food", "smoked_meat": "Food",
+const ITEM_CATEGORY := {"berries": "Food", "raw_meat": "Food", "cooked_meat": "Food", "smoked_meat": "Food", "stew": "Food",
 	"bread": "Food", "wheat": "Food", "salve": "Medicine", "wood": "Material", "stone": "Material",
 	"ore": "Material", "iron": "Material", "steel": "Material", "hide": "Material", "gold": "Treasure"}
 ## What each item is, in the game's own terms (the numbers are _eat_item()'s,
@@ -4075,6 +4355,7 @@ const ITEM_ABOUT := {
 	"raw_meat": "From wolves and hunting. Eating it raw: +12 hunger, but -8 sanity and 3 damage. Cook it at a campfire (E) or smoke it.",
 	"cooked_meat": "Cooked at a campfire. Eating: +35 hunger, +3 sanity.",
 	"smoked_meat": "Smoked at a smokehouse. The best food. Eating: +45 hunger, +5 sanity.",
+	"stew": "Hearty stew of meat, wheat and berries, from a smokehouse (once unlocked). Eating: +55 hunger, +15 warmth, +5 sanity.",
 	"bread": "Baked from 2 wheat at a smokehouse. Eating: +30 hunger, +2 sanity.",
 	"wheat": "Harvested from your fields. Bake bread from 2 at a smokehouse; settlers eat it from your chests.",
 	"salve": "Heals 30 health (Q). Made from 6 berries at a workbench.",
@@ -4086,7 +4367,7 @@ const ITEM_ABOUT := {
 	"hide": "Wolf hide, from the wolves you kill.",
 	"gold": "Mined from gold rocks with a pickaxe, and paid in settlers' taxes.",
 }
-const EAT_ORDER := ["smoked_meat", "cooked_meat", "bread", "berries", "raw_meat"]
+const EAT_ORDER := ["stew", "smoked_meat", "cooked_meat", "bread", "berries", "raw_meat"]
 
 
 func _inventory_model() -> Dictionary:
@@ -4103,13 +4384,15 @@ func _inventory_model() -> Dictionary:
 	for station in Structure.RECIPES:
 		for r in Structure.RECIPES[station]:
 			add_use.call(r["cost"], str(r["name"]))
-	for kind in ["spear", "sword", "armour"]:
+	for kind in Gear.KINDS:
+		if kind == "shield" and not Player.use_shields:
+			continue
 		for g in Gear.list_for(kind):
 			add_use.call(g["cost"], str(g["name"]))
 	for k in Structure.TYPES:
 		add_use.call(Structure.TYPES[k].get("cost", {}), str(Structure.TYPES[k]["name"]))
 	var pack := []
-	for item in ["berries", "cooked_meat", "smoked_meat", "bread", "raw_meat", "wheat", "salve",
+	for item in ["stew", "berries", "cooked_meat", "smoked_meat", "bread", "raw_meat", "wheat", "salve",
 			"wood", "stone", "ore", "iron", "steel", "hide", "gold"]:
 		var n: int = player.count(item)
 		if n <= 0:
@@ -4138,8 +4421,7 @@ func _inventory_model() -> Dictionary:
 					t["name"] = Gear.tier_name(tool, tier)
 					t["stat"] = "%d damage" % int(Gear.info(tool, tier)["damage"])
 				t["about"] = "Long reach, slower strikes." if tool == "spear" else "Shorter reach, quicker strikes."
-				t["detail"] = "Reach %d · a strike every %.2f s" % [int(Gear.SPEAR_REACH if tool == "spear" else Gear.SWORD_REACH),
-					Gear.SPEAR_COOLDOWN if tool == "spear" else Gear.SWORD_COOLDOWN]
+				t["detail"] = "Reach %d · a strike every %.2f s" % [int(Gear.reach(tool, tier)), Gear.cooldown(tool, tier)]   # (12D: per tier)
 				t["tier"] = tier
 			"axe":
 				t["about"] = str(Structure.RECIPES["workbench"][0]["about"])
@@ -4159,6 +4441,14 @@ func _inventory_model() -> Dictionary:
 			"detail": ("Keeps out %d%% of the cold" % int(round(float(g["warmth"]) * 100.0))) if float(g["warmth"]) > 0.0 else "No help against the cold",
 			"worn": player.armour_on, "action": "armour", "action_label": "Take off" if player.armour_on else "Wear",
 			"about": "Worn: every bite takes less from you." if player.armour_on else "Packed away: it protects nothing."}
+	if player.has_shield():   # Phase 12D
+		var sh := Gear.info("shield", player.shield_tier)
+		equipment["shield"] = {"id": "shield", "name": Gear.tier_name("shield", player.shield_tier),
+			"stat": "Blocks for %d stamina" % int(round(BLOCK_COST * (1.0 - float(sh["block"])))),
+			"detail": "Covers %d° each side when you block" % int(round(rad_to_deg(acos(float(sh["arc"]))))),
+			"worn": player.shield_on_arm(),
+			"about": ("On your arm: hold the right mouse button to block behind it." if player.shield_on_arm()
+				else "On your back: it goes on your arm when you hold a spear or a sword (and no torch).")}
 	if player.lantern:
 		equipment["lantern"] = {"id": "lantern", "name": "Lantern", "stat": "Lit" if player.lantern_on else "Shuttered",
 			"lit": player.lantern_on, "action": "lantern", "action_label": "Shutter" if player.lantern_on else "Light",
@@ -4262,7 +4552,8 @@ func _character_model() -> Dictionary:
 		"vitals": vitals, "stats": stats, "tools": inv["tools"], "equipment": inv["equipment"], "held": held,
 		"record": record, "progression": _progression_model() if use_progression else {},
 		"journal": _journal_model() if use_objectives else {},
-		"quests": _quests_model() if use_quests else {}}
+		"quests": _quests_model() if use_quests else {},
+		"unlocks": _catalogue_model() if use_unlockables else {}}
 
 
 func _on_inventory_action(action: String) -> void:
@@ -4275,6 +4566,11 @@ func _on_inventory_action(action: String) -> void:
 		"claim":   # Phase 12B: a reward claimed in the Journal ("claim:obj:<id>" or "claim:ms:<id>"; 12C: "claim:quest:<id>")
 			if parts.size() > 2:
 				_claim_reward(parts[1] + ":" + parts[2])
+			return
+		"unlock_seen":   # Phase 12D: a new entry looked at in the Catalogue
+			if parts.size() > 1 and use_unlockables and unlocks.new.has(parts[1]):
+				unlocks.mark_seen(parts[1])
+				_save_timer = SAVE_INTERVAL - 1.0
 			return
 		"quest_abandon":   # Phase 12C: from the Quest log
 			if parts.size() > 1:
@@ -6542,6 +6838,10 @@ func _pause_model() -> Dictionary:
 		var main_q: String = quests.current_main()
 		items.insert(1, {"icon": "m_horn", "label": "Quest log", "action": "quests",
 			"detail": "L · " + (Quests.quest(main_q)["title"] if main_q != "" else "quests and missions")})
+	if use_unlockables and not hud.character_classic and started:
+		var fresh: int = unlocks.new.size()
+		items.insert(1, {"icon": "b_beacon", "label": "Catalogue", "action": "catalogue",
+			"detail": "U · %d of %d unlocked" % [unlocks.unlocked.size(), Unlocks.UNLOCKS.size()] + (" · %d new" % fresh if fresh > 0 else "")})
 	if api.is_online():
 		items.append({"icon": "m_person", "label": "Account", "detail": api.username if api.has_account() else "Play on any device", "action": "account"})
 	items.append({"icon": "m_door", "label": "Main menu", "detail": "Saves first", "action": "main_menu"})
@@ -6568,7 +6868,7 @@ func _settings_model() -> Dictionary:
 	gfx_rows.append({"kind": "info", "label": "Renderer", "about": "Godot 4 Compatibility (WebGL 2 in the browser)"})
 	var keys := []
 	for pair in [["Move", "move_up"], ["Use, chop, pick", "interact"], ["Attack", "attack"], ["Sprint", "sprint"], ["Eat", "eat"],
-			["Healing salve", "use_salve"], ["Inventory", "inventory"], ["Character", "character"], ["Journal", "journal"], ["Quest log", "quests"], ["Map", "map"], ["Build", "build"],
+			["Healing salve", "use_salve"], ["Inventory", "inventory"], ["Character", "character"], ["Journal", "journal"], ["Quest log", "quests"], ["Catalogue", "catalogue"], ["Map", "map"], ["Build", "build"],
 			["Take down", "demolish"], ["Campfire", "craft_campfire"], ["Torch", "craft_torch"], ["Army: follow / guard", "army"],
 			["Whole army", "select_army"], ["Formation", "formation"], ["First person", "view"], ["Leave a note", "write_note"],
 			["Leave a stash", "leave_stash"], ["Block (in front)", "block"], ["Send soldiers", "#Middle click"],
@@ -6684,6 +6984,9 @@ func _on_menu_action(action: String) -> void:
 		"quests":   # Phase 12C
 			hud.hide_menu()
 			_open_quests()
+		"catalogue":   # Phase 12D
+			hud.hide_menu()
+			_open_catalogue()
 		"settings", "saves":
 			if screen in ["title", "pause"]:
 				_menu_from = screen
@@ -6832,6 +7135,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		"progression": prog.to_dict() if use_progression else _prog_raw,
 		"objectives": obj.to_dict() if use_objectives else _obj_raw,   # Phase 12B (kept through a death too)
 		"quests": quests.to_dict() if use_quests else _quests_raw,   # Phase 12C (likewise)
+		"unlocks": unlocks.to_dict() if use_unlockables else _unlocks_raw,   # Phase 12D (likewise)
 		"player": {
 			"pos": [player.pos.x, player.pos.y],
 			"facing": [player.facing.x, player.facing.y],
@@ -6842,7 +7146,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 			"inventory": player.inventory.duplicate(),
 			"spear": player.has_spear,
 			"tools": _tools_owned(),
-			"gear": {"spear": player.spear_tier, "sword": player.sword_tier, "armour": player.armour_tier},
+			"gear": {"spear": player.spear_tier, "sword": player.sword_tier, "armour": player.armour_tier, "shield": player.shield_tier},
 			"equipped": player.equipped,
 			"armour_on": player.armour_on,
 			"lantern_on": player.lantern_on,
@@ -6857,8 +7161,8 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		for tool in _tools_owned():
 			if not tool in ["spear", "iron_spear", "armour"]:  # gear goes in by tier, below
 				items[tool] = 1
-		for kind in ["spear", "sword", "armour"]:
-			if _gear_tier(kind) >= 0:
+		for kind in Gear.KINDS:
+			if _gear_tier(kind) >= 0 and (kind != "shield" or Player.use_shields):
 				items["gear_" + kind] = _gear_tier(kind) + 1
 		if not items.is_empty():
 			bags.append({
@@ -6928,6 +7232,7 @@ func _apply_save(save: Dictionary) -> bool:
 			player.spear_tier = clampi(int(gear.get("spear", -1)), -1, Gear.SPEAR.size() - 1)
 			player.sword_tier = clampi(int(gear.get("sword", -1)), -1, Gear.SWORD.size() - 1)
 			player.armour_tier = clampi(int(gear.get("armour", -1)), -1, Gear.ARMOUR.size() - 1)
+			player.shield_tier = clampi(int(gear.get("shield", -1)), -1, Gear.SHIELD.size() - 1)   # Phase 12D
 		player.equipped = "hands"
 		player.equip(str(p.get("equipped", "hands")))
 		player.armour_on = bool(p.get("armour_on", true))
@@ -7051,6 +7356,10 @@ func _apply_save(save: Dictionary) -> bool:
 	quests.state_fn = _obj_state
 	quests.refresh()
 	_quest_markers_changed()
+	# Phase 12D: unlocks. A save from before 12D has none: what you've already
+	# earned unlocks at the next check (marked new in the Catalogue).
+	_unlocks_raw = save.get("unlocks", null)
+	unlocks = Unlocks.from_dict(_unlocks_raw)
 	return true
 
 

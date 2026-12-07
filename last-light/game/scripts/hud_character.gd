@@ -67,6 +67,8 @@ var jchosen := ""
 ## Phase 12C: the Quest log's chosen quest, and whether it's asking to abandon one.
 var qchosen := ""
 var qabandoning := false
+## Phase 12D: the Catalogue's chosen entry.
+var uchosen := ""
 
 
 func _init() -> void:
@@ -84,7 +86,7 @@ func open(m: Dictionary, action: Callable, player: Node3D) -> void:
 	on_action = action
 	confirming = false
 	qabandoning = false
-	if (page == "progression" and not has_progression()) or (page == "journal" and not has_journal()) or (page == "quests" and not has_quests()):
+	if (page == "progression" and not has_progression()) or (page == "journal" and not has_journal()) or (page == "quests" and not has_quests()) or (page == "unlocks" and not has_unlocks()):
 		page = "character"
 	close_preview()
 	preview = Preview.new()
@@ -100,6 +102,7 @@ func refresh(m: Dictionary) -> void:
 	confirming = false
 	qabandoning = false
 	queue_redraw()
+	_ensure_cat_preview.call_deferred()
 
 
 func has_progression() -> bool:
@@ -114,8 +117,13 @@ func has_quests() -> bool:
 	return not (model.get("quests", {}) as Dictionary).is_empty()
 
 
+func has_unlocks() -> bool:
+	return not (model.get("unlocks", {}) as Dictionary).is_empty()
+
+
 ## Frees the preview and everything it loaded (the screen is closing).
 func close_preview() -> void:
+	_free_cat_preview()   # (Phase 12D)
 	if preview:
 		remove_child(preview)
 		preview.queue_free()
@@ -153,6 +161,10 @@ func _draw() -> void:
 		_draw_quests_page()
 		_flush()
 		_flush_marks()
+		return
+	if page == "unlocks" and has_unlocks():
+		_draw_unlocks_page()
+		_flush()
 		return
 	draw_style_box(_card, Rect2(664, 300, 300, 244))
 	# The portrait: a dark, softly lit niche for the model.
@@ -233,6 +245,8 @@ func _draw_equipment() -> void:
 		rows.append(["Armour", "cuirass", eq["armour"]["name"], "%s  ·  %s" % [eq["armour"]["stat"], "worn" if eq["armour"]["worn"] else "packed"], false])
 	else:
 		rows.append(["Armour", "cuirass", "None", "", true])
+	if eq.has("shield"):   # Phase 12D
+		rows.append(["Shield", "shield", eq["shield"]["name"], "%s  ·  %s" % [eq["shield"]["stat"], "on your arm" if eq["shield"]["worn"] else "on your back"], false])
 	if eq.has("lantern"):
 		rows.append(["Light", "lantern", "Lantern", eq["lantern"]["stat"], false])
 	elif eq.has("torch"):
@@ -240,12 +254,20 @@ func _draw_equipment() -> void:
 	else:
 		rows.append(["Light", "torch", "None", "", true])
 	var y := 88.0
+	# (Phase 12D: four rows, with a shield, are drawn a little closer, the label beside the name.)
+	var tight := rows.size() > 3
+	var box := 36.0 if tight else 46.0
 	for row in rows:
-		var r := Rect2(664, y, 46, 46)
+		var r := Rect2(664, y, box, box)
 		_regions.append([r, "inventory", "", "%s: %s\nClick to open the inventory." % [row[0], row[2]]])
 		_rect(r, Color(0.035, 0.03, 0.025, 0.95) if row[4] else Color(0.1, 0.08, 0.06, 0.95))
 		_outline(r, Color(0.25, 0.2, 0.14) if row[4] else Color(0.55, 0.43, 0.26), 1.5)
-		_icon(row[1], r.grow(-6), Color(1, 1, 1, 0.22) if row[4] else Color.WHITE)
+		_icon(row[1], r.grow(-5 if tight else -6), Color(1, 1, 1, 0.22) if row[4] else Color.WHITE)
+		if tight:
+			_text(_font, Vector2(710, y + 16), "%s  ·  %s" % [str(row[0]).to_upper(), str(row[2])], 12, DIM if row[4] else TEXT, HORIZONTAL_ALIGNMENT_LEFT, 254)
+			_text(_font, Vector2(710, y + 31), str(row[3]), 10, DIM, HORIZONTAL_ALIGNMENT_LEFT, 254)
+			y += 40
+			continue
 		_text(_font, Vector2(720, y + 14), str(row[0]).to_upper(), 10, DIM)
 		_text(_font, Vector2(720, y + 31), str(row[2]), 14, DIM if row[4] else TEXT, HORIZONTAL_ALIGNMENT_LEFT, 244)
 		_text(_font, Vector2(720, y + 45), str(row[3]), 11, DIM, HORIZONTAL_ALIGNMENT_LEFT, 244)
@@ -289,7 +311,7 @@ func _draw_record() -> void:
 
 ## The two page tabs (only when there is progression).
 func _tabs() -> void:
-	if not has_progression() and not has_journal() and not has_quests():
+	if not has_progression() and not has_journal() and not has_quests() and not has_unlocks():
 		return
 	var tabs := [["character", "Character"]]
 	if has_progression():
@@ -301,9 +323,12 @@ func _tabs() -> void:
 	if has_quests():
 		var qwait := int(model["quests"]["claimable"])
 		tabs.append(["quests", "Quests" + ("  (%d)" % qwait if qwait > 0 else "")])
+	if has_unlocks():
+		var unew := int(model["unlocks"]["new"])
+		tabs.append(["unlocks", "Unlocks" + ("  (%d)" % unew if unew > 0 else "")])
 	var x := 160.0
 	for t in tabs:
-		var r := Rect2(x, 16, {"character": 110, "progression": 136, "journal": 116, "quests": 108}[t[0]], 28)
+		var r := Rect2(x, 16, ({"character": 100, "progression": 124, "journal": 104, "quests": 96, "unlocks": 100} if tabs.size() >= 5 else {"character": 110, "progression": 136, "journal": 116, "quests": 108, "unlocks": 110})[t[0]], 28)
 		var on: bool = page == t[0]
 		var i := _regions.size()
 		_regions.append([r, "tab", t[0], "%s page" % t[1]])
@@ -983,6 +1008,176 @@ func _flush_marks() -> void:
 	_marks.clear()
 
 
+# ---------- Phase 12D: the Catalogue ----------
+
+const CAT_PREVIEW_RECT := Rect2(340, 62, 300, 400)
+const ProxyScript = preload("res://scripts/preview_proxy.gd")
+const BuildingPreview = preload("res://scripts/building_preview.gd")
+var cat_preview: SubViewport
+var _cat_preview_for := ""
+
+
+func _cat_entry(id: String) -> Dictionary:
+	for e in model.get("unlocks", {}).get("list", []):
+		if e["id"] == id:
+			return e
+	return {}
+
+
+## The chosen entry's 3D preview (made when the choice changes, never while drawing).
+func _ensure_cat_preview() -> void:
+	if page != "unlocks" or not has_unlocks():
+		_free_cat_preview()
+		return
+	if uchosen == _cat_preview_for and (cat_preview != null or _cat_entry(uchosen).get("icon", "") == "stew"):
+		return
+	_free_cat_preview()
+	_cat_preview_for = uchosen
+	var e := _cat_entry(uchosen)
+	if e.is_empty():
+		return
+	if e["kind"] == "building":
+		var bp = BuildingPreview.new()
+		add_child(bp)
+		bp.build(model["unlocks"]["world"], str(e["building"]))
+		cat_preview = bp
+		return
+	var proxy = ProxyScript.new()
+	if e["kind"] == "gear" and e["gear"] == "spear":
+		proxy.equipped = "spear"
+		proxy.spear_tier = int(e["tier"])
+	elif e["kind"] == "gear" and e["gear"] == "armour":
+		proxy.armour = true
+		proxy.armour_tier = int(e["tier"])
+	elif e["kind"] == "gear" and e["gear"] == "sword":
+		proxy.equipped = "sword"
+		proxy.sword_tier = int(e["tier"])
+	elif e["kind"] == "gear" and e["gear"] == "shield":
+		proxy.shield_tier = int(e["tier"])
+	elif e["id"] == "pitch_torch":
+		proxy.torch_time = 1.0
+	else:
+		proxy.free()
+		return   # (the stew: its picture is its icon)
+	var cp = Preview.new()
+	cp.size = Vector2i(int(CAT_PREVIEW_RECT.size.x), int(CAT_PREVIEW_RECT.size.y))
+	add_child(cp)
+	cp.build_from(proxy)
+	proxy.free()
+	cat_preview = cp
+
+
+func _free_cat_preview() -> void:
+	if cat_preview:
+		remove_child(cat_preview)
+		cat_preview.queue_free()
+		cat_preview = null
+	_cat_preview_for = ""
+
+
+const ROW_H := 30.0   # a Catalogue row
+
+
+func _draw_unlocks_page() -> void:
+	var um: Dictionary = model["unlocks"]
+	for c in [Vector2(8, 8), Vector2(W - 8, 8), Vector2(8, H - 8), Vector2(W - 8, H - 8)]:
+		_icon("rivet", Rect2(c - Vector2(3.5, 3.5), Vector2(7, 7)))
+	_text(_title, Vector2(18, 38), "Character", 22, GOLD)
+	_tabs()
+	_button(Rect2(W - 150, 16, 132, 28), "Inventory  (I)", "inventory")
+	_text(_font, Vector2(W - 160 - 420, 36), "Esc to close", 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 420)
+	_rect(Rect2(16, 52, W - 32, 1), Color(0.55, 0.42, 0.25, 0.45))
+	var list: Array = um["list"]
+	if uchosen == "" or _cat_entry(uchosen).is_empty():
+		var fresh: Array = list.filter(func(e): return e["new"])
+		uchosen = str(fresh[0]["id"]) if not fresh.is_empty() else str(list[0]["id"])
+		_ensure_cat_preview.call_deferred()
+	# Left: the list, by category.
+	var x := 20.0
+	var y := 62.0
+	_header(Vector2(x, y), "Catalogue", 300)
+	_text(_font, Vector2(x, y + 12), "%d of %d unlocked" % [int(um["unlocked"]), int(um["total"])], 10, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+	y += 26
+	for cat in ["Equipment", "Items", "Buildings"]:
+		var rows: Array = list.filter(func(e): return e["category"] == cat)
+		if rows.is_empty():
+			continue
+		_text(_font, Vector2(x, y + 12), cat.to_upper(), 9, DIM)
+		y += 18
+		for e in rows:
+			# (Phase 12D: one line a row, so eleven fit; the card says the rest.)
+			var r := Rect2(x, y, 300, ROW_H)
+			var on: bool = uchosen == e["id"]
+			var ri := _regions.size()
+			var unlocked: bool = e["status"] == "unlocked"
+			var met: int = (e["reqs"] as Array).filter(func(q): return q["met"]).size()
+			var total: int = (e["reqs"] as Array).size()
+			_regions.append([r, "usel", e["id"], "%s\n%s" % [e["name"], "Unlocked" if unlocked else "Locked · %d of %d requirements met" % [met, total]]])
+			_rect(r, Color(0.2, 0.15, 0.08, 0.95) if on else Color(0.1, 0.08, 0.06, 0.6))
+			if ri == _hover and not on:
+				_rect(r, Color(1, 0.85, 0.5, 0.08))
+			_outline(r, Color(0.85, 0.66, 0.34) if on else Color(0.3, 0.24, 0.15), 1.5 if on else 1.0)
+			_icon(str(e["icon"]), Rect2(x + 6, y + 4, ROW_H - 8, ROW_H - 8), Color.WHITE if unlocked else Color(1, 1, 1, 0.4))
+			_text(_font, Vector2(x + 40, y + 20), str(e["name"]), 13, TEXT if unlocked else DIM, HORIZONTAL_ALIGNMENT_LEFT, 170)
+			if e["new"]:
+				_rect(Rect2(x + 254, y + 7, 38, 16), Color(0.85, 0.6, 0.2))
+				_text(_font, Vector2(x + 254, y + 19), "NEW", 9, INK, HORIZONTAL_ALIGNMENT_CENTER, 38)
+			elif not unlocked:
+				_text(_font, Vector2(x + 200, y + 20), "%d / %d" % [met, total], 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 60)
+				_draw_lock(Vector2(x + 272, y + 14))
+			else:
+				_icon("n_check", Rect2(x + 270, y + 6, 18, 18))
+			y += ROW_H + 3
+		y += 4
+	var e := _cat_entry(uchosen)
+	if e.is_empty():
+		return
+	# Middle: the preview, in a niche like the portrait's.
+	_rect(CAT_PREVIEW_RECT, Color(0.05, 0.04, 0.035, 0.95))
+	_outline(CAT_PREVIEW_RECT, Color(0.42, 0.32, 0.19), 1.5)
+	if e["icon"] == "stew":
+		_icon("stew", Rect2(CAT_PREVIEW_RECT.get_center() - Vector2(70, 80), Vector2(140, 140)))
+	_text(_font, Vector2(CAT_PREVIEW_RECT.position.x, CAT_PREVIEW_RECT.end.y + 20), str(e["where"]), 12, TEXT, HORIZONTAL_ALIGNMENT_CENTER, CAT_PREVIEW_RECT.size.x)
+	_text(_font, Vector2(CAT_PREVIEW_RECT.position.x, CAT_PREVIEW_RECT.end.y + 38), "Costs " + str(e["cost_text"]), 11, DIM, HORIZONTAL_ALIGNMENT_CENTER, CAT_PREVIEW_RECT.size.x)
+	_text(_font, Vector2(CAT_PREVIEW_RECT.position.x, CAT_PREVIEW_RECT.end.y + 56), "Preview" + ("" if e["status"] == "unlocked" else ": locked"), 10, Color(DIM, 0.7), HORIZONTAL_ALIGNMENT_CENTER, CAT_PREVIEW_RECT.size.x)
+	# Right: the card.
+	var card := Rect2(656, 62, 308, 482)
+	_rect_q.push_front([card, PARCHMENT])
+	_outline(card, Color(0.42, 0.31, 0.18), 2.0)
+	var cx := card.position.x + 18
+	var wdt := card.size.x - 36
+	_text(_font, Vector2(cx, 84), str(e["category"]).to_upper(), 9, INK_DIM)
+	_text(_title, Vector2(cx, 108), str(e["name"]), 18, INK)
+	var unl: bool = e["status"] == "unlocked"
+	_text(_font, Vector2(cx, 126), "Unlocked" if unl else "Locked", 12, Color(0.25, 0.45, 0.2) if unl else Color(0.55, 0.2, 0.1))
+	_rect(Rect2(cx, 136, wdt, 1), Color(0.42, 0.31, 0.18, 0.5))
+	_wrap(Vector2(cx, 156), str(e["about"]), 12, INK, wdt, 6)
+	var y2 := 268.0
+	if str(e["stat"]) != "":
+		_text(_font, Vector2(cx, y2), "WHAT IT DOES", 9, INK_DIM)
+		_wrap(Vector2(cx, y2 + 16), str(e["stat"]), 12, INK, wdt, 2)
+		y2 += 50
+	_text(_font, Vector2(cx, y2), "TO UNLOCK", 9, INK_DIM)
+	y2 += 8
+	for q in e["reqs"]:
+		if q["met"]:
+			_icon("n_check", Rect2(cx, y2 + 2, 16, 16))
+		else:
+			_outline(Rect2(cx + 2, y2 + 4, 12, 12), Color(0.42, 0.31, 0.18), 1.5)
+		_wrap(Vector2(cx + 22, y2 + 15), str(q["text"]), 12, INK if q["met"] else Color(0.45, 0.3, 0.2), wdt - 22, 2)
+		y2 += 36
+	if unl:
+		_wrap(Vector2(cx, 500), "Yours to make. %s." % str(e["where"]), 12, Color(0.25, 0.45, 0.2), wdt, 2)
+	else:
+		_wrap(Vector2(cx, 500), "It unlocks by itself once every requirement is met.", 11, INK_DIM, wdt, 2)
+
+
+## A small padlock (drawn: the icon set has none).
+func _draw_lock(at: Vector2) -> void:
+	_rect(Rect2(at + Vector2(-6, -1), Vector2(12, 10)), Color(0.55, 0.45, 0.3))
+	_outline(Rect2(at + Vector2(-4, -7), Vector2(8, 8)), Color(0.55, 0.45, 0.3), 1.6)
+
+
 func _ink_button(r: Rect2, label: String, id: String, primary: bool) -> void:
 	var i := _regions.size()
 	_regions.append([r, id, chosen, ""])
@@ -1040,6 +1235,10 @@ func _flush() -> void:
 	if preview and page == "character":
 		# The survivor, over the niche's backdrop and under the frame's text.
 		draw_texture_rect(preview.get_texture(), PREVIEW_RECT.grow(-1.5), false)
+	if cat_preview and page == "unlocks":
+		draw_texture_rect(cat_preview.get_texture(), CAT_PREVIEW_RECT.grow(-1.5), false)   # Phase 12D
+		if _cat_entry(uchosen).get("status", "") != "unlocked":
+			draw_rect(CAT_PREVIEW_RECT.grow(-1.5), Color(0.05, 0.04, 0.03, 0.35))
 	for q in _icon_q:
 		Icons.draw(self, q[0], q[1], q[2])
 	for font in [_font, _title]:
@@ -1124,6 +1323,12 @@ func _gui_input(event: InputEvent) -> void:
 		"jsel":
 			jchosen = str(_regions[i][2])
 			queue_redraw()
+		"usel":   # Phase 12D: the Catalogue
+			uchosen = str(_regions[i][2])
+			if _cat_entry(uchosen).get("new", false) and on_action.is_valid():
+				on_action.call("unlock_seen:" + uchosen)   # (looked at: no longer new)
+			_ensure_cat_preview()
+			queue_redraw()
 		"qsel":   # Phase 12C: the Quest log
 			qchosen = str(_regions[i][2])
 			qabandoning = false
@@ -1153,8 +1358,9 @@ func _gui_input(event: InputEvent) -> void:
 ## Phase 12A: shows a page ("character", "progression" or "journal"; the last
 ## two only if there is any).
 func show_page(p: String) -> void:
-	page = p if p == "character" or (p == "progression" and has_progression()) or (p == "journal" and has_journal()) or (p == "quests" and has_quests()) else "character"
+	page = p if p == "character" or (p == "progression" and has_progression()) or (p == "journal" and has_journal()) or (p == "quests" and has_quests()) or (p == "unlocks" and has_unlocks()) else "character"
 	qabandoning = false
+	_ensure_cat_preview.call_deferred()
 	confirming = false
 	_hover = -1
 	queue_redraw()

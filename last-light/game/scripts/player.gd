@@ -31,11 +31,13 @@ var sprinting := false  # sprinting this frame
 var _winded := false  # ran out: no sprinting until stamina recovers a little
 var _rest_time := 0.0  # seconds since stamina was last spent
 var inventory := {"wood": 0, "stone": 0, "berries": 0, "raw_meat": 0, "cooked_meat": 0,
-	"smoked_meat": 0, "ore": 0, "iron": 0, "hide": 0, "salve": 0, "gold": 0, "steel": 0, "wheat": 0, "bread": 0}
+	"smoked_meat": 0, "ore": 0, "iron": 0, "hide": 0, "salve": 0, "gold": 0, "steel": 0, "wheat": 0, "bread": 0,
+	"stew": 0}   # (Phase 12D: hearty stew, unlockable)
 ## Your best spear, sword and armour, as tiers in gear.gd (-1: none).
 var spear_tier := -1
 var sword_tier := -1
 var armour_tier := -1
+var shield_tier := -1   # Phase 12D: -1 without a shield (gear.gd SHIELD)
 var has_axe := false
 var has_pickaxe := false
 var lantern := false
@@ -106,15 +108,32 @@ static var appearance: Dictionary = Appearance.DEFAULT.duplicate()
 ## its own weapon (iron: a gladius; steel: a spatha; gilded: a sword with gilded
 ## fittings), one mesh each. Off with ?swords=0, to compare with the old ones.
 const SWORD_MODELS := ["res://models/weapons/gladius.res", "res://models/weapons/spatha.res",
-	"res://models/weapons/gilded_sword.res"]
+	"res://models/weapons/gilded_sword.res", "res://models/weapons/war_sword.res", "res://models/weapons/ember_blade.res"]
 const AXE_MODEL := "res://models/weapons/axe.res"
 static var use_new_weapons := true
 var _sword_mesh: MeshInstance3D  # the sword shown (new weapons only)
 ## Phase 4E.2: each spear tier is its own modelled spear (wooden: a fire-
 ## hardened point; flint: a knapped head bound on; iron; steel; gilded), one
 ## mesh each. Off with ?spears=0.
+## (Phase 12D: the sixth, the officer's spear, is the soldiers' officer spear model.)
 const SPEAR_MODELS := ["res://models/weapons/spear_wooden.res", "res://models/weapons/spear_flint.res",
-	"res://models/weapons/spear_iron.res", "res://models/weapons/spear_steel.res", "res://models/weapons/spear_gilded.res"]
+	"res://models/weapons/spear_iron.res", "res://models/weapons/spear_steel.res", "res://models/weapons/spear_gilded.res",
+	"res://models/weapons/spear_officer.res", "res://models/weapons/spear_pilum.res", "res://models/weapons/spear_lance.res"]
+## Phase 12D (GRAPHICS_PHASE_12D_NEW_CONTENT_UNLOCKABLES.md): the pilum and the
+## lance are the soldiers' models; the war sword and ember blade were made for
+## the player (tools/build_weapon_models.gd); the shields are the soldiers' and
+## raiders' (gear.gd SHIELD, in order). A shield rides on the left arm while you
+## hold a spear or a sword, and on your back otherwise (or while the left hand
+## holds a torch). With a spear and a shield on the arm you fight as the
+## legionaries do (9B's spear-and-shield clips), one-handed behind it.
+## Off with ?unlockables=0 (use_shields: a saved shield is kept, not shown or used).
+const SHIELD_MODELS := ["res://models/weapons/shield_raider.res", "res://models/weapons/scutum.res",
+	"res://models/weapons/shield_chief.res", "res://models/weapons/scutum_centurion.res"]
+const SHIELD_LIFT := 0.16   # as soldier.gd lifts it on this rig (NEW_SHIELD_LIFT)
+static var use_shields := true
+var _shield: Node3D
+var _shield_mesh: MeshInstance3D
+var _sh_hold := 0.0   # how much the shield hangs on the forearm (the 9B clips) rather than at its fixed angle
 static var use_new_spears := true
 var _spear_mesh: MeshInstance3D  # the spear shown (new spears only)
 var _look_mesh: GeometryInstance3D  # the ranger's mesh (null for the adventurer)
@@ -197,6 +216,15 @@ func _ready() -> void:
 		Art.part(_sword, Art.cylinder(0.018, 0.018, 0.16, 5), Color("3d2a18"), Vector3(0, 0.03, 0))
 		Art.part(_sword, Art.sphere(0.03, 3, 6), Color("5a3d22"), Vector3(0, -0.06, 0))
 	_sword.visible = false
+
+	# Phase 12D: the shield (its mesh is chosen by tier, _restyle_gear).
+	_shield = Node3D.new()
+	_shield.top_level = true
+	add_child(_shield)
+	_shield_mesh = MeshInstance3D.new()
+	_shield_mesh.mesh = load(SHIELD_MODELS[0])
+	_shield.add_child(_shield_mesh)
+	_shield.visible = false
 
 	# The axe: a short haft with an iron head on one side.
 	_axe = Node3D.new()
@@ -353,13 +381,15 @@ func tick_visuals(delta: float) -> void:
 		if _combat and not riding and not on_boat:
 			# Phase 9A: blocking holds the guard (walking, not running, when moving);
 			# near a fight, standing on guard; otherwise as before.
+			var behind_shield := _ss and holding("spear") and shield_on_arm()   # Phase 12D
 			if block_pose:
-				# Phase 9B: with the spear, its haft held across in both hands.
-				_body.play("walk" if _moving else ("sp2_block" if _ss and holding("spear") else "block"))
+				# Phase 9B: with the spear, its haft held across in both hands
+				# (12D: behind a shield, square on behind it, as a shield wall).
+				_body.play("walk" if _moving else ("ss_wall" if behind_shield else ("sp2_block" if _ss and holding("spear") else "block")))
 			elif _moving:
 				_body.play("run")
 			elif combat_near:
-				_body.play(("sp2_guard" if _ss else "spear_guard") if holding("spear") else "combat_idle")
+				_body.play(("ss_guard" if behind_shield else ("sp2_guard" if _ss else "spear_guard")) if holding("spear") else "combat_idle")
 			else:
 				_body.play("idle")
 		else:
@@ -383,6 +413,9 @@ func tick_visuals(delta: float) -> void:
 	_sword.visible = equipped == "sword" and sword_tier >= 0 and not dead
 	_axe.visible = equipped == "axe" and has_axe and not dead
 	_pickaxe.visible = equipped == "pickaxe" and has_pickaxe and not dead
+	_shield.visible = has_shield() and not dead
+	if _shield.visible:
+		_place_shield(turn, delta)
 	if _armour.visible and _torso and _neck:
 		_armour.global_transform = Transform3D(turn, _torso.global_position.lerp(_neck.global_position, 0.45))
 	if _right_hand:
@@ -409,6 +442,32 @@ func tick_visuals(delta: float) -> void:
 	if _torch.visible and _left_hand:
 		_torch.global_transform = Transform3D(turn, _left_hand.global_position)
 		_torch_light.light_energy = 2.2 + sin(Time.get_ticks_msec() / 90.0) * 0.15
+
+
+## Phase 12D: the shield on the left arm (held in front, a little turned, as
+## the soldiers hold theirs; in the 9B clips facing the way the forearm
+## turns), or slung on your back.
+func _place_shield(turn: Basis, delta: float) -> void:
+	var want := 1.0 if _combat and str(_body._current).begins_with("Combat_ss_") else 0.0
+	_sh_hold = move_toward(_sh_hold, want, delta * 8.0)
+	if shield_on_arm() and _left_hand:
+		var held := Transform3D(turn * Basis(Vector3.UP, 0.35), _left_hand.global_position + turn * Vector3(0.05, 0.05 + SHIELD_LIFT, 0.14))
+		if _sh_hold > 0.0:
+			held = CombatAnims.blend(held, CombatAnims.shield_hold(_left_hand.global_transform, CombatAnims.SHIELD_OFFSET), _sh_hold)
+		_shield.global_transform = held
+	elif _torso:
+		# Face out behind you, hung between the shoulder blades.
+		_shield.global_transform = Transform3D(turn * Basis(Vector3.UP, PI) * Basis(Vector3.FORWARD, 0.12),
+			_torso.global_position + turn * Vector3(0, 0.02, -0.2))
+
+
+## Phase 12D: whether you have a shield (and shields are on), and whether it's on your arm.
+func has_shield() -> bool:
+	return use_shields and shield_tier >= 0
+
+
+func shield_on_arm() -> bool:
+	return has_shield() and torch_time <= 0.0 and (holding("spear") or holding("sword"))
 
 
 func die() -> void:
@@ -487,6 +546,13 @@ func place_view_model(cam: Camera3D, delta: float) -> void:
 				continue
 			# Head forward and up, not in your face; a swing tips it further forward.
 			tool.global_transform = Transform3D(b * Basis(Vector3.RIGHT, -0.9 - 0.8 * chop) * Basis(Vector3.FORWARD, 0.3), hand)
+	if _shield.visible:
+		if shield_on_arm():
+			# Phase 12D: at the lower left, its face ahead; raised to the middle while blocking.
+			var at := Vector3(-0.2, -0.32, -0.62) if block_pose else Vector3(-0.5, -0.55, -0.78)
+			_shield.global_transform = Transform3D(b * Basis(Vector3.UP, PI + (0.1 if block_pose else 0.45)), o + b * (at + sway))
+		else:
+			_shield.visible = false   # on your back: out of sight
 	if _torch.visible:
 		_torch.global_transform = Transform3D(b * Basis(Vector3.RIGHT, -0.35) * Basis(Vector3.FORWARD, -0.2), o + b * (Vector3(-0.42, -0.6, -0.8) + sway))
 		# Light the way ahead rather than the hands, which would glare white.
@@ -508,8 +574,10 @@ func swing() -> void:
 				return
 			"spear":
 				if _ss:
-					# Phase 9B: low and high in turn, both hands on the haft.
-					_body.play_once("sp2_thrust" if _thrusts % 2 == 0 else "sp2_thrust_high", 1.0)
+					# Phase 9B: low and high in turn, both hands on the haft (12D:
+					# one hand, past the shield's edge and over its rim, with one on the arm).
+					var pre := "ss" if shield_on_arm() else "sp2"
+					_body.play_once(pre + ("_thrust" if _thrusts % 2 == 0 else "_thrust_high"), 1.0)
 					_thrusts += 1
 				else:
 					_body.play_once("thrust", 1.0)
@@ -580,15 +648,20 @@ func attack_damage() -> int:
 
 func attack_reach() -> float:
 	if holding("spear"):
-		return Gear.SPEAR_REACH
+		return Gear.reach("spear", spear_tier)
 	if holding("sword"):
-		return Gear.SWORD_REACH
+		return Gear.reach("sword", sword_tier)
 	return 24.0
 
 
 ## Seconds between swings: a sword is quicker than a spear or your fists.
 func attack_cooldown() -> float:
-	return (Gear.SWORD_COOLDOWN if holding("sword") else Gear.SPEAR_COOLDOWN) * (1.0 - mod("quick_hands"))
+	var base := Gear.SPEAR_COOLDOWN
+	if holding("sword"):
+		base = Gear.cooldown("sword", sword_tier)
+	elif holding("spear"):
+		base = Gear.cooldown("spear", spear_tier)   # Phase 12D: the lance is slower
+	return base * (1.0 - mod("quick_hands"))
 
 
 ## Phase 12A: a skill's change to its value (0 without it).
@@ -612,7 +685,7 @@ func armour_warmth() -> float:
 
 ## Colours the spear, sword and armour for the materials they're made of.
 func _restyle_gear() -> void:
-	var look := "%d/%d/%d" % [spear_tier, sword_tier, armour_tier]
+	var look := "%d/%d/%d/%d" % [spear_tier, sword_tier, armour_tier, shield_tier]
 	if look == _gear_look:
 		return
 	_gear_look = look
@@ -627,6 +700,8 @@ func _restyle_gear() -> void:
 	elif sword_tier >= 0:
 		var g := Gear.info("sword", sword_tier)
 		_tint(_sword, [g["blade"], g["blade"], g["hilt"], g["hilt"].darkened(0.3), g["hilt"]])
+	if shield_tier >= 0:
+		_shield_mesh.mesh = load(SHIELD_MODELS[clampi(shield_tier, 0, SHIELD_MODELS.size() - 1)])
 	if armour_tier >= 0:
 		var g := Gear.info("armour", armour_tier)
 		_tint(_armour, [g["color"], g["color"].darkened(0.12), g["trim"], g["trim"]])

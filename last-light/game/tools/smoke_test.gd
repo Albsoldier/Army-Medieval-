@@ -728,8 +728,8 @@ func _run_game() -> void:
 		_check(wp._sword.get_child_count() == 5 and wp._axe.get_child_count() == 2, "--swords=0: the old sword and axe")
 	wp.sword_tier = wp_tier
 	wp._restyle_gear()
-	var wp_damage: Array = Gear.SWORD.map(func(g): return int(g["damage"]))
-	_check(wp_damage == [6, 10, 15], "sword damage is unchanged (%s)" % str(wp_damage))
+	var wp_damage: Array = Gear.SWORD.slice(0, 3).map(func(g): return int(g["damage"]))
+	_check(wp_damage == [6, 10, 15], "the three original swords' damage is unchanged (%s)" % str(wp_damage))
 	# Phase 4E.2 (GRAPHICS_PHASE_4E2_SPEARS_SHIELDS.md): spears and shields are
 	# modelled, one mesh each on shared materials; damage and reach unchanged.
 	var ss_tier: int = wp.spear_tier
@@ -770,7 +770,9 @@ func _run_game() -> void:
 			"legionaries and the centurion carry painted scuta, a raider chief his round shield: one mesh each")
 	else:
 		_check(not ss_kit["legionary"][3].ends_with(".res") and not ss_rshield.ends_with(".res"), "--shields=0: the old shields")
-	var ss_damage: Array = Gear.SPEAR.map(func(g): return int(g["damage"]))
+	# (Phase 12D appends an unlockable sixth spear, the officer's: the five
+	# before it must stay exactly as they were.)
+	var ss_damage: Array = Gear.SPEAR.slice(0, 5).map(func(g): return int(g["damage"]))
 	_check(ss_damage == [2, 3, 5, 8, 12] and is_equal_approx(Gear.SPEAR_REACH, 34.0)
 		and is_equal_approx(float(SoldierScript.KINDS["legionary"]["reach"]), 26.0),
 		"spear damage and reach are unchanged (%s)" % str(ss_damage))
@@ -1038,6 +1040,39 @@ func _run_game() -> void:
 			"--quests=0: no quests, markers or Quest log")
 	main.quests = c12_was
 	main._quest_markers_changed()
+	# Phase 12D (GRAPHICS_PHASE_12D_NEW_CONTENT_UNLOCKABLES.md): new content is
+	# locked until its requirements are met (making it is refused), then
+	# unlocks once; with --unlockables=0, none of it is offered.
+	var d12_was = main.unlocks
+	var d12_tier: int = main.player.spear_tier
+	main.unlocks = main.Unlocks.new()
+	main.player.spear_tier = 4
+	var d12_refused: bool = not main._make_gear("spear", 5) and main.player.spear_tier == 4
+	if main.use_unlockables:
+		main.unlocks.check(func(_r): return true)
+		var d12_twice: Array = main.unlocks.check(func(_r): return true)
+		_check(d12_refused and main.unlocks.is_unlocked("officer_spear") and d12_twice.is_empty()
+			and not (main._character_model().get("unlocks", {}) as Dictionary).is_empty() and main._build_pages()[1].has("beacon"),
+			"unlockables: the officer's spear is refused while locked; content unlocks once; the Catalogue and the beacon are there")
+	else:
+		_check(d12_refused and (main._character_model().get("unlocks", {}) as Dictionary).is_empty() and not main._build_pages()[1].has("beacon"),
+			"--unlockables=0: no new content offered, no Catalogue")
+	# (12D, more gear) A shield on the arm blocks for less stamina; with
+	# --unlockables=0 a shield is neither made nor used.
+	var d12_shield: int = main.player.shield_tier
+	var d12_held: String = main.player.equipped
+	main.player.shield_tier = 0
+	main.player.equip("spear")
+	main.player.torch_time = 0.0
+	if main.use_unlockables:
+		_check(main.player.shield_on_arm() and load("res://scripts/gear.gd").stat_text("shield", 0).begins_with("blocks for 11 stamina"),
+			"shields: a round shield rides on the arm with a spear and blocks for 11 stamina, not 15")
+	else:
+		_check(not main.player.has_shield() and not main._make_gear("shield", 1), "--unlockables=0: no shields made or used")
+	main.player.shield_tier = d12_shield
+	main.player.equipped = d12_held
+	main.unlocks = d12_was
+	main.player.spear_tier = d12_tier
 		# Phase 10A: the army forms up along the path you walked, so turning on the
 	# spot moves no one's place (before 10A, the whole formation swung round you).
 	var f10_follower = null
