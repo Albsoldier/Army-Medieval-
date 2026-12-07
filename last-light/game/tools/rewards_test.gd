@@ -374,11 +374,12 @@ func _switch_off() -> void:
 	main._apply_save(saved)
 	main.quests.done["firewood"] = true
 	var why: String = main._claim_reward("quest:firewood")
-	_check(why == "" and main.quests.claimed.has("firewood") and main.rewards.claimed.is_empty() and main.hud._rewards_layer == null, "off_claims_as_before", why)
+	# (The saved rewards are held as they were, never added to.)
+	_check(why == "" and main.quests.claimed.has("firewood") and main.rewards.claimed.keys() == ["level:2"] and main.hud._rewards_layer == null, "off_claims_as_before", why)
 	while main.prog.level < 3:
 		main._xp("survival", 50)
 	main._rewards_check()
-	_check(main.rewards.claimed.is_empty() and (main._character_model().get("rewards", {}) as Dictionary).is_empty(), "off_no_level_rewards_or_page")
+	_check(main.rewards.claimed.keys() == ["level:2"] and (main._character_model().get("rewards", {}) as Dictionary).is_empty(), "off_no_level_rewards_or_page")
 	main.save_game()
 	_check(JSON.stringify(main._last_save.get("rewards", null)) == JSON.stringify(raw), "off_save_kept_as_is")
 	main.bench_mode = true

@@ -4,6 +4,7 @@ import { checkProgression } from "./progression.js";
 import { checkObjectives } from "./objectives.js";
 import { checkQuests } from "./quests.js";
 import { checkUnlocks } from "./unlocks.js";
+import { checkRewards } from "./rewards.js";
 
 export const DAY_SECONDS = 960; // must match DAY_LENGTH in game/scripts/main.gd
 export const WORLD_PX = 1024 * 16; // island size in pixels (World.SIZE * World.TILE)
@@ -382,6 +383,8 @@ async function putSave(ctx) {
   if (checkQuests(body.save.quests, body.save.progression) !== "") throw new HttpError(400, "bad_quests");
   // Phase 12D: unlocks (and new content) no honest game could hold (see src/unlocks.js).
   if (checkUnlocks(body.save) !== "") throw new HttpError(400, "bad_unlocks");
+  // Phase 12E: rewards no honest game could hold (see src/rewards.js).
+  if (checkRewards(body.save) !== "") throw new HttpError(400, "bad_rewards");
   const data = JSON.stringify(body.save);
   if (data.length > MAX_SAVE) throw new HttpError(413, "save_too_large");
 
