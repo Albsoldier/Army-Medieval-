@@ -234,7 +234,11 @@ func _measure() -> void:
 		main._update_build_preview()
 	out["preview_us_per_frame"] = snappedf((Time.get_ticks_usec() - t0) / 200.0, 0.1)
 	# Alternating valid and invalid tiles: the ghost made again (8D) or recoloured (14A).
-	var bad: Vector2i = here
+	var bad: Vector2i = here   # (a tile with a building on it, within reach: "You can't build there.")
+	for c in main.buildings:
+		if c != here and maxi(absi(c.x - here.x), absi(c.y - here.y)) <= 6:
+			bad = c
+			break
 	var made := 0
 	var g0 = main._ghost
 	t0 = Time.get_ticks_usec()
@@ -247,6 +251,7 @@ func _measure() -> void:
 			g0 = main._ghost
 	out["preview_valid_invalid_us"] = snappedf((Time.get_ticks_usec() - t0) / 100.0, 0.1)
 	out["ghosts_made_in_100_switches"] = made
+	out["invalid_tile_problem"] = main._build_problem("house", bad)
 	main._set_build_mode(false)
 	out["buildings"] = main.buildings.size()
 	print("BUILD_PERF ", JSON.stringify(out))

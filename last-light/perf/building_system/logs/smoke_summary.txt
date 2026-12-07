@@ -1,0 +1,9 @@
+on ok=396 FAIL=0 EXIT 0
+buildSystem0 ok=396 FAIL=0 EXIT 0
+rewards0 ok=396 FAIL=0 EXIT 0
+unlockables0 ok=396 FAIL=0 EXIT 0
+quests0 ok=396 FAIL=0 EXIT 0
+objectives0 ok=396 FAIL=0 EXIT 0
+progression0 ok=396 FAIL=0 EXIT 0
+charui0 ok=396 FAIL=0 EXIT 0
+SMOKE_DONE

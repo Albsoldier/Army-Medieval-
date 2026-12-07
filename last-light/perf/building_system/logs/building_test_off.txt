@@ -1,0 +1,14 @@
+BUILD_TEST every_building_in_one_category PASS missing [], extra []
+BUILD_TEST pages_and_keys_as_before PASS [["wood_wall", "stone_wall", "gate", "torch_post", "chest", "tent", "barracks", "workbench", "forge", "smokehouse", "dock", "vault"], ["archer_tower", "spike_trap", "oil_gate", "field", "house", "beacon"]]
+BUILD_TEST categories_run_together PASS 
+BUILD_TEST costs_and_health_unchanged PASS []
+BUILD_TEST off_r_doesnt_turn PASS 
+BUILD_TEST off_8d_preview PASS 
+BUILD_TEST off_facings_kept_as_is PASS 
+BUILD_TEST_DONE 7/7
+ERROR: 10 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 19 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+ERROR: 9 resources still in use at exit (run with --verbose for details).
+exit 0
