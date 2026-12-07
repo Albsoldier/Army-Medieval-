@@ -1,0 +1,6 @@
+OBJ_TEST off_nothing_tracked PASS 
+OBJ_TEST off_no_journal PASS 
+OBJ_TEST off_no_claims PASS 
+OBJ_TEST off_no_pause_entry PASS ["resume", "save", "saves", "settings", "main_menu"]
+OBJ_TEST off_save_kept_as_is PASS {"claimed":[],"done":["first_light"],"extra":[1,2],"ms":{},"stats":{"wood":12},"v":1}
+OBJ_TEST_DONE 5/5

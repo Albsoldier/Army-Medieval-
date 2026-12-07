@@ -1413,7 +1413,7 @@ func _choose(index: int) -> void:
 
 
 ## Phase 8C: the character screen, with a fresh 3D preview of `player`.
-func show_character(model: Dictionary, on_action: Callable, player: Node3D) -> void:
+func show_character(model: Dictionary, on_action: Callable, player: Node3D, page := "") -> void:
 	if _char_view == null:
 		_char_center = Control.new()
 		_char_center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1431,6 +1431,8 @@ func show_character(model: Dictionary, on_action: Callable, player: Node3D) -> v
 		holder.resized.connect(_fit_character)
 	close_inventory()
 	_char_view.open(model, on_action, player)
+	if page != "":
+		_char_view.show_page(page)   # Phase 12B: J opens it on the Journal
 	_char_center.visible = true
 	_fit_character()
 
@@ -1488,6 +1490,13 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			elif ck.physical_keycode in [KEY_I, KEY_TAB]:
 				_char_view.on_action.call("inventory")
+				get_viewport().set_input_as_handled()
+			elif ck.physical_keycode == KEY_J and _char_view.has_journal():
+				# Phase 12B: J closes the Journal, or turns to it.
+				if _char_view.page == "journal":
+					close_character()
+				else:
+					_char_view.show_page("journal")
 				get_viewport().set_input_as_handled()
 		return
 	if is_inventory_open() and not _dialog_center.visible:

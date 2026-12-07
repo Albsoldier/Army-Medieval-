@@ -18,6 +18,12 @@
 ## The page only asks main.gd ("learn:<id>"), which checks and applies it.
 ## With ?progression=0 the model has no progression and the screen is 8C's.
 ## Otherwise presentation only: it reads main.gd's _character_model().
+##
+## Phase 12B (GRAPHICS_PHASE_12B_OBJECTIVES_MILESTONES.md): a third page, the
+## Journal (J): the main path (left), the optional objectives or the milestones
+## (middle), and the chosen one's card (right) with its requirements, progress,
+## reward and a Claim button. Claims go to main.gd ("claim:obj:<id>",
+## "claim:ms:<id>"), which checks them. With ?objectives=0 there's no Journal.
 extends Control
 
 const Icons = preload("res://scripts/hud_icons.gd")
@@ -54,6 +60,10 @@ var page := "character"
 var category := "combat"
 var chosen := ""
 var confirming := false
+## Phase 12B: the Journal's middle list ("optional" or "milestones") and its
+## chosen entry ("obj:<id>" or "ms:<id>").
+var jlist := "optional"
+var jchosen := ""
 
 
 func _init() -> void:
@@ -70,7 +80,7 @@ func open(m: Dictionary, action: Callable, player: Node3D) -> void:
 	model = m
 	on_action = action
 	confirming = false
-	if (model.get("progression", {}) as Dictionary).is_empty():
+	if (page == "progression" and not has_progression()) or (page == "journal" and not has_journal()):
 		page = "character"
 	close_preview()
 	preview = Preview.new()
@@ -89,6 +99,10 @@ func refresh(m: Dictionary) -> void:
 
 func has_progression() -> bool:
 	return not (model.get("progression", {}) as Dictionary).is_empty()
+
+
+func has_journal() -> bool:
+	return not (model.get("journal", {}) as Dictionary).is_empty()
 
 
 ## Frees the preview and everything it loaded (the screen is closing).
@@ -120,6 +134,10 @@ func _draw() -> void:
 	draw_style_box(_frame, Rect2(Vector2.ZERO, size))
 	if page == "progression" and has_progression():
 		_draw_progression_page()
+		_flush()
+		return
+	if page == "journal" and has_journal():
+		_draw_journal_page()
 		_flush()
 		return
 	draw_style_box(_card, Rect2(664, 300, 300, 244))
@@ -257,13 +275,18 @@ func _draw_record() -> void:
 
 ## The two page tabs (only when there is progression).
 func _tabs() -> void:
-	if not has_progression():
+	if not has_progression() and not has_journal():
 		return
-	var pts := int(model["progression"]["points"])
-	var tabs := [["character", "Character"], ["progression", "Progression" + ("  (%d)" % pts if pts > 0 else "")]]
+	var tabs := [["character", "Character"]]
+	if has_progression():
+		var pts := int(model["progression"]["points"])
+		tabs.append(["progression", "Progression" + ("  (%d)" % pts if pts > 0 else "")])
+	if has_journal():
+		var waiting := int(model["journal"]["claimable"])
+		tabs.append(["journal", "Journal" + ("  (%d)" % waiting if waiting > 0 else "")])
 	var x := 160.0
 	for t in tabs:
-		var r := Rect2(x, 16, 124 if t[0] == "character" else 150, 28)
+		var r := Rect2(x, 16, {"character": 110, "progression": 136, "journal": 116}[t[0]], 28)
 		var on: bool = page == t[0]
 		var i := _regions.size()
 		_regions.append([r, "tab", t[0], "%s page" % t[1]])
@@ -356,8 +379,8 @@ func _draw_level(pg: Dictionary) -> void:
 		else:
 			_text(_font, Vector2(r.position.x, y + 13), "one-off events", 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 268)
 		_text(_font, Vector2(r.position.x, y + 26), "%d earned" % int(t["total"]), 10, Color(DIM, 0.75))
-		y += 34
-	_wrap(Vector2(x + 16, 486), "Gathering, crafting, building and fighting give up to a day's worth each. Discoveries, firsts and each new dawn always count.", 10, Color(DIM, 0.85), 268, 4)
+		y += 30
+	_wrap(Vector2(x + 16, 500), "Gathering, crafting, building and fighting give up to a day's worth each. Discoveries, firsts, dawns and objectives always count.", 10, Color(DIM, 0.85), 268, 3)
 
 
 ## Middle top: the categories and their skills.
@@ -501,6 +524,268 @@ func _draw_skill_card(pg: Dictionary) -> void:
 		_ink_button(Rect2(x, 470, wdt, 34), "Learn rank %d" % (int(k["rank"]) + 1), "learn", true)
 
 
+# ---------- Phase 12B: the Journal ----------
+
+const STATUS_WORDS := {"open": "In progress", "done": "Done: reward waiting", "claimed": "Done", "locked": "Not yet open"}
+
+
+func _draw_journal_page() -> void:
+	var jm: Dictionary = model["journal"]
+	for c in [Vector2(8, 8), Vector2(W - 8, 8), Vector2(8, H - 8), Vector2(W - 8, H - 8)]:
+		_icon("rivet", Rect2(c - Vector2(3.5, 3.5), Vector2(7, 7)))
+	_text(_title, Vector2(18, 38), "Character", 22, GOLD)
+	_tabs()
+	_button(Rect2(W - 150, 16, 132, 28), "Inventory  (I)", "inventory")
+	_text(_font, Vector2(W - 160 - 420, 36), "J, K or Esc to close", 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 420)
+	_rect(Rect2(16, 52, W - 32, 1), Color(0.55, 0.42, 0.25, 0.45))
+	if jchosen == "":
+		jchosen = "obj:" + str(jm["current"]) if str(jm["current"]) != "" else "obj:" + str(jm["objectives"][0]["id"])
+	_draw_main_path(jm)
+	_draw_journal_list(jm)
+	if jchosen.begins_with("ms:"):
+		_draw_milestone_card(jm)
+	else:
+		_draw_objective_card(jm)
+
+
+func _obj_progress(o: Dictionary) -> float:
+	var have := 0.0
+	var need := 0.0
+	for r in o["reqs"]:
+		have += minf(float(r["have"]), float(r["need"])) / float(r["need"])
+		need += 1.0
+	return have / maxf(need, 1.0)
+
+
+## A status mark: a check (done), a gold star (reward waiting), a small box (not open), or progress.
+func _status_mark(at: Vector2, o: Dictionary) -> void:
+	match str(o["status"]):
+		"claimed":
+			_icon("n_check", Rect2(at, Vector2(18, 18)))
+		"done":
+			_icon("xp", Rect2(at, Vector2(18, 18)))
+		"locked":
+			_rect(Rect2(at + Vector2(4, 4), Vector2(10, 10)), Color(0.2, 0.16, 0.11))
+			_outline(Rect2(at + Vector2(4, 4), Vector2(10, 10)), Color(0.42, 0.33, 0.2), 1.0)
+		_:
+			_rect(Rect2(at + Vector2(1, 7), Vector2(16, 5)), Color(0.05, 0.04, 0.03))
+			_rect(Rect2(at + Vector2(1, 7), Vector2(16.0 * _obj_progress(o), 5)), Color(0.86, 0.66, 0.25))
+
+
+## Left: the main path, in order.
+func _draw_main_path(jm: Dictionary) -> void:
+	var x := 20.0
+	_header(Vector2(x, 62), "Main path", 300)
+	var mains: Array = (jm["objectives"] as Array).filter(func(o): return o["kind"] == "main")
+	var n_done := mains.filter(func(o): return o["status"] in ["done", "claimed"]).size()
+	_text(_font, Vector2(x, 74), "%d of %d" % [n_done, mains.size()], 10, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+	var y := 88.0
+	for i in mains.size():
+		var o: Dictionary = mains[i]
+		var r := Rect2(x, y, 300, 44)
+		var key := "obj:" + str(o["id"])
+		var on := jchosen == key
+		var ri := _regions.size()
+		_regions.append([r, "jsel", key, "%s\n%s" % [o["title"], STATUS_WORDS[o["status"]]]])
+		var locked: bool = o["status"] == "locked"
+		_rect(r, Color(0.2, 0.15, 0.08, 0.95) if on else (Color(0.07, 0.06, 0.045, 0.6) if locked else Color(0.1, 0.08, 0.06, 0.6)))
+		if ri == _hover and not on:
+			_rect(r, Color(1, 0.85, 0.5, 0.08))
+		_outline(r, Color(0.85, 0.66, 0.34) if on else Color(0.3, 0.24, 0.15), 1.5 if on else 1.0)
+		_text(_title, Vector2(x + 8, y + 28), "%d" % (i + 1), 16, GOLD if not locked else Color(DIM, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 20)
+		_text(_font, Vector2(x + 36, y + 19), str(o["title"]), 13, TEXT if not locked else Color(DIM, 0.6))
+		var sub: String = STATUS_WORDS[o["status"]]
+		if o["status"] == "open":
+			sub = "%d%%  ·  %s" % [int(round(_obj_progress(o) * 100.0)), _reqs_short(o)]
+		_text(_font, Vector2(x + 36, y + 36), sub, 10, DIM if o["status"] != "done" else GOLD, HORIZONTAL_ALIGNMENT_LEFT, 236)
+		_status_mark(Vector2(x + 274, y + 13), o)
+		y += 45
+
+
+func _reqs_short(o: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for r in o["reqs"]:
+		parts.append("%d/%d" % [int(r["have"]), int(r["need"])])
+	return "  ".join(parts)
+
+
+## Middle: optional objectives, or milestones.
+func _draw_journal_list(jm: Dictionary) -> void:
+	var x := 340.0
+	var opts: Array = (jm["objectives"] as Array).filter(func(o): return o["kind"] == "optional")
+	var opt_done := opts.filter(func(o): return o["status"] in ["done", "claimed"]).size()
+	var ms: Array = jm["milestones"]
+	var ms_tiers := 0
+	var ms_total := 0
+	for m in ms:
+		ms_tiers += int(m["tier"])
+		ms_total += (m["tiers"] as Array).size()
+	var tabs := [["optional", "Optional  %d/%d" % [opt_done, opts.size()]], ["milestones", "Milestones  %d/%d" % [ms_tiers, ms_total]]]
+	for i in 2:
+		var r := Rect2(x + i * 155, 62, 151, 28)
+		var on: bool = jlist == tabs[i][0]
+		var ri := _regions.size()
+		_regions.append([r, "jtab", tabs[i][0], ""])
+		_rect(r, Color(0.32, 0.23, 0.1) if on else Color(0.1, 0.08, 0.06, 0.9))
+		if ri == _hover and not on:
+			_rect(r, Color(1, 0.85, 0.5, 0.1))
+		_outline(r, Color(0.85, 0.66, 0.34) if on else Color(0.38, 0.3, 0.19), 1.5 if on else 1.0)
+		_text(_font, Vector2(r.position.x, r.position.y + 19), tabs[i][1], 12, TEXT if on else DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	var y := 98.0
+	if jlist == "optional":
+		# Rewards waiting first, then those in progress, then the done ones.
+		var order := {"done": 0, "open": 1, "claimed": 2, "locked": 3}
+		opts.sort_custom(func(a, b): return order[a["status"]] < order[b["status"]])
+		for o in opts:
+			var r := Rect2(x, y, 306, 39)
+			var key := "obj:" + str(o["id"])
+			var on := jchosen == key
+			var ri := _regions.size()
+			_regions.append([r, "jsel", key, "%s\n%s" % [o["title"], o["desc"]]])
+			_rect(r, Color(0.2, 0.15, 0.08, 0.95) if on else Color(0.1, 0.08, 0.06, 0.6))
+			if ri == _hover and not on:
+				_rect(r, Color(1, 0.85, 0.5, 0.08))
+			_outline(r, Color(0.85, 0.66, 0.34) if on else Color(0.3, 0.24, 0.15), 1.5 if on else 1.0)
+			_text(_font, Vector2(x + 10, y + 17), str(o["title"]), 13, TEXT if o["status"] != "claimed" else DIM)
+			var sub: String = STATUS_WORDS[o["status"]] if o["status"] != "open" else _reqs_short(o) + "  ·  " + str(o["reqs"][0]["label"]).to_lower()
+			_text(_font, Vector2(x + 10, y + 32), sub, 10, GOLD if o["status"] == "done" else DIM, HORIZONTAL_ALIGNMENT_LEFT, 250)
+			_text(_font, Vector2(x, y + 17), "+%d XP" % int(o["xp"]), 10, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 270)
+			_status_mark(Vector2(x + 280, y + 10), o)
+			y += 40
+	else:
+		for m in ms:
+			var r := Rect2(x, y, 306, 47)
+			var key := "ms:" + str(m["id"])
+			var on := jchosen == key
+			var ri := _regions.size()
+			var waiting := int(m["tier"]) > int(m["claimed"])
+			_regions.append([r, "jsel", key, "%s (%s): %d %s" % [m["title"], m["category"], int(m["value"]), m["unit"]]])
+			_rect(r, Color(0.2, 0.15, 0.08, 0.95) if on else Color(0.1, 0.08, 0.06, 0.6))
+			if ri == _hover and not on:
+				_rect(r, Color(1, 0.85, 0.5, 0.08))
+			_outline(r, Color(0.85, 0.66, 0.34) if on else Color(0.3, 0.24, 0.15), 1.5 if on else 1.0)
+			_text(_font, Vector2(x + 10, y + 17), str(m["title"]), 13, TEXT)
+			_text(_font, Vector2(x + 10, y + 17), str(m["category"]).to_upper(), 9, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 260)
+			_pips(Vector2(x + 10, y + 24), int(m["tier"]), (m["tiers"] as Array).size())
+			var top := int(m["next"]) == 0
+			var b := Rect2(x + 90, y + 25, 150, 6)
+			_rect(b, Color(0.05, 0.04, 0.03))
+			var prev := int(m["tiers"][int(m["tier"]) - 1]) if int(m["tier"]) > 0 else 0
+			var f := 1.0 if top else clampf(float(int(m["value"]) - prev) / maxf(float(int(m["next"]) - prev), 1.0), 0.0, 1.0)
+			_rect(Rect2(b.position, Vector2(b.size.x * f, b.size.y)), Color(0.86, 0.66, 0.25))
+			_text(_font, Vector2(x + 10, y + 43), ("%d %s" % [int(m["value"]), m["unit"]]) + ("" if top else ("  ·  next at %d" % int(m["next"]))), 10, DIM, HORIZONTAL_ALIGNMENT_LEFT, 260)
+			if waiting:
+				_icon("xp", Rect2(x + 280, y + 14, 18, 18))
+			y += 48
+
+
+## Right: the chosen objective.
+func _draw_objective_card(jm: Dictionary) -> void:
+	var o: Dictionary = {}
+	for ob in jm["objectives"]:
+		if "obj:" + str(ob["id"]) == jchosen:
+			o = ob
+	if o.is_empty():
+		return
+	var card := Rect2(664, 62, 300, 482)
+	_rect_q.push_front([card, PARCHMENT])
+	_outline(card, Color(0.42, 0.31, 0.18), 2.0)
+	var x := card.position.x + 18
+	var wdt := card.size.x - 36
+	var kind := "Main objective" if o["kind"] == "main" else "Optional objective"
+	if o["kind"] == "main":
+		var mains: Array = (jm["objectives"] as Array).filter(func(q): return q["kind"] == "main")
+		kind += ", %d of %d" % [mains.find(o) + 1, mains.size()]
+	_text(_font, Vector2(x, 84), kind.to_upper(), 9, INK_DIM)
+	_text(_title, Vector2(x, 108), str(o["title"]), 19, INK)
+	_text(_font, Vector2(x, 126), STATUS_WORDS[o["status"]], 11, Color(0.45, 0.25, 0.05) if o["status"] == "done" else INK_DIM)
+	_rect(Rect2(x, 136, wdt, 1), Color(0.42, 0.31, 0.18, 0.5))
+	if o["status"] == "locked":
+		_wrap(Vector2(x, 158), "Opens when the main objective before it is done.", 12, INK_DIM, wdt, 3)
+	else:
+		_wrap(Vector2(x, 158), str(o["desc"]), 12, INK, wdt, 5)
+	var y := 250.0
+	_text(_font, Vector2(x, y), "TO DO", 9, INK_DIM)
+	y += 8
+	for r in o["reqs"]:
+		var met := int(r["have"]) >= int(r["need"])
+		_text(_font, Vector2(x + 22, y + 15), str(r["label"]), 12, INK)
+		_text(_font, Vector2(x, y + 15), "%d / %d" % [int(r["have"]), int(r["need"])], 12, INK if not met else Color(0.25, 0.45, 0.2), HORIZONTAL_ALIGNMENT_RIGHT, wdt)
+		if met:
+			_icon("n_check", Rect2(x, y + 2, 16, 16))
+		else:
+			_outline(Rect2(x + 2, y + 4, 12, 12), Color(0.42, 0.31, 0.18), 1.5)
+		var b := Rect2(x + 22, y + 21, wdt - 22, 4)
+		_rect(b, Color(0.55, 0.48, 0.36))
+		_rect(Rect2(b.position, Vector2(b.size.x * clampf(float(r["have"]) / float(r["need"]), 0.0, 1.0), b.size.y)), Color(0.45, 0.3, 0.1))
+		y += 32
+	y = maxf(y + 6, 370.0)
+	_text(_font, Vector2(x, y), "REWARD", 9, INK_DIM)
+	_icon("xp", Rect2(x, y + 8, 20, 20))
+	_text(_font, Vector2(x + 26, y + 23), "%d experience" % int(o["xp"]), 12, INK)
+	var ix := x + 140
+	for it in o["items"]:
+		_icon(str(it["id"]), Rect2(ix, y + 8, 20, 20))
+		_text(_font, Vector2(ix + 24, y + 23), "%d %s" % [int(it["n"]), str(it["name"]).to_lower()], 12, INK)
+		ix += 110
+	_claim_button(Rect2(x, 470, wdt, 34), "obj:" + str(o["id"]), str(o["status"]), bool(jm["xp_on"]))
+
+
+## Right: the chosen milestone, its tiers and rewards.
+func _draw_milestone_card(jm: Dictionary) -> void:
+	var m: Dictionary = {}
+	for q in jm["milestones"]:
+		if "ms:" + str(q["id"]) == jchosen:
+			m = q
+	if m.is_empty():
+		return
+	var card := Rect2(664, 62, 300, 482)
+	_rect_q.push_front([card, PARCHMENT])
+	_outline(card, Color(0.42, 0.31, 0.18), 2.0)
+	var x := card.position.x + 18
+	var wdt := card.size.x - 36
+	_text(_font, Vector2(x, 84), ("Milestone · " + str(m["category"])).to_upper(), 9, INK_DIM)
+	_text(_title, Vector2(x, 108), str(m["title"]), 19, INK)
+	_text(_font, Vector2(x, 126), "%d %s so far" % [int(m["value"]), m["unit"]], 12, INK_DIM)
+	_rect(Rect2(x, 136, wdt, 1), Color(0.42, 0.31, 0.18, 0.5))
+	_wrap(Vector2(x, 158), "Counted across your whole time on the island, through every session and every life.", 11, INK_DIM, wdt, 3)
+	var y := 200.0
+	_text(_font, Vector2(x, y), "TIERS", 9, INK_DIM)
+	y += 10
+	var tiers: Array = m["tiers"]
+	for i in tiers.size():
+		var reached := int(m["tier"]) > i
+		var got := int(m["claimed"]) > i
+		_text(_font, Vector2(x + 24, y + 16), "%d %s" % [int(tiers[i]), m["unit"]], 12, INK if reached else INK_DIM)
+		_text(_font, Vector2(x, y + 16), "+%d XP" % int(m["xp"][i]), 12, INK if reached else INK_DIM, HORIZONTAL_ALIGNMENT_RIGHT, wdt)
+		if got:
+			_icon("n_check", Rect2(x, y + 3, 16, 16))
+		elif reached:
+			_icon("xp", Rect2(x, y + 3, 16, 16))
+		else:
+			_outline(Rect2(x + 2, y + 5, 12, 12), Color(0.42, 0.31, 0.18), 1.5)
+		y += 28
+	var waiting := int(m["tier"]) - int(m["claimed"])
+	var status := "done" if waiting > 0 else ("claimed" if int(m["claimed"]) >= tiers.size() else "open")
+	if waiting > 0:
+		_text(_font, Vector2(x, 440), "%d tier%s to claim." % [waiting, "" if waiting == 1 else "s"], 12, Color(0.45, 0.25, 0.05))
+	_claim_button(Rect2(x, 470, wdt, 34), "ms:" + str(m["id"]), status, bool(jm["xp_on"]))
+
+
+## Claim (when a reward waits), or why not.
+func _claim_button(r: Rect2, what: String, status: String, xp_on: bool) -> void:
+	if status == "done" and xp_on:
+		_ink_button(r, "Claim reward", "claim", true)
+		_regions[-1][2] = what
+		return
+	var label: String = {"claimed": "Reward claimed", "open": "Not done yet", "locked": "Not yet open"}.get(status, "Needs progression on")
+	_rect(r, Color(0.55, 0.48, 0.36))
+	_outline(r, Color(0.42, 0.31, 0.18), 1.5)
+	_text(_font, Vector2(r.position.x, r.position.y + 22), label, 13, Color(0.3, 0.24, 0.16), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	if status == "done" and not xp_on:
+		_regions.append([r, "tip", "", "Experience rewards need progression, which is off (?progression=0). The reward waits for you."])
+
+
 func _ink_button(r: Rect2, label: String, id: String, primary: bool) -> void:
 	var i := _regions.size()
 	_regions.append([r, id, chosen, ""])
@@ -635,11 +920,24 @@ func _gui_input(event: InputEvent) -> void:
 			if on_action.is_valid():
 				on_action.call("learn:" + str(_regions[i][2]))
 			queue_redraw()
+		"jtab":   # Phase 12B: the Journal's middle list
+			jlist = str(_regions[i][2])
+			jchosen = ""
+			queue_redraw()
+		"jsel":
+			jchosen = str(_regions[i][2])
+			queue_redraw()
+		"claim":
+			# main.gd checks the claim (done, not yet claimed) and refreshes this screen.
+			if on_action.is_valid():
+				on_action.call("claim:" + str(_regions[i][2]))
+			queue_redraw()
 
 
-## Phase 12A: shows a page ("character" or "progression"; progression only if there is any).
+## Phase 12A: shows a page ("character", "progression" or "journal"; the last
+## two only if there is any).
 func show_page(p: String) -> void:
-	page = p if p == "character" or has_progression() else "character"
+	page = p if p == "character" or (p == "progression" and has_progression()) or (p == "journal" and has_journal()) else "character"
 	confirming = false
 	_hover = -1
 	queue_redraw()

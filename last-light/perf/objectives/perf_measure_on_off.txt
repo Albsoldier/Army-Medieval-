@@ -1,0 +1,2 @@
+OBJ_PERF {"draw_calls_closed":553,"draw_calls_open_character":594,"draw_calls_open_journal":616,"frame_ms_closed":460.8,"frame_ms_open_character":467.1,"frame_ms_open_journal":438.6,"redraws_in_20_frames_character":0,"redraws_in_20_frames_journal":0}
+OBJ_PERF {"draw_calls_closed":553,"draw_calls_open_character":594,"frame_ms_closed":445.8,"frame_ms_open_character":542.0,"redraws_in_20_frames_character":0}

@@ -12,6 +12,7 @@ const SaveGame = preload("res://scripts/save_game.gd")
 const Structure = preload("res://scripts/structure.gd")
 const Soldier = preload("res://scripts/soldier.gd")
 const Progression = preload("res://scripts/progression.gd")
+const Objectives = preload("res://scripts/objectives.gd")
 const FormationTrail = preload("res://scripts/formation_trail.gd")
 const Boat = preload("res://scripts/boat.gd")
 const Gear = preload("res://scripts/gear.gd")
@@ -245,6 +246,15 @@ var _prog_raw: Variant = null      # the saved progression (written back as is w
 var _build_pending: Array = []     # [cell, kind, built_ms]: buildings paid in experience once they stand past the undo time
 var _yield_carry := {}             # the fractions of the gathering skills' extra yields, carried to the next strike
 var _prog_timer := 0.0
+## Phase 12B (GRAPHICS_PHASE_12B_OBJECTIVES_MILESTONES.md): objectives and
+## milestones (scripts/objectives.gd), told what happens by the same calls that
+## pay 12A's experience. ?objectives=0 (or --objectives=0): none of it (no
+## tracking, no Journal, no rewards), and a save's objectives are written back
+## exactly as they were.
+static var use_objectives := true
+var obj = Objectives.new()
+var _obj_raw: Variant = null
+var _poi_types := {}   # place id -> its type (lighthouse, shrine...), for objectives
 const AI_FAR := 720.0          # beyond this from you (the soldiers' drawing distance): far
 const AI_FAR_EVERY := 4
 var ai_ticked := 0             # NPCs updated this frame (for the benchmarks)
@@ -378,6 +388,12 @@ func _ready() -> void:
 		if arg.begins_with("--progression="):
 			prog_flag = arg.trim_prefix("--progression=")
 	use_progression = prog_flag != "0"
+	var obj_flag := PerfOverlay.url_value("objectives")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--objectives="):
+			obj_flag = arg.trim_prefix("--objectives=")
+	use_objectives = obj_flag != "0"
+	obj.state_fn = _obj_state
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
 	var centurion_model := PerfOverlay.url_value("centurion")
@@ -740,6 +756,7 @@ func _setup_input() -> void:
 	_bind("map", [KEY_M])
 	_bind("use_salve", [KEY_Q])
 	_bind("character", [KEY_K])   # Phase 8C: the character screen
+	_bind("journal", [KEY_J])     # Phase 12B: the Journal (objectives and milestones)
 	if not InputMap.has_action("block"):
 		InputMap.add_action("block")   # hold the right mouse button
 		var right := InputEventMouseButton.new()
@@ -997,6 +1014,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_inventory()
 	elif event.is_action_pressed("character"):
 		_open_character()
+	elif event.is_action_pressed("journal"):
+		_open_journal()
 	elif event.is_action_pressed("demolish"):
 		_ask_demolish()
 	elif _slot_pressed(event) >= 0:
@@ -1059,6 +1078,8 @@ func _advance_clock(delta: float) -> void:
 		if alive and use_progression and day > prog.dawn_day:
 			prog.dawn_day = day
 			_xp("survival", Progression.XP_DAWN)
+		if alive:
+			_obj_event("dawn", "", 1)
 		_village_dawn()
 		var new_season := season_of(day)
 		if new_season != world.season:
@@ -1774,6 +1795,7 @@ func _tick_camps() -> void:
 				camps_cleared[id] = day
 				_camp_cleared(c)
 				_xp("combat", Progression.XP_CAMP_CLEARED, "camp:%s:%d" % [id, day])   # (again only once it's been retaken)
+				_obj_refresh()
 			elif not near:
 				# Out of sight: the guards go back to their tents.
 				for r in alive_guards:
@@ -1855,6 +1877,7 @@ func _kill_wolf(wolf: Wolf, by_army: bool, by: String = "") -> void:
 	var who := by if by != "" else ("Your soldiers bring down" if by_army else "You bring down")
 	if not by_army and by == "":
 		_xp("combat", int(Progression.XP_KILL.get(wolf.kind, 4)))   # Phase 12A: your own kills only
+		_obj_event("kill", wolf.kind, 1)
 	hud.toast("%s the %s. +%s" % [who, wolf.display_name(), _items_text(loot)])
 
 
@@ -1928,6 +1951,7 @@ func _interact() -> void:
 			return
 		player.swing()
 		audio.play({"tree": "chop", "bush": "pick"}.get(kind, "mine"), world.to_3d(world.cell_center(cell)))
+		var _inv_before := player.inventory.duplicate()   # (Phase 12B: what the strike really gave, skills included)
 		var gained := world.harvest(cell, day)
 		for item in gained:
 			var amount := int(gained[item])
@@ -1939,6 +1963,8 @@ func _interact() -> void:
 		for item in gained:
 			_xp("gathering", int(Progression.XP_GATHER.get(item, 1)))   # (per strike or bush, not per piece)
 			break
+		for item in gained:
+			_obj_event("gather", item, int(player.count(item)) - int(_inv_before.get(item, 0)))
 
 
 ## How much you gather per hit with the right tool in hand: an axe gives 20 wood,
@@ -1992,6 +2018,7 @@ func _on_level_up(levels: int) -> void:
 ## Experience for making something (station recipes, a campfire, a torch).
 ## Gear (spears, swords, armour) is paid in _make_gear, once per tier.
 func _craft_xp(id: String) -> void:
+	_obj_event("craft", id, 1)   # Phase 12B (also the tools and gear, read from your kit)
 	if id.begins_with("gear:"):
 		return
 	if TOOLS.has(id):
@@ -2056,6 +2083,8 @@ func _tick_progression(delta: float) -> void:
 		if b != null and b.kind == pb[1] and b.built_ms == int(pb[2]):
 			_xp("building", _build_xp(str(pb[1])))
 			_xp("building", Progression.XP_FIRST_TIME, "build:" + str(pb[1]))
+			if use_objectives and started:
+				_obj_completed(obj.building_raised())   # Phase 12B: it stands (not undone)
 	_build_pending = waiting
 
 
@@ -2085,6 +2114,150 @@ func _learn_skill(id: String) -> String:
 	_save_timer = SAVE_INTERVAL - 1.0
 	hud.refresh_character(_character_model())
 	return ""
+
+
+# ---------- Phase 12B: objectives and milestones ----------
+
+## The game's state for an objective requirement or a milestone (objectives.gd
+## asks only when something changed): buildings standing past their undo time,
+## tools and gear you own, places found, camps cleared, army, settlers, boats, day.
+func _obj_state(type: String, key: String) -> int:
+	match type:
+		"building":
+			var kinds := key.split("|")
+			var now := Time.get_ticks_msec()
+			var n := 0
+			for b in buildings.values():
+				if b.kind in kinds and (b.built_ms < 0 or now - b.built_ms >= int(UNDO_SECONDS * 1000.0)):
+					n += 1
+			return n
+		"tool":
+			return 1 if player.owns(key) else 0
+		"gear":
+			for g in key.split("|"):
+				var kt := g.split(":")
+				if kt.size() == 2 and _gear_tier(kt[0]) >= int(kt[1]):
+					return 1
+			return 0
+		"places":
+			if key == "":
+				return poi_found.size()
+			if _poi_types.is_empty():
+				for d in world.pois:
+					_poi_types[str(d["id"])] = str(d["type"])
+			var n := 0
+			for id in poi_found:
+				if str(_poi_types.get(id, "")) == key:
+					n += 1
+			return n
+		"camps":
+			return camps_cleared.size()
+		"army":
+			return soldiers.filter(func(so): return not so.dead).size()
+		"settlers":
+			return settlers.size()
+		"boat":
+			return boats.size()
+		"day":
+			return day
+	return 0
+
+
+## Something happened (objectives.gd event()): counted, and completions announced.
+func _obj_event(type: String, key: String, amount := 1) -> void:
+	if use_objectives and started:
+		_obj_completed(obj.event(type, key, amount))
+
+
+## The game's state changed (a building, a recruit, a place...): re-read it.
+func _obj_refresh() -> void:
+	if use_objectives and started:
+		_obj_completed(obj.refresh())
+
+
+func _obj_completed(ids: Array) -> void:
+	if ids.is_empty():
+		return
+	var opened := obj.current_main()
+	for id in ids:
+		var o := Objectives.objective(id)
+		audio.play("discover")
+		hud.toast("Objective complete: %s. Claim your reward in the Journal%s." % [o["title"], "" if hud.character_classic else " (J)"])
+		if o["kind"] == "main" and opened != "":
+			hud.toast("New objective: %s. %s" % [Objectives.objective(opened)["title"], Objectives.objective(opened)["desc"]])
+			opened = ""   # (once, after the last of them)
+	_save_timer = SAVE_INTERVAL - 1.0
+	if hud.is_character_open():
+		hud.refresh_character(_character_model())
+
+
+func _open_journal() -> void:
+	if not use_objectives or hud.character_classic or not started:
+		return
+	hud.show_character(_character_model(), _on_inventory_action, player, "journal")
+
+
+## Claims a reward from the Journal: "obj:<id>" or "ms:<id>". Checked here
+## (done, not yet claimed, progression on for experience); a refused claim
+## changes nothing. Experience is paid through 12A with a one-off key, so even
+## a repeated request can't pay twice. Returns "" or why not.
+func _claim_reward(what: String) -> String:
+	if not use_objectives:
+		return "Objectives are off."
+	var parts := what.split(":")
+	if parts.size() != 2 or not parts[0] in ["obj", "ms"]:
+		return "That isn't a reward."
+	var id := parts[1]
+	var why: String = obj.cannot_claim(id) if parts[0] == "obj" else obj.cannot_claim_milestone(id)
+	if why == "" and not use_progression:
+		why = "Experience rewards need progression, which is off (?progression=0). The reward waits for you."
+	if why != "":
+		hud.toast(why)
+		return why
+	var r: Dictionary = obj.claim(id) if parts[0] == "obj" else obj.claim_milestone(id)
+	if prog.firsts.has(str(r["key"])):
+		# Already paid (12A keeps every one-off key): nothing again, items included,
+		# even if the Journal's own record of the claim was lost.
+		hud.toast("Already claimed.")
+		hud.refresh_character(_character_model())
+		return "Already claimed."
+	var gained := _xp("objectives", int(r["xp"]), str(r["key"]))
+	var items: Dictionary = r["items"]
+	for item in items:
+		player.add_item(item, int(items[item]))
+	var title: String = Objectives.objective(id)["title"] if parts[0] == "obj" else "%s, tier %d" % [Objectives.milestone(id)["title"], int(obj.ms_claimed[id])]
+	hud.toast("Reward for %s: %d experience%s." % [title, gained, (", " + _items_text(items)) if not items.is_empty() else ""])
+	audio.play("craft")
+	_save_timer = SAVE_INTERVAL - 1.0
+	hud.refresh_character(_character_model())
+	return ""
+
+
+## The Journal's data: the main path, the optional objectives and the
+## milestones, each with its requirements, progress, status and reward.
+func _journal_model() -> Dictionary:
+	var objectives := []
+	for o in Objectives.OBJECTIVES:
+		var id: String = o["id"]
+		var reqs := []
+		for i in (o["reqs"] as Array).size():
+			var rp: Array = obj.req_progress(id, i)
+			reqs.append({"label": o["reqs"][i][3], "have": rp[0], "need": rp[1]})
+		var items := []
+		for item in o["items"]:
+			items.append({"id": item, "name": ITEM_NAMES.get(item, item), "n": int(o["items"][item])})
+		objectives.append({"id": id, "kind": o["kind"], "title": o["title"], "desc": o["desc"], "status": obj.status(id),
+			"reqs": reqs, "xp": int(o["xp"]), "items": items, "why": obj.cannot_claim(id) if obj.status(id) == "done" else ""})
+	var milestones := []
+	for m in Objectives.MILESTONES:
+		var tier: int = obj.milestone_tier(m["id"])
+		var got := int(obj.ms_claimed.get(m["id"], 0))
+		var tiers: Array = m["tiers"]
+		milestones.append({"id": m["id"], "title": m["title"], "category": m["category"], "unit": m["unit"],
+			"value": int(obj.stats.get(m["stat"], 0)), "tiers": tiers, "xp": m["xp"], "tier": tier, "claimed": got,
+			"next": int(tiers[tier]) if tier < tiers.size() else 0})
+	return {"objectives": objectives, "milestones": milestones, "current": obj.current_main(), "claimable": obj.claimable(),
+		"xp_on": use_progression}
 
 
 ## The Progression page's data: level, experience, points, the values the
@@ -2137,6 +2310,7 @@ func _use_fire(fire: Campfire) -> void:
 			player.add_item("cooked_meat", raw)
 			hud.toast("You cook %d meat over the flames." % raw)
 			_xp("crafting", Progression.XP_CRAFT_SMALL)
+			_obj_event("craft", "cook", 1)
 		elif player.count("wood") > 0:
 			player.add_item("wood", -1)
 			fire.add_fuel(120.0)
@@ -2742,6 +2916,7 @@ func _make_gear(kind: String, tier: int) -> bool:
 	else:
 		hud.toast("You make a %s (%s) and take it in hand." % [str(g["name"]).to_lower(), Gear.stat_text(kind, tier)])
 	_xp("crafting", Progression.XP_GEAR_BASE + Progression.XP_GEAR_PER_TIER * tier, "gear:%s:%d" % [kind, tier])
+	_obj_refresh()
 	_save_timer = SAVE_INTERVAL - 1.0
 	return true
 
@@ -2827,6 +3002,7 @@ func _update_pois(delta: float, force: bool = false) -> void:
 			audio.play("discover")
 			hud.toast("Discovered: %s" % data["name"])
 			_xp("exploration", Progression.XP_PLACE_FOUND, "place:" + id)
+			_obj_refresh()
 			_save_timer = SAVE_INTERVAL - 1.0
 
 
@@ -3743,7 +3919,8 @@ func _character_model() -> Dictionary:
 	]
 	return {"name": api.player_name if api.player_name != "" else "Wanderer", "subtitle": "A survivor on %s" % island_name,
 		"vitals": vitals, "stats": stats, "tools": inv["tools"], "equipment": inv["equipment"], "held": held,
-		"record": record, "progression": _progression_model() if use_progression else {}}
+		"record": record, "progression": _progression_model() if use_progression else {},
+		"journal": _journal_model() if use_objectives else {}}
 
 
 func _on_inventory_action(action: String) -> void:
@@ -3752,6 +3929,10 @@ func _on_inventory_action(action: String) -> void:
 		"learn":   # Phase 12A: the Progression page's confirmed request
 			if parts.size() > 1:
 				_learn_skill(parts[1])
+			return
+		"claim":   # Phase 12B: a reward claimed in the Journal ("claim:obj:<id>" or "claim:ms:<id>")
+			if parts.size() > 2:
+				_claim_reward(parts[1] + ":" + parts[2])
 			return
 		"eat":
 			_eat_item(parts[1])
@@ -4291,6 +4472,7 @@ func _harvest_field(f: Structure, by_you: bool) -> void:
 		audio.play("pick", f.position, -4.0)
 		hud.toast("You harvest %d wheat and sow the field again. Bake bread at a smokehouse." % Structure.FIELD_YIELD)
 		_xp("gathering", Progression.XP_HARVEST_FIELD)
+		_obj_event("harvest", "", 1)
 	else:
 		_store_produce({"wheat": Structure.FIELD_YIELD}, f.pos)
 	_save_timer = SAVE_INTERVAL - 1.0
@@ -4489,6 +4671,7 @@ func _spawn_settler(settler_name: String, look: int, at: Vector2, home_pos: Vect
 	entities.add_child(st)
 	settlers.append(st)
 	_village_timer = 0.0
+	_obj_refresh()   # Phase 12B: the village's size (nothing while a save loads)
 	return st
 
 
@@ -4831,6 +5014,7 @@ func _build_boat(kind: String, dock: Structure) -> Boat:
 	audio.play("build", world.to_3d(dock.pos))
 	hud.toast("Your %s is ready at the dock. Press E by it to go aboard." % boat.display_name().to_lower())
 	_save_timer = SAVE_INTERVAL - 1.0
+	_obj_refresh()   # Phase 12B
 	return boat
 
 
@@ -5079,6 +5263,7 @@ func _recruit(n: int, kind: String = "legionary") -> int:
 	if joined > 0:
 		_reassign_slots()
 		_save_timer = SAVE_INTERVAL - 1.0
+		_obj_refresh()   # Phase 12B: the army's size
 	return joined
 
 
@@ -5980,6 +6165,10 @@ func _pause_model() -> Dictionary:
 		{"icon": "b_chest", "label": "Load game", "detail": "Your save, load it, or start over", "action": "saves"},
 		{"icon": "m_cog", "label": "Settings", "detail": "Sound, graphics, controls", "action": "settings"},
 	]
+	if use_objectives and not hud.character_classic and started:
+		var waiting: int = obj.claimable()
+		items.insert(1, {"icon": "m_scroll", "label": "Journal", "action": "journal",
+			"detail": "J · objectives and milestones" + (" · %d reward%s to claim" % [waiting, "" if waiting == 1 else "s"] if waiting > 0 else "")})
 	if api.is_online():
 		items.append({"icon": "m_person", "label": "Account", "detail": api.username if api.has_account() else "Play on any device", "action": "account"})
 	items.append({"icon": "m_door", "label": "Main menu", "detail": "Saves first", "action": "main_menu"})
@@ -6006,7 +6195,7 @@ func _settings_model() -> Dictionary:
 	gfx_rows.append({"kind": "info", "label": "Renderer", "about": "Godot 4 Compatibility (WebGL 2 in the browser)"})
 	var keys := []
 	for pair in [["Move", "move_up"], ["Use, chop, pick", "interact"], ["Attack", "attack"], ["Sprint", "sprint"], ["Eat", "eat"],
-			["Healing salve", "use_salve"], ["Inventory", "inventory"], ["Character", "character"], ["Map", "map"], ["Build", "build"],
+			["Healing salve", "use_salve"], ["Inventory", "inventory"], ["Character", "character"], ["Journal", "journal"], ["Map", "map"], ["Build", "build"],
 			["Take down", "demolish"], ["Campfire", "craft_campfire"], ["Torch", "craft_torch"], ["Army: follow / guard", "army"],
 			["Whole army", "select_army"], ["Formation", "formation"], ["First person", "view"], ["Leave a note", "write_note"],
 			["Leave a stash", "leave_stash"], ["Block (in front)", "block"], ["Send soldiers", "#Middle click"],
@@ -6116,6 +6305,9 @@ func _on_menu_action(action: String) -> void:
 				_begin_run()
 		"resume":
 			hud.hide_menu()
+		"journal":   # Phase 12B
+			hud.hide_menu()
+			_open_journal()
 		"settings", "saves":
 			if screen in ["title", "pause"]:
 				_menu_from = screen
@@ -6262,6 +6454,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		"sailing": boats.find(sailing) if sailing != null else -1,
 		# Phase 12A: beside "player", so a death (which rewrites "player") keeps it.
 		"progression": prog.to_dict() if use_progression else _prog_raw,
+		"objectives": obj.to_dict() if use_objectives else _obj_raw,   # Phase 12B (kept through a death too)
 		"player": {
 			"pos": [player.pos.x, player.pos.y],
 			"facing": [player.facing.x, player.facing.y],
@@ -6456,6 +6649,18 @@ func _apply_save(save: Dictionary) -> bool:
 	var aboard := int(save.get("sailing", -1))
 	if aboard >= 0 and aboard < boats.size():
 		_resume_sailing = aboard
+	# Phase 12B: objectives. A save from before 12B has none: the path starts
+	# afresh, and the milestones that can be read from the save (places,
+	# camps, settlers, army, buildings standing, days on the island) start
+	# from what's there, so nothing earned is lost. Objectives already met by
+	# what you have complete at once (quietly).
+	_obj_raw = save.get("objectives", null)
+	obj = Objectives.from_dict(_obj_raw)
+	obj.state_fn = _obj_state
+	if _obj_raw == null:
+		obj.stats["built"] = buildings.size()
+		obj.stats["nights"] = maxi(day - 1, 0)
+	obj.refresh()
 	return true
 
 

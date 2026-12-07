@@ -15,7 +15,7 @@ export const XP_GROWTH = 1.3;
 export const MAX_LEVEL = 20;
 export const POINTS_PER_LEVEL = 1;
 export const DAILY_CAP = { combat: 250, gathering: 150, crafting: 120, building: 150 };
-export const SOURCES = ["combat", "gathering", "crafting", "building", "exploration", "survival"];
+export const SOURCES = ["combat", "gathering", "crafting", "building", "exploration", "survival", "objectives"];
 // id: [max rank, points per rank, level needed per rank]
 export const SKILLS = {
   quick_hands: [3, [1, 1, 2], [2, 4, 8]],

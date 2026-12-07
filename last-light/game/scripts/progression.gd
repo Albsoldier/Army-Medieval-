@@ -36,9 +36,10 @@ const MAX_LEVEL := 20
 const POINTS_PER_LEVEL := 1
 
 ## The kinds of activity experience comes from, in the order the screen lists them.
-const SOURCES := ["combat", "gathering", "crafting", "building", "exploration", "survival"]
+## (Phase 12B: "objectives", the Journal's rewards, each paid once by its one-off key.)
+const SOURCES := ["combat", "gathering", "crafting", "building", "exploration", "survival", "objectives"]
 const SOURCE_NAMES := {"combat": "Combat", "gathering": "Gathering", "crafting": "Crafting",
-	"building": "Building", "exploration": "Exploration", "survival": "Survival"}
+	"building": "Building", "exploration": "Exploration", "survival": "Survival", "objectives": "Objectives"}
 ## The most experience each everyday activity gives in one game day (16 minutes).
 ## Exploration and survival come from one-off events only, so they have no cap.
 const DAILY_CAP := {"combat": 250, "gathering": 150, "crafting": 120, "building": 150}
