@@ -9,6 +9,9 @@
 ##   - weapons.tres: one StandardMaterial3D for every weapon.
 ##   - gladius.res (the iron sword), spatha.res (steel), gilded_sword.res,
 ##     axe.res (the player's) and raider_axe.res: one surface each.
+##   - Phase 12D: war_sword.res and ember_blade.res, two more swords for the
+##     player on the same material (TARGETS=newswords builds only these and
+##     leaves every other file alone).
 ## Each weapon keeps the old one's frame: the grip at the origin (the hand),
 ## the blade or haft along +y, sword flats facing +-z, axe blades towards +z.
 ## Run it twice, importing in between (the second run points the material at
@@ -64,6 +67,10 @@ func _initialize() -> void:
 		for item in [["gladius", _gladius()], ["spatha", _spatha()], ["gilded_sword", _gilded_sword()],
 				["axe", _axe(false)], ["raider_axe", _axe(true)]]:
 			built[item[0]] = [item[1], mat]
+	if "newswords" in targets:
+		var swords_mat: Material = load(OUT + "weapons.tres")  # the swords' material, shared
+		built["war_sword"] = [_war_sword(), swords_mat]
+		built["ember_blade"] = [_ember_blade(), swords_mat]
 	if "spears" in targets:
 		var weapons: Material = load(OUT + "weapons.tres")  # the swords' material, shared
 		var shields := _shield_material()
@@ -460,6 +467,44 @@ func _gilded_sword() -> ArrayMesh:
 	for y in [-0.04, 0.03, 0.095]:
 		_lathe([[y - 0.004, 0.0165], [y + 0.004, 0.0165]], 8, "gold", 1.0, 0.86)  # gold wire bands
 	_lathe([[-0.045, 0.015], [-0.052, 0.026], [-0.068, 0.03], [-0.082, 0.022], [-0.09, 0.0]], 6, "gold", 1.0, 0.8, false)  # faceted pommel
+	return _end()
+
+
+## Phase 12D: the war sword: a broad, long fullered steel blade for two-handed
+## cuts or one, a straight bronze cross-guard with squared ends, a long
+## leather-wound grip, a bronze scent-stopper pommel. About 1.05 m.
+func _war_sword() -> ArrayMesh:
+	_begin()
+	_blade(0.16, 0.8,
+		func(t): return lerpf(0.029, 0.021, t) * (1.0 - smoothstep(0.86, 1.0, t)) + 0.0003,
+		func(t): return lerpf(0.0048, 0.0022, t),
+		_fullered, 22, "steel")
+	_box(Vector3(-0.1, 0.13, -0.014), Vector3(0.1, 0.16, 0.014), "bronze", Vector2(0.94, 0.9))  # cross-guard
+	for side in [-1.0, 1.0]:
+		_box(Vector3(side * 0.1 - 0.012, 0.126, -0.018), Vector3(side * 0.1 + 0.012, 0.164, 0.018), "bronze")  # its squared ends
+	_lathe([[-0.075, 0.015], [-0.02, 0.0165], [0.06, 0.0165], [0.13, 0.015]], 8, "leather", 1.0, 0.85, true, 0.0, 1.0)
+	_lathe([[-0.075, 0.016], [-0.082, 0.026], [-0.098, 0.031], [-0.114, 0.024], [-0.124, 0.01], [-0.128, 0.0]], 10, "bronze", 1.0, 0.75)
+	return _end()
+
+
+## Phase 12D: the ember blade: a dark-tempered steel blade with a diamond
+## section and a hard point, a swept gilded guard, a red leather grip bound in
+## gold, a faceted gold pommel. About 0.98 m.
+func _ember_blade() -> ArrayMesh:
+	_begin()
+	_blade(0.135, 0.76,
+		func(t): return lerpf(0.028, 0.017, t) * (1.0 - smoothstep(0.8, 1.0, t)) + 0.0003,
+		func(t): return lerpf(0.0052, 0.0024, t),
+		_diamond, 20, "darksteel")
+	_box(Vector3(-0.014, 0.105, -0.016), Vector3(0.014, 0.137, 0.016), "gold")  # the guard's block
+	for side in [-1.0, 1.0]:
+		# Each arm sweeps forward towards the blade at its tip.
+		_box(Vector3(0.014 if side > 0 else -0.08, 0.112, -0.011), Vector3(0.08 if side > 0 else -0.014, 0.128, 0.011), "gold")
+		_box(Vector3(side * 0.08 - 0.011, 0.112, -0.012), Vector3(side * 0.08 + 0.011, 0.16, 0.012), "gold")
+	_lathe([[-0.05, 0.0145], [0.0, 0.016], [0.06, 0.016], [0.105, 0.015]], 8, "redleather", 1.0, 0.85)
+	for y in [-0.045, 0.03, 0.1]:
+		_lathe([[y - 0.004, 0.017], [y + 0.004, 0.017]], 8, "gold", 1.0, 0.86)  # gold wire bands
+	_lathe([[-0.05, 0.016], [-0.058, 0.028], [-0.074, 0.032], [-0.088, 0.024], [-0.096, 0.0]], 6, "gold", 1.0, 0.8, false)
 	return _end()
 
 

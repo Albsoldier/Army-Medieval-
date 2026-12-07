@@ -424,6 +424,7 @@ func _ready() -> void:
 		if arg.begins_with("--unlockables="):
 			unlock_flag = arg.trim_prefix("--unlockables=")
 	use_unlockables = unlock_flag != "0"
+	Player.use_shields = use_unlockables   # Phase 12D: shields are 12D's (a saved one is kept with it off)
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
 	var centurion_model := PerfOverlay.url_value("centurion")
@@ -1440,18 +1441,26 @@ func _hurt(amount: float, cause: String, from := Vector2.INF) -> void:
 func _block(from: Vector2) -> bool:
 	if not blocking:
 		return false
+	# Phase 12D: a shield on your arm covers more of your front, and takes the
+	# blow for less of your stamina (gear.gd SHIELD).
+	var arc := BLOCK_ARC
+	var cost := BLOCK_COST
+	if player.shield_on_arm():
+		var sh := Gear.info("shield", player.shield_tier)
+		arc = float(sh["arc"])
+		cost = BLOCK_COST * (1.0 - float(sh["block"]))
 	var to := from - player.pos
-	if to.length() > 0.01 and player.facing.dot(to.normalized()) < BLOCK_ARC:
+	if to.length() > 0.01 and player.facing.dot(to.normalized()) < arc:
 		return false   # from the side or behind
-	if player.stamina < BLOCK_COST:
+	if player.stamina < cost:
 		var now := Time.get_ticks_msec() / 1000.0
 		if now - _tired_said_at > 3.0:
 			_tired_said_at = now
 			hud.toast("Too tired to block! Let your stamina recover.")
 		return false
-	player.spend_stamina(BLOCK_COST)
+	player.spend_stamina(cost)
 	audio.play("hit", player.position, -3.0, 0.25)
-	hud.feedback_float("Blocked", player.position + Vector3(0, 2.1, 0), Color(0.8, 0.86, 0.95), "armour", 15)
+	hud.feedback_float("Blocked", player.position + Vector3(0, 2.1, 0), Color(0.8, 0.86, 0.95), "shield" if player.shield_on_arm() else "armour", 15)
 	return true
 
 
@@ -2760,7 +2769,11 @@ func _catalogue_model() -> Dictionary:
 ## each everyday activity can still give today.
 func _progression_model() -> Dictionary:
 	var tile := float(World.TILE)
-	var base_cd := Gear.SWORD_COOLDOWN if player.holding("sword") else Gear.SPEAR_COOLDOWN
+	var base_cd := Gear.SPEAR_COOLDOWN
+	if player.holding("sword"):
+		base_cd = Gear.cooldown("sword", player.sword_tier)
+	elif player.holding("spear"):
+		base_cd = Gear.cooldown("spear", player.spear_tier)   # (12D: per tier)
 	var attrs := [
 		{"id": "sword", "skill": "quick_hands", "name": "Strike interval", "base": "%.2f s" % base_cd, "now": "%.2f s" % player.attack_cooldown()},
 		{"id": "cuirass", "skill": "thick_skin", "name": "Bite damage taken", "base": "%d%%" % int(round((1.0 - player.armour_reduction()) * 100.0)),
@@ -3289,32 +3302,53 @@ func _open_station(kind: String) -> void:
 		basics.append({"name": str(r["name"]), "detail": "free" if cost.is_empty() else _items_text(cost),
 			"button": "Owned" if owned else "Make", "action": "station:%s:%s" % [kind, r["id"]],
 			"enabled": not owned and (cost.is_empty() or player.can_afford(cost)), "dim": owned})
-	var weapons := []
-	var armour := []
+	# Phase 12D: each kind lists the next few tiers above what you have (at
+	# most GEAR_ROWS; the one you have, "Owned", once there's nothing above
+	# it), so the longer lists still fit. Shields go in whichever column is shorter.
+	var sections := {"weapons": [], "armour": [], "shield": []}
+	var shown := {}
 	for r in Gear.recipes_for(kind):
-		var glock := _locked_reason(Unlocks.for_gear(str(r["kind"]), int(r["tier"])))   # Phase 12D
+		var rk := str(r["kind"])
+		if rk == "shield" and not Player.use_shields:
+			continue
+		var glock := _locked_reason(Unlocks.for_gear(rk, int(r["tier"])))   # Phase 12D
 		if glock == "hidden":
 			continue
+		var sect := "weapons" if rk in ["spear", "sword"] else rk
+		var have: bool = _gear_tier(rk) >= int(r["tier"])
+		if use_unlockables:   # (with ?unlockables=0, every tier as before)
+			if have and int(r["tier"]) != _station_top_tier(kind, rk):
+				continue   # below one you have (or a better one here)
+			if int(shown.get(rk, 0)) >= GEAR_ROWS:
+				continue
+		shown[rk] = int(shown.get(rk, 0)) + 1
 		if glock != "":
-			var lrow := {"name": str(r["name"]), "detail": "Locked: " + glock, "button": "Locked", "action": "", "enabled": false, "dim": true}
-			(armour if r["kind"] == "armour" else weapons).append(lrow)
+			sections[sect].append({"name": str(r["name"]), "detail": "Locked: " + glock, "button": "Locked", "action": "", "enabled": false, "dim": true})
 			continue
-		var have: bool = _gear_tier(r["kind"]) >= int(r["tier"])
-		var row := {"name": str(r["name"]), "detail": "%s · %s" % [r["about"], _items_text(r["cost"])],
+		sections[sect].append({"name": str(r["name"]), "detail": "%s · %s" % [r["about"], _items_text(r["cost"])],
 			"button": "Owned" if have else "Make", "action": "make:" + str(r["id"]),
-			"enabled": not have and player.can_afford(r["cost"]), "dim": have}
-		if r["kind"] == "armour":
-			armour.append(row)
-		else:
-			weapons.append(row)
+			"enabled": not have and player.can_afford(r["cost"]), "dim": have})
 	var right := []
-	if not weapons.is_empty():
-		right.append({"title": "Weapons", "rows": weapons})
-	if not armour.is_empty():
-		right.append({"title": "Armour", "rows": armour})
-	var about := {"workbench": "Tools and hide armour.", "forge": "Smelt iron and steel, then forge weapons and armour. Gold comes from the islets.",
+	if not sections["weapons"].is_empty():
+		right.append({"title": "Weapons", "rows": sections["weapons"]})
+	if not sections["armour"].is_empty():
+		right.append({"title": "Armour", "rows": sections["armour"]})
+	var about := {"workbench": "Tools, hide armour and a round shield.", "forge": "Smelt iron and steel, then forge weapons, armour and shields. Gold comes from the islets.",
 		"smokehouse": "Smoked meat is the best food."}
-	var columns := [[{"title": "Make", "rows": basics}]]
+	if not Player.use_shields:
+		about["workbench"] = "Tools and hide armour."
+		about["forge"] = "Smelt iron and steel, then forge weapons and armour. Gold comes from the islets."
+	var left := [{"title": "Make", "rows": basics}]
+	if not sections["shield"].is_empty():
+		var shields := {"title": "Shields", "rows": sections["shield"]}
+		var right_rows := 0
+		for s in right:
+			right_rows += (s["rows"] as Array).size() + 1
+		if basics.size() + 1 <= right_rows:
+			left.append(shields)
+		else:
+			right.append(shields)
+	var columns := [left]
 	if not right.is_empty():
 		columns.append(right)
 	hud.show_panel(Structure.info(kind)["name"], str(about.get(kind, "")) + "   Esc to close", columns, _on_station_action)
@@ -3332,6 +3366,21 @@ func _on_station_action(action: String) -> void:
 				_craft_xp(str(r["id"]))
 				_save_timer = SAVE_INTERVAL - 1.0
 		_open_station(parts[1])
+
+
+## Phase 12D: how many tiers of each kind of gear a station lists at once.
+const GEAR_ROWS := 3
+
+
+## The best tier of a kind you have that this station makes (-1 if none), to
+## list as "Owned" when nothing above it is left to make.
+func _station_top_tier(station: String, kind: String) -> int:
+	var l := Gear.list_for(kind)
+	var have := _gear_tier(kind)
+	for t in range(l.size() - 1, have, -1):
+		if str(l[t]["station"]) == station:
+			return -2   # something better to make here: list that instead
+	return have if have >= 0 and str(l[have]["station"]) == station else -2
 
 
 ## Makes one recipe from a crafting station. Returns true if something was made.
@@ -3404,6 +3453,8 @@ func _restore_gear(kind: String, tier: int) -> void:
 			player.sword_tier = maxi(player.sword_tier, tier)
 		"armour":
 			player.armour_tier = maxi(player.armour_tier, tier)
+		"shield":
+			player.shield_tier = maxi(player.shield_tier, tier)
 
 
 func _gear_tier(kind: String) -> int:
@@ -3412,6 +3463,8 @@ func _gear_tier(kind: String) -> int:
 			return player.spear_tier
 		"sword":
 			return player.sword_tier
+		"shield":
+			return player.shield_tier
 	return player.armour_tier
 
 
@@ -3419,7 +3472,7 @@ func _gear_tier(kind: String) -> int:
 ## had, so only a better one can be made. Returns true if it was made.
 func _make_gear(kind: String, tier: int) -> bool:
 	var g := Gear.info(kind, tier)
-	if g.is_empty():
+	if g.is_empty() or (kind == "shield" and not Player.use_shields):
 		return false
 	var lock := _locked_reason(Unlocks.for_gear(kind, tier))   # Phase 12D: locked content can't be made
 	if lock != "":
@@ -3440,12 +3493,16 @@ func _make_gear(kind: String, tier: int) -> bool:
 		"sword":
 			player.sword_tier = tier
 			player.equip("sword")
+		"shield":
+			player.shield_tier = tier
 		_:
 			player.armour_tier = tier
 			player.armour_on = true
 	audio.play("craft")
 	if kind == "armour":
 		hud.toast("You put on your new %s (%s)." % [str(g["name"]).to_lower(), Gear.stat_text(kind, tier)])
+	elif kind == "shield":
+		hud.toast("You make a %s (%s). It rides on your arm with a spear or a sword: hold the right mouse button to block." % [str(g["name"]).to_lower(), Gear.stat_text(kind, tier)])
 	else:
 		hud.toast("You make a %s (%s) and take it in hand." % [str(g["name"]).to_lower(), Gear.stat_text(kind, tier)])
 	_xp("crafting", Progression.XP_GEAR_BASE + Progression.XP_GEAR_PER_TIER * tier, "gear:%s:%d" % [kind, tier])
@@ -4113,6 +4170,9 @@ func _open_inventory() -> void:
 		gear.append({"name": Gear.tier_name("armour", player.armour_tier),
 			"detail": "%s · %s" % [Gear.stat_text("armour", player.armour_tier), "worn" if player.armour_on else "packed"],
 			"button": "Take off" if player.armour_on else "Wear", "action": "armour"})
+	if player.has_shield():   # Phase 12D
+		gear.append({"name": Gear.tier_name("shield", player.shield_tier),
+			"detail": "%s · %s" % [Gear.stat_text("shield", player.shield_tier), "on your arm" if player.shield_on_arm() else "on your back"]})
 	if player.lantern:
 		gear.append({"name": "Lantern", "detail": "lit" if player.lantern_on else "shuttered",
 			"button": "Shutter" if player.lantern_on else "Light", "action": "lantern"})
@@ -4324,7 +4384,9 @@ func _inventory_model() -> Dictionary:
 	for station in Structure.RECIPES:
 		for r in Structure.RECIPES[station]:
 			add_use.call(r["cost"], str(r["name"]))
-	for kind in ["spear", "sword", "armour"]:
+	for kind in Gear.KINDS:
+		if kind == "shield" and not Player.use_shields:
+			continue
 		for g in Gear.list_for(kind):
 			add_use.call(g["cost"], str(g["name"]))
 	for k in Structure.TYPES:
@@ -4359,8 +4421,7 @@ func _inventory_model() -> Dictionary:
 					t["name"] = Gear.tier_name(tool, tier)
 					t["stat"] = "%d damage" % int(Gear.info(tool, tier)["damage"])
 				t["about"] = "Long reach, slower strikes." if tool == "spear" else "Shorter reach, quicker strikes."
-				t["detail"] = "Reach %d · a strike every %.2f s" % [int(Gear.SPEAR_REACH if tool == "spear" else Gear.SWORD_REACH),
-					Gear.SPEAR_COOLDOWN if tool == "spear" else Gear.SWORD_COOLDOWN]
+				t["detail"] = "Reach %d · a strike every %.2f s" % [int(Gear.reach(tool, tier)), Gear.cooldown(tool, tier)]   # (12D: per tier)
 				t["tier"] = tier
 			"axe":
 				t["about"] = str(Structure.RECIPES["workbench"][0]["about"])
@@ -4380,6 +4441,14 @@ func _inventory_model() -> Dictionary:
 			"detail": ("Keeps out %d%% of the cold" % int(round(float(g["warmth"]) * 100.0))) if float(g["warmth"]) > 0.0 else "No help against the cold",
 			"worn": player.armour_on, "action": "armour", "action_label": "Take off" if player.armour_on else "Wear",
 			"about": "Worn: every bite takes less from you." if player.armour_on else "Packed away: it protects nothing."}
+	if player.has_shield():   # Phase 12D
+		var sh := Gear.info("shield", player.shield_tier)
+		equipment["shield"] = {"id": "shield", "name": Gear.tier_name("shield", player.shield_tier),
+			"stat": "Blocks for %d stamina a blow" % int(round(BLOCK_COST * (1.0 - float(sh["block"])))),
+			"detail": "Covers %d° each side when you block" % int(round(rad_to_deg(acos(float(sh["arc"]))))),
+			"worn": player.shield_on_arm(),
+			"about": ("On your arm: hold the right mouse button to block behind it." if player.shield_on_arm()
+				else "On your back: it goes on your arm when you hold a spear or a sword (and no torch).")}
 	if player.lantern:
 		equipment["lantern"] = {"id": "lantern", "name": "Lantern", "stat": "Lit" if player.lantern_on else "Shuttered",
 			"lit": player.lantern_on, "action": "lantern", "action_label": "Shutter" if player.lantern_on else "Light",
@@ -7077,7 +7146,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 			"inventory": player.inventory.duplicate(),
 			"spear": player.has_spear,
 			"tools": _tools_owned(),
-			"gear": {"spear": player.spear_tier, "sword": player.sword_tier, "armour": player.armour_tier},
+			"gear": {"spear": player.spear_tier, "sword": player.sword_tier, "armour": player.armour_tier, "shield": player.shield_tier},
 			"equipped": player.equipped,
 			"armour_on": player.armour_on,
 			"lantern_on": player.lantern_on,
@@ -7092,8 +7161,8 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		for tool in _tools_owned():
 			if not tool in ["spear", "iron_spear", "armour"]:  # gear goes in by tier, below
 				items[tool] = 1
-		for kind in ["spear", "sword", "armour"]:
-			if _gear_tier(kind) >= 0:
+		for kind in Gear.KINDS:
+			if _gear_tier(kind) >= 0 and (kind != "shield" or Player.use_shields):
 				items["gear_" + kind] = _gear_tier(kind) + 1
 		if not items.is_empty():
 			bags.append({
@@ -7163,6 +7232,7 @@ func _apply_save(save: Dictionary) -> bool:
 			player.spear_tier = clampi(int(gear.get("spear", -1)), -1, Gear.SPEAR.size() - 1)
 			player.sword_tier = clampi(int(gear.get("sword", -1)), -1, Gear.SWORD.size() - 1)
 			player.armour_tier = clampi(int(gear.get("armour", -1)), -1, Gear.ARMOUR.size() - 1)
+			player.shield_tier = clampi(int(gear.get("shield", -1)), -1, Gear.SHIELD.size() - 1)   # Phase 12D
 		player.equipped = "hands"
 		player.equip(str(p.get("equipped", "hands")))
 		player.armour_on = bool(p.get("armour_on", true))

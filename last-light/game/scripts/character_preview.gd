@@ -31,6 +31,9 @@ var _held: Node3D
 var _held_kind := ""
 var _torch: Node3D
 var _left: Node3D
+var _shield: Node3D        # Phase 12D: on the arm or the back
+var _shield_arm := false
+var _torso: Node3D
 var _wait := 0.0
 
 
@@ -90,6 +93,16 @@ func build_from(player: Node3D) -> void:
 		Art.part(_torch, Art.sphere(0.08, 3, 6), Color(1.0, 0.65, 0.2), Vector3(0, 0.44, 0), Vector3.ZERO, 4.0, true)
 		_turntable.add_child(_torch)
 		_left = _body.bone_follower("Palm.L")
+	if player.has_method("has_shield") and player.has_shield():
+		# Phase 12D: the shield, on the arm or slung on the back, as the player carries it.
+		_shield = Node3D.new()
+		var smi := MeshInstance3D.new()
+		smi.mesh = load(PlayerScript.SHIELD_MODELS[clampi(player.shield_tier, 0, PlayerScript.SHIELD_MODELS.size() - 1)])
+		_shield.add_child(smi)
+		_turntable.add_child(_shield)
+		_shield_arm = player.shield_on_arm()
+		_left = _body.bone_follower("Palm.L")
+		_torso = _body.bone_follower("Torso")
 	if player.lantern and player.lantern_on:
 		var lantern := Node3D.new()
 		lantern.position = Vector3(-0.2, 0.75, 0.15)
@@ -131,6 +144,10 @@ func _make_held(player: Node3D, kind: String) -> Node3D:
 func _place_held() -> void:
 	if _torch and _left:
 		_torch.transform = Transform3D(Basis(), _turntable.to_local(_left.global_position))
+	if _shield and _shield_arm and _left:
+		_shield.transform = Transform3D(Basis(Vector3.UP, 0.35), _turntable.to_local(_left.global_position) + Vector3(0.05, 0.05 + PlayerScript.SHIELD_LIFT, 0.14))
+	elif _shield and _torso:
+		_shield.transform = Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.FORWARD, 0.12), _turntable.to_local(_torso.global_position) + Vector3(0, 0.02, -0.2))
 	if _held == null or _hand == null:
 		return
 	var at: Vector3 = _turntable.to_local(_hand.global_position)

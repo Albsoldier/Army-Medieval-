@@ -6,7 +6,8 @@
 // rest of the same save: a level or skill rank in "progression", an
 // objective or a milestone tier in "objectives", a quest in "quests", places
 // searched in "places.looted" (ids are "<type>-<n>"). It also refuses content
-// that's locked but present anyway: the new gear tiers in "player.gear", or a
+// that's locked but present anyway: a gated gear tier held in "player.gear" (the
+// spears, swords, armour and shields of 12D), or a
 // beacon among "structures", without its unlock. Saves without unlocks and
 // without the new content are accepted as before.
 import { MILESTONES } from "./objectives.js";
@@ -14,6 +15,12 @@ import { MILESTONES } from "./objectives.js";
 // id: [requirements, gear [kind, tier] or building kind]
 export const UNLOCKS = {
   officer_spear: [[["quest", "wreckers_tide"], ["level", 8]], ["spear", 5]],
+  pilum: [[["objective", "hold_the_line"], ["level", 9]], ["spear", 6]],
+  lance: [[["quest", "the_last_light"], ["milestone", "warlord", 1]], ["spear", 7]],
+  war_sword: [[["objective", "chieftain"], ["level", 7]], ["sword", 3]],
+  ember_blade: [[["quest", "the_last_light"], ["level", 10]], ["sword", 4]],
+  chieftain_shield: [[["objective", "chieftain"]], ["shield", 2]],
+  centurion_scutum: [[["milestone", "warlord", 1], ["milestone", "camp_breaker", 1]], ["shield", 3]],
   emberforged_armour: [[["quest", "the_last_light"]], ["armour", 4]],
   pitch_torch: [[["looted", "ruins", 1]], null],
   hearty_stew: [[["milestone", "founder", 1], ["skill", "forager", 1]], null],
@@ -66,7 +73,9 @@ export function checkUnlocks(save) {
   // Locked content present anyway.
   const gear = isObject(save.player) && isObject(save.player.gear) ? save.player.gear : {};
   for (const [id, [, what]] of Object.entries(UNLOCKS)) {
-    if (Array.isArray(what) && Number.isInteger(gear[what[0]]) && gear[what[0]] >= what[1] && !unlocked.includes(id)) return "locked_content";
+    // The tier held is exactly the locked one (a better tier has its own unlock; one
+    // can be made without the tiers between, so they aren't required).
+    if (Array.isArray(what) && gear[what[0]] === what[1] && !unlocked.includes(id)) return "locked_content";
     if (typeof what === "string" && Array.isArray(save.structures) && save.structures.some((s) => Array.isArray(s) && s[2] === what) && !unlocked.includes(id)) {
       return "locked_content";
     }

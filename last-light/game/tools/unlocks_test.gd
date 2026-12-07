@@ -13,8 +13,15 @@
 ##   once        unlocking happens once (and says so once); "new" until looked at
 ##   saves       kept across save and load; a save from before 12D gets what
 ##               it has earned; tampered unlocks repaired; a death keeps them
+##   more gear   the pilum, lance, war sword, ember blade and two shields
+##               unlock (objectives, milestones, a quest, levels); a shield is
+##               made, rides on the arm with a spear or sword (on the back with
+##               a torch or empty hands), turns the spear to the legionaries'
+##               one-handed clips, and makes blocking cheaper and wider; the
+##               lance reaches farther and strikes slower; the new swords are
+##               made and held; the forge lists the next tiers and the shields
 ##   switch      --unlockables=0: nothing offered; gear already made stays;
-##               saved unlocks kept as they were
+##               saved unlocks kept as they were; a saved shield is kept, unused
 ## Prints UNLOCK_TEST <name> PASS|FAIL <detail>, then UNLOCK_TEST_DONE <passed>/<total>.
 extends SceneTree
 
@@ -227,6 +234,7 @@ func _unlock_and_use() -> void:
 	var armoured: bool = main._make_gear("armour", 4)
 	_check(armoured and p.armour_tier == 4 and is_equal_approx(p.armour_reduction(), 0.8) and is_equal_approx(p.armour_warmth(), 0.3), "armour_made_and_worn",
 		"stops %.0f%%, cold %.0f%%" % [p.armour_reduction() * 100.0, p.armour_warmth() * 100.0])
+	await _more_gear()
 	# Once only.
 	var again: Array = main._unlock_check()
 	var snap := JSON.stringify(u.to_dict())
@@ -261,6 +269,131 @@ func _unlock_and_use() -> void:
 	_check(v.cat_preview == null, "preview_freed_on_close")
 
 
+# ---------- Phase 12D, more gear: shields, the pilum and lance, two swords ----------
+
+func _hit_from(angle_deg: float) -> Vector2:
+	var p = main.player
+	return p.pos + p.facing.rotated(deg_to_rad(angle_deg)) * 30.0
+
+
+## Blocks one blow from `angle_deg` off where you face; returns [blocked, stamina spent].
+func _block_once(angle_deg: float) -> Array:
+	var p = main.player
+	p.stamina = 100.0
+	main.blocking = true
+	var ok: bool = main._block(_hit_from(angle_deg))
+	main.blocking = false
+	return [ok, 100.0 - p.stamina]
+
+
+func _more_gear() -> void:
+	var p = main.player
+	var u = main.unlocks
+	_rich()
+	p.torch_time = 0.0
+	p.facing = Vector2(1, 0)
+	# No shield: blocking as before (60 degrees, 15 stamina).
+	p.shield_tier = -1
+	p.equip("spear")
+	var bare: Array = _block_once(0.0)
+	var bare_side: Array = _block_once(65.0)
+	# A round shield, made at a workbench (no unlock needed).
+	var made: bool = main._make_gear("shield", 0)   # (the workbench's "make:gear:shield:0")
+	_check(made and p.shield_tier == 0 and p.has_shield(), "shield_made", "tier %d" % p.shield_tier)
+	p.equip("spear")
+	var on_spear: bool = p.shield_on_arm()
+	p.sword_tier = maxi(p.sword_tier, 0)
+	p.equip("sword")
+	var on_sword: bool = p.shield_on_arm()
+	p.equip("hands")
+	var off_hands: bool = not p.shield_on_arm()
+	p.equip("spear")
+	p.torch_time = 30.0
+	var off_torch: bool = not p.shield_on_arm()
+	p.torch_time = 0.0
+	_check(on_spear and on_sword and off_hands and off_torch, "shield_on_arm_with_weapons",
+		"spear %s, sword %s, back with hands %s, back with a torch %s" % [on_spear, on_sword, off_hands, off_torch])
+	var round: Array = _block_once(0.0)
+	var round_side: Array = _block_once(65.0)
+	_check(bare[0] and is_equal_approx(bare[1], 15.0) and not bare_side[0] and round[0] and round[1] < bare[1] and round_side[0], "shield_blocks_cheaper_and_wider",
+		"no shield: %.1f stamina, 65 degrees %s; round shield: %.1f stamina, 65 degrees %s" % [bare[1], bare_side[0], round[1], round_side[0]])
+	# The legionaries' clips, one-handed behind the shield, when a fight is near.
+	p.combat_near = true
+	p.block_pose = false
+	for i in 3:
+		p.tick_visuals(0.05)
+	var guard := str(p._body._current)
+	p.swing()
+	p.tick_visuals(0.05)
+	var thrust := str(p._body._current)
+	p.combat_near = false
+	_check(not p._ss or (guard == "Combat_ss_guard" and thrust.begins_with("Combat_ss_thrust")), "spear_and_shield_clips", "%s, %s" % [guard, thrust])
+	for i in 30:   # (the thrust plays out first: you can't block mid-thrust)
+		p.tick_visuals(0.05)
+	p.block_pose = true
+	p.tick_visuals(0.05)
+	var wall := str(p._body._current)
+	p.block_pose = false
+	_check(not p._ss or wall == "Combat_ss_wall", "shield_block_pose", wall)
+	# The chieftain's shield and the war sword: Chieftain's Fall (and level 7).
+	var had_shield: bool = u.is_unlocked("chieftain_shield")
+	main.obj.done["chieftain"] = true
+	main._unlock_check()
+	_check(not had_shield and u.is_unlocked("chieftain_shield") and u.is_unlocked("war_sword"), "unlock_by_objective_shield_and_sword",
+		"chieftain's shield %s, war sword %s (level %d)" % [u.is_unlocked("chieftain_shield"), u.is_unlocked("war_sword"), main.prog.level])
+	# The forge lists the next tiers above yours, the shields among them.
+	p.spear_tier = 4
+	p.sword_tier = 2
+	p.shield_tier = 1
+	main._open_station("forge")
+	var rows := JSON.stringify(main.hud._panel_view.columns if main.hud._panel_view and "columns" in main.hud._panel_view else [])
+	main.hud.close_inventory()
+	_check(rows.contains("Officer's spear") and rows.contains("Pilum") and rows.contains("Lance") and rows.contains("War sword")
+		and rows.contains("Chieftain") and rows.contains("Centurion") and rows.contains("Shields") and not rows.contains("Iron spear"), "forge_lists_next_tiers_and_shields")
+	_check(main._make_gear("sword", 3) and p.sword_tier == 3 and p.attack_damage() == 18 and is_equal_approx(p.attack_reach(), 30.0), "war_sword_made_and_held",
+		"damage %d, reach %.0f" % [p.attack_damage(), p.attack_reach()])
+	p._restyle_gear()
+	var sword_mesh: bool = p._sword_mesh == null or str(p._sword_mesh.mesh.resource_path).ends_with("war_sword.res")
+	_check(sword_mesh and main._make_gear("shield", 2) and p.shield_tier == 2, "chieftain_shield_made", "tier %d" % p.shield_tier)
+	# The pilum: Hold the Line and level 9.
+	for id in ["first_light", "against_the_dark", "a_place_to_work", "shelter", "know_the_island", "iron_and_fire", "hold_the_line"]:
+		main.obj.done[id] = true   # (the main objectives are done in order; a save repairs any other)
+	while main.prog.level < 9:
+		main._xp("survival", 500)
+	main._unlock_check()
+	_check(u.is_unlocked("pilum") and main._make_gear("spear", 6) and p.attack_damage() >= 16, "pilum_unlocked_and_made", "spear tier %d" % p.spear_tier)
+	# The lance and the centurion's scutum: the last quest (done above), five soldiers, a camp cleared.
+	var lance_before: bool = u.is_unlocked("lance")
+	main.obj.stats["army"] = 5
+	main.obj.stats["camps"] = 1
+	main._obj_refresh()
+	main._unlock_check()
+	_check(not lance_before and u.is_unlocked("lance") and u.is_unlocked("centurion_scutum"), "unlock_by_milestones", "lance %s, scutum %s" % [u.is_unlocked("lance"), u.is_unlocked("centurion_scutum")])
+	_rich()
+	var cd_spear: float = p.attack_cooldown()
+	main._make_gear("spear", 7)
+	p.equip("spear")
+	p._restyle_gear()
+	var lance_mesh: bool = p._spear_mesh == null or str(p._spear_mesh.mesh.resource_path).ends_with("spear_lance.res")
+	_check(p.spear_tier == 7 and p.attack_damage() == 18 and is_equal_approx(p.attack_reach(), 44.0) and p.attack_cooldown() > cd_spear and lance_mesh, "lance_reaches_farther_slower",
+		"reach %.0f, a strike every %.2f s (was %.2f)" % [p.attack_reach(), p.attack_cooldown(), cd_spear])
+	main._make_gear("shield", 3)
+	var cent: Array = _block_once(0.0)
+	var cent_side: Array = _block_once(85.0)
+	_check(p.shield_tier == 3 and cent[0] and cent[1] < 4.0 and cent_side[0], "centurion_scutum_covers_the_front", "%.2f stamina, 85 degrees %s" % [cent[1], cent_side[0]])
+	# The ember blade: the last quest and level 10.
+	while main.prog.level < 10:
+		main._xp("survival", 500)
+	main._unlock_check()
+	_rich()
+	var blade: bool = u.is_unlocked("ember_blade") and main._make_gear("sword", 4) and p.attack_damage() == 21
+	p._restyle_gear()
+	_check(blade and (p._sword_mesh == null or str(p._sword_mesh.mesh.resource_path).ends_with("ember_blade.res")), "ember_blade_made_and_held", "damage %d" % p.attack_damage())
+	var inv: Dictionary = main._inventory_model()
+	_check((inv.get("equipment", {}) as Dictionary).has("shield"), "shield_in_inventory")
+	p.equip("spear")
+
+
 # ---------- Saves ----------
 
 func _save_load() -> void:
@@ -270,14 +403,16 @@ func _save_load() -> void:
 	var want := JSON.stringify(main.unlocks.to_dict())
 	main.unlocks = Unlocks.new()
 	main._apply_save(saved)
-	_check(JSON.stringify(main.unlocks.to_dict()) == want and int(saved["player"]["gear"]["spear"]) == 5, "save_and_load", want)
+	_check(JSON.stringify(main.unlocks.to_dict()) == want and int(saved["player"]["gear"]["spear"]) == 7 and int(saved["player"]["gear"]["shield"]) == 3
+		and main.player.shield_tier == 3, "save_and_load", want)
 	var old := saved.duplicate(true)
 	old.erase("unlocks")
 	main._apply_save(old)
 	var empty: bool = main.unlocks.unlocked.is_empty()
 	main._unlock_check()
-	_check(empty and main.unlocks.unlocked.size() == Unlocks.UNLOCKS.size() and main.player.spear_tier == 5, "old_save_gets_what_it_earned",
-		"%d unlocked at the first check; spear tier %d kept" % [main.unlocks.unlocked.size(), main.player.spear_tier])
+	_check(empty and main.unlocks.unlocked.size() == Unlocks.UNLOCKS.size() and main.player.spear_tier == 7, "old_save_gets_what_it_earned",
+		"%d unlocked at the first check (not: %s); spear tier %d kept" % [main.unlocks.unlocked.size(),
+			str(Unlocks.UNLOCKS.map(func(x): return x["id"]).filter(func(id): return not main.unlocks.is_unlocked(id))), main.player.spear_tier])
 	var t = Unlocks.from_dict({"unlocked": ["dragon", "beacon", 7], "new": ["pitch_torch", "beacon"]})
 	_check(t.unlocked.keys() == ["beacon"] and t.new.keys() == ["beacon"], "tampered_repaired", JSON.stringify(t.to_dict()))
 	_check(Unlocks.from_dict("x").unlocked.is_empty(), "not_a_dict")
@@ -291,6 +426,7 @@ func _switch_off() -> void:
 	var raw := {"v": 1, "unlocked": ["officer_spear"], "new": [], "extra": 1}
 	main.bench_mode = false
 	main.player.spear_tier = 5
+	main.player.shield_tier = 2
 	main.save_game()
 	var saved: Dictionary = main._last_save.duplicate(true)
 	saved["unlocks"] = raw
@@ -304,10 +440,12 @@ func _switch_off() -> void:
 	var acts: PackedStringArray = main.hud._panel_view.actions() if main.hud._panel_view else PackedStringArray()
 	var rows := JSON.stringify(main.hud._panel_view.columns if main.hud._panel_view and "columns" in main.hud._panel_view else [])
 	main.hud.close_inventory()
-	_check(not rows.contains("Officer") and not rows.contains("Ember"), "off_forge_as_before")
+	_check(not rows.contains("Officer") and not rows.contains("Ember") and not rows.contains("Shields") and not rows.contains("scutum"), "off_forge_as_before")
+	main.player.equip("spear")
+	_check(main.player.shield_tier == 2 and not main.player.has_shield() and not main.player.shield_on_arm() and not main._make_gear("shield", 0), "off_shield_kept_unused")
 	var pages: Array = main._build_pages()
 	_check(not pages[1].has("beacon") and pages[1].size() == 5, "off_no_beacon_in_palette", str(pages[1]))
 	_check((main._character_model().get("unlocks", {}) as Dictionary).is_empty() and main._unlock_check().is_empty(), "off_no_catalogue")
 	main.save_game()
-	_check(JSON.stringify(main._last_save.get("unlocks", null)) == JSON.stringify(raw), "off_save_kept_as_is")
+	_check(JSON.stringify(main._last_save.get("unlocks", null)) == JSON.stringify(raw) and int(main._last_save["player"]["gear"]["shield"]) == 2, "off_save_kept_as_is")
 	main.bench_mode = true

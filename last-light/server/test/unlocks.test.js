@@ -40,8 +40,8 @@ test("the server's unlocks are the game's (game/scripts/unlocks.gd)", () => {
 
 // A save that has earned everything.
 const EARNED = {
-  progression: { level: 9, ranks: { forager: 1 } },
-  objectives: { done: ["first_light", "keepers_light"], stats: { settlers: 3 } },
+  progression: { level: 10, ranks: { forager: 1 } },
+  objectives: { done: ["first_light", "keepers_light", "hold_the_line", "chieftain"], stats: { settlers: 3, army: 5, camps: 1 } },
   quests: { done: ["ashes_of_the_watch", "wreckers_tide", "the_last_light"] },
   places: { looted: ["ruins-2", "cave-0"] },
 };
@@ -52,6 +52,9 @@ test("unlocks a game can hold are accepted", () => {
   assert.equal(checkUnlocks({ ...EARNED, unlocks: { unlocked: Object.keys(UNLOCKS), new: ["beacon"] },
     player: { gear: { spear: 5, armour: 4 } }, structures: [[10, 12, "beacon", 220]] }), "");
   assert.equal(checkUnlocks({ ...EARNED, unlocks: { unlocked: ["pitch_torch"] }, player: { gear: { spear: 4 } } }), "");
+  // A lance made without the pilum or the officer's spear: only its own unlock counts.
+  assert.equal(checkUnlocks({ ...EARNED, unlocks: { unlocked: ["lance"] }, player: { gear: { spear: 7, sword: 2, shield: 1 } } }), "");
+  assert.equal(checkUnlocks({ ...EARNED, unlocks: { unlocked: ["ember_blade", "centurion_scutum"] }, player: { gear: { sword: 4, shield: 3 } } }), "");
 });
 
 test("unlocks no game could hold are refused", () => {
@@ -64,6 +67,10 @@ test("unlocks no game could hold are refused", () => {
   // Locked content present anyway.
   assert.equal(checkUnlocks({ player: { gear: { spear: 5 } } }), "locked_content");
   assert.equal(checkUnlocks({ structures: [[1, 2, "beacon", 100]] }), "locked_content");
+  assert.equal(checkUnlocks({ player: { gear: { shield: 2 } } }), "locked_content");
+  assert.equal(checkUnlocks({ ...EARNED, unlocks: { unlocked: ["pilum"] }, player: { gear: { spear: 7 } } }), "locked_content");
+  assert.equal(checkUnlocks({ ...EARNED, progression: { level: 9 }, unlocks: { unlocked: ["ember_blade"] } }), "requirements_not_met");
+  assert.equal(checkUnlocks({ ...EARNED, objectives: { done: [], stats: { army: 5 } }, unlocks: { unlocked: ["centurion_scutum"] } }), "requirements_not_met");
 });
 
 test("a cloud save with impossible unlocks is refused; others are kept", async () => {

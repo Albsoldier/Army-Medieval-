@@ -1,7 +1,7 @@
 // Phase 12D (GRAPHICS_PHASE_12D_NEW_CONTENT_UNLOCKABLES.md): the Catalogue in
 // a real browser (WebGL 2): loads the game, starts it, opens the Catalogue
-// with U, picks the officer's spear (its preview: your survivor holding it)
-// and the beacon (its preview: the building), resizes through desktop,
+// with U, picks the officer's spear (its preview: your survivor holding it),
+// the centurion's scutum (on your survivor's arm) and the beacon (its preview: the building), resizes through desktop,
 // landscape-phone and upright-tablet sizes (screenshotting each), closes it
 // with U, opens the build palette's second page (the beacon, locked), and
 // reports any errors. With ?unlockables=0: no Catalogue, no beacon.
@@ -25,11 +25,15 @@ const { chromium } = require('playwright');
   await page.waitForTimeout(3000);
   await page.keyboard.press('u');
   await page.waitForTimeout(3500);
-  // Rows in the 980x560 screen at (150, 80): the officer's spear (20..320, 106..154), the beacon (20..320, ~404..452).
-  await page.mouse.click(150 + 170, 80 + 128);
+  // Rows (30 high, 33 apart) in the 980x560 screen at (150, 80): the officer's spear first (20..320, 106..136),
+  // the centurion's scutum the seventh (304..334), the beacon last (480..510).
+  await page.mouse.click(150 + 170, 80 + 121);
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${out}-spear.png`, timeout: 120000 });
-  await page.mouse.click(150 + 170, 80 + 410);
+  await page.mouse.click(150 + 170, 80 + 319);
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${out}-scutum.png`, timeout: 120000 });
+  await page.mouse.click(150 + 170, 80 + 495);
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${out}-beacon.png`, timeout: 120000 });
   for (const [w, h] of [[1920, 1080], [1024, 768], [844, 390], [768, 1024]]) {

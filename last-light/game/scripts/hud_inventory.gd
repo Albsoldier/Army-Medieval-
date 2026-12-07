@@ -202,29 +202,40 @@ func _draw_equipment() -> void:
 	for t in model.get("tools", []):
 		if t["held"]:
 			held = t
-	# What is in your hand.
-	_equip_row(Vector2(16, 86), "In hand", "tool", str(held.get("id", "hands")), str(held.get("id", "hands")),
-		str(held.get("name", "Bare hands")), str(held.get("stat", "")), "", true)
+	# What is in your hand. (Phase 12D: with a shield, five rows a little closer.)
+	var sh := eq.has("shield")
+	var step := 60.0 if sh else 74.0
+	var sz := 56.0 if sh else 64.0
+	var y := 86.0
+	_equip_row(Vector2(16, y), "In hand", "tool", str(held.get("id", "hands")), str(held.get("id", "hands")),
+		str(held.get("name", "Bare hands")), str(held.get("stat", "")), "", true, false, sz)
+	y += step
 	# Armour.
 	if eq.has("armour"):
 		var a: Dictionary = eq["armour"]
-		_equip_row(Vector2(16, 160), "Armour", "equip", "armour", "cuirass", a["name"], a["stat"], "worn" if a["worn"] else "packed", a["worn"])
+		_equip_row(Vector2(16, y), "Armour", "equip", "armour", "cuirass", a["name"], a["stat"], "worn" if a["worn"] else "packed", a["worn"], false, sz)
 	else:
-		_equip_row(Vector2(16, 160), "Armour", "", "", "cuirass", "None", "Made at a workbench or a forge", "", false, true)
+		_equip_row(Vector2(16, y), "Armour", "", "", "cuirass", "None", "Made at a workbench or a forge", "", false, true, sz)
+	y += step
+	if sh:
+		var s: Dictionary = eq["shield"]
+		_equip_row(Vector2(16, y), "Shield", "", "", "shield", s["name"], s["stat"], "on your arm" if s["worn"] else "on your back", s["worn"], false, sz)
+		y += step
 	# Light: the lantern, or a torch.
 	if eq.has("lantern"):
 		var l: Dictionary = eq["lantern"]
-		_equip_row(Vector2(16, 234), "Light", "equip", "lantern", "lantern", "Lantern", l["stat"], "", l["lit"])
+		_equip_row(Vector2(16, y), "Light", "equip", "lantern", "lantern", "Lantern", l["stat"], "", l["lit"], false, sz)
 	elif eq.has("torch"):
 		var t: Dictionary = eq["torch"]
-		_equip_row(Vector2(16, 234), "Light", "equip", "torch", "torch", "Torch", t["stat"], "", true)
+		_equip_row(Vector2(16, y), "Light", "equip", "torch", "torch", "Torch", t["stat"], "", true, false, sz)
 	else:
-		_equip_row(Vector2(16, 234), "Light", "", "", "torch", "None", "Light a torch (R) or forge a lantern", "", false, true)
+		_equip_row(Vector2(16, y), "Light", "", "", "torch", "None", "Light a torch (R) or forge a lantern", "", false, true, sz)
 	if eq.has("torch") and eq.has("lantern"):
-		_text(_font, Vector2(96, 300), "and a torch: %s" % eq["torch"]["stat"], 11, DIM)
+		_text(_font, Vector2(96, y + sz + 2), "and a torch: %s" % eq["torch"]["stat"], 11, DIM)
+	y += step + 4.0
 	if eq.has("mount"):
 		var m: Dictionary = eq["mount"]
-		_equip_row(Vector2(16, 312), "Saddlebags", "equip", "mount", "saddlebag", "Saddlebags", m["stat"], "", false)
+		_equip_row(Vector2(16, y), "Saddlebags", "equip", "mount", "saddlebag", "Saddlebags", m["stat"], "", false, false, sz)
 	# The five tools (the hotbar).
 	_header(Vector2(16, 392), "Weapons and tools", 290)
 	var x := 16.0
@@ -239,8 +250,8 @@ func _draw_equipment() -> void:
 
 
 func _equip_row(at: Vector2, label: String, kind: String, id: String, icon: String, name: String, stat: String,
-		state: String, active: bool, empty := false) -> void:
-	var r := Rect2(at, Vector2(64, 64))
+		state: String, active: bool, empty := false, size := 64.0) -> void:
+	var r := Rect2(at, Vector2(size, size))
 	_slot(r, kind if kind != "" else "none", id, "%s: %s" % [label, name], empty, active)
 	_icon(icon, r.grow(-9), Color(1, 1, 1, 0.22) if empty else Color.WHITE)
 	_text(_font, at + Vector2(76, 14), label.to_upper(), 10, DIM)

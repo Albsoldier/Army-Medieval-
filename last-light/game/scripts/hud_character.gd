@@ -245,6 +245,8 @@ func _draw_equipment() -> void:
 		rows.append(["Armour", "cuirass", eq["armour"]["name"], "%s  ·  %s" % [eq["armour"]["stat"], "worn" if eq["armour"]["worn"] else "packed"], false])
 	else:
 		rows.append(["Armour", "cuirass", "None", "", true])
+	if eq.has("shield"):   # Phase 12D
+		rows.append(["Shield", "shield", eq["shield"]["name"], "%s  ·  %s" % [eq["shield"]["stat"], "on your arm" if eq["shield"]["worn"] else "on your back"], false])
 	if eq.has("lantern"):
 		rows.append(["Light", "lantern", "Lantern", eq["lantern"]["stat"], false])
 	elif eq.has("torch"):
@@ -252,12 +254,20 @@ func _draw_equipment() -> void:
 	else:
 		rows.append(["Light", "torch", "None", "", true])
 	var y := 88.0
+	# (Phase 12D: four rows, with a shield, are drawn a little closer, the label beside the name.)
+	var tight := rows.size() > 3
+	var box := 36.0 if tight else 46.0
 	for row in rows:
-		var r := Rect2(664, y, 46, 46)
+		var r := Rect2(664, y, box, box)
 		_regions.append([r, "inventory", "", "%s: %s\nClick to open the inventory." % [row[0], row[2]]])
 		_rect(r, Color(0.035, 0.03, 0.025, 0.95) if row[4] else Color(0.1, 0.08, 0.06, 0.95))
 		_outline(r, Color(0.25, 0.2, 0.14) if row[4] else Color(0.55, 0.43, 0.26), 1.5)
-		_icon(row[1], r.grow(-6), Color(1, 1, 1, 0.22) if row[4] else Color.WHITE)
+		_icon(row[1], r.grow(-5 if tight else -6), Color(1, 1, 1, 0.22) if row[4] else Color.WHITE)
+		if tight:
+			_text(_font, Vector2(710, y + 16), "%s  ·  %s" % [str(row[0]).to_upper(), str(row[2])], 12, DIM if row[4] else TEXT, HORIZONTAL_ALIGNMENT_LEFT, 254)
+			_text(_font, Vector2(710, y + 31), str(row[3]), 10, DIM, HORIZONTAL_ALIGNMENT_LEFT, 254)
+			y += 40
+			continue
 		_text(_font, Vector2(720, y + 14), str(row[0]).to_upper(), 10, DIM)
 		_text(_font, Vector2(720, y + 31), str(row[2]), 14, DIM if row[4] else TEXT, HORIZONTAL_ALIGNMENT_LEFT, 244)
 		_text(_font, Vector2(720, y + 45), str(row[3]), 11, DIM, HORIZONTAL_ALIGNMENT_LEFT, 244)
@@ -1039,6 +1049,11 @@ func _ensure_cat_preview() -> void:
 	elif e["kind"] == "gear" and e["gear"] == "armour":
 		proxy.armour = true
 		proxy.armour_tier = int(e["tier"])
+	elif e["kind"] == "gear" and e["gear"] == "sword":
+		proxy.equipped = "sword"
+		proxy.sword_tier = int(e["tier"])
+	elif e["kind"] == "gear" and e["gear"] == "shield":
+		proxy.shield_tier = int(e["tier"])
 	elif e["id"] == "pitch_torch":
 		proxy.torch_time = 1.0
 	else:
@@ -1058,6 +1073,9 @@ func _free_cat_preview() -> void:
 		cat_preview.queue_free()
 		cat_preview = null
 	_cat_preview_for = ""
+
+
+const ROW_H := 30.0   # a Catalogue row
 
 
 func _draw_unlocks_page() -> void:
@@ -1087,28 +1105,29 @@ func _draw_unlocks_page() -> void:
 		_text(_font, Vector2(x, y + 12), cat.to_upper(), 9, DIM)
 		y += 18
 		for e in rows:
-			var r := Rect2(x, y, 300, 48)
+			# (Phase 12D: one line a row, so eleven fit; the card says the rest.)
+			var r := Rect2(x, y, 300, ROW_H)
 			var on: bool = uchosen == e["id"]
 			var ri := _regions.size()
-			_regions.append([r, "usel", e["id"], "%s\n%s" % [e["name"], "Unlocked" if e["status"] == "unlocked" else "Locked"]])
+			var unlocked: bool = e["status"] == "unlocked"
+			var met: int = (e["reqs"] as Array).filter(func(q): return q["met"]).size()
+			var total: int = (e["reqs"] as Array).size()
+			_regions.append([r, "usel", e["id"], "%s\n%s" % [e["name"], "Unlocked" if unlocked else "Locked · %d of %d requirements met" % [met, total]]])
 			_rect(r, Color(0.2, 0.15, 0.08, 0.95) if on else Color(0.1, 0.08, 0.06, 0.6))
 			if ri == _hover and not on:
 				_rect(r, Color(1, 0.85, 0.5, 0.08))
 			_outline(r, Color(0.85, 0.66, 0.34) if on else Color(0.3, 0.24, 0.15), 1.5 if on else 1.0)
-			var unlocked: bool = e["status"] == "unlocked"
-			_icon(str(e["icon"]), Rect2(x + 8, y + 7, 34, 34), Color.WHITE if unlocked else Color(1, 1, 1, 0.4))
-			_text(_font, Vector2(x + 52, y + 21), str(e["name"]), 13, TEXT if unlocked else DIM)
-			var met: int = (e["reqs"] as Array).filter(func(q): return q["met"]).size()
-			var sub: String = "Unlocked" if unlocked else "Locked · %d of %d requirements met" % [met, (e["reqs"] as Array).size()]
-			_text(_font, Vector2(x + 52, y + 38), sub, 10, Color(0.55, 0.8, 0.5) if unlocked else DIM)
+			_icon(str(e["icon"]), Rect2(x + 6, y + 4, ROW_H - 8, ROW_H - 8), Color.WHITE if unlocked else Color(1, 1, 1, 0.4))
+			_text(_font, Vector2(x + 40, y + 20), str(e["name"]), 13, TEXT if unlocked else DIM, HORIZONTAL_ALIGNMENT_LEFT, 170)
 			if e["new"]:
-				_rect(Rect2(x + 254, y + 8, 38, 16), Color(0.85, 0.6, 0.2))
-				_text(_font, Vector2(x + 254, y + 20), "NEW", 9, INK, HORIZONTAL_ALIGNMENT_CENTER, 38)
+				_rect(Rect2(x + 254, y + 7, 38, 16), Color(0.85, 0.6, 0.2))
+				_text(_font, Vector2(x + 254, y + 19), "NEW", 9, INK, HORIZONTAL_ALIGNMENT_CENTER, 38)
 			elif not unlocked:
-				_draw_lock(Vector2(x + 272, y + 16))
+				_text(_font, Vector2(x + 200, y + 20), "%d / %d" % [met, total], 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 60)
+				_draw_lock(Vector2(x + 272, y + 14))
 			else:
-				_icon("n_check", Rect2(x + 270, y + 15, 18, 18))
-			y += 52
+				_icon("n_check", Rect2(x + 270, y + 6, 18, 18))
+			y += ROW_H + 3
 		y += 4
 	var e := _cat_entry(uchosen)
 	if e.is_empty():

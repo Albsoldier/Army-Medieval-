@@ -5,9 +5,13 @@
 ##              late (everything unlocked); each entry's preview: the spear in
 ##              hand, the armour worn, the pitch torch lit, the beacon, the stew
 ##   world      you with the officer's spear and ember-forged armour; a beacon
-##              lit at night beside a torch post
-##   locked     the forge with the officer's spear and armour locked; the
-##              build palette's beacon card locked
+##              lit at night beside a torch post; (more gear) the lance and
+##              centurion's scutum on guard, the war sword and chieftain's
+##              shield, the ember blade, a shield slung on your back
+##   locked     the forge with the next spears, swords, armour and shields
+##              locked; the workbench's round shield; the build palette's
+##              beacon card locked
+##   screens    the inventory and the Character page with a shield
 ## Sizes: 1280x720 for everything, plus the Catalogue at 1920x1080, 1024x768,
 ## 844x390 (a phone) and 768x1024 (a tablet held upright).
 ## With --unlockables=0: no Catalogue; the forge and palette as before.
@@ -69,7 +73,7 @@ func _run() -> void:
 		if main.use_unlockables:
 			for st in ["fresh", "mid", "late"]:
 				_set_state(st)
-				for id in (["officer_spear", "emberforged_armour", "pitch_torch", "hearty_stew", "beacon"] if st == "late" else ["officer_spear" if st == "fresh" else "beacon"]):
+				for id in (Unlocks.UNLOCKS.map(func(u): return u["id"]) if st == "late" else ["officer_spear" if st == "fresh" else "beacon"]):
 					await _shot_catalogue(st, id, Vector2i(1280, 720))
 			for sz in SIZES.slice(1):
 				root.get_window().size = sz
@@ -83,6 +87,8 @@ func _run() -> void:
 		await _shot_locked()
 		if main.use_unlockables:
 			await _shot_world()
+			await _shot_more_gear()
+			await _shot_screens()
 	await _measure()
 	print("UNLOCK_SHOTS_DONE")
 	quit(0)
@@ -134,12 +140,23 @@ func _shot_locked() -> void:
 	var p = main.player
 	for k in p.inventory:
 		p.inventory[k] = 30
+	# The best of the old gear in hand: the forge lists what's next, locked.
+	p.spear_tier = 4
+	p.sword_tier = 2
+	p.armour_tier = 3
+	p.shield_tier = -1
 	main._open_station("forge")
 	for i in 6:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(_dir.path_join("locked_forge_1280x720.png"))
 	print("UNLOCK_FORGE actions %s" % str(main.hud._panel_view.actions() if main.hud._panel_view else []))
+	main.hud.close_inventory()
+	main._open_station("workbench")
+	for i in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(_dir.path_join("workbench_1280x720.png"))
 	main.hud.close_inventory()
 	main._set_build_mode(true)
 	main.build_index = Structure_order().find("house")
@@ -195,6 +212,72 @@ func _shot_world() -> void:
 	print("UNLOCK_WORLD beacons %d torch posts %d" % [main._count("beacon"), main._count("torch_post")])
 	main.zoom = 1.0
 	main.clock = main.DAY_LENGTH * 0.3
+
+
+## Turns you three-quarters toward the camera (so the shield arm shows) and
+## keeps a fight "near" (the guard stance) while the model turns.
+func _face_camera(turn_deg: float, fight: bool) -> void:
+	var p = main.player
+	for i in 40:
+		var cam: Vector3 = main.camera.global_position
+		var at: Vector3 = p.global_position
+		p.facing = Vector2(cam.x - at.x, cam.z - at.z).normalized().rotated(deg_to_rad(turn_deg))
+		main.clock = main.DAY_LENGTH * 0.3
+		main._fought_ms = Time.get_ticks_msec() if fight else -100000
+		await process_frame
+
+
+## Phase 12D, more gear: the lance behind the centurion's scutum (on guard),
+## the war sword with the chieftain's shield, the ember blade, and a shield on
+## your back (empty hands).
+func _shot_more_gear() -> void:
+	_set_state("late")
+	var p = main.player
+	p.armour_tier = 4
+	p.armour_on = true
+	p.torch_time = 0.0
+	main.clock = main.DAY_LENGTH * 0.3
+	main.zoom = 0.55
+	for setup in [["lance_scutum", 7, -1, 3, "spear", true], ["war_sword_shield", -1, 3, 2, "sword", true],
+			["ember_blade", -1, 4, 1, "sword", false], ["shield_on_back", -1, -1, 1, "hands", false]]:
+		if setup[1] >= 0:
+			p.spear_tier = setup[1]
+		if setup[2] >= 0:
+			p.sword_tier = setup[2]
+		p.shield_tier = setup[3]
+		p.equipped = setup[4]
+		p._restyle_gear()
+		await _face_camera(-40.0 if setup[0] != "shield_on_back" else 150.0, setup[5])
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(_dir.path_join("world_%s_1280x720.png" % setup[0]))
+		print("UNLOCK_GEAR %s anim %s shield_on_arm %s" % [setup[0], str(p._body._current), str(p.shield_on_arm())])
+	main._fought_ms = -100000
+	main.zoom = 1.0
+
+
+## The inventory and the Character page, a shield among your equipment.
+func _shot_screens() -> void:
+	var p = main.player
+	p.spear_tier = 7
+	p.shield_tier = 3
+	p.equipped = "spear"
+	for act in ["inventory", "character"]:
+		var e := InputEventAction.new()
+		e.action = act
+		e.pressed = true
+		main._unhandled_input(e)
+		if act == "character" and main.hud._char_view:
+			main.hud._char_view.show_page("character")
+		for i in 8:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(_dir.path_join("screen_%s_shield_1280x720.png" % act))
+		if act == "inventory":
+			main.hud.close_inventory()
+		else:
+			main.hud.close_character()
+		for i in 3:
+			await process_frame
 
 
 ## Draw calls and redraws with the Catalogue open (preview turning), at 1280x720.
