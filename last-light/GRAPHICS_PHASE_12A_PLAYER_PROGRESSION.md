@@ -18,7 +18,7 @@ Nothing has been merged and there is no pull request. The work stops here for re
 
 | | Found |
 |---|---|
-| **Phase 8C character screen** | **Integrated** (#64 and later on `main`). K opens it: a 3D portrait, condition bars, combat and movement values, equipment, and a parchment "survival record". It said: *"Last Light has no levels or experience: you grow by your gear, your army and your village."* |
+| **Phase 8C character screen** | **Integrated** (branch `claude/character-8c` is merged into `main`). K opens it: a 3D portrait, condition bars, combat and movement values, equipment, and a parchment "survival record". It said: *"Last Light has no levels or experience: you grow by your gear, your army and your village."* |
 | **XP, levels, skill or attribute points** | **None.** No code, data or save fields. |
 | **What grows already** | Gear tiers (wood → flint → iron → steel → gilded), soldiers' ranks by kills (Veteran 3, Elite 8, Hero 15), the army, the village, places found and camps cleared. All unchanged. |
 | **Character values** (`player.gd`) | Health 0–100, stamina 0–100 (sprint 20/s, swing 6; recovers 22/s standing, 12 walking), hunger, warmth, sanity; attack from the weapon tier (1–15); reach; strike interval (sword 0.30 s, others 0.45 s); armour reduction; armour warmth; speed. |
@@ -103,7 +103,7 @@ All values are constants at the top of `progression.gd`.
 | 3 → 4 | 334 | 611 |
 | 4 → 5 | 485 | 1,096 |
 | 9 → 10 | 1,392 | 6,156 |
-| 14 → 15 | 2,400 (approx.) | 16,299 |
+| 14 → 15 | 2,472 | 16,299 |
 | 19 → 20 | 3,677 | 32,230 |
 
 **Pace:** an active game day earns roughly 200–400 experience, so:
@@ -222,7 +222,37 @@ Rank costs and level requirements:
 
 **Touch:** all information is drawn on the page. Tooltips only repeat it, so nothing needs hover.
 
-**Screenshots:** `perf/progression/` (SCREENSHOTS_PENDING).
+**Screenshots** (`perf/progression/shots/`): four states × two pages, at seven window sizes. File names are `<state>_<page>_<w>x<h>.jpg`.
+
+**The four states:**
+- `fresh`: level 1, as an old save loads;
+- `early`: level 3, a point to spend;
+- `mid`: level 8, the confirmation step showing;
+- `late`: level 14, a mastered skill.
+
+**Key images:**
+- `early_progression_1280x720.jpg`: points, the level a rank needs, today's experience;
+- `mid_progression_1280x720.jpg`: the Confirm / Cancel step;
+- `late_progression_1280x720.jpg`: a mastered skill, and changed attributes in gold;
+- `early_character_1280x720.jpg`: the Character page's level line and record line;
+- `late_progression_844x390.jpg`: a landscape phone;
+- `progression0_character_1280x720.jpg`: `?progression=0`, 8C's screen as it was.
+
+**Browser screenshots:** `browser-new-*.jpg` and `browser-old-character.jpg`.
+
+**Layout check** (`perf/progression/layout_and_perf.txt`): the screen is **fully on screen in all 44 shots** (7 sizes × states × pages).
+
+The table gives the height of 12-point text in real pixels:
+
+| Window | Scale | 12 pt text on screen |
+|---|---|---|
+| 1920×1080 | 1.0 | 18 px |
+| 1366×768 | 1.0 | 12.8 px |
+| 1280×720 | 1.0 | 12 px |
+| 1024×768 | 1.0 | 9.6 px (as 8C) |
+| 844×390 (phone, landscape) | **1.26 (fills the screen)** | 8.2 px |
+| 768×1024 (tablet, upright) | **1.29 (fills the screen)** | 9.3 px |
+| 390×844 (phone, upright) | 1.29 | **4.7 px: too small to read** |
 
 ---
 
@@ -265,13 +295,112 @@ Rank costs and level requirements:
 
 ## 10. Testing
 
-TESTS_PENDING
+All of these were run, and the results are in `perf/progression/`.
+
+| Test | Result |
+|---|---|
+| **`tools/progression_test.gd`** (through the game's own code paths) | **61 of 61 pass** (`progression_test.txt`) |
+| **`tools/progression_test.gd -- --progression=0`** | **4 of 4 pass**: no experience, no effects, no page, and the saved progression written back byte for byte, extra field included (`progression_test_off.txt`) |
+| **Smoke test, default** | **386 of 386**, including the new 12A check (`smoke_on.txt`) |
+| **Smoke test, `--progression=0`** | **386 of 386** (`smoke_off.txt`) |
+| **Smoke test, `--characterUI=0`** (8C's screen off) | **386 of 386** (`smoke_charui0.txt`) |
+| **Server tests** (`npm test`) | **21 of 21**: the 17 earlier ones and 4 new ones (`server_tests.txt`) |
+| **Browser** (Chromium, WebGL 2 over ANGLE on llvmpipe), both modes | The game starts. K opens the screen; the Progression tab, a category and a skill respond to clicks. Desktop, landscape-phone and upright-tablet sizes all render. The only console error is the usual 404 for CI's `wasm-gz.js` loader, which the local test server doesn't serve. |
+
+**What `progression_test.gd` covers:**
+- **Experience from each activity, by doing it:**
+  - an axe chop (1 XP, 20 wood), a pick strike (1), a bush (3), a field (5);
+  - your own kill of a grey wolf (4) and a timber wolf (8), and **none** for a soldier's kill;
+  - a tool (20, and **none** when remade);
+  - a station recipe (14 the first time, 4 after);
+  - gear (25 for a flint spear), a torch (12), a campfire (15);
+  - a building (**0 at once, 15 after the undo time**, and **0 if taken back** within it);
+  - a place (30, and nothing the second time), a camp spotted (20), a dawn (20).
+- **Caps:**
+  - 400 chops give exactly 150;
+  - capped gathering opens again the next day;
+  - combat still pays while gathering is capped;
+  - one-off events count once.
+- **Levels:**
+  - level 1 at 79 XP, level 2 at 80, with one point;
+  - two levels at once;
+  - the curve (80, 197, 334, 485, 648);
+  - the highest level (20, with 19 points);
+  - a level-up through the game.
+- **Learning:**
+  - an unknown skill, too low a level, no points and a rank at its cap are all refused with nothing changed;
+  - requests from the screen, including malformed ones (`learn:`, `learn:../../etc`);
+  - **Learn then Confirm on the page**: the rank is still 0 after Learn and 1 after Confirm.
+- **Every skill's effect, measured in the game's values:**
+
+  | Skill | Measured |
+  |---|---|
+  | Quick Hands | strikes 0.450 → 0.383 s |
+  | Thick Skin | a bite 12.0 → 10.2 |
+  | Woodcutter | 20 → 26 wood per axe chop; 11 wood in 10 chops by hand |
+  | Quarryman | 20 → 24 stone |
+  | Forager | 3 → 5 berries |
+  | Torchmaker | 270 s |
+  | Mender | 61 of 100 after one patch-up |
+  | Endurance | 22.0 → 28.6 a second |
+  | Pathfinder | 10.0 → 7.0 stamina per half second |
+  | Hardy | 0.45 → 0.36 warmth a second |
+  | Keen Eye | a place found at 1.2× the old distance |
+
+  **No effect at all** with the switch off.
+- **Saves:**
+  - written and restored (level, experience, ranks, firsts, today's counts), with effects reapplied;
+  - **a save from before 12A loads as level 1**;
+  - **nine kinds of tampered save are repaired**;
+  - **a death keeps progression**.
+
+**Not tested:**
+- **Multiplayer:** there is none (section 12).
+- **A real touch device:** the browser test uses a mouse at phone sizes.
 
 ---
 
 ## 11. Performance
 
-PERF_PENDING
+### Native (Compatibility renderer on llvmpipe, a **software** renderer; not a GPU measurement)
+
+`tools/progression_shots.gd --measure-only`, at 1280×720, in the late state (`perf_measure_on_off.txt`):
+
+| | 12A | `?progression=0` |
+|---|---|---|
+| Draw calls, screen closed | 553 | 553 |
+| Draw calls, Character page open | 594 | 594 |
+| Draw calls, Progression page open | **598** | — |
+| Redraws of the screen in 20 frames while open | **0** | 0 |
+| Frame, screen closed (software, ms) | 368 | 376 |
+| Frame, Character page open | 405 | 408 |
+| Frame, Progression page open | 412 | — |
+
+- **The page costs 4 draw calls more than the Character page.**
+- **It's drawn only when something changes** (a click, a hover, a point spent). Idle, it redraws nothing.
+- **The game's per-frame cost:** one counter check a frame (`_tick_progression`, with real work only once a second when a building is waiting for its undo time to pass). Experience is computed only when an activity happens.
+
+### Browser (Chromium, WebGL 2 over ANGLE on **llvmpipe, a software renderer, not a GPU**)
+
+`?bench=1&perf=1`, two runs per mode, in the order 12A, off, off, 12A (`web-bench-progression-*.json`):
+
+| Scene | 12A: frame ms avg (two runs) | `?progression=0` (two runs) | Video memory |
+|---|---|---|---|
+| empty_area | 554, 539 | 584, 538 | 50.1 MB |
+| forest | 817, 787 | 859, 882 | 49.8 MB |
+| village | 538, 538 | 536, 575 | 58.4 MB |
+| village_10_soldiers | 569, 565 | 565, 561 | 64.6 MB |
+| village_30_soldiers | 650, 628 | 673, 681 | 70.3 MB |
+| night_village_30_soldiers | 668, 681 | 694, 717 | 70.5 MB |
+| area_transitions | 704, 728 | 690, 713 | 60.0 MB |
+
+- **Frame times:** every scene is within run-to-run spread; no scene is slower with 12A.
+- **Video memory:** identical.
+- **Download:** `index.pck` gzipped is 9,290,665 B, **+31 KB** against 10F's build (scripts and one icon).
+- **Load time:** **14.9 and 14.5 s** with 12A, against **13.5 and 13.1 s** off.
+  - Both modes load the same build, and the startup work 12A adds is a few dictionary operations, so this gap isn't explained by the code.
+  - It's reported as measured.
+  - Earlier phases measured 13–19 s on this machine.
 
 ---
 
@@ -306,4 +435,21 @@ PERF_PENDING
 
 ## Known limitations
 
-LIMITATIONS_PENDING
+**Security and authority:**
+- **The save is written by the browser.** The server refuses impossible progression but can't tell an honest level 20 from a self-edited, consistent one. Server-run rules would be needed for that (section 9).
+
+**Interface and devices:**
+- **Upright phones:** the game's 1280×720 canvas, and so the whole HUD including this screen, is too small to read (12 pt text at 4.7 px). The screen fills the width, but a real portrait layout would mean redesigning the HUD. Landscape phones (8.2 px) and upright tablets (9.3 px) are small but readable.
+- **No touch test on a real device;** touch relies on Godot's emulated mouse events.
+- **With `?characterUI=0` (8C's screen off), there is no Progression page.** Experience and levels still accrue and can be spent when it's back on; the level-up toast doesn't point to K.
+- **Points can't be refunded** (the confirmation says so). No respec exists.
+
+**Gameplay:**
+- **Kills by your army, towers and traps give no experience.** Only your own strike counts.
+- **Days count by the game's day number.** If the clock moves backwards (it doesn't in the game), daily caps would apply to the old day.
+- **A building's experience waits for its undo window** (60 s of real time). If you quit within it, that building isn't paid.
+- **Level curve and values are first estimates,** tuned by arithmetic (an active day ≈ 200–400 XP), not by playtesting. They're constants at the top of `progression.gd`.
+
+**Not done:**
+- **No GPU measurement:** only llvmpipe is available here.
+- **No real-time multiplayer exists** to test.
