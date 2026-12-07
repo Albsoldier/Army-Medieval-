@@ -64,6 +64,9 @@ var confirming := false
 ## chosen entry ("obj:<id>" or "ms:<id>").
 var jlist := "optional"
 var jchosen := ""
+## Phase 12C: the Quest log's chosen quest, and whether it's asking to abandon one.
+var qchosen := ""
+var qabandoning := false
 
 
 func _init() -> void:
@@ -80,7 +83,8 @@ func open(m: Dictionary, action: Callable, player: Node3D) -> void:
 	model = m
 	on_action = action
 	confirming = false
-	if (page == "progression" and not has_progression()) or (page == "journal" and not has_journal()):
+	qabandoning = false
+	if (page == "progression" and not has_progression()) or (page == "journal" and not has_journal()) or (page == "quests" and not has_quests()):
 		page = "character"
 	close_preview()
 	preview = Preview.new()
@@ -94,6 +98,7 @@ func open(m: Dictionary, action: Callable, player: Node3D) -> void:
 func refresh(m: Dictionary) -> void:
 	model = m
 	confirming = false
+	qabandoning = false
 	queue_redraw()
 
 
@@ -103,6 +108,10 @@ func has_progression() -> bool:
 
 func has_journal() -> bool:
 	return not (model.get("journal", {}) as Dictionary).is_empty()
+
+
+func has_quests() -> bool:
+	return not (model.get("quests", {}) as Dictionary).is_empty()
 
 
 ## Frees the preview and everything it loaded (the screen is closing).
@@ -139,6 +148,11 @@ func _draw() -> void:
 	if page == "journal" and has_journal():
 		_draw_journal_page()
 		_flush()
+		return
+	if page == "quests" and has_quests():
+		_draw_quests_page()
+		_flush()
+		_flush_marks()
 		return
 	draw_style_box(_card, Rect2(664, 300, 300, 244))
 	# The portrait: a dark, softly lit niche for the model.
@@ -275,7 +289,7 @@ func _draw_record() -> void:
 
 ## The two page tabs (only when there is progression).
 func _tabs() -> void:
-	if not has_progression() and not has_journal():
+	if not has_progression() and not has_journal() and not has_quests():
 		return
 	var tabs := [["character", "Character"]]
 	if has_progression():
@@ -284,9 +298,12 @@ func _tabs() -> void:
 	if has_journal():
 		var waiting := int(model["journal"]["claimable"])
 		tabs.append(["journal", "Journal" + ("  (%d)" % waiting if waiting > 0 else "")])
+	if has_quests():
+		var qwait := int(model["quests"]["claimable"])
+		tabs.append(["quests", "Quests" + ("  (%d)" % qwait if qwait > 0 else "")])
 	var x := 160.0
 	for t in tabs:
-		var r := Rect2(x, 16, {"character": 110, "progression": 136, "journal": 116}[t[0]], 28)
+		var r := Rect2(x, 16, {"character": 110, "progression": 136, "journal": 116, "quests": 108}[t[0]], 28)
 		var on: bool = page == t[0]
 		var i := _regions.size()
 		_regions.append([r, "tab", t[0], "%s page" % t[1]])
@@ -786,6 +803,186 @@ func _claim_button(r: Rect2, what: String, status: String, xp_on: bool) -> void:
 		_regions.append([r, "tip", "", "Experience rewards need progression, which is off (?progression=0). The reward waits for you."])
 
 
+# ---------- Phase 12C: the Quest log ----------
+
+const QUEST_STATUS := {"active": "Under way", "done": "Done: reward waiting", "claimed": "Done", "failed": "Failed", "available": "Not started"}
+
+
+func _draw_quests_page() -> void:
+	var qm: Dictionary = model["quests"]
+	for c in [Vector2(8, 8), Vector2(W - 8, 8), Vector2(8, H - 8), Vector2(W - 8, H - 8)]:
+		_icon("rivet", Rect2(c - Vector2(3.5, 3.5), Vector2(7, 7)))
+	_text(_title, Vector2(18, 38), "Character", 22, GOLD)
+	_tabs()
+	_button(Rect2(W - 150, 16, 132, 28), "Inventory  (I)", "inventory")
+	_text(_font, Vector2(W - 160 - 420, 36), "L, K or Esc to close", 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 420)
+	_rect(Rect2(16, 52, W - 32, 1), Color(0.55, 0.42, 0.25, 0.45))
+	var list: Array = qm["quests"]
+	if qchosen == "" or list.filter(func(q): return q["id"] == qchosen).is_empty():
+		var pick: Array = list.filter(func(q): return q["kind"] == "main" and q["status"] in ["active", "done"])
+		qchosen = str(pick[0]["id"]) if not pick.is_empty() else str(list[0]["id"])
+	_draw_quest_list(qm)
+	_draw_quest_card(qm)
+
+
+func _quest_group(qm: Dictionary, title: String, rows: Array, y: float, x: float, hint := "") -> float:
+	_header(Vector2(x, y), title, 300)
+	y += 24
+	if rows.is_empty() and hint != "":
+		_text(_font, Vector2(x + 4, y + 12), hint, 10, Color(DIM, 0.8), HORIZONTAL_ALIGNMENT_LEFT, 296)
+		return y + 20
+	for q in rows:
+		var r := Rect2(x, y, 300, 32)
+		var on: bool = qchosen == q["id"]
+		var ri := _regions.size()
+		_regions.append([r, "qsel", q["id"], "%s\n%s" % [q["title"], QUEST_STATUS[q["status"]]]])
+		_rect(r, Color(0.2, 0.15, 0.08, 0.95) if on else Color(0.1, 0.08, 0.06, 0.6))
+		if ri == _hover and not on:
+			_rect(r, Color(1, 0.85, 0.5, 0.08))
+		_outline(r, Color(0.85, 0.66, 0.34) if on else Color(0.3, 0.24, 0.15), 1.5 if on else 1.0)
+		var dim: bool = q["status"] in ["available", "claimed"]
+		_text(_font, Vector2(x + 10, y + 14), str(q["title"]), 12, DIM if dim else TEXT, HORIZONTAL_ALIGNMENT_LEFT, 220)
+		var sub: String = QUEST_STATUS[q["status"]]
+		if q["status"] == "active":
+			sub = "Stage %d of %d" % [int(q["stage"]) + 1, (q["stages"] as Array).size()]
+		_text(_font, Vector2(x + 10, y + 27), sub, 9, GOLD if q["status"] == "done" else (Color(0.85, 0.5, 0.4) if q["status"] == "failed" else DIM))
+		if q["status"] == "active" and q["tracked"]:
+			_draw_marker_icon(Vector2(x + 280, y + 16))
+		elif q["status"] == "done":
+			_icon("xp", Rect2(x + 272, y + 7, 18, 18))
+		elif q["status"] == "claimed":
+			_icon("n_check", Rect2(x + 272, y + 7, 18, 18))
+		y += 34
+	return y + 4
+
+
+## The map's quest marker, small (a gold ring and dot).
+func _draw_marker_icon(at: Vector2) -> void:
+	_marks.append(at)
+
+
+var _marks: Array = []
+
+
+## Left: the quests, grouped.
+func _draw_quest_list(qm: Dictionary) -> void:
+	var list: Array = qm["quests"]
+	var x := 20.0
+	var y := 62.0
+	var mains := list.filter(func(q): return q["kind"] == "main" and q["status"] != "available")
+	var main_next := list.filter(func(q): return q["kind"] == "main" and q["status"] == "available")
+	y = _quest_group(qm, "Main story", mains, y, x)
+	if not main_next.is_empty():
+		_text(_font, Vector2(x + 4, y + 2), "%d more chapter%s to come" % [main_next.size(), "" if main_next.size() == 1 else "s"], 10, Color(DIM, 0.8))
+		y += 16
+	var side_active := list.filter(func(q): return q["kind"] == "side" and q["status"] in ["active", "done"])
+	y = _quest_group(qm, "Side quests  (%d of 3)" % side_active.filter(func(q): return q["status"] == "active").size(), side_active, y, x,
+		"Ask your settlers (E at a cottage) or a shrine.")
+	var side_open := list.filter(func(q): return q["kind"] == "side" and q["status"] == "available")
+	var failed := list.filter(func(q): return q["status"] == "failed")
+	var finished := list.filter(func(q): return q["kind"] == "side" and q["status"] == "claimed")
+	_header(Vector2(x, y), "Elsewhere", 300)
+	y += 22
+	for row in [["To be asked for", side_open.size(), "available"], ["Completed", finished.size(), "claimed"], ["Failed", failed.size(), "failed"]]:
+		var r := Rect2(x, y, 300, 22)
+		var first: Array = list.filter(func(q): return q["kind"] == "side" and q["status"] == row[2])
+		_regions.append([r, "qsel" if not first.is_empty() else "tip", first[0]["id"] if not first.is_empty() else "", "%s: %d" % [row[0], row[1]]])
+		_text(_font, Vector2(x + 4, y + 15), str(row[0]), 11, TEXT if int(row[1]) > 0 else DIM)
+		_text(_font, Vector2(x, y + 15), "%d" % int(row[1]), 11, GOLD if row[2] == "claimed" and int(row[1]) > 0 else DIM, HORIZONTAL_ALIGNMENT_RIGHT, 296)
+		y += 22
+
+
+## Right: the chosen quest.
+func _draw_quest_card(qm: Dictionary) -> void:
+	var q: Dictionary = {}
+	for it in qm["quests"]:
+		if it["id"] == qchosen:
+			q = it
+	if q.is_empty():
+		return
+	var card := Rect2(340, 62, 624, 482)
+	_rect_q.push_front([card, PARCHMENT])
+	_outline(card, Color(0.42, 0.31, 0.18), 2.0)
+	var x := card.position.x + 20
+	var wdt := card.size.x - 40
+	var kind := ("Main story · chapter %d of 3" % (["ashes_of_the_watch", "wreckers_tide", "the_last_light"].find(q["id"]) + 1)) if q["kind"] == "main" else "Side quest"
+	_text(_font, Vector2(x, 84), kind.to_upper(), 9, INK_DIM)
+	_text(_title, Vector2(x, 108), str(q["title"]), 20, INK)
+	var who: String = str(q["giver"]) if str(q["giver"]) != "" else str(q["from"])
+	_text(_font, Vector2(x, 126), "%s  ·  %s" % [QUEST_STATUS[q["status"]], who], 11, Color(0.45, 0.25, 0.05) if q["status"] == "done" else INK_DIM)
+	_rect(Rect2(x, 136, wdt, 1), Color(0.42, 0.31, 0.18, 0.5))
+	_wrap(Vector2(x, 156), str(q["desc"]), 12, INK, wdt, 3)
+	var y := 206.0
+	_text(_font, Vector2(x, y), "STAGES", 9, INK_DIM)
+	y += 6
+	var stages: Array = q["stages"]
+	for i in stages.size():
+		var sg: Dictionary = stages[i]
+		var st := str(sg["state"])
+		if st == "done":
+			_icon("n_check", Rect2(x, y + 3, 15, 15))
+		elif st == "current":
+			_rect(Rect2(x + 3, y + 6, 9, 9), Color(0.45, 0.3, 0.1))
+		else:
+			_outline(Rect2(x + 3, y + 6, 9, 9), Color(0.42, 0.31, 0.18), 1.2)
+		_text(_font, Vector2(x + 22, y + 15), "%d.  %s" % [i + 1, sg["text"]], 12, INK if st != "pending" else INK_DIM)
+		y += 22
+		for r in sg["reqs"]:
+			var met := int(r["have"]) >= int(r["need"])
+			_text(_font, Vector2(x + 40, y + 13), str(r["label"]), 11, INK)
+			if not r["turn_in"]:
+				_text(_font, Vector2(x, y + 13), "%d / %d" % [int(r["have"]), int(r["need"])], 11, INK if not met else Color(0.25, 0.45, 0.2), HORIZONTAL_ALIGNMENT_RIGHT, wdt)
+				var b := Rect2(x + 40, y + 18, wdt - 40, 3)
+				_rect(b, Color(0.55, 0.48, 0.36))
+				_rect(Rect2(b.position, Vector2(b.size.x * clampf(float(r["have"]) / float(r["need"]), 0.0, 1.0), b.size.y)), Color(0.45, 0.3, 0.1))
+			y += 24
+	if str(q["where"]) != "":
+		_draw_marker_icon(Vector2(x + 7, y + 12))
+		_text(_font, Vector2(x + 20, y + 16), str(q["where"]), 11, Color(0.45, 0.25, 0.05))
+		y += 22
+	if int(q["failed"]) > 0 and q["status"] != "active":
+		_text(_font, Vector2(x, y + 14), "Failed %d time%s: whoever asked was killed before you returned." % [int(q["failed"]), "" if int(q["failed"]) == 1 else "s"], 11, Color(0.6, 0.2, 0.1))
+	# Reward and buttons along the bottom.
+	_text(_font, Vector2(x, 468), "REWARD", 9, INK_DIM)
+	_icon("xp", Rect2(x, 476, 20, 20))
+	_text(_font, Vector2(x + 26, 491), "%d experience" % int(q["xp"]), 12, INK)
+	var ix := x + 140
+	for it in q["items"]:
+		_icon(str(it["id"]), Rect2(ix, 476, 20, 20))
+		_text(_font, Vector2(ix + 24, 491), "%d %s" % [int(it["n"]), str(it["name"]).to_lower()], 12, INK)
+		ix += 120
+	var bw := 180.0
+	var bx := card.end.x - 20 - bw
+	var by := 500.0
+	match str(q["status"]):
+		"done":
+			if bool(qm["xp_on"]):
+				_ink_button(Rect2(bx, by, bw, 32), "Claim reward", "claim", true)
+				_regions[-1][2] = "quest:" + str(q["id"])
+			else:
+				_ink_button(Rect2(bx, by, bw, 32), "Needs progression on", "none", false)
+		"active":
+			if q["kind"] == "side":
+				if qabandoning:
+					_ink_button(Rect2(bx - bw - 8, by, bw, 32), "Abandon it", "qabandon", true)
+					_ink_button(Rect2(bx, by, bw, 32), "Keep it", "qkeep", false)
+					_text(_font, Vector2(x, by + 21), "Abandon? Its progress is lost.", 11, Color(0.6, 0.2, 0.1))
+				else:
+					if not q["tracked"]:
+						_ink_button(Rect2(bx - bw - 8, by, bw, 32), "Show on map", "qtrack", true)
+					_ink_button(Rect2(bx, by, bw, 32), "Abandon…", "qask_abandon", false)
+		"available":
+			_text(_font, Vector2(x, by + 21), str(q["from"]) + ".", 11, INK_DIM)
+
+
+func _flush_marks() -> void:
+	for at in _marks:
+		draw_arc(at, 6.0, 0.0, TAU, 18, Color(0, 0, 0, 0.6), 3.5)
+		draw_arc(at, 6.0, 0.0, TAU, 18, Color(1.0, 0.8, 0.3), 2.0)
+		draw_circle(at, 1.6, Color(1.0, 0.8, 0.3))
+	_marks.clear()
+
+
 func _ink_button(r: Rect2, label: String, id: String, primary: bool) -> void:
 	var i := _regions.size()
 	_regions.append([r, id, chosen, ""])
@@ -927,6 +1124,25 @@ func _gui_input(event: InputEvent) -> void:
 		"jsel":
 			jchosen = str(_regions[i][2])
 			queue_redraw()
+		"qsel":   # Phase 12C: the Quest log
+			qchosen = str(_regions[i][2])
+			qabandoning = false
+			queue_redraw()
+		"qtrack":
+			if on_action.is_valid():
+				on_action.call("quest_track:" + qchosen)
+		"qask_abandon":
+			qabandoning = true
+			queue_redraw()
+		"qkeep":
+			qabandoning = false
+			queue_redraw()
+		"qabandon":
+			# main.gd checks it (a side quest under way) and refreshes this screen.
+			qabandoning = false
+			if on_action.is_valid():
+				on_action.call("quest_abandon:" + qchosen)
+			queue_redraw()
 		"claim":
 			# main.gd checks the claim (done, not yet claimed) and refreshes this screen.
 			if on_action.is_valid():
@@ -937,7 +1153,8 @@ func _gui_input(event: InputEvent) -> void:
 ## Phase 12A: shows a page ("character", "progression" or "journal"; the last
 ## two only if there is any).
 func show_page(p: String) -> void:
-	page = p if p == "character" or (p == "progression" and has_progression()) or (p == "journal" and has_journal()) else "character"
+	page = p if p == "character" or (p == "progression" and has_progression()) or (p == "journal" and has_journal()) or (p == "quests" and has_quests()) else "character"
+	qabandoning = false
 	confirming = false
 	_hover = -1
 	queue_redraw()
