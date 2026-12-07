@@ -179,7 +179,34 @@ Objectives already met by state complete quietly on load.
 
 **Fit:** desktop and small screens as in 12A (`_fit_character`).
 
-**Screenshots:** SCREENSHOTS_PENDING
+**Screenshots** (`perf/objectives/shots/`): four states at seven window sizes. File names are `<state>_<view>_<w>x<h>.jpg`.
+
+**The four states:**
+- `fresh`: a new game;
+- `early`: First Light done, its reward waiting;
+- `mid`: five main objectives done, the Milestones list showing;
+- `late`: nine done, a reward waiting.
+
+**Key images:**
+- `early_journal_1280x720.jpg`: a finished objective's card with **Claim reward**; optional counts under way;
+- `mid_journal_1280x720.jpg`: **milestones**, tiers and bars, stars where a tier waits;
+- `late_journal_1280x720.jpg`: a multi-requirement objective done;
+- `early_character_1280x720.jpg`: the three tabs;
+- `late_journal_844x390.jpg`: a landscape phone.
+
+**Browser screenshots:**
+- `browser-new-journal.jpg` and `browser-new-milestones.jpg`: J in the browser;
+- `browser-old-journal.jpg`: `?objectives=0`, where J opens nothing.
+
+**Layout check** (`layout.txt`): fully on screen in **all 29 shots**. Text sizes per window are as in 12A:
+
+| Window | 12 pt text on screen |
+|---|---|
+| 1280×720 | 12 px |
+| 1024×768 | 9.6 px |
+| 844×390 (phone, landscape) | 8.2 px (filled) |
+| 768×1024 (tablet, upright) | 9.3 px (filled) |
+| 390×844 (phone, upright) | 4.7 px |
 
 ---
 
@@ -229,13 +256,102 @@ Objectives already met by state complete quietly on load.
 
 ## 10. Performance
 
-PERF_PENDING
+**Cost by design:**
+- **No per-frame work:** objectives react to events.
+- **Each event** adds to at most a few counters.
+- **Each state change** re-reads a few dozen values (buildings counted by kind, places, army, settlers).
+- **Save data:** a few hundred bytes of JSON.
+- **No extra network requests:** it rides in the existing save.
+
+### Native (Compatibility renderer on llvmpipe, a **software** renderer; not a GPU measurement)
+
+`tools/objectives_shots.gd --measure-only`, 1280×720, late state (`perf_measure_on_off.txt`):
+
+| | 12B | `?objectives=0` |
+|---|---|---|
+| Draw calls, screen closed | 553 | 553 |
+| Draw calls, Character page | 594 | 594 |
+| Draw calls, **Journal** | **616** | — |
+| Redraws in 20 frames while open | **0** | 0 |
+
+- **The Journal costs 22 draw calls more than the Character page,** and nothing when closed.
+- **It's drawn only when something changes.**
+- **Frame times** on this software renderer (438–542 ms) swing by more than any difference between modes, so they're not compared.
+
+### Browser (Chromium, WebGL 2 over ANGLE on **llvmpipe, a software renderer, not a GPU**)
+
+`?bench=1&perf=1`, two runs per mode, in the order 12B, off, off, 12B (`web-bench-objectives-*.json`):
+
+| Scene | 12B: frame ms avg (two runs) | `?objectives=0` (two runs) | Video memory |
+|---|---|---|---|
+| empty_area | 615, 698 | 610, 619 | 50.1 MB |
+| forest | 1062, 910 | 1037, 1047 | 49.8 MB |
+| village | 609, 630 | 602, 672 | 58.4 MB |
+| village_10_soldiers | 595, 678 | 647, 615 | 64.6 MB |
+| village_30_soldiers | 721, 738 | 699, 678 | 70.3 MB |
+| night_village_30_soldiers | 829, 770 | 818, 756 | 70.5 MB |
+| area_transitions | 778, 785 | 812, 767 | 59.4–60.0 MB |
+
+- **Frame times:** every scene is within run-to-run spread; the two modes overlap in each.
+- **Video memory:** identical.
+- **Download:** `index.pck` gzipped is 9,320,117 B, **+29 KB** against 12A's build (scripts).
+- **Load time:** 15.0 and 15.0 s with 12B, against 14.7 and 14.5 s off, both on the same build.
 
 ---
 
 ## 11. Test results
 
-TESTS_PENDING
+All of these were run, and the results are in `perf/objectives/`.
+
+| Test | Result |
+|---|---|
+| **`tools/objectives_test.gd`** (through the game's own code paths) | **38 of 38 pass** (`objectives_test.txt`) |
+| **`tools/objectives_test.gd -- --objectives=0`** | **5 of 5 pass**: nothing tracked, no Journal, no claims, no pause entry, and saved objectives written back byte for byte (`objectives_test_off.txt`) |
+| **12A's `progression_test.gd`** (regression) | **61 of 61 pass** (`progression_test_12a_regression.txt`) |
+| **Smoke test, default** | **387 of 387**, including the new 12B check (`smoke_on.txt`) |
+| **Smoke test, `--objectives=0`** | **387 of 387** (`smoke_objectives0.txt`) |
+| **Smoke test, `--progression=0`** | **387 of 387**: objectives tracked, the experience reward waits (`smoke_progression0.txt`) |
+| **Smoke test, `--characterUI=0`** | **387 of 387** (`smoke_charui0.txt`) |
+| **Server tests** (`npm test`) | **25 of 25**: 21 earlier, 4 new (`server_tests.txt`) |
+| **Browser** (WebGL 2 on llvmpipe), both modes | J opens the Journal, and the Milestones tab and a milestone respond to clicks. Desktop, landscape-phone and upright-tablet sizes render. J closes it. With `?objectives=0`, J opens nothing. The only console error is the usual 404 for CI's `wasm-gz.js`. |
+
+**What `objectives_test.gd` covers:**
+- **Main progression:**
+  - the path opens in order;
+  - **one axe chop counts its 20 wood** (First Light 20/20, Woodsman +20);
+  - **a multi-requirement objective waits for all of them;**
+  - finishing opens the next (First Light, then Against the Dark);
+  - a campfire, then a torch, complete Against the Dark;
+  - **a workbench counts only once it stands past the undo time;**
+  - **a tent taken back within it doesn't count.**
+- **Optional and independent:**
+  - **your own kills count** (Wolf Hunter 2/5, Slayer +2), **your soldiers' don't**;
+  - berries count;
+  - the main path is unaffected;
+  - **finding a lighthouse** completes Keeper's Light (a state requirement by place type).
+- **Milestones:** nights at dawn, buildings raised.
+- **Event safety:**
+  - negative, zero, oversized and unknown events, and refreshing twice, change nothing;
+  - a finished objective stops counting.
+- **Claims:**
+  - **XP and items paid** (+30 XP, 6 berries);
+  - **a second claim refused,** with no XP or items;
+  - not-done, unknown and malformed requests (7 kinds) refused;
+  - a claim from the screen's action;
+  - **with the Journal's claim record erased, 12A's key still blocks a second payment;**
+  - **with progression off, the claim waits;**
+  - **a milestone tier claimed once,** the next only when reached;
+  - **Claim on the Journal card** (a pointer click).
+- **Saves:**
+  - written and restored exactly;
+  - **a save from before 12B:** the path at the start; places, buildings and nights read from the save;
+  - **8 kinds of tampered save repaired;**
+  - **a death keeps the Journal.**
+
+**Not tested:**
+- **Multiplayer:** there is none.
+- **A real touch device.**
+- **Long play sessions:** every objective has been met through its code path, but not by hours of real play.
 
 ---
 
@@ -262,4 +378,24 @@ TESTS_PENDING
 
 ## Known limitations
 
-LIMITATIONS_PENDING
+**Security:**
+- **Saves are written by the browser.** The server refuses impossible objectives and rewards, but not a self-consistent edit of one's own save (as in 12A).
+
+**Old saves:**
+- **Partial statistics:** wood, stone and kills from before 12B are unknown, so they start at 0. Nights start from the day number, buildings from what stands, places, camps, settlers and army from the save.
+- **The path starts at First Light for everyone,** even a long-time player with a village. Its early steps are quick (a chop and a pick strike), and later objectives met by what you have complete as soon as the path reaches them.
+
+**The Journal:**
+- **No on-screen tracker:** progress appears in the Journal, plus toasts when an objective completes or opens. A HUD tracker was left out to avoid redesigning the HUD.
+- **Requirement counting is per objective, while it's open.** Wood gathered before First Light opens doesn't count for it; it's the first objective, so this doesn't arise in practice.
+- **Objectives are fixed and authored.** There are no random or repeatable ones, and finished objectives don't reset.
+- **With `?characterUI=0` (8C off), there's no Journal.** Objectives still track, and rewards wait.
+- **Rewards need 12A progression on.** Off, they wait rather than pay, by design.
+
+**Interface and devices:**
+- **Upright phones:** the whole HUD, this screen included, is too small to read (as in 12A).
+- **No real touch device tested.**
+
+**Not done:**
+- **No GPU measurement:** only llvmpipe is available.
+- **No real-time multiplayer exists** to test.
