@@ -13,6 +13,7 @@ const Structure = preload("res://scripts/structure.gd")
 const Soldier = preload("res://scripts/soldier.gd")
 const Progression = preload("res://scripts/progression.gd")
 const Objectives = preload("res://scripts/objectives.gd")
+const Quests = preload("res://scripts/quests.gd")
 const FormationTrail = preload("res://scripts/formation_trail.gd")
 const Boat = preload("res://scripts/boat.gd")
 const Gear = preload("res://scripts/gear.gd")
@@ -255,6 +256,14 @@ static var use_objectives := true
 var obj = Objectives.new()
 var _obj_raw: Variant = null
 var _poi_types := {}   # place id -> its type (lighthouse, shrine...), for objectives
+## Phase 12C (GRAPHICS_PHASE_12C_QUESTS_MISSIONS.md): quests (scripts/quests.gd),
+## built on 12B: the same events and state reads, the same claims. ?quests=0
+## (or --quests=0): no quests, givers, markers or Quest log, and a save's
+## quests are written back exactly as they were.
+static var use_quests := true
+var quests = Quests.new()
+var _quests_raw: Variant = null
+var _quest_reach := {}   # place ids an active quest's current stage asks you to reach (checked as places are)
 const AI_FAR := 720.0          # beyond this from you (the soldiers' drawing distance): far
 const AI_FAR_EVERY := 4
 var ai_ticked := 0             # NPCs updated this frame (for the benchmarks)
@@ -394,6 +403,12 @@ func _ready() -> void:
 			obj_flag = arg.trim_prefix("--objectives=")
 	use_objectives = obj_flag != "0"
 	obj.state_fn = _obj_state
+	var quest_flag := PerfOverlay.url_value("quests")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--quests="):
+			quest_flag = arg.trim_prefix("--quests=")
+	use_quests = quest_flag != "0"
+	quests.state_fn = _obj_state
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
 	var centurion_model := PerfOverlay.url_value("centurion")
@@ -757,6 +772,7 @@ func _setup_input() -> void:
 	_bind("use_salve", [KEY_Q])
 	_bind("character", [KEY_K])   # Phase 8C: the character screen
 	_bind("journal", [KEY_J])     # Phase 12B: the Journal (objectives and milestones)
+	_bind("quests", [KEY_L])      # Phase 12C: the Quest log
 	if not InputMap.has_action("block"):
 		InputMap.add_action("block")   # hold the right mouse button
 		var right := InputEventMouseButton.new()
@@ -788,6 +804,7 @@ func _on_name_chosen(choice: int, text: String) -> void:
 
 func _begin_run() -> void:
 	started = true
+	_quest_start_main()   # Phase 12C: the story's chapter (if none is under way)
 	if _resumed:
 		hud.toast("Welcome back. Day %d on %s." % [day, island_name])
 	else:
@@ -1016,6 +1033,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_character()
 	elif event.is_action_pressed("journal"):
 		_open_journal()
+	elif event.is_action_pressed("quests"):
+		_open_quests()
 	elif event.is_action_pressed("demolish"):
 		_ask_demolish()
 	elif _slot_pressed(event) >= 0:
@@ -1796,6 +1815,7 @@ func _tick_camps() -> void:
 				_camp_cleared(c)
 				_xp("combat", Progression.XP_CAMP_CLEARED, "camp:%s:%d" % [id, day])   # (again only once it's been retaken)
 				_obj_refresh()
+				_quest_event("clear", id)   # Phase 12C
 			elif not near:
 				# Out of sight: the guards go back to their tents.
 				for r in alive_guards:
@@ -2085,6 +2105,8 @@ func _tick_progression(delta: float) -> void:
 			_xp("building", Progression.XP_FIRST_TIME, "build:" + str(pb[1]))
 			if use_objectives and started:
 				_obj_completed(obj.building_raised())   # Phase 12B: it stands (not undone)
+			if use_quests and started:
+				_quests_changed(quests.refresh())   # Phase 12C
 	_build_pending = waiting
 
 
@@ -2167,12 +2189,15 @@ func _obj_state(type: String, key: String) -> int:
 func _obj_event(type: String, key: String, amount := 1) -> void:
 	if use_objectives and started:
 		_obj_completed(obj.event(type, key, amount))
+	_quest_event(type, key, amount)   # Phase 12C: the same events move quests on
 
 
 ## The game's state changed (a building, a recruit, a place...): re-read it.
 func _obj_refresh() -> void:
 	if use_objectives and started:
 		_obj_completed(obj.refresh())
+	if use_quests and started:
+		_quests_changed(quests.refresh())
 
 
 func _obj_completed(ids: Array) -> void:
@@ -2202,19 +2227,22 @@ func _open_journal() -> void:
 ## changes nothing. Experience is paid through 12A with a one-off key, so even
 ## a repeated request can't pay twice. Returns "" or why not.
 func _claim_reward(what: String) -> String:
-	if not use_objectives:
+	if not use_objectives and not what.begins_with("quest:"):
 		return "Objectives are off."
 	var parts := what.split(":")
-	if parts.size() != 2 or not parts[0] in ["obj", "ms"]:
+	if parts.size() != 2 or not parts[0] in ["obj", "ms", "quest"]:
 		return "That isn't a reward."
+	if parts[0] == "quest" and not use_quests:
+		return "Quests are off."
 	var id := parts[1]
-	var why: String = obj.cannot_claim(id) if parts[0] == "obj" else obj.cannot_claim_milestone(id)
+	var why: String = {"obj": obj.cannot_claim(id) if parts[0] == "obj" else "", "ms": obj.cannot_claim_milestone(id) if parts[0] == "ms" else "",
+		"quest": quests.cannot_claim(id) if parts[0] == "quest" else ""}[parts[0]]
 	if why == "" and not use_progression:
 		why = "Experience rewards need progression, which is off (?progression=0). The reward waits for you."
 	if why != "":
 		hud.toast(why)
 		return why
-	var r: Dictionary = obj.claim(id) if parts[0] == "obj" else obj.claim_milestone(id)
+	var r: Dictionary = obj.claim(id) if parts[0] == "obj" else (obj.claim_milestone(id) if parts[0] == "ms" else quests.claim(id))
 	if prog.firsts.has(str(r["key"])):
 		# Already paid (12A keeps every one-off key): nothing again, items included,
 		# even if the Journal's own record of the claim was lost.
@@ -2225,7 +2253,7 @@ func _claim_reward(what: String) -> String:
 	var items: Dictionary = r["items"]
 	for item in items:
 		player.add_item(item, int(items[item]))
-	var title: String = Objectives.objective(id)["title"] if parts[0] == "obj" else "%s, tier %d" % [Objectives.milestone(id)["title"], int(obj.ms_claimed[id])]
+	var title: String = Quests.quest(id)["title"] if parts[0] == "quest" else (Objectives.objective(id)["title"] if parts[0] == "obj" else "%s, tier %d" % [Objectives.milestone(id)["title"], int(obj.ms_claimed[id])])
 	hud.toast("Reward for %s: %d experience%s." % [title, gained, (", " + _items_text(items)) if not items.is_empty() else ""])
 	audio.play("craft")
 	_save_timer = SAVE_INTERVAL - 1.0
@@ -2258,6 +2286,310 @@ func _journal_model() -> Dictionary:
 			"next": int(tiers[tier]) if tier < tiers.size() else 0})
 	return {"objectives": objectives, "milestones": milestones, "current": obj.current_main(), "claimable": obj.claimable(),
 		"xp_on": use_progression}
+
+
+# ---------- Phase 12C: quests ----------
+
+## An event for quests (12B's events, and "reach", "search", "clear" at places and camps).
+func _quest_event(type: String, key: String, amount := 1) -> void:
+	if use_quests and started:
+		_quests_changed(quests.event(type, key, amount))
+
+
+## Stages reached and quests done: announced, the markers moved, the next
+## chapter of the story begun. `r`: quests.gd's {"stages", "done"}.
+func _quests_changed(r: Dictionary) -> void:
+	if r.has("error") or (r["stages"].is_empty() and r["done"].is_empty()):
+		return
+	for sd in r["stages"]:
+		var q := Quests.quest(str(sd[0]))
+		if quests.active.has(str(sd[0])):
+			hud.toast("Quest: %s. Next: %s." % [q["title"], _quest_text(str(sd[0]), q["stages"][int(sd[1])]["text"])])
+	for id in r["done"]:
+		audio.play("discover")
+		hud.toast("Quest complete: %s. Claim your reward in the Quest log%s." % [Quests.quest(id)["title"], "" if hud.character_classic else " (L)"])
+	_quest_start_main()
+	_quest_markers_changed()
+	_save_timer = SAVE_INTERVAL - 1.0
+	if hud.is_character_open():
+		hud.refresh_character(_character_model())
+
+
+## Starts the story's next chapter if none is under way: its place is the
+## nearest of its kind to home (or to you), its camp the main island's nearest
+## to that place that raiders still hold.
+func _quest_start_main() -> void:
+	if not use_quests or not started:
+		return
+	var id: String = quests.next_main()
+	if id == "" or quests.current_main() != "":
+		return
+	var q := Quests.quest(id)
+	var place := _quest_place(str(q.get("target", "")), home if home != Vector2.INF else player.pos, "")
+	var camp := ""
+	if q.get("camp", false) and place != "":
+		camp = _quest_camp(_place_pos(place))
+	if quests.start(id, place, camp, "", day) == "":
+		hud.toast("New quest: %s. %s" % [q["title"], _quest_text(id, q["stages"][0]["text"])])
+		_quest_markers_changed()
+
+
+## The nearest place of `type` to `from` ("" if the island has none);
+## "shrine_other": a shrine other than `not_id`.
+func _quest_place(type: String, from: Vector2, not_id: String) -> String:
+	if type == "":
+		return ""
+	var want := "shrine" if type == "shrine_other" else type
+	var best := ""
+	var best_d := INF
+	for d in world.pois:
+		if str(d["type"]) != want or str(d["id"]) == not_id:
+			continue
+		var dist := world.cell_center(d["cell"]).distance_to(from)
+		if dist < best_d:
+			best_d = dist
+			best = str(d["id"])
+	return best
+
+
+## The main island's raider camp nearest `at`, preferring one raiders hold now.
+func _quest_camp(at: Vector2) -> String:
+	var best := ""
+	var best_d := INF
+	for c in camps:
+		if int(c["islet"]) >= 0:
+			continue
+		var d: float = c["pos"].distance_to(at) + (0.0 if _camp_holds(c["id"]) else 100000.0)
+		if d < best_d:
+			best_d = d
+			best = str(c["id"])
+	return best
+
+
+func _place_pos(id: String) -> Vector2:
+	for d in world.pois:
+		if str(d["id"]) == id:
+			return world.cell_center(d["cell"])
+	return Vector2.INF
+
+
+func _place_name(id: String) -> String:
+	for d in world.pois:
+		if str(d["id"]) == id:
+			return str(d["name"])
+	return "a place"
+
+
+## A quest text with its place, camp and giver filled in.
+func _quest_text(id: String, text: String) -> String:
+	var a: Dictionary = quests.active.get(id, {})
+	var camp_name := "the raider camp"
+	if a.get("camp", "") != "":
+		camp_name = str(_camp(str(a["camp"])).get("name", camp_name))
+	var giver := str(a.get("giver", ""))
+	if giver.begins_with("shrine-") or giver == "":
+		giver = "the shrine" if giver != "" else "a settler"
+	return text.replace("{place}", _place_name(str(a.get("place", "")))).replace("{camp}", camp_name).replace("{giver}", giver)
+
+
+## Whether quest `id` can be offered now (quests on, not under way or done, room for it).
+func _can_offer(id: String) -> bool:
+	return use_quests and started and quests.status(id) in ["available", "failed"] and quests.active_side().size() < Quests.MAX_ACTIVE_SIDE
+
+
+## The request a settler has for you: the first settler quest open to be asked,
+## in an order of their own (each settler asks for different things first);
+## nothing while they're waiting on one already.
+func _settler_offer(settler_name: String) -> String:
+	for id in quests.active:
+		if quests.active[id]["giver"] == settler_name:
+			return ""
+	var open := Quests.QUESTS.filter(func(q): return q.get("giver", "") == "settler" and _can_offer(q["id"])).map(func(q): return q["id"])
+	open.sort_custom(func(a, b): return hash(settler_name + a) < hash(settler_name + b))
+	return open[0] if not open.is_empty() else ""
+
+
+## A settler's row in the village panel: Hand over / Report for their request, or Ask.
+func _settler_quest_row(st: Settler, row: Dictionary) -> void:
+	for id in quests.active:
+		if quests.active[id]["giver"] != st.settler_name:
+			continue
+		var need: Dictionary = quests.turn_in_need(id)
+		if need.is_empty():
+			row["detail"] = "waiting: %s" % Quests.quest(id)["title"]
+		elif need["type"] == "report":
+			row["button"] = "Report"
+			row["detail"] = "waiting to hear: %s" % Quests.quest(id)["title"]
+			row["action"] = "quest_turnin:" + id
+		else:
+			row["button"] = "Hand over"
+			row["detail"] = "asks for %d %s (you have %d)" % [int(need["n"]), str(ITEM_NAMES.get(need["item"], need["item"])).to_lower(), player.count(need["item"])]
+			row["action"] = "quest_turnin:" + id
+			row["enabled"] = player.count(need["item"]) >= int(need["n"])
+		return
+	var offer := _settler_offer(st.settler_name)
+	if offer != "":
+		row["button"] = "Ask"
+		row["action"] = "quest_ask:" + st.settler_name
+
+
+## Offers side quest `id` from `giver` (a settler's name, or a shrine's place
+## id), with the existing dialog: what it asks and pays; Accept or Not now.
+func _offer_quest(id: String, giver: String) -> void:
+	if id == "" or not _can_offer(id):
+		hud.toast("%s has nothing to ask of you now." % giver if not giver.begins_with("shrine") else "The shrine is silent.")
+		return
+	var q := Quests.quest(id)
+	var from := home if home != Vector2.INF else player.pos
+	if giver.begins_with("shrine"):
+		from = _place_pos(giver)
+	else:
+		for st in settlers:
+			if st.settler_name == giver:
+				from = st.home
+	var place := _quest_place(str(q.get("target", "")), from, giver)
+	if q.has("target") and place == "":
+		hud.toast("There's no such place on this island.")
+		return
+	var steps := PackedStringArray()
+	for sg in q["stages"]:
+		steps.append("• " + _offer_text(str(sg["text"]), place, giver))
+	var reward := "%d experience" % int(q["xp"])
+	if not (q["items"] as Dictionary).is_empty():
+		reward += ", " + _items_text(q["items"])
+	hud.open_dialog(q["title"], _offer_text(str(q["desc"]), place, giver) + "\n\n" + "\n".join(steps) + "\n\nReward: " + reward + ".",
+		PackedStringArray(["Accept", "Not now"]), func(c, _t):
+			if c != 0:
+				return
+			var why: String = quests.start(id, place, "", giver, day)
+			if why != "":
+				hud.toast(why)
+				return
+			audio.play("discover")
+			hud.toast("Quest accepted: %s. It's in your Quest log%s." % [q["title"], "" if hud.character_classic else " (L)"])
+			_quest_markers_changed()
+			_save_timer = SAVE_INTERVAL - 1.0)
+
+
+func _offer_text(text: String, place: String, giver: String) -> String:
+	return text.replace("{place}", _place_name(place)).replace("{giver}", "the shrine" if giver.begins_with("shrine") else giver)
+
+
+## Hands over what quest `id`'s stage asks (or reports back) to its giver.
+func _quest_turn_in(id: String) -> String:
+	if not quests.active.has(id):
+		return "You're not on that quest."
+	var need: Dictionary = quests.turn_in_need(id)
+	var have := player.count(str(need.get("item", ""))) if need.get("type", "") == "deliver" else 0
+	var r: Dictionary = quests.turn_in(id, str(quests.active[id]["giver"]), have)
+	if r.has("error"):
+		hud.toast(str(r["error"]))
+		return str(r["error"])
+	if need["type"] == "deliver":
+		player.add_item(str(need["item"]), -int(need["n"]))
+	audio.play("craft")
+	_quests_changed(r)
+	return ""
+
+
+func _quest_abandon(id: String) -> String:
+	if not use_quests:
+		return "Quests are off."
+	var why: String = quests.abandon(id)
+	if why != "":
+		hud.toast(why)
+		return why
+	hud.toast("Quest abandoned: %s. It can be asked for again." % Quests.quest(id)["title"])
+	_quest_markers_changed()
+	_save_timer = SAVE_INTERVAL - 1.0
+	hud.refresh_character(_character_model())
+	return ""
+
+
+## The places the quests' current stages ask you to reach (looked up as places are checked).
+func _quest_markers_changed() -> void:
+	_quest_reach.clear()
+	for id in quests.active:
+		var a: Dictionary = quests.active[id]
+		for r in Quests.quest(id)["stages"][int(a["stage"])]["reqs"]:
+			if r[0] == "reach":
+				_quest_reach[str(a["place"])] = true
+
+
+## Where the main quest's current stage and the tracked side quest point:
+## their place, camp, the asking settler's home, or your home (for building).
+func _quest_where(id: String) -> Array:
+	var out := []
+	var a: Dictionary = quests.active[id]
+	for r in Quests.quest(id)["stages"][int(a["stage"])]["reqs"]:
+		match str(r[0]):
+			"reach", "search":
+				out.append(_place_pos(str(a["place"])))
+			"clear":
+				out.append(_camp(str(a["camp"])).get("pos", Vector2.INF))
+			"deliver", "report":
+				var at := Vector2.INF
+				for st in settlers:
+					if st.settler_name == str(a["giver"]):
+						at = st.home
+				out.append(at)
+			"building":
+				out.append(home)
+	return out.filter(func(v): return v != Vector2.INF)
+
+
+func _quest_map_items() -> Array:
+	var items := []
+	var seen := {}
+	for id in [quests.current_main(), quests.tracked]:
+		if id == "" or not quests.active.has(id):
+			continue
+		for at in _quest_where(id):
+			var k := Vector2i(at / 32.0)
+			if not seen.has(k):
+				seen[k] = true
+				items.append(["quest", at, Quests.quest(id)["title"]])
+	return items
+
+
+func _open_quests() -> void:
+	if not use_quests or hud.character_classic or not started:
+		return
+	hud.show_character(_character_model(), _on_inventory_action, player, "quests")
+
+
+## The Quest log's data: every quest with its status, stages and progress.
+func _quests_model() -> Dictionary:
+	var list := []
+	for q in Quests.QUESTS:
+		var id: String = q["id"]
+		var st: String = quests.status(id)
+		var a: Dictionary = quests.active.get(id, {})
+		var stage := int(a.get("stage", (q["stages"] as Array).size() if st in ["done", "claimed"] else -1))
+		var stages := []
+		for i in (q["stages"] as Array).size():
+			var sg: Dictionary = q["stages"][i]
+			var reqs := []
+			if i == stage and not a.is_empty():
+				for j in (sg["reqs"] as Array).size():
+					var rp: Array = quests.req_progress(id, j)
+					var r: Array = sg["reqs"][j]
+					reqs.append({"label": _quest_text(id, str(r[3])), "have": rp[0], "need": rp[1], "turn_in": r[0] in Quests.TURN_IN})
+			stages.append({"text": _quest_text(id, str(sg["text"])), "state": "done" if i < stage else ("current" if i == stage else "pending"), "reqs": reqs})
+		var giver: String = str(a.get("giver", ""))
+		var items := []
+		for item in q["items"]:
+			items.append({"id": item, "name": ITEM_NAMES.get(item, item), "n": int(q["items"][item])})
+		var where := ""
+		if not a.is_empty() and (id == quests.current_main() or id == quests.tracked) and not _quest_where(id).is_empty():
+			where = "Marked on your map (M)."
+		list.append({"id": id, "kind": q["kind"], "title": q["title"], "status": st,
+			"desc": _quest_text(id, str(q["desc"])) if not a.is_empty() else str(q["desc"]).replace("{place}", "a place").replace("{giver}", "a settler").replace("{camp}", "a raider camp"),
+			"giver": ("Asked by " + giver) if q["kind"] == "side" and giver != "" and not giver.begins_with("shrine") else ("Asked at a shrine" if giver.begins_with("shrine") else ""),
+			"from": "Your settlers ask for this (E at a cottage)" if q.get("giver", "") == "settler" else ("Ask at a shrine" if q.get("giver", "") == "shrine" else "The island's story"),
+			"stage": stage, "stages": stages, "xp": int(q["xp"]), "items": items, "tracked": id == quests.tracked or id == quests.current_main(),
+			"failed": int(quests.failed.get(id, 0)), "where": where})
+	return {"quests": list, "claimable": quests.claimable(), "xp_on": use_progression, "side_room": Quests.MAX_ACTIVE_SIDE - quests.active_side().size()}
 
 
 ## The Progression page's data: level, experience, points, the values the
@@ -2995,6 +3327,8 @@ func _update_pois(delta: float, force: bool = false) -> void:
 		elif poi_nodes.has(id) and dist > 2600.0:
 			poi_nodes[id].queue_free()
 			poi_nodes.erase(id)
+		if _quest_reach.has(id) and started and alive and dist < DISCOVER_RADIUS * (1.0 + player.mod("keen_eye")):
+			_quest_event("reach", id)   # Phase 12C: a quest's place reached
 		if started and alive and not poi_found.has(id) and dist < DISCOVER_RADIUS * (1.0 + player.mod("keen_eye")):
 			poi_found[id] = true
 			if poi_nodes.has(id):
@@ -3008,6 +3342,7 @@ func _update_pois(delta: float, force: bool = false) -> void:
 
 func _use_poi(place: Poi) -> void:
 	var id := place.poi_id()
+	_quest_event("search", id)   # Phase 12C: searched (E), as a quest may ask
 	if place.kind == "hoard" and not poi_looted.has(id):
 		var guard_id := "islet-" + id.trim_prefix("hoard-")
 		if _camp_guards.has(guard_id) and not _camp_guards[guard_id].is_empty():
@@ -3015,14 +3350,18 @@ func _use_poi(place: Poi) -> void:
 			return
 	if place.kind == "shrine":
 		if int(shrine_days.get(id, -1)) == day:
-			hud.toast("The shrine is quiet. Come back tomorrow.")
+			hud.toast("The shrine is quiet. Come back tomorrow.")   # (12C: its guidance is offered with the day's blessing)
 			return
 		shrine_days[id] = day
 		player.sanity = 100.0
 		player.health = minf(player.health + 15.0, 100.0)
 		audio.play("shrine")
-		hud.open_dialog(place.display_name(), place.lore() + "\n\nYour mind clears. (Sanity restored, +15 health. Once a day.)",
-			PackedStringArray(["Close"]), Callable())
+		if _can_offer("pilgrimage"):
+			hud.open_dialog(place.display_name(), place.lore() + "\n\nYour mind clears. (Sanity restored, +15 health. Once a day.)",
+				PackedStringArray(["Close", "Ask for guidance"]), func(c, _t): if c == 1: _offer_quest("pilgrimage", id))
+		else:
+			hud.open_dialog(place.display_name(), place.lore() + "\n\nYour mind clears. (Sanity restored, +15 health. Once a day.)",
+				PackedStringArray(["Close"]), Callable())
 		_save_timer = SAVE_INTERVAL - 1.0
 		return
 	if poi_looted.has(id):
@@ -3078,6 +3417,8 @@ func _map_markers() -> Dictionary:
 			posts[Vector2i(so.guard_point / 8.0)] = so.guard_point
 	for p in posts.values():
 		items.append(["soldiers", p])
+	if use_quests:
+		items.append_array(_quest_map_items())   # Phase 12C
 	return {"player": player.pos, "facing": player.facing, "items": items}
 
 
@@ -3920,7 +4261,8 @@ func _character_model() -> Dictionary:
 	return {"name": api.player_name if api.player_name != "" else "Wanderer", "subtitle": "A survivor on %s" % island_name,
 		"vitals": vitals, "stats": stats, "tools": inv["tools"], "equipment": inv["equipment"], "held": held,
 		"record": record, "progression": _progression_model() if use_progression else {},
-		"journal": _journal_model() if use_objectives else {}}
+		"journal": _journal_model() if use_objectives else {},
+		"quests": _quests_model() if use_quests else {}}
 
 
 func _on_inventory_action(action: String) -> void:
@@ -3930,9 +4272,19 @@ func _on_inventory_action(action: String) -> void:
 			if parts.size() > 1:
 				_learn_skill(parts[1])
 			return
-		"claim":   # Phase 12B: a reward claimed in the Journal ("claim:obj:<id>" or "claim:ms:<id>")
+		"claim":   # Phase 12B: a reward claimed in the Journal ("claim:obj:<id>" or "claim:ms:<id>"; 12C: "claim:quest:<id>")
 			if parts.size() > 2:
 				_claim_reward(parts[1] + ":" + parts[2])
+			return
+		"quest_abandon":   # Phase 12C: from the Quest log
+			if parts.size() > 1:
+				_quest_abandon(parts[1])
+			return
+		"quest_track":
+			if parts.size() > 1 and use_quests and quests.active.has(parts[1]) and Quests.quest(parts[1])["kind"] == "side":
+				quests.tracked = parts[1]
+				_quest_markers_changed()
+				hud.refresh_character(_character_model())
 			return
 		"eat":
 			_eat_item(parts[1])
@@ -4677,6 +5029,10 @@ func _spawn_settler(settler_name: String, look: int, at: Vector2, home_pos: Vect
 
 func _on_settler_fallen(st: Settler) -> void:
 	settlers.erase(st)
+	if use_quests:
+		for qid in quests.giver_lost(st.settler_name):   # Phase 12C: their requests fail
+			hud.toast("Quest failed: %s. %s won't see it done." % [Quests.quest(qid)["title"], st.settler_name])
+		_quest_markers_changed()
 	get_tree().create_timer(3.0).timeout.connect(st.queue_free)
 	hud.toast("%s, one of your settlers, has been killed. Guard the village!" % st.settler_name)
 
@@ -4703,15 +5059,28 @@ func _open_village() -> void:
 	]
 	var people := []
 	for st in settlers:
-		people.append({"name": st.settler_name, "detail": "hiding at home" if st.hidden else "%d%% health" % int(100.0 * st.hp / Settler.MAX_HP)})
+		var row := {"name": st.settler_name, "detail": "hiding at home" if st.hidden else "%d%% health" % int(100.0 * st.hp / Settler.MAX_HP)}
+		if use_quests and started:
+			_settler_quest_row(st, row)   # Phase 12C: asks, hand-overs and reports
+		people.append(row)
 	if people.is_empty():
 		people.append({"name": "Nobody yet", "detail": "they come at dawn", "dim": true})
 	hud.show_panel("Village", "Each morning settlers eat %d food from your chests (wheat, bread, berries or meat) and pay %d gold, into your vault if you have one. Wolves and raiders hunt them: they run home when danger comes.   Esc to close" % [SETTLER_FOOD, SETTLER_TAX],
 		[[{"title": "Your village", "rows": about}], [{"title": "Settlers", "rows": people}]], _on_village_action)
 
 
-func _on_village_action(_action: String) -> void:
-	pass
+func _on_village_action(action: String) -> void:
+	# Phase 12C: a settler's request asked for, or items handed over / a report given.
+	var parts := action.split(":")
+	if parts.size() < 2 or not use_quests:
+		return
+	match parts[0]:
+		"quest_ask":
+			_offer_quest(_settler_offer(parts[1]), parts[1])
+		"quest_turnin":
+			_quest_turn_in(parts[1])
+			if hud.is_inventory_open():   # (the village panel, still open: refreshed)
+				_open_village()
 
 
 # ---------- Horses ----------
@@ -6169,6 +6538,10 @@ func _pause_model() -> Dictionary:
 		var waiting: int = obj.claimable()
 		items.insert(1, {"icon": "m_scroll", "label": "Journal", "action": "journal",
 			"detail": "J · objectives and milestones" + (" · %d reward%s to claim" % [waiting, "" if waiting == 1 else "s"] if waiting > 0 else "")})
+	if use_quests and not hud.character_classic and started:
+		var main_q: String = quests.current_main()
+		items.insert(1, {"icon": "m_horn", "label": "Quest log", "action": "quests",
+			"detail": "L · " + (Quests.quest(main_q)["title"] if main_q != "" else "quests and missions")})
 	if api.is_online():
 		items.append({"icon": "m_person", "label": "Account", "detail": api.username if api.has_account() else "Play on any device", "action": "account"})
 	items.append({"icon": "m_door", "label": "Main menu", "detail": "Saves first", "action": "main_menu"})
@@ -6195,7 +6568,7 @@ func _settings_model() -> Dictionary:
 	gfx_rows.append({"kind": "info", "label": "Renderer", "about": "Godot 4 Compatibility (WebGL 2 in the browser)"})
 	var keys := []
 	for pair in [["Move", "move_up"], ["Use, chop, pick", "interact"], ["Attack", "attack"], ["Sprint", "sprint"], ["Eat", "eat"],
-			["Healing salve", "use_salve"], ["Inventory", "inventory"], ["Character", "character"], ["Journal", "journal"], ["Map", "map"], ["Build", "build"],
+			["Healing salve", "use_salve"], ["Inventory", "inventory"], ["Character", "character"], ["Journal", "journal"], ["Quest log", "quests"], ["Map", "map"], ["Build", "build"],
 			["Take down", "demolish"], ["Campfire", "craft_campfire"], ["Torch", "craft_torch"], ["Army: follow / guard", "army"],
 			["Whole army", "select_army"], ["Formation", "formation"], ["First person", "view"], ["Leave a note", "write_note"],
 			["Leave a stash", "leave_stash"], ["Block (in front)", "block"], ["Send soldiers", "#Middle click"],
@@ -6308,6 +6681,9 @@ func _on_menu_action(action: String) -> void:
 		"journal":   # Phase 12B
 			hud.hide_menu()
 			_open_journal()
+		"quests":   # Phase 12C
+			hud.hide_menu()
+			_open_quests()
 		"settings", "saves":
 			if screen in ["title", "pause"]:
 				_menu_from = screen
@@ -6455,6 +6831,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		# Phase 12A: beside "player", so a death (which rewrites "player") keeps it.
 		"progression": prog.to_dict() if use_progression else _prog_raw,
 		"objectives": obj.to_dict() if use_objectives else _obj_raw,   # Phase 12B (kept through a death too)
+		"quests": quests.to_dict() if use_quests else _quests_raw,   # Phase 12C (likewise)
 		"player": {
 			"pos": [player.pos.x, player.pos.y],
 			"facing": [player.facing.x, player.facing.y],
@@ -6661,6 +7038,19 @@ func _apply_save(save: Dictionary) -> bool:
 		obj.stats["built"] = buildings.size()
 		obj.stats["nights"] = maxi(day - 1, 0)
 	obj.refresh()
+	# Phase 12C: quests. A save from before 12C has none: the story starts (its
+	# first chapter, at the next start). Places and camps must be this island's.
+	_quests_raw = save.get("quests", null)
+	var place_ids := {}
+	for d in world.pois:
+		place_ids[str(d["id"])] = true
+	var camp_ids := {}
+	for c in camps:
+		camp_ids[str(c["id"])] = true
+	quests = Quests.from_dict(_quests_raw, place_ids, camp_ids)
+	quests.state_fn = _obj_state
+	quests.refresh()
+	_quest_markers_changed()
 	return true
 
 

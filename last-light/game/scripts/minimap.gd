@@ -20,6 +20,7 @@ const COLORS := {
 	"boat": Color(0.55, 0.32, 0.16),
 	"raiders": Color(0.85, 0.15, 0.12),
 	"horse": Color(0.62, 0.42, 0.24),
+	"quest": Color(1.0, 0.8, 0.3),   # Phase 12C: where a quest points
 }
 
 var world: World
@@ -92,6 +93,14 @@ func _draw() -> void:
 			"grave":
 				draw_line(p + Vector2(0, -4), p + Vector2(0, 4), c, 1.5)
 				draw_line(p + Vector2(-2.5, -1.5), p + Vector2(2.5, -1.5), c, 1.5)
+			"quest":
+				# Phase 12C: a gold ring and dot, over what's there; named on the island map.
+				var r := 8.0 if full else 5.5
+				draw_arc(p, r, 0.0, TAU, 20, Color(0, 0, 0, 0.7), 4.0)
+				draw_arc(p, r, 0.0, TAU, 20, c, 2.2)
+				draw_circle(p, 2.0, c)
+				if full and item.size() > 2:
+					labels.append([p + Vector2(0, 14), "Quest: " + str(item[2])])
 			"poi", "poi_looted":
 				var d := 6.0 if full else 4.5
 				draw_colored_polygon(PackedVector2Array([p + Vector2(0, -d), p + Vector2(d, 0), p + Vector2(0, d), p + Vector2(-d, 0)]), c)

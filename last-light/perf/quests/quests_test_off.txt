@@ -1,0 +1,7 @@
+QUEST_TEST off_nothing_tracked PASS 
+QUEST_TEST off_no_log PASS 
+QUEST_TEST off_no_markers PASS 
+QUEST_TEST off_no_village_buttons PASS []
+QUEST_TEST off_no_claims PASS 
+QUEST_TEST off_save_kept_as_is PASS 
+QUEST_TEST_DONE 6/6
