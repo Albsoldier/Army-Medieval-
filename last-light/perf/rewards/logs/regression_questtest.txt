@@ -1,0 +1,51 @@
+QUEST_TEST main_starts_at_a_real_place PASS ashes_of_the_watch: The Old Watchtower (ruins)
+QUEST_TEST marker_at_stage_place PASS [["Ashes of the Watch", (7512, 7352)]]
+QUEST_TEST stage_out_of_order_ignored PASS stage 0
+QUEST_TEST reach_advances_stage PASS stage 1, search [0, 1]
+QUEST_TEST search_with_e PASS stage 2
+QUEST_TEST marker_moves_with_stage PASS [["Ashes of the Watch", (8200, 8200)]]
+QUEST_TEST multi_requirement_stage PASS after the posts: stage 2; after the walls: done
+QUEST_TEST next_chapter_starts PASS wreckers_tide at Wreck of the Margarethe, camp camp-2
+QUEST_TEST clear_the_quest_camp_only PASS another camp: stage 2; its own: stage 3
+QUEST_TEST claim_pays_once PASS +80 XP, 2 iron
+QUEST_TEST claim_twice_refused PASS 
+QUEST_TEST claim_not_done_refused PASS 
+QUEST_TEST claim_unknown_refused PASS 
+QUEST_TEST duplicate_blocked_by_12a_key PASS with the claim record lost
+QUEST_TEST claim_from_screen_checked PASS 
+QUEST_TEST village_has_settlers PASS ["Tobin", "Osric", "Bran", "Elowen"]
+QUEST_TEST village_panel_asks PASS ["quest_ask:Tobin", "quest_ask:Osric", "quest_ask:Bran", "quest_ask:Elowen"]
+QUEST_TEST accept_from_dialog PASS Tobin asked for harvest_share
+QUEST_TEST one_request_per_settler PASS 
+QUEST_TEST gather_stage PASS stage 1
+QUEST_TEST hand_over_short_refused PASS You need 40; you have 10.
+QUEST_TEST hand_over_wrong_person_refused PASS That isn't who asked.
+QUEST_TEST hand_over_takes_items PASS wood left 20
+QUEST_TEST report_back PASS done
+QUEST_TEST three_side_quests_at_most PASS You have 3 side quests already. Finish or abandon one first.
+QUEST_TEST untracked_not_marked PASS only the main story's (gathering has no place): [["Wreckers\' Tide", (8200, 8200)]]
+QUEST_TEST abandon_side_not_main PASS The island's story can't be abandoned.
+QUEST_TEST failed_when_asker_killed PASS stone failed, harvest failed; can be asked again: true
+QUEST_TEST shrine_offers_another_shrine PASS asked at shrine-2, sent to shrine-0
+QUEST_TEST invalid_events_change_nothing PASS 
+QUEST_TEST save_writes PASS 
+QUEST_TEST load_restores_mid_stage PASS wreckers stage 3
+QUEST_TEST old_save_starts_story PASS 
+QUEST_TEST tampered_unknown_quest PASS {"active":{},"claimed":[],"done":[],"failed":{},"tracked":"","v":1}
+QUEST_TEST tampered_main_out_of_order PASS {"active":{},"claimed":[],"done":[],"failed":{},"tracked":"","v":1}
+QUEST_TEST tampered_two_mains_active PASS {"active":{"ashes_of_the_watch":{"camp":"","day":0,"giver":"","place":"lighthouse-0","progress":[0],"stage":0}},"claimed":[],"done":[],"failed":{},"tracked":"",
+QUEST_TEST tampered_stage_out_of_range PASS {"active":{"firewood":{"camp":"","day":0,"giver":"","place":"","progress":[0],"stage":1}},"claimed":[],"done":[],"failed":{},"tracked":"","v":1}
+QUEST_TEST tampered_unknown_place PASS {"active":{},"claimed":[],"done":[],"failed":{},"tracked":"","v":1}
+QUEST_TEST tampered_claimed_not_done PASS {"active":{},"claimed":[],"done":[],"failed":{},"tracked":"","v":1}
+QUEST_TEST tampered_too_many_side PASS {"active":{"firewood":{"camp":"","day":0,"giver":"","place":"","progress":[0],"stage":0},"hunters_due":{"camp":"","day":0,"giver":"","place":"","progress":[0],"
+QUEST_TEST tampered_progress_over_need PASS {"active":{"firewood":{"camp":"","day":0,"giver":"","place":"","progress":[40],"stage":0}},"claimed":[],"done":[],"failed":{},"tracked":"","v":1}
+QUEST_TEST tampered_wrong_types PASS {"active":{},"claimed":[],"done":[],"failed":{},"tracked":"","v":1}
+QUEST_TEST tampered_not_a_dict PASS {"active":{},"claimed":[],"done":[],"failed":{},"tracked":"","v":1}
+QUEST_TEST death_keeps_quests PASS 
+QUEST_TEST_DONE 44/44
+ERROR: 11 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 44 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+ERROR: 31 resources still in use at exit (run with --verbose for details).
+exit 0

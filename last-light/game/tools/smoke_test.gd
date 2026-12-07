@@ -1073,6 +1073,21 @@ func _run_game() -> void:
 	main.player.equipped = d12_held
 	main.unlocks = d12_was
 	main.player.spear_tier = d12_tier
+	# Phase 12E (GRAPHICS_PHASE_12E_REWARDS_SYSTEM.md): a reward is paid once and
+	# listed; with --rewards=0 there's no ledger, card or page.
+	var e12_was = main.rewards
+	main.rewards = main.Rewards.new()
+	var e12_first: bool = main.rewards.record("test:smoke", "level", "Smoke", "A test", 0, {"gold": 1}, 1, "")
+	var e12_again: bool = main.rewards.record("test:smoke", "level", "Smoke", "A test", 0, {"gold": 1}, 1, "")
+	var e12_bad: bool = main.rewards.record("test:bad", "level", "Bad", "A test", 0, {"gold": -1}, 1, "")
+	if main.use_rewards:
+		_check(e12_first and not e12_again and not e12_bad and main.rewards.history.size() == 1
+			and not (main._character_model().get("rewards", {}) as Dictionary).is_empty(),
+			"rewards: a reward is paid and listed once (a repeat or a negative amount refused); the Rewards page is there")
+	else:
+		_check((main._character_model().get("rewards", {}) as Dictionary).is_empty() and main.hud._rewards_layer == null,
+			"--rewards=0: no Rewards page or cards")
+	main.rewards = e12_was
 		# Phase 10A: the army forms up along the path you walked, so turning on the
 	# spot moves no one's place (before 10A, the whole formation swung round you).
 	var f10_follower = null

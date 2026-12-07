@@ -76,6 +76,7 @@ static var menus_classic := false
 ## above what you can use, and notification cards (hud_feedback.gd).
 ## Developers: ?feedbackUI=0 (or --feedbackUI=0) is the feedback before.
 const FeedbackLayer = preload("res://scripts/hud_feedback.gd")
+const RewardLayer = preload("res://scripts/hud_reward.gd")   # Phase 12E: reward cards
 static var feedback_classic := false
 
 
@@ -239,6 +240,7 @@ var _army_view: Control
 var _hotbar_wanted := true
 var _menu_view: Control   # Phase 8E
 var _feedback: Control   # Phase 8F (null with ?feedbackUI=0)
+var _rewards_layer: Control   # Phase 12E: reward cards (made at the first one)
 var feedback_audio: Node   # main.gd's audio, for the warning click
 var _warn_click_at := -10.0
 var _low_noted_at := -100.0
@@ -505,6 +507,25 @@ func update_stats(stats: Array, day: int, time_label: String, inventory_text: St
 	_bars.max_values = maxima
 	_day_label.text = "Day %d  ·  %s" % [day, time_label]
 	_inv_label.text = inventory_text
+
+
+## Phase 12E: a reward card ({key, title, type, icon, lines, reason, more?}),
+## at the top of the screen, one at a time, never repeated. With the old
+## interface (?hud=0) a plain notice says the same.
+func reward_card(card: Dictionary) -> void:
+	if classic:
+		var parts := PackedStringArray()
+		for ln in card.get("lines", []):
+			parts.append(str(ln["text"]))
+		toast("%s: %s (%s)." % [card.get("title", "Reward"), ", ".join(parts), card.get("reason", "")])
+		return
+	if _rewards_layer == null:
+		_rewards_layer = RewardLayer.new()
+		_rewards_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_root.add_child(_rewards_layer)
+		if _feedback:
+			_root.move_child(_rewards_layer, _feedback.get_index() + 1)
+	_rewards_layer.add(card)
 
 
 func toast(text: String) -> void:
@@ -1490,6 +1511,13 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			elif ck.physical_keycode in [KEY_I, KEY_TAB]:
 				_char_view.on_action.call("inventory")
+				get_viewport().set_input_as_handled()
+			elif ck.physical_keycode == KEY_O and _char_view.has_rewards():
+				# Phase 12E: O closes the Rewards page, or turns to it.
+				if _char_view.page == "rewards":
+					close_character()
+				else:
+					_char_view.show_page("rewards")
 				get_viewport().set_input_as_handled()
 			elif ck.physical_keycode == KEY_U and _char_view.has_unlocks():
 				# Phase 12D: U closes the Catalogue, or turns to it.

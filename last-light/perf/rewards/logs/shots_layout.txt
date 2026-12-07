@@ -1,0 +1,18 @@
+REWARD_LAYOUT card_quest_1280x720 card_on_screen true title Firewood for the Hearth lines 2
+REWARD_LAYOUT card_exploration_1280x720 card_on_screen true title The Old Watchtower lines 3
+REWARD_LAYOUT card_level_1280x720 card_on_screen true title Level 3 lines 3
+REWARD_LAYOUT card_achievement_1280x720 card_on_screen true title Treasure Seeker lines 2
+REWARD_LAYOUT card_several_1280x720 card_on_screen true title 4 rewards lines 8
+REWARD_LAYOUT card_achievement_1920x1080 card_on_screen true title Treasure Seeker lines 2
+REWARD_LAYOUT card_achievement_1024x768 card_on_screen true title Treasure Seeker lines 2
+REWARD_LAYOUT card_achievement_844x390 card_on_screen true title Treasure Seeker lines 2
+REWARD_LAYOUT card_achievement_768x1024 card_on_screen true title Treasure Seeker lines 2
+REWARD_LAYOUT page_1280x720 scale 1.0 on_screen true text12_px 12.0 history 14
+REWARD_LAYOUT page_1920x1080 scale 1.0 on_screen true text12_px 18.0 history 14
+REWARD_LAYOUT page_1024x768 scale 1.0 on_screen true text12_px 9.6 history 14
+REWARD_LAYOUT page_844x390 scale 1.26 on_screen true text12_px 8.2 history 14
+REWARD_LAYOUT page_768x1024 scale 1.29 on_screen true text12_px 9.3 history 14
+REWARD_LAYOUT page2_1280x720 scale 1.0 on_screen true text12_px 12.0 history 14
+REWARD_LAYOUT older_save_1280x720 scale 1.0 on_screen true text12_px 12.0 history 19
+REWARD_PERF {"card_layer_redraws_idle_20_frames":0,"draw_calls_card_showing":544,"draw_calls_idle":544,"draw_calls_rewards_page":591,"history_entries":19,"page_redraws_20_frames":0,"rewards_check_us":49.9,"rewards_model_us":336.9,"save_bytes_rewards":3559}
+REWARD_SHOTS_DONE
