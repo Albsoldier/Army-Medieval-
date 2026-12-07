@@ -1,0 +1,2 @@
+QUEST_PERF {"draw_calls_closed":560,"draw_calls_open_character":600,"draw_calls_open_quests":597,"map_markers_us_each":38.7,"redraws_in_20_frames_character":0,"redraws_in_20_frames_quests":0}
+QUEST_PERF {"draw_calls_closed":557,"draw_calls_open_character":597,"map_markers_us_each":25.6,"redraws_in_20_frames_character":0}

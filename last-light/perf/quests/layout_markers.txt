@@ -1,0 +1,26 @@
+QUEST_LAYOUT fresh_log_1280x720 scale 1.0 on_screen true text12_px 12.0
+QUEST_MARKERS fresh [["Ashes of the Watch", (7512, 7352)]]
+QUEST_LAYOUT mid_log_1280x720 scale 1.0 on_screen true text12_px 12.0
+QUEST_MARKERS mid [["Wreckers\' Tide", (5208, 4840)], ["Firewood for the Hearth", (8168, 8168)]]
+QUEST_VILLAGE buttons ["quest_turnin:firewood", "quest_ask:Bran", "quest_ask:Osric"]
+QUEST_LAYOUT late_log_1280x720 scale 1.0 on_screen true text12_px 12.0
+QUEST_LAYOUT fresh_log_1920x1080 scale 1.0 on_screen true text12_px 18.0
+QUEST_LAYOUT mid_log_1920x1080 scale 1.0 on_screen true text12_px 18.0
+QUEST_LAYOUT late_log_1920x1080 scale 1.0 on_screen true text12_px 18.0
+QUEST_LAYOUT fresh_log_1366x768 scale 1.0 on_screen true text12_px 12.8
+QUEST_LAYOUT mid_log_1366x768 scale 1.0 on_screen true text12_px 12.8
+QUEST_LAYOUT late_log_1366x768 scale 1.0 on_screen true text12_px 12.8
+QUEST_LAYOUT fresh_log_1024x768 scale 1.0 on_screen true text12_px 9.6
+QUEST_LAYOUT mid_log_1024x768 scale 1.0 on_screen true text12_px 9.6
+QUEST_LAYOUT late_log_1024x768 scale 1.0 on_screen true text12_px 9.6
+QUEST_LAYOUT fresh_log_844x390 scale 1.26 on_screen true text12_px 8.2
+QUEST_MARKERS fresh [["Ashes of the Watch", (7512, 7352)]]
+QUEST_LAYOUT mid_log_844x390 scale 1.26 on_screen true text12_px 8.2
+QUEST_MARKERS mid [["Wreckers\' Tide", (5208, 4840)], ["Firewood for the Hearth", (8168, 8168)]]
+QUEST_LAYOUT late_log_844x390 scale 1.26 on_screen true text12_px 8.2
+QUEST_LAYOUT fresh_log_768x1024 scale 1.29 on_screen true text12_px 9.3
+QUEST_LAYOUT mid_log_768x1024 scale 1.29 on_screen true text12_px 9.3
+QUEST_LAYOUT late_log_768x1024 scale 1.29 on_screen true text12_px 9.3
+QUEST_LAYOUT fresh_log_390x844 scale 1.29 on_screen true text12_px 4.7
+QUEST_LAYOUT mid_log_390x844 scale 1.29 on_screen true text12_px 4.7
+QUEST_LAYOUT late_log_390x844 scale 1.29 on_screen true text12_px 4.7

@@ -126,7 +126,25 @@ The story starts when a game starts, new or loaded. A save from before 12C begin
 
 **Fit:** desktop and small screens as 12A/12B (`_fit_character`).
 
-**Screenshots:** SCREENSHOTS_PENDING
+**Screenshots** (`perf/quests/shots/`): three states at seven window sizes. File names are `<state>_log_<w>x<h>.jpg`.
+
+**The three states:**
+- `fresh`: chapter 1 begun;
+- `mid`: chapter 2 at "clear the camp", Firewood at its hand-over and tracked, a cave quest under way, Lost Cargo done, a hunt failed;
+- `late`: chapter 3 under way.
+
+**Key images:**
+- `mid_log_1280x720.jpg`: a side quest at its hand-over, with Abandon;
+- `mid_log_main_1280x720.jpg`: chapter 2's four stages, at "Clear the Redhand camp";
+- `mid_log_claim_1280x720.jpg`: a done quest's **Claim reward**;
+- `fresh_log_1280x720.jpg`: the story's first chapter;
+- `late_log_844x390.jpg`: a landscape phone.
+
+**Browser screenshots:** `browser-new-log.jpg`, the Quest log in WebGL 2.
+
+**Layout check** (`layout_markers.txt`): fully on screen in **all 21 shots**. Text sizes are as in 12A/12B (12 px at 1280×720, 8.2 px on a landscape phone, 9.3 px on an upright tablet, 4.7 px on an upright phone).
+
+**The village panel** (`mid_village_1280x720.jpg`): Ysolde's row has **Hand over** ("asks for 40 wood (you have 52)"), Garth's reads "waiting: Echoes in the Dark", and Bran and Osric each have **Ask**.
 
 ---
 
@@ -146,7 +164,16 @@ The story starts when a game starts, new or loaded. A save from before 12C begin
 
 **It moves when the stage changes.** The marker list is built when the map draws, as for every other marker, so there's no extra per-frame work (cost measured in section 9). The places are the island's own; **no locations were invented.** A quest's place may be marked before you've found it: the person who asked knows where it is.
 
-MAP_PENDING
+**Screenshots** (`perf/quests/shots/`):
+- `fresh_map_1280x720.jpg`: chapter 1's ruins marked on the island map;
+- `mid_map_1280x720.jpg`: two markers, Wreckers' Tide at its camp (in unexplored land, so the camp is known before it's found) and Firewood at the asking settler's home;
+- `fresh_map_844x390.jpg`, `mid_map_844x390.jpg`: a phone;
+- `browser-new-map.jpg`: in the browser, the watchtower marked on both the minimap and the island map;
+- `quests0_fresh_map_1280x720.jpg`, `browser-old-map.jpg`: `?quests=0`, no markers.
+
+**Marker positions** (`layout_markers.txt`):
+- fresh: "Ashes of the Watch" at (7512, 7352), The Old Watchtower;
+- mid: "Wreckers' Tide" at (5208, 4840), its camp, and "Firewood for the Hearth" at (8168, 8168), the settler's home.
 
 ---
 
@@ -211,13 +238,108 @@ MAP_PENDING
 
 ## 10. Performance
 
-PERF_PENDING
+**Cost by design:**
+- **No per-frame work.** Quests react to the events that already exist.
+- **The one periodic check is the place check every 0.5 s.** It now also looks up each place in a small set of the places quests are waiting on: one dictionary lookup per place.
+- **Each event:** a few counters for at most 4 active quests.
+- **The save** grows by a few hundred bytes. No extra network requests.
+
+### Native (Compatibility renderer on llvmpipe, a **software** renderer; not a GPU measurement)
+
+`tools/quests_shots.gd --measure-only`, 1280×720, mid state (`perf_measure_on_off.txt`):
+
+| | 12C | `?quests=0` |
+|---|---|---|
+| Draw calls, screen closed | 560 | 557 |
+| Draw calls, Character page | 600 | 597 |
+| Draw calls, **Quest log** | **597** | — |
+| Redraws in 20 frames while open | **0** | 0 |
+| Building the map's marker list (each time the map draws) | 38.7 µs | 25.6 µs |
+
+- **The Quest log costs the same as the Character page,** and it doesn't redraw while idle.
+- **Closed, quests add 3 draw calls:** the minimap's quest marker.
+- **The marker list costs 13 µs more,** only when the map redraws.
+
+### Browser (Chromium, WebGL 2 over ANGLE on **llvmpipe, a software renderer, not a GPU**)
+
+`?bench=1&perf=1`, two runs per mode, in the order 12C, off, off, 12C (`web-bench-quests-*.json`):
+
+| Scene | 12C: frame ms avg (two runs) | `?quests=0` (two runs) | Video memory |
+|---|---|---|---|
+| empty_area | 711, 705 | 718, 692 | 50.1 MB |
+| forest | 1052, 1096 | 1058, 1060 | 49.8 MB |
+| village | 786, 785 | 796, 769 | 58.4 MB |
+| village_10_soldiers | 683, 699 | 674, 687 | 64.6 MB |
+| village_30_soldiers | 757, 800 | 750, 738 | 70.3 MB |
+| night_village_30_soldiers | 894, 877 | 861, 839 | 70.5 MB |
+| area_transitions | 877, 824 | 832, 799 | 59.7–59.8 MB |
+
+- **Most scenes overlap between modes.**
+- **The night village scene was slower in both 12C runs,** by about 4% (877–894 against 839–861 ms). The benchmark's scenes have no quest markers on screen and no quest events, so this isn't explained by quest work. It's reported as measured.
+- **Video memory:** identical.
+- **Download:** `index.pck` gzipped is 9,345,405 B, **+25 KB** against 12B's build.
+- **Load time:** 17.3 and 17.5 s with 12C, against 17.4 and 15.8 s off.
 
 ---
 
 ## 11. Test results
 
-TESTS_PENDING
+All of these were run, and the results are in `perf/quests/`.
+
+| Test | Result |
+|---|---|
+| **`tools/quests_test.gd`** (through the game's own code paths) | **44 of 44 pass** (`quests_test.txt`) |
+| **`tools/quests_test.gd -- --quests=0`** | **6 of 6 pass**: nothing tracked, no log, no markers, no village buttons, no claims, and saved quests written back byte for byte (`quests_test_off.txt`) |
+| **12A's `progression_test.gd`** (regression) | **61 of 61** |
+| **12B's `objectives_test.gd`** (regression) | **38 of 38** |
+| **Smoke test, default** | **388 of 388**, including the new 12C check (`smoke_on.txt`) |
+| **Smoke test, `--quests=0`** | **388 of 388** |
+| **Smoke test, `--objectives=0`, `--progression=0`, `--characterUI=0`** | **388 of 388** each |
+| **Server tests** (`npm test`) | **29 of 29**: 25 earlier, 4 new (`server_tests.txt`) |
+| **Browser** (WebGL 2 on llvmpipe), both modes | A new game begins chapter 1 ("New quest"). L opens the Quest log, a click picks the chapter, and desktop, phone and tablet sizes render. M shows the place **marked on the minimap and the island map**. With `?quests=0`, L opens nothing and nothing is marked. The only console error is the usual 404 for CI's `wasm-gz.js`. |
+
+**What `quests_test.gd` covers:**
+- **Main story:**
+  - chapter 1 starts at **The Old Watchtower** (real ruins), and its marker is there;
+  - **searching before arriving counts for nothing**;
+  - reaching it (the place check) moves to "search";
+  - **E there** (`_use_poi`) moves to "build";
+  - the marker moves home;
+  - two torch posts, then four walls (standing past the undo time), finish it;
+  - **chapter 2 starts** at a real wreck with a main-island camp;
+  - **clearing another camp doesn't count**; its own does.
+- **Rewards:**
+  - +80 XP and 2 iron, once;
+  - again, refused;
+  - not done, refused;
+  - unknown or malformed, refused;
+  - **with the claim record erased, 12A's key still blocks it**;
+  - the screen's action checked the same way.
+- **Side quests:**
+  - the **village panel offers Ask for every settler**;
+  - **Ask opens the dialog, and Accept starts their request**;
+  - one request per settler;
+  - gathering completes the stage;
+  - **handing over too few is refused** (nothing taken);
+  - **the wrong person is refused**;
+  - the right hand-over takes 40 wood;
+  - **reporting back** finishes Lost Cargo;
+  - **a fourth side quest is refused**;
+  - an untracked side quest isn't marked;
+  - **abandoning works for a side quest, not the story**;
+  - **a settler killed fails their two requests**, which can be asked again;
+  - **a shrine sends you to another shrine**.
+- **Events:** invalid ones (unknown, negative, oversized, an unknown place) change nothing.
+- **Saves:**
+  - **save and reload mid-stage** (chapter 2 at stage 4) restore it exactly;
+  - **a save from before 12C**: no quests, and the story starts;
+  - **10 kinds of tampered save repaired**;
+  - **a death keeps quests**.
+
+**Not tested:**
+- **Multiplayer:** there is none.
+- **A real touch device.**
+- **A full playthrough:** each stage was completed through its code path, not by hours of play.
 
 ---
 
@@ -243,4 +365,28 @@ TESTS_PENDING
 
 ## Known limitations
 
-LIMITATIONS_PENDING
+**Security:**
+- **The browser writes the save.** The server refuses impossible quests and rewards, but not a self-consistent edit of one's own save (as in 12A/12B).
+
+**Quests:**
+- **Authored and finite:** three chapters and eight side quests. No random or repeatable quests; a side quest is done once.
+- **Places are chosen as the nearest of their kind** to your home, or to whoever asked. They may be far, across water or past raiders; nothing checks the way is easy.
+- **State stages count what you already have.** If home already has two torch posts and four walls, chapter 1's last stage passes as soon as you reach it.
+- **Failure has one cause:** a settler killed while their request is open. There are no timers or other failure conditions.
+
+**NPCs:**
+- **Settlers have no dialogue of their own.** Requests come through the village panel and the existing dialog box. A real dialogue system was not invented; the panel row and the dialog are the integration points.
+- **Soldiers don't give quests.**
+
+**Map and screen:**
+- **The marker can sit on unexplored land,** so a quest's place may be shown before you've found it.
+- **No on-screen tracker:** progress shows in the Quest log, on the map and in notices.
+- **Upright phones:** the whole HUD is too small to read (as in 12A/12B).
+- **With `?characterUI=0`, there's no Quest log.** Quests and markers still work, and rewards wait.
+
+**Performance:**
+- **The night village browser scene** was about 4% slower in both quests-on runs, unexplained by quest work (section 10).
+
+**Not done:**
+- **No GPU measurement:** only llvmpipe is available.
+- **No real-time multiplayer exists** to test.
