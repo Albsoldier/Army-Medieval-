@@ -45,7 +45,8 @@ func _run() -> void:
 		return
 	if main.hud.is_modal():
 		main.hud._choose(0)
-	_tag = "after" if main.use_build_system else "before"
+	# (Also run on main before 14A, which has no use_build_system: "main".)
+	_tag = "main" if main.get("use_build_system") == null else ("after" if main.use_build_system else "before")
 	main.bench_mode = true
 	main.rng.seed = 20261214
 	bench = PerfBench.new()
@@ -138,7 +139,8 @@ func _shots() -> void:
 		main.zoom = z[0]
 		for i in 16:
 			await _frame()
-		main.build_facing = 1
+		if main.get("build_facing") != null:
+			main.build_facing = 1
 		await _settle(free)
 		await _snap("place_%s" % z[1])
 	main.zoom = 1.0
@@ -151,7 +153,8 @@ func _shots() -> void:
 	# Turned the other ways (a workbench, R).
 	main.build_index = Structure.ORDER.find("workbench")
 	for f in 4:
-		main.build_facing = f
+		if main.get("build_facing") != null:
+			main.build_facing = f
 		await _settle(free, 4)
 		await _snap("turn_%d" % f)
 	# Going up, and the pulse.
