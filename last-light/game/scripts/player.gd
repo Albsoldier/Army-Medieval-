@@ -24,6 +24,9 @@ var hunger := 100.0
 var warmth := 100.0
 var sanity := 100.0
 var stamina := MAX_STAMINA
+## Phase 12A: the skills' changes (Progression.effect() by skill id), set by
+## main.gd. Empty (no change) without skills or with ?progression=0.
+var prog_mods := {}
 var sprinting := false  # sprinting this frame
 var _winded := false  # ran out: no sprinting until stamina recovers a little
 var _rest_time := 0.0  # seconds since stamina was last spent
@@ -262,7 +265,7 @@ func move(dir: Vector2, delta: float, sprint: bool = false) -> void:
 	_moving = dir != Vector2.ZERO and not dead
 	sprinting = sprint and _moving and not on_boat and not _winded and stamina > 0.0
 	if sprinting:
-		spend_stamina(SPRINT_COST * delta)
+		spend_stamina(SPRINT_COST * (1.0 - mod("pathfinder")) * delta)
 	if not _moving:
 		return
 	facing = dir.normalized()
@@ -319,6 +322,7 @@ func recover_stamina(delta: float) -> void:
 	var rate := 22.0 if not _moving_last else 12.0
 	if hunger < 20.0:
 		rate *= 0.5
+	rate *= 1.0 + mod("endurance")   # Phase 12A
 	stamina = minf(stamina + rate * delta, MAX_STAMINA)
 	if _winded and stamina >= 25.0:
 		_winded = false
@@ -584,7 +588,12 @@ func attack_reach() -> float:
 
 ## Seconds between swings: a sword is quicker than a spear or your fists.
 func attack_cooldown() -> float:
-	return Gear.SWORD_COOLDOWN if holding("sword") else Gear.SPEAR_COOLDOWN
+	return (Gear.SWORD_COOLDOWN if holding("sword") else Gear.SPEAR_COOLDOWN) * (1.0 - mod("quick_hands"))
+
+
+## Phase 12A: a skill's change to its value (0 without it).
+func mod(id: String) -> float:
+	return float(prog_mods.get(id, 0.0))
 
 
 func wearing_armour() -> bool:

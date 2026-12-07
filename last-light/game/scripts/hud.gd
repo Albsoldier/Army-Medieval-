@@ -225,7 +225,7 @@ var _select_box: Panel
 var _on_inv_action := Callable()
 var _inv_view_center: CenterContainer   # Phase 8B
 var _inv_view: Control
-var _char_center: CenterContainer   # Phase 8C
+var _char_center: Control   # Phase 8C (12A: a full-screen holder; the screen is centred and scaled by _fit_character)
 var _char_view: Control
 var _panel_center: CenterContainer
 var _panel_view: Control
@@ -720,6 +720,17 @@ func feedback_gain(item: String, amount: int, item_name: String, at: Vector3) ->
 		return
 	_feedback.float_text("+%d" % amount, at + Vector3(0, 1.2, 0), Color(1.0, 0.92, 0.7), item, 16)
 	notify(item_name, "item", item, item, amount)
+
+
+## Phase 12A: experience earned. The notifications add it up ("+14 Experience"
+## after several chops), like gathered items; without 8F's feedback (?feedback=0)
+## only larger rewards are toasted, so chopping doesn't fill the log.
+func feedback_xp(amount: int) -> void:
+	if _feedback == null:
+		if amount >= 10:
+			toast("+%d experience" % amount)
+		return
+	notify("Experience", "item", "xp", "xp", amount)
 
 
 func feedback_float(text: String, at: Vector3, color: Color, icon := "", size := 16) -> void:
@@ -1404,17 +1415,51 @@ func _choose(index: int) -> void:
 ## Phase 8C: the character screen, with a fresh 3D preview of `player`.
 func show_character(model: Dictionary, on_action: Callable, player: Node3D) -> void:
 	if _char_view == null:
-		_char_center = CenterContainer.new()
+		_char_center = Control.new()
 		_char_center.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_char_center.mouse_filter = Control.MOUSE_FILTER_STOP
 		_char_center.visible = false
 		_root.add_child(_char_center)
 		_root.move_child(_char_center, _dim.get_index())   # under dialogs
+		# Phase 12A: a plain holder (not centring) so the screen can be scaled to fit.
+		var holder := Control.new()
+		holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_char_center.add_child(holder)
 		_char_view = CharacterView.new()
-		_char_center.add_child(_char_view)
+		holder.add_child(_char_view)
+		holder.resized.connect(_fit_character)
 	close_inventory()
 	_char_view.open(model, on_action, player)
 	_char_center.visible = true
+	_fit_character()
+
+
+## Phase 12A: the character screen, centred and scaled to fit. On a desktop
+## window it's drawn at its own size (as in 8C; smaller only if the window is
+## too small). On a small screen (a phone, under 560 pixels high or 700 wide,
+## or any window taller than wide, where the game's 1280x720 canvas is
+## shrunk) it fills the screen instead, so its text stays as large as it can be.
+func _fit_character() -> void:
+	if _char_view == null:
+		return
+	var holder: Control = _char_view.get_parent()
+	var avail: Vector2 = holder.size if holder.size.x > 0.0 else _root.get_viewport_rect().size
+	var base: Vector2 = _char_view.size
+	var fit := minf((avail.x - 16.0) / base.x, (avail.y - 16.0) / base.y)
+	var win := DisplayServer.window_get_size()
+	var small := win.y < 560 or win.x < 700 or win.y > win.x   # (a phone, or a tablet held upright)
+	var k := fit if small else minf(fit, 1.0)
+	k = clampf(k, 0.3, 2.0)
+	_char_view.scale = Vector2(k, k)
+	_char_view.position = ((avail - base * k) / 2.0).floor()
+
+
+## Phase 12A: new data for the open character screen (after spending a skill
+## point), keeping its page and preview.
+func refresh_character(model: Dictionary) -> void:
+	if is_character_open():
+		_char_view.refresh(model)
 
 
 ## Closes the character screen and frees its preview.

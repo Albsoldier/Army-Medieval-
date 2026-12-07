@@ -970,6 +970,28 @@ func _run_game() -> void:
 			"AI optimization: a far NPC is updated one time in four, with all the time that passed (%d updates in 8, %.2f s of 0.80)" % [f10_steps.size(), f10_sum])
 	else:
 		_check(not Soldier.stuck_recovery and not main.Settler.cheap_updates, "--aiOptimization=0: every NPC updated every frame, as before")
+	# Phase 12A (GRAPHICS_PHASE_12A_PLAYER_PROGRESSION.md): experience levels you
+	# up, a level gives a skill point, a point buys a rank (and only what the
+	# rules allow), and the save keeps it; with --progression=0, none of it.
+	var p12_was = main.prog
+	var p12_mods: Dictionary = main.player.prog_mods.duplicate()
+	main.prog = main.Progression.new()
+	if main.use_progression:
+		var p12_gain: int = main._xp("survival", main.Progression.xp_to_next(1))
+		var p12_cd: float = main.player.attack_cooldown()
+		var p12_ok: String = main._learn_skill("quick_hands")
+		var p12_no: String = main._learn_skill("quick_hands")
+		var p12_saved: Dictionary = main.prog.to_dict()
+		var p12_back = main.Progression.from_dict(p12_saved)
+		_check(p12_gain == 80 and main.prog.level == 2 and p12_ok == "" and p12_no != "" and main.prog.points() == 0
+			and main.player.attack_cooldown() < p12_cd and p12_back.rank("quick_hands") == 1 and p12_back.level == 2,
+			"progression: 80 XP gives level 2 and a point; it buys Quick Hands (strikes %.2f s -> %.2f s), a second rank is refused; the save keeps both" % [p12_cd, main.player.attack_cooldown()])
+	else:
+		var p12_gain: int = main._xp("survival", 500)
+		_check(p12_gain == 0 and main.player.prog_mods.is_empty() and (main._character_model().get("progression", {}) as Dictionary).is_empty(),
+			"--progression=0: no experience, no skill effects, no Progression page")
+	main.prog = p12_was
+	main.player.prog_mods = p12_mods
 		# Phase 10A: the army forms up along the path you walked, so turning on the
 	# spot moves no one's place (before 10A, the whole formation swung round you).
 	var f10_follower = null
