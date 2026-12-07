@@ -992,6 +992,33 @@ func _run_game() -> void:
 			"--progression=0: no experience, no skill effects, no Progression page")
 	main.prog = p12_was
 	main.player.prog_mods = p12_mods
+	# Phase 12B (GRAPHICS_PHASE_12B_OBJECTIVES_MILESTONES.md): events advance the
+	# open main objective, finishing it opens the next, its reward is paid once;
+	# with --objectives=0, no Journal and nothing tracked.
+	var b12_was = main.obj
+	var b12_prog = main.prog
+	main.obj = main.Objectives.new()
+	main.obj.state_fn = main._obj_state
+	main.prog = main.Progression.new()
+	if main.use_objectives:
+		main._obj_event("gather", "wood", 20)
+		main._obj_event("gather", "stone", 10)
+		var b12_next: String = main.obj.current_main()
+		var b12_first: String = main._claim_reward("obj:first_light")
+		var b12_again: String = main._claim_reward("obj:first_light")
+		if main.use_progression:
+			_check(main.obj.status("first_light") == "claimed" and b12_next == "against_the_dark" and b12_first == "" and b12_again != ""
+				and int(main.prog.totals.get("objectives", 0)) == 30 and not (main._character_model().get("journal", {}) as Dictionary).is_empty(),
+				"objectives: 20 wood and 10 stone finish First Light and open Against the Dark; its 30 XP is paid once; the Journal is there")
+		else:
+			_check(main.obj.status("first_light") == "done" and b12_next == "against_the_dark" and b12_first != "",
+				"objectives with --progression=0: tracked, but the experience reward waits (not lost) until progression is on")
+	else:
+		main._obj_event("gather", "wood", 20)
+		_check(main.obj.req_progress("first_light", 0)[0] == 0 and (main._character_model().get("journal", {}) as Dictionary).is_empty(),
+			"--objectives=0: nothing tracked, no Journal")
+	main.obj = b12_was
+	main.prog = b12_prog
 		# Phase 10A: the army forms up along the path you walked, so turning on the
 	# spot moves no one's place (before 10A, the whole formation swung round you).
 	var f10_follower = null

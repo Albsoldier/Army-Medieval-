@@ -1,6 +1,7 @@
 // Islander island server: request handling, independent of where the database lives.
 // src/index.js wires this to Turso inside a Cloudflare Worker; the tests use a local database.
 import { checkProgression } from "./progression.js";
+import { checkObjectives } from "./objectives.js";
 
 export const DAY_SECONDS = 960; // must match DAY_LENGTH in game/scripts/main.gd
 export const WORLD_PX = 1024 * 16; // island size in pixels (World.SIZE * World.TILE)
@@ -373,6 +374,8 @@ async function putSave(ctx) {
   if (!body.save || typeof body.save !== "object" || Array.isArray(body.save)) throw new HttpError(400, "bad_save");
   // Phase 12A: progression no honest game could have is refused (see src/progression.js).
   if (checkProgression(body.save.progression) !== "") throw new HttpError(400, "bad_progression");
+  // Phase 12B: objectives no honest game could hold (see src/objectives.js).
+  if (checkObjectives(body.save.objectives, body.save.progression) !== "") throw new HttpError(400, "bad_objectives");
   const data = JSON.stringify(body.save);
   if (data.length > MAX_SAVE) throw new HttpError(413, "save_too_large");
 
