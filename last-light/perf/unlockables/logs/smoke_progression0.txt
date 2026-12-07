@@ -136,6 +136,8 @@
   ok   Steel spear beats Iron spear
   ok   Gilded spear beats Steel spear
   ok   Officer's spear beats Gilded spear
+  ok   Pilum beats Officer's spear
+  ok   Lance beats Pilum
   ok   key 5 puts the sword away
   ok   key 5 takes the sword in hand
   ok   wolves get tougher as the days go on
@@ -156,7 +158,7 @@
   ok   the ranger wears its own armour, not the boxy breastplate
   ok   each sword tier is its own one-mesh weapon (gladius, spatha, gilded), and the axe too, all on one material
   ok   raiders carry the modelled axe, on the same material
-  ok   sword damage is unchanged ([6, 10, 15])
+  ok   the three original swords' damage is unchanged ([6, 10, 15])
   ok   each spear tier is its own one-mesh spear (wooden, flint, iron, steel, gilded)
   ok   legionaries carry the pilum, centurions the officer's spear, cavalry the lance: one mesh each
   ok   legionaries and the centurion carry painted scuta, a raider chief his round shield: one mesh each
@@ -173,7 +175,7 @@
   ok   recruited archers
   ok   recruited a horseman
   ok   one centurion per barracks
-  ok   every soldier has a Roman name (Kaeso Rufus)
+  ok   every soldier has a Roman name (Marcus Sertorius)
   ok   kills make veterans, elites and heroes
   ok   the soldier who killed the wolf is credited
   ok   an elite has more health and hits harder
@@ -191,6 +193,7 @@
   ok   objectives with --progression=0: tracked, but the experience reward waits (not lost) until progression is on
   ok   quests: the story starts at The Old Watchtower, marked on the map; reaching it moves the quest to its next stage; the Quest log is there
   ok   unlockables: the officer's spear is refused while locked; content unlocks once; the Catalogue and the beacon are there
+  ok   shields: a round shield rides on the arm with a spear and blocks for 11 stamina, not 15
   ok   formations: turning on the spot doesn't swing the army round you (0.0 px)
   ok   soldiers can be selected
   ok   selected soldiers march where you send them (5 of 5)
@@ -330,7 +333,7 @@
   ok   walls are still drawn one by one, their shadow cast by one batch (4, then 3 once one is taken down)
   ok   tree and bush shadow proxies are one surface each (134), the seabed casts no shadow, the terrain's fast paths are on
   ok   places to discover are baked: 1 places, 6 mesh nodes
-  ok   effects: leaves in autumn only (144), dust in dry daylight only (176), embers on fires (3 fires), nothing piling up
+  ok   effects: leaves in autumn only (138), dust in dry daylight only (176), embers on fires (3 fires), nothing piling up
   ok   ambient sound: 14 players made once, its buses, heavy rain and thunder follow the weather, its switch mutes it
   ok   HUD: a hit takes exactly 10 (80.0 -> 70.0) and lights the edges; the panel follows health, the pack (+3 stone) and a torch; a heal glows; all of it on screen (hit true pack true heal true on screen true [] [P: (0.0, 0.0), S: (1280.0, 1280.0)])
   ok   inventory screen: shows the pack exactly; a click takes the axe in hand; eating takes one; a failed craft changes nothing and says "A torch needs 2 wood."; closing loses nothing (pack true equip true eat true fail true closed true)
@@ -348,7 +351,7 @@
   ok   combat animations: the sword's three cuts in turn ["Combat_slash_h", "Combat_slash_d", "Combat_slash_v"], a legionary's thrust, damage and cooldown unchanged
   ok   raiders: a blow takes its damage and they flinch (HitRecieve)
   ok   enemy AI: goes for the closest, keeps it when another is only a little nearer, turns to another it can reach
-  ok   spear and shield: thrusts low and high ["Combat_sp2_thrust", "Combat_sp2_thrust_high"] ["Combat_ss_thrust", "Combat_ss_thrust_high"], a blow on the shield (Combat_ss_block, harm 0.5 as before), the spear along the hand (1.000)
+  ok   spear and shield: thrusts low and high ["Combat_sp2_thrust", "Combat_sp2_thrust_high"] ["Combat_ss_thrust", "Combat_ss_thrust_high"], a blow on the shield (Combat_ss_block, harm 0.5 as before), the spear along the hand (0.999)
   ok   atmosphere as one: storm wind 5.8 m/s, embers bend with it; light: rain 4000 -> 2000, leaves 420 -> 210; the ground fades into a new season; densities ease (one frame: 0.06 of the way)
   ok   weather: every state shows (rain 1200, storm 4000, snow 7000 particles), nothing left behind, the same weather for the same day and hour (clear)
   ok   tree and bush shadows: full proxies nearer than 45 m, fewer sides beyond (119 chunks' kinds)

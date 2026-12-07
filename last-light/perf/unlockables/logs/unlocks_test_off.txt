@@ -1,13 +1,14 @@
 UNLOCK_TEST off_gear_kept PASS spear tier 5
 UNLOCK_TEST off_new_gear_not_made PASS 
 UNLOCK_TEST off_forge_as_before PASS 
+UNLOCK_TEST off_shield_kept_unused PASS 
 UNLOCK_TEST off_no_beacon_in_palette PASS ["archer_tower", "spike_trap", "oil_gate", "field", "house"]
 UNLOCK_TEST off_no_catalogue PASS 
 UNLOCK_TEST off_save_kept_as_is PASS 
-UNLOCK_TEST_DONE 6/6
+UNLOCK_TEST_DONE 7/7
 ERROR: 10 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
 ERROR: 22 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
 ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
-ERROR: 9 resources still in use at exit (run with --verbose for details).
+ERROR: 19 resources still in use at exit (run with --verbose for details).
 exit 0

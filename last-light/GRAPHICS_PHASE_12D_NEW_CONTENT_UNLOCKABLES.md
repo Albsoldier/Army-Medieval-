@@ -140,17 +140,23 @@ Below the preview: where it's made, and its cost. Locked previews are dimmed.
 
 | Shot | Shows |
 |---|---|
-| `fresh_catalogue_officer_spear_1280x720` | A new game: 0 of 5 unlocked, every requirement box empty, the spear held by your survivor in the preview |
+| `fresh_catalogue_officer_spear_1280x720` | A new game: 0 of 11 unlocked, every requirement box empty, the spear held by your survivor in the preview |
 | `mid_catalogue_beacon_1280x720` | Part way: the pitch torch and the Beacon unlocked, the Beacon marked **New**, its building preview |
-| `late_catalogue_*` (five) | Each entry unlocked: spear, armour, torch, stew (icon, no 3D preview), Beacon |
+| `late_catalogue_*` (eleven) | Each entry unlocked, with its preview: the spears and swords in hand, the shields on the arm, the armour worn, the torch lit, the Beacon; the stew as its icon |
 | `mid_catalogue_beacon_1920x1080`, `1024x768`, `844x390`, `768x1024` | Fit on other screens. Every layout check is on screen; the smallest text is 8.2 px at 844×390 (scaled ×1.26), as 12A–12C |
-| `locked_forge_1280x720` | The forge listing the new spear and armour as locked, with what's missing |
+| `locked_forge_1280x720` | The forge with the gilded spear, sword and armour already made: the next spears (officer's, pilum, lance), swords, armour and the shields, the unlockable ones "Locked" with what's missing |
+| `workbench_1280x720` | The workbench's round shield |
 | `locked_build_palette_1280x720` | Build page 2 with the Beacon card locked |
-| `world_beacon_night_1280x720` | A Beacon lit at night in the village; the player in the Ember-forged armour holding the officer's spear |
-| `world_gear_day_1280x720` | The new gear by day |
-| `shots_off/locked_build_palette_1280x720` | `?unlockables=0`: page 2 has no Beacon; `shots_off/locked_forge` has no new rows |
+| `world_lance_scutum_*` | **The lance behind the centurion's scutum, on guard** (9B's spear-and-shield guard), with a `_closeup` crop |
+| `world_war_sword_shield_*` | The war sword and the chieftain's shield on guard |
+| `world_ember_blade_*` | The ember blade with the Legion scutum on the arm |
+| `world_shield_on_back_*` | Empty hands: the scutum slung on your back |
+| `world_gear_day_1280x720`, `world_beacon_night_1280x720` | The officer's spear and ember-forged armour; a Beacon lit at night in the village |
+| `screen_inventory_shield_1280x720`, `screen_character_shield_1280x720` | The shield among your equipment in the inventory and on the Character page (the preview shows it) |
+| `shots_off/*` | `?unlockables=0`: page 2 has no Beacon; the forge lists every old tier and no new ones, and no shields |
+| `browser/browser-new-*` | Chromium: the Catalogue (spear, centurion's scutum, beacon) at five sizes, and the build page |
 
-**Note on the `late_*` shots:** the screenshot tool grants the unlocks directly rather than playing through every quest, so one requirement row ("Finish the quest Wreckers' Tide") shows an empty box next to "Unlocked". The rows show the save's current state; in play an unlock only happens when every row is met, and stays once earned.
+**Note on the `late_*` shots:** the screenshot tool grants the unlocks directly rather than playing through every quest, so some requirement rows show an empty box next to "Unlocked". The rows show the save's current state; in play an unlock only happens when every row is met, and stays once earned.
 
 ---
 
@@ -162,7 +168,7 @@ Below the preview: where it's made, and its cost. Locked previews are dimmed.
 
 **Loading:**
 - unknown ids are dropped, and "new" only for unlocked ones;
-- **missing** (a save from before 12D): nothing yet, and **what you've already earned unlocks at the next check** (tested: all five, with the officer's spear tier kept).
+- **missing** (a save from before 12D): nothing yet, and **what you've already earned unlocks at the next check** (tested: all eleven, with the lance kept).
 
 **With `?unlockables=0`:** written back byte for byte. Gear tiers live in `"player"` as always.
 
@@ -195,29 +201,29 @@ All numbers below come from **software rendering** (Mesa llvmpipe on the CPU), *
 | | 12D | `?unlockables=0` |
 |---|---|---|
 | Draw calls, screen closed | 558 | 558 |
-| Draw calls, Character page | 597 | 596 |
-| Draw calls, **Catalogue** (with its 3D preview) | **592** | — |
+| Draw calls, Character page | 597 | 597 |
+| Draw calls, **Catalogue** (with its 3D preview) | **585** | — |
 | Redraws in 20 frames while open (Character / Catalogue) | 0 / **0** | 0 |
 | Preview renders in 20 frames (the preview's own viewport) | 20 | — |
 | Preview freed when the screen closes | **yes** | yes |
 
-Unlock checks run only on events (level up, skill, objective, quest, a place searched, load), never per frame.
+Unlock checks run only on events (level up, skill, objective, quest, a place searched, load), never per frame. **A shield is one mesh** (one draw call when shown) on the soldiers' shared shield material; blocking with it is a lookup and two multiplications per blow.
 
 **Browser** (Chromium, WebGL 2 through ANGLE on llvmpipe, software renderer; `perf/unlockables/browser/web-bench-*.json`; order new, old, old, new):
 
 | Scene | 12D: frame ms avg (two runs) | `?unlockables=0` (two runs) | Video memory |
 |---|---|---|---|
-| empty_area | 691, 675 | 674, 695 | 50.1 MB |
-| forest | 1123, 936 | 1037, 1064 | 49.8 MB |
-| village | 812, 727 | 806, 764 | 58.4 MB |
-| village_10_soldiers | 673, 655 | 759, 682 | 64.6 MB |
-| village_30_soldiers | 785, 708 | 794, 720 | 70.3 MB |
-| night_village_30_soldiers | 835, 858 | 849, 837 | 70.5 MB |
-| area_transitions | 790, 819 | 871, 851 | 59.7–59.8 MB |
+| empty_area | 693, 658 | 697, 679 | 50.6 MB |
+| forest | 1010, 1001 | 1014, 1042 | 50.4 MB |
+| village | 723, 790 | 727, 799 | 58.9 MB |
+| village_10_soldiers | 648, 706 | 640, 585 | 64.8 MB |
+| village_30_soldiers | 708, 837 | 724, 715 | 70.5 MB |
+| night_village_30_soldiers | 744, 800 | 799, 821 | 70.7 MB |
+| area_transitions | 793, 784 | 832, 815 | 59.8–60.3 MB |
 
-Draw calls in each scene are the same within ±3 (the benchmark builds no Beacon). Video memory is identical. The differences in frame time are within the run-to-run noise of this software renderer: the forest varies by 187 ms between two runs of the same build. **No measurable cost.**
+Draw calls per scene vary between runs by about as much with the switch on as off (area_transitions: 301–319 across all four runs; other scenes within ±5). The benchmark builds no Beacon and gives no shield. Video memory is the same with the switch on or off. The frame-time differences are within this software renderer's run-to-run noise: the same build's two runs differ by up to 129 ms (village_30_soldiers). **No measurable cost.**
 
-**Load and size:** `index.pck` 11,352,528 bytes (11.35 MB). The browser test loaded in 10.4 s (12D) and 9.2 s (off); the benchmark loads were 16.9 / 16.1 s (12D) and 15.2 / 16.8 s (off). These overlap, so there's no load-time difference I can claim.
+**Load and size:** `index.pck` 11,387,168 bytes (11.39 MB; +35 KB for the two sword models since the first 12D measurement). The browser test loaded in 10.3 s (12D) and 9.4 s (off); the benchmark loads were 16.4 / 15.3 s (12D) and 16.7 / 15.3 s (off). These overlap, so there's no load-time difference I can claim.
 
 ---
 
@@ -227,29 +233,38 @@ Draw calls in each scene are the same within ±3 (the benchmark builds no Beacon
 
 | Test | Result |
 |---|---|
-| `tools/unlocks_test.gd` (behaviour) | **29/29 pass** (`unlocks_test.txt`) |
-| `tools/unlocks_test.gd -- --unlockables=0` | **6/6 pass** (`unlocks_test_off.txt`) |
+| `tools/unlocks_test.gd` (behaviour) | **44/44 pass** (`unlocks_test.txt`) |
+| `tools/unlocks_test.gd -- --unlockables=0` | **7/7 pass** (`unlocks_test_off.txt`) |
 | 12A progression test (regression) | 61/61 pass |
 | 12B objectives test (regression) | 38/38 pass |
 | 12C quests test (regression) | 44/44 pass |
-| Smoke test: default, and with `?unlockables=0`, `?quests=0`, `?objectives=0`, `?progression=0`, `?charui=0` | **391 ok, 0 FAIL in each of the six runs**, exit 0 |
-| Server (`npm test`, Node test runner) | **33/33 pass**, including 4 new unlock tests |
-| Browser (`perf/run_catalogue_test.cjs`, Chromium) | Catalogue opens with U, rows clicked, previews draw, all five sizes fit, build page 2 shows the locked Beacon. With `?unlockables=0`: U does nothing and there's no Beacon. **The only console error in both runs is the expected 404 for the optional `wasm-gz.js`** |
+| Smoke test: default, and with `?unlockables=0`, `?quests=0`, `?objectives=0`, `?progression=0`, `?charui=0` | **394 ok, 0 FAIL in each of the six runs**, exit 0 |
+| Server (`npm test`, Node test runner) | **33/33 pass** (the 4 unlock tests now also cover the new gear and shields) |
+| Browser (`perf/run_catalogue_test.cjs`, Chromium) | Catalogue opens with U, rows clicked (officer's spear, centurion's scutum, beacon), previews draw, all five sizes fit, build page 2 shows the locked Beacon. With `?unlockables=0`: U does nothing and there's no Beacon. **The only console error in both runs is the expected 404 for the optional `wasm-gz.js`** |
 
 **The behaviour test covers:**
 - everything locked at the start; the forge shows the new gear locked;
 - locked gear, recipe, item and building refused;
 - the palette card locked;
-- unlocking by exploration, level and objective, milestone and skill, quest and level, and quest alone;
+- unlocking by exploration, level and objective, milestone and skill, quest and level, quest alone, objective alone, and two milestones;
 - the pitch torch burning 360 s;
 - the Beacon built, lit, farther-reaching than a torch post, and capped at 4;
 - stew made and eaten, and present in the inventory;
 - the officer's spear made and held (damage 14, the right model);
+- **shields:** the round shield made; on the arm with a spear or a sword, on the back with empty hands or a torch; blocking with it costs less stamina (15 → 11) and catches a blow from 65° off that a bare block misses; the centurion's scutum catches one from 85° for under 4 stamina; with a spear, the guard, thrust and block are 9B's spear-and-shield clips (`ss_guard`, `ss_thrust`, `ss_wall`);
+- the forge listing the next tiers and the shields; the chieftain's shield made;
+- **the pilum** made (16); **the lance** made and held (18 damage, reach 44, slower strikes, the lance model); **the war sword** (18, reach 30, its model) and **the ember blade** (21, its model);
+- the shield in the inventory model;
 - the armour made and worn;
 - unlocking only once; "New" until seen; a Catalogue click marks it seen and builds a preview; the preview is freed on close;
-- save and load; an old save getting what it earned; tampered and non-dict data repaired; a death keeping unlocks.
+- save and load (the lance and the shield kept); an old save getting what it earned; tampered and non-dict data repaired; a death keeping unlocks;
+- with the switch off: a saved shield kept in the save but not shown or used, and none made.
 
-**Fixed along the way:** an earlier run of the same test failed 6 of 29 (test setup, not game bugs: the palette needed the Beacon chosen, the spear needs level 8, quests must be done in order). Also, the smoke test's spear-balance guard now checks the five original spears only, because the sixth is new by design.
+**Fixed along the way:**
+- An earlier run of the test failed 6 of 29. These were test-setup mistakes, not game bugs: the palette needed the Beacon chosen, the spear needs level 8, and quests must be done in order.
+- After the new gear: the block-pose check waited for the thrust to finish, and the pilum's objective needed the earlier main objectives done, as in play (saves repair main objectives done out of order).
+- The smoke test's balance guards now check only the five original spears and three original swords, because the new tiers are new by design.
+- **Server bug found and fixed:** the server's locked-content check used "this tier or better", so a lance made without the pilum's unlock would have been refused. It now checks the exact tier held.
 
 ---
 

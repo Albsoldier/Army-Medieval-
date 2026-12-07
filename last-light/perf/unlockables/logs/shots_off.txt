@@ -1,4 +1,4 @@
 PERF_RESULT {"label":"village_built","settlers":4,"structures":46}
-UNLOCK_FORGE actions ["station:forge:iron", "station:forge:steel", "station:forge:lantern", "make:gear:spear:2", "make:gear:spear:3", "make:gear:spear:4", "make:gear:sword:0", "make:gear:sword:1", "make:gear:sword:2", "make:gear:armour:1", "make:gear:armour:2", "make:gear:armour:3"]
-UNLOCK_PERF {"draw_calls_closed":564,"draw_calls_open_character":602,"preview_freed_on_close_character":true,"redraws_in_20_frames_character":0}
+UNLOCK_FORGE actions ["station:forge:iron", "station:forge:steel", "station:forge:lantern"]
+UNLOCK_PERF {"draw_calls_closed":563,"draw_calls_open_character":603,"preview_freed_on_close_character":true,"redraws_in_20_frames_character":0}
 UNLOCK_SHOTS_DONE

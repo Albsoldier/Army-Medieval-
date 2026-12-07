@@ -1,3 +1,3 @@
 PERF_RESULT {"label":"village_built","settlers":4,"structures":46}
-UNLOCK_PERF {"draw_calls_closed":558,"draw_calls_open_character":596,"preview_freed_on_close_character":true,"redraws_in_20_frames_character":0}
+UNLOCK_PERF {"draw_calls_closed":558,"draw_calls_open_character":597,"preview_freed_on_close_character":true,"redraws_in_20_frames_character":0}
 UNLOCK_SHOTS_DONE

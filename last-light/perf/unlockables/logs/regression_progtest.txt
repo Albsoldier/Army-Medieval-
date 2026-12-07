@@ -64,5 +64,5 @@ ERROR: 16 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextu
 ERROR: 55 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
 ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
-ERROR: 27 resources still in use at exit (run with --verbose for details).
+ERROR: 15 resources still in use at exit (run with --verbose for details).
 exit 0
