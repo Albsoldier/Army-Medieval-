@@ -6,6 +6,7 @@ const World = preload("res://scripts/world.gd")
 const Art = preload("res://scripts/art.gd")
 const StaticBatcher = preload("res://scripts/static_batcher.gd")
 const Effects = preload("res://scripts/effects.gd")
+const Catalog = preload("res://scripts/building_catalog.gd")
 
 ## Everything that can be built, in build-menu order.
 ## blocks: "all" (nobody passes), "wolves" (only wolves are stopped) or "none".
@@ -124,6 +125,15 @@ var built_ms := -1  # Time.get_ticks_msec() when built this session; -1 if loade
 var radius := 0.0  # light radius (torch posts only), so wolves treat it like a fire
 
 var cooldown := 0.0  # defences: time until they strike again
+## Phase 14A (GRAPHICS_PHASE_14A_ADVANCED_BUILDING_SYSTEM.md): quarter turns
+## from the way its model faces, for buildings with a front (building_catalog.gd
+## FREE_FACING; R in build mode). Walls and docks turn as they always did.
+## Off with ?buildSystem=0 (use_facing: every building faces as before).
+var facing := 0
+static var use_facing := true
+static var _ghost_mats: Array = []   # Phase 14A: the preview's two materials (valid, not), shared
+var _rise := -1.0                    # Phase 14A: going up (0 to RISE_TIME), -1 when it stands
+const RISE_TIME := 0.28
 var growth := 0.0  # fields: 0 just sown, 1 ripe
 
 var _flash := 0.0
@@ -158,6 +168,8 @@ func _ready() -> void:
 	position = world.to_3d(pos)
 	rotation.y = 0.0
 	_build_model()
+	if use_facing and facing != 0 and Catalog.can_turn(kind):
+		rotation.y = facing * PI / 2.0   # (before the batches adopt it)
 	# One mesh and one shared material for the whole building, rather than a
 	# mesh and a material per part: a draw call instead of up to twenty.
 	var crops: Array = [_crop_field] if _crop_field else []
@@ -238,12 +250,18 @@ func repair(amount: float) -> void:
 	_update_wear()
 
 
-## Turns the model into a see-through preview, green or red.
-func make_ghost(valid: bool) -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.3, 1.0, 0.4, 0.45) if valid else Color(1.0, 0.25, 0.2, 0.45)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+## Turns the model into a see-through preview, green or red. (Phase 14A:
+## `shared` uses two materials made once, and set_ghost_valid() turns a preview
+## green or red without building it again.)
+func make_ghost(valid: bool, shared := false) -> void:
+	var mat: StandardMaterial3D
+	if shared:
+		mat = _ghost_material(valid)
+	else:
+		mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.3, 1.0, 0.4, 0.45) if valid else Color(1.0, 0.25, 0.2, 0.45)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for mi in _parts:
 		(mi as GeometryInstance3D).material_override = mat
 		(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -253,6 +271,37 @@ func make_ghost(valid: bool) -> void:
 			light.visible = false
 		if child.name == "Embers":
 			(child as Node3D).visible = false   # phase 6D: no embers on a preview
+
+
+static func _ghost_material(valid: bool) -> StandardMaterial3D:
+	if _ghost_mats.is_empty():
+		for c in [Color(0.3, 1.0, 0.4, 0.45), Color(1.0, 0.25, 0.2, 0.45)]:
+			var m := StandardMaterial3D.new()
+			m.albedo_color = c
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_ghost_mats.append(m)
+	return _ghost_mats[0 if valid else 1]
+
+
+## Phase 14A: a preview made with make_ghost(_, true), turned green or red.
+func set_ghost_valid(valid: bool) -> void:
+	var mat := _ghost_material(valid)
+	for mi in _parts:
+		if (mi as GeometryInstance3D).material_override != mat:
+			(mi as GeometryInstance3D).material_override = mat
+
+
+## Phase 14A: just built: it rises from the ground in a moment (its batches
+## follow it), then stands as before.
+func play_rise() -> void:
+	_rise = 0.0
+	scale = Vector3(1, 0.55, 1)
+	StaticBatcher.touch(self)
+
+
+func rising() -> bool:
+	return _rise >= 0.0
 
 
 ## Turns a wall or gate so it runs north-south when its neighbours do.
@@ -270,6 +319,15 @@ func _joins(structures: Dictionary, offset: Vector2i) -> bool:
 
 
 func _process(delta: float) -> void:
+	if _rise >= 0.0:
+		_rise += delta
+		var u := clampf(_rise / RISE_TIME, 0.0, 1.0)
+		var e := 1.0 - pow(1.0 - u, 3.0)
+		scale = Vector3(1, lerpf(0.55, 1.0, e) + 0.06 * sin(u * PI), 1)
+		if u >= 1.0:
+			_rise = -1.0
+			scale = Vector3.ONE
+		StaticBatcher.touch(self)
 	if _flash > 0.0:
 		_flash = maxf(_flash - delta, 0.0)
 		scale = Vector3.ONE * (1.0 - _flash * 0.3)

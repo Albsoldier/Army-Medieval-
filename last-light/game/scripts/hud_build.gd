@@ -12,6 +12,11 @@
 ## Presentation only. Clicking a card picks it (as its number key does),
 ## a page tab turns the page (as Tab does), Done leaves build mode (as B
 ## does). Placing, the ghost, costs and refunds are main.gd's, unchanged.
+##
+## Phase 14A: each card's group comes from building_catalog.gd (the model's
+## "category"; GROUPS below is 8D's, kept for ?buildSystem=0); the chosen
+## building shows what else it needs (at the water's edge, at most so many)
+## and how it turns: a Turn button and its key, R, with the way it faces.
 extends "res://scripts/hud_draw.gd"
 
 const CARD := Vector2(70, 76)
@@ -64,7 +69,7 @@ func _draw() -> void:
 		var name := str(sel["name"])
 		_text(_title, Vector2(nx, 28), name, 15, GOLD)
 		var nw := _title.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		_text(_font, Vector2(nx + nw + 10, 27), str(GROUPS.get(kind, "")).to_upper(), 10, DIM)
+		_text(_font, Vector2(nx + nw + 10, 27), str(sel.get("category", GROUPS.get(kind, ""))).to_upper(), 10, DIM)
 		var stats := "Health %d  ·  %s  ·  Cost " % [int(sel["hp"]), BLOCKS.get(str(sel["blocks"]), "")]
 		_text(_font, Vector2(nx, 48), stats, 12, TEXT)
 		var cx := nx + _font.get_string_size(stats, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 2
@@ -74,6 +79,9 @@ func _draw() -> void:
 		_text(_font, Vector2(WIDTH - PAD - 420, 27), _fit(status, 420, 13), 13, GREEN if good else (GOLD if sel.get("existing", false) else RED),
 			HORIZONTAL_ALIGNMENT_RIGHT, 420)
 		var about := str(sel["about"])
+		var reqs: Array = sel.get("requirements", [])
+		if not reqs.is_empty():
+			about = "%s. %s" % [". ".join(PackedStringArray(reqs)), about]   # (Phase 14A)
 		var aw := WIDTH - PAD - cx - 8
 		if aw > 80:
 			_text(_font, Vector2(cx + 8, 48), _fit(about, aw, 12), 12, DIM)
@@ -95,6 +103,15 @@ func _draw() -> void:
 		tx += 174
 	_key(Rect2(tx + 2, 70, 30, 16), "Tab")
 	_text(_font, Vector2(tx + 38, 82), "next page", 11, DIM)
+	var turning := str(sel.get("turning", ""))
+	if turning != "":
+		# Phase 14A: how the chosen building turns (a button, as R, when it can).
+		var rx := tx + 104
+		if sel.get("turns", false):
+			_button(Rect2(rx, 68, 56, 20), "Turn  R", "turn", true, "Turn it a quarter (R; Shift+R the other way)", 11)
+			_text(_font, Vector2(rx + 62, 82), _fit(turning.trim_prefix("R: turn "), 150, 11), 11, GOLD)
+		else:
+			_text(_font, Vector2(rx, 82), _fit(turning, 200, 11), 11, DIM)
 	_key(Rect2(WIDTH - PAD - 236, 70, 16, 16), "E")
 	_text(_font, Vector2(WIDTH - PAD - 216, 82), "or click: build", 11, DIM)
 	_key(Rect2(WIDTH - PAD - 136, 70, 16, 16), "X")
@@ -106,7 +123,7 @@ func _draw() -> void:
 	var group := ""
 	var group_x := x
 	for c in cards:
-		var g := str(GROUPS.get(str(c["kind"]), ""))
+		var g := str(c.get("category", GROUPS.get(str(c["kind"]), "")))
 		if g != group:
 			if group != "":
 				_group_label(group, group_x, x - GAP)

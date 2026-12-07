@@ -31,6 +31,8 @@ const Ambience = preload("res://scripts/ambience.gd")
 const Effects = preload("res://scripts/effects.gd")
 const GpuValidation = preload("res://scripts/gpu_validation.gd")
 const BuildPalette = preload("res://scripts/hud_build.gd")
+const Catalog = preload("res://scripts/building_catalog.gd")      # Phase 14A
+const BuildMarkers = preload("res://scripts/build_markers.gd")    # Phase 14A
 const CombatAnims = preload("res://scripts/combat_anims.gd")  # Phase 9A  # Phase 8D: the build groups
 ## The sun's shadow setups compared in GRAPHICS_SHADOWS.md: cascades (splits)
 ## and shadow-map atlas size. All keep the 70 m shadow distance.
@@ -314,6 +316,20 @@ var _drag_from := Vector2.INF  # where a left-drag started (screen)
 var _dragging := false
 var build_mode := false
 var build_index := 0
+## Phase 14A (GRAPHICS_PHASE_14A_ADVANCED_BUILDING_SYSTEM.md): the building
+## system's presentation and placement aids: markers on the ground (the tile,
+## its state, the front a building faces, your reach, a pin from far out),
+## turning buildings with a front (R, Shift+R; saved), inspecting a building
+## in build mode (its card, a selection frame), a short rise and a pulse when
+## something is built, categories from building_catalog.gd. Costs, health,
+## the placement rules, refunds and damage are unchanged. ?buildSystem=0 (or
+## --buildSystem=0): build mode as in 8D; saved facings are kept as they were.
+static var use_build_system := true
+var build_facing := 0          # the facing the next building takes (quarter turns)
+var _markers: Node3D           # build_markers.gd (made at the first use)
+var _facings_raw: Variant = null
+var _target_far := false       # the mouse is past your reach (the tile in front of you is used)
+var _inspected: Structure      # the building whose card shows in build mode
 var _ghost: Structure
 var audio: Audio
 var poi_nodes: Dictionary = {}  # poi id -> Poi node (built when you come near)
@@ -440,6 +456,13 @@ func _ready() -> void:
 		if arg.begins_with("--rewards="):
 			reward_flag = arg.trim_prefix("--rewards=")
 	use_rewards = reward_flag != "0"
+	var bs_flag := PerfOverlay.url_value("buildSystem")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--buildSystem="):
+			bs_flag = arg.trim_prefix("--buildSystem=")
+	use_build_system = bs_flag != "0"
+	Structure.use_facing = use_build_system
+	load("res://scripts/hud_building.gd").with_costs = use_build_system   # (Phase 14A: the card's cost row)
 	Player.use_shields = use_unlockables   # Phase 12D: shields are 12D's (a saved one is kept with it off)
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
@@ -2665,6 +2688,9 @@ func _quests_model() -> Dictionary:
 
 ## The build menu's pages: without the beacon when unlockables are off.
 func _build_pages() -> Array:
+	if use_build_system:
+		# Phase 14A: from the categories (building_catalog.gd); the same pages and keys as before.
+		return Catalog.pages(Structure.ORDER, Callable() if use_unlockables else func(k): return Unlocks.for_building(k).is_empty())
 	if use_unlockables:
 		return Structure.PAGES
 	return Structure.PAGES.map(func(pg): return (pg as Array).filter(func(k): return Unlocks.for_building(k).is_empty()))
@@ -3389,7 +3415,8 @@ func _update_hint() -> void:
 	var building := _nearest(buildings.values(), pos, 24.0)
 	var place := _nearest(poi_nodes.values(), pos, 48.0)
 	if build_mode:
-		hud.show_building_card({}, Callable())
+		if not use_build_system:
+			hud.show_building_card({}, Callable())   # (Phase 14A: the preview shows the card of a building you aim at)
 		hud.feedback_prompt("", Vector3.INF)
 		return  # the build bar uses the hint line
 	var card_of: Structure = null   # Phase 8D: the building whose card shows
@@ -3450,6 +3477,11 @@ func _update_hint() -> void:
 		hint_hold = true   # E held keeps chopping, mining and picking
 	elif is_night() and not _near_lit_fire(pos) and player.torch_time <= 0.0:
 		hint = "It's dark and cold. Build a campfire (C) or light a torch (I)."
+	if use_build_system and _markers:
+		_markers.show_selection(card_of.position if card_of != null and not hud.is_modal() else Vector3.INF)   # Phase 14A
+	elif use_build_system and card_of != null:
+		_ensure_markers()
+		_markers.show_selection(card_of.position)
 	if not hud.management_classic:
 		if card_of != null and not hud.is_modal():
 			hud.show_building_card(_building_card_model(card_of, hint), _on_building_card.bind(card_of))
@@ -4009,9 +4041,10 @@ func _near_light_post(at: Vector2) -> bool:
 	return false
 
 
-func _add_structure(kind: String, cell: Vector2i, hp: float = -1.0, items: Dictionary = {}) -> Structure:
+func _add_structure(kind: String, cell: Vector2i, hp: float = -1.0, items: Dictionary = {}, facing := 0) -> Structure:
 	var b: Structure = Structure.new()
 	b.setup(world, kind, cell)
+	b.facing = Catalog.turn(facing, 0) if Catalog.can_turn(kind) else 0   # Phase 14A
 	if hp > 0.0:
 		b.hp = minf(hp, Structure.max_hp(kind))
 	b.items = items
@@ -4058,12 +4091,15 @@ func _set_build_mode(on: bool) -> void:
 	build_mode = on
 	if not on:
 		hud.hide_build_palette()
+		if _markers:
+			_markers.hide_target()   # Phase 14A
+		_inspected = null
 	if not on and _ghost:
 		_ghost.queue_free()
 		_ghost = null
 		_ghost_key = ""
 	if on:
-		hud.toast("Build mode: aim with the mouse, click or E to build, X to take down, B to finish.")
+		hud.toast("Build mode: aim with the mouse, click or E to build, X to take down, B to finish." + (" R turns a building with a front." if use_build_system else ""))
 
 
 ## Handles keys and clicks in build mode. Returns true if the event was used.
@@ -4071,6 +4107,16 @@ func _build_input(event: InputEvent) -> bool:
 	var key := event as InputEventKey
 	if key and key.pressed and not key.echo:
 		var page: Array = _build_pages()[_build_page()]
+		if key.physical_keycode == KEY_R and use_build_system:
+			# Phase 14A: R turns the building a quarter clockwise, Shift+R back.
+			var kind_r: String = Structure.ORDER[build_index]
+			if Catalog.can_turn(kind_r):
+				build_facing = Catalog.turn(build_facing, -1 if key.shift_pressed else 1)
+				audio.play("ui", Vector3.INF, -10.0)
+			else:
+				hud.toast({"lines_up": "Walls and gates line up with their neighbours by themselves.",
+					"water": "A dock always reaches out over the water."}.get(Catalog.facing_mode(kind_r), "The %s looks the same from every side." % Structure.info(kind_r)["name"].to_lower()))
+			return true
 		if key.physical_keycode == KEY_TAB:
 			# Turn the page: walls and workshops, then defences and the village.
 			var next: Array = _build_pages()[(_build_page() + 1) % _build_pages().size()]
@@ -4114,6 +4160,7 @@ func _build_page() -> int:
 ## The tile under the mouse, if it's close enough; otherwise the tile in front of you.
 func _build_target() -> Vector2i:
 	var here := world.cell_of(player.pos)
+	_target_far = false
 	# In first person you aim with the middle of the screen.
 	var mouse := get_viewport().get_visible_rect().size / 2.0 if first_person else get_viewport().get_mouse_position()
 	var origin := camera.project_ray_origin(mouse)
@@ -4124,7 +4171,9 @@ func _build_target() -> Vector2i:
 			var hit := origin + dir * t
 			var cell := world.cell_of(Vector2(hit.x, hit.z) * World.TILE)
 			if cell != here and maxi(absi(cell.x - here.x), absi(cell.y - here.y)) <= BUILD_RANGE:
+				_target_far = false
 				return cell
+			_target_far = cell != here   # (Phase 14A: shown as your reach)
 	return world.cell_of(player.pos + player.facing * World.TILE * 1.2)
 
 
@@ -4153,8 +4202,12 @@ func _try_build(kind: String, cell: Vector2i) -> bool:
 		hud.toast(problem)
 		return false
 	player.pay(Structure.info(kind)["cost"])
-	var built := _add_structure(kind, cell)
+	var built := _add_structure(kind, cell, -1.0, {}, build_facing if use_build_system else 0)
 	built.built_ms = Time.get_ticks_msec()
+	if use_build_system:
+		built.play_rise()   # Phase 14A: it rises, and the tile pulses
+		_ensure_markers()
+		_markers.pulse(built.position)
 	_build_pending.append([cell, kind, built.built_ms])   # Phase 12A: paid once it stands (not undone)
 	audio.play("build", world.to_3d(world.cell_center(cell)))
 	if kind == "tent":
@@ -4192,6 +4245,9 @@ func _update_build_preview() -> void:
 	var kind: String = Structure.ORDER[build_index]
 	var cell := _build_target()
 	var problem := _build_problem(kind, cell)
+	if use_build_system:
+		_update_build_preview_14a(kind, cell, problem)
+		return
 	var key := "%s:%s" % [kind, problem == ""]
 	if key != _ghost_key:
 		if _ghost:
@@ -4221,6 +4277,64 @@ func _update_build_preview() -> void:
 	hud.set_hint("%s\n%s: %s. %s  %s" % [
 		"  ".join(names), info["name"], _items_text(info["cost"]), info["about"],
 		_build_action_text(cell, problem)])
+
+
+func _ensure_markers() -> void:
+	if _markers == null:
+		_markers = BuildMarkers.new()
+		add_child(_markers)
+
+
+## Phase 14A: the preview, the markers, and the card of a building you aim at.
+## The ghost is made again only when the building or its facing changes; going
+## green or red swaps one of two shared materials.
+func _update_build_preview_14a(kind: String, cell: Vector2i, problem: String) -> void:
+	_ensure_markers()
+	var existing: Structure = buildings.get(cell)
+	var at := world.to_3d(world.cell_center(cell))
+	var facing := build_facing if Catalog.can_turn(kind) else 0
+	var key := "%s:%d" % [kind, facing]
+	if key != _ghost_key:
+		if _ghost:
+			_ghost.queue_free()
+		var g: Structure = Structure.new()
+		g.setup(world, kind, cell)
+		g.facing = facing
+		add_child(g)
+		g.make_ghost(problem == "", true)
+		_ghost = g
+		_ghost_key = key
+	_ghost.set_ghost_valid(problem == "")
+	_ghost.position = at
+	_ghost.cell = cell
+	if Catalog.can_turn(kind):
+		_ghost.rotation.y = facing * PI / 2.0
+	_ghost.line_up(world.structures)
+	_ghost.visible = existing == null   # (over a building: that building is inspected instead)
+	var cam_dist := camera.global_position.distance_to(at)
+	var state := "existing" if existing != null else ("ok" if problem == "" else "bad")
+	var here := world.to_3d(world.cell_center(world.cell_of(player.pos)))
+	_markers.show_target(at, state, facing, Catalog.can_turn(kind), cam_dist, here if _target_far else Vector3.INF, BUILD_RANGE)
+	_markers.show_selection(existing.position if existing != null else Vector3.INF)
+	_inspected = existing
+	if not hud.management_classic:
+		hud.set_hint("")
+		hud.show_build_palette(_build_palette_model(kind, cell, problem), _on_build_palette)
+		if existing != null:
+			hud.show_building_card(_building_card_model(existing, _build_action_text(cell, problem)), _on_building_card.bind(existing))
+		else:
+			hud.show_building_card({}, Callable())
+		return
+	hud.set_hint("%s: %s. %s" % [Structure.info(kind)["name"], _items_text(Structure.info(kind)["cost"]), _build_action_text(cell, problem)])
+
+
+## Phase 14A: buildings' facings for the save ("x,y": quarter turns), those not facing the default way.
+func _export_facings() -> Dictionary:
+	var out := {}
+	for b in buildings.values():
+		if b.facing != 0:
+			out["%d,%d" % [b.cell.x, b.cell.y]] = b.facing
+	return out
 
 
 ## Phase 8D: what the build palette shows. The same facts the hint line
@@ -4257,7 +4371,24 @@ func _build_palette_model(kind: String, cell: Vector2i, problem: String) -> Dict
 		cards.append({"kind": k, "key": "0" if i == 9 else ("-" if i == 10 else ("=" if i == 11 else str(i + 1))),
 			"name": str(info["name"]), "cost": cost, "cost_text": _items_text(cost), "ok": why == "",
 			"why": why, "selected": k == kind})
+		if use_build_system:
+			cards[-1]["category"] = Catalog.category_name(k)   # Phase 14A
 	var info: Dictionary = Structure.info(kind)
+	if use_build_system:
+		# Phase 14A: the category, what else it needs, how it turns, and your reach.
+		var caps := {"torch_post": MAX_TORCH_POSTS, "beacon": MAX_BEACONS}
+		var reqs: Array = Catalog.requirements(kind, caps)
+		var lock := _locked_reason(Unlocks.for_building(kind))
+		if lock != "" and lock != "hidden":
+			reqs.append("Locked: " + lock)
+		var mode := Catalog.facing_mode(kind)
+		var turning: String = {"free": "R: turn (faces %s)" % Catalog.FACING_NAMES[build_facing], "lines_up": "Lines up with its neighbours",
+			"water": "Faces the water"}.get(mode, "")
+		return {"page": page_i, "pages": Catalog.PAGE_NAMES, "have": have, "cards": cards,
+			"sel": {"kind": kind, "name": str(info["name"]), "hp": int(info["hp"]), "blocks": str(info["blocks"]),
+				"about": str(info["about"]), "cost": info["cost"], "ok": problem == "" and not buildings.has(cell),
+				"existing": buildings.has(cell), "status": ("Out of reach: aim within %d tiles · " % BUILD_RANGE if _target_far else "") + _build_action_text(cell, problem),
+				"category": Catalog.category_name(kind), "requirements": reqs, "turning": turning, "turns": mode == "free"}}
 	return {"page": page_i, "pages": ["Walls & workshops", "Defences & village"], "have": have, "cards": cards,
 		"sel": {"kind": kind, "name": str(info["name"]), "hp": int(info["hp"]), "blocks": str(info["blocks"]),
 			"about": str(info["about"]), "cost": info["cost"], "ok": problem == "" and not buildings.has(cell),
@@ -4273,8 +4404,11 @@ func _on_build_palette(action: String) -> void:
 			build_index = i
 	elif action.begins_with("page:"):
 		var n := action.trim_prefix("page:").to_int()
-		if n >= 0 and n < Structure.PAGES.size():
-			build_index = Structure.ORDER.find(Structure.PAGES[n][0])
+		if n >= 0 and n < _build_pages().size():
+			build_index = Structure.ORDER.find(_build_pages()[n][0])
+	elif action == "turn" and use_build_system:   # Phase 14A: the palette's turn button (as R)
+		if Catalog.can_turn(Structure.ORDER[build_index]):
+			build_facing = Catalog.turn(build_facing, 1)
 	elif action == "done":
 		_set_build_mode(false)
 
@@ -4330,6 +4464,14 @@ func _building_card_model(b: Structure, hint: String) -> Dictionary:
 	lines.append(str(info["about"]))
 	var refund := _refund(b)
 	var locked: bool = not purge.is_empty() and purge["vault"] == b
+	if use_build_system:
+		# Phase 14A: what it cost, what taking it down gives back, which way it faces.
+		var extra := {"cost": info["cost"], "refund": refund, "facing": Catalog.FACING_NAMES[b.facing] if Catalog.can_turn(b.kind) else "",
+			"blocks": str(info["blocks"]), "requirements": Catalog.requirements(b.kind, {"torch_post": MAX_TORCH_POSTS, "beacon": MAX_BEACONS})}
+		return {"kind": b.kind, "name": b.display_name(), "category": Catalog.category_name(b.kind),
+			"hp": snappedf(b.hp, 1.0), "max_hp": max_hp, "lines": lines, "progress": snappedf(progress, 0.01),
+			"progress_label": progress_label, "use": use, "use_tip": use_tip, "can_demolish": not locked,
+			"demolish_tip": "Take it down (asks first). You get back %s." % (_items_text(refund) if not refund.is_empty() else "nothing")}.merged(extra)
 	return {"kind": b.kind, "name": b.display_name(), "category": str(BuildPalette.GROUPS.get(b.kind, "")),
 		"hp": snappedf(b.hp, 1.0), "max_hp": max_hp, "lines": lines, "progress": snappedf(progress, 0.01),
 		"progress_label": progress_label, "use": use, "use_tip": use_tip, "can_demolish": not locked,
@@ -7431,6 +7573,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		"map": world.export_explored(),
 		"places": {"found": poi_found.keys(), "looted": poi_looted.keys(), "shrine_days": shrine_days},
 		"structures": _export_structures(),
+		"facings": _export_facings() if use_build_system else _facings_raw,   # Phase 14A (buildings turned with R)
 		"soldiers": _export_soldiers(),
 		"army_mode": army_mode,
 		"formation": formation,
@@ -7579,12 +7722,16 @@ func _apply_save(save: Dictionary) -> bool:
 	for b in save.get("bags", []):
 		if typeof(b) == TYPE_DICTIONARY:
 			_spawn_trace(b)
+	# Phase 14A: facings ("x,y": quarter turns; none in saves from before 14A: as before).
+	_facings_raw = save.get("facings", null)
+	var facings: Dictionary = _facings_raw if typeof(_facings_raw) == TYPE_DICTIONARY else {}
 	for st in save.get("structures", []):
 		if typeof(st) == TYPE_ARRAY and st.size() >= 4 and Structure.TYPES.has(str(st[2])):
 			var cell := Vector2i(int(st[0]), int(st[1]))
 			if world.can_build(cell):
 				var items: Variant = st[4] if st.size() > 4 else {}
-				var built := _add_structure(str(st[2]), cell, float(st[3]), items if typeof(items) == TYPE_DICTIONARY else {})
+				var turned := int(facings.get("%d,%d" % [cell.x, cell.y], 0)) if use_build_system else 0
+				var built := _add_structure(str(st[2]), cell, float(st[3]), items if typeof(items) == TYPE_DICTIONARY else {}, turned)
 				if st.size() > 5 and built.kind == "field":
 					built.set_growth(float(st[5]))
 	army_mode = "guard" if str(save.get("army_mode", "follow")) == "guard" else "follow"
