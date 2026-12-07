@@ -1019,6 +1019,25 @@ func _run_game() -> void:
 			"--objectives=0: nothing tracked, no Journal")
 	main.obj = b12_was
 	main.prog = b12_prog
+	# Phase 12C (GRAPHICS_PHASE_12C_QUESTS_MISSIONS.md): the story's first
+	# chapter starts at a real place, which is marked on the map, and reaching
+	# it moves the quest on; with --quests=0, no quests or markers.
+	var c12_was = main.quests
+	main.quests = main.Quests.new()
+	main.quests.state_fn = main._obj_state
+	main._quest_start_main()
+	var c12_marks: Array = main._map_markers()["items"].filter(func(it): return it[0] == "quest")
+	if main.use_quests:
+		var c12_place := str(main.quests.active.get("ashes_of_the_watch", {}).get("place", ""))
+		main._quest_event("reach", c12_place)
+		_check(c12_place != "" and c12_marks.size() == 1 and int(main.quests.active["ashes_of_the_watch"]["stage"]) == 1
+			and not (main._character_model().get("quests", {}) as Dictionary).is_empty(),
+			"quests: the story starts at %s, marked on the map; reaching it moves the quest to its next stage; the Quest log is there" % main._place_name(c12_place))
+	else:
+		_check(main.quests.active.is_empty() and c12_marks.is_empty() and (main._character_model().get("quests", {}) as Dictionary).is_empty(),
+			"--quests=0: no quests, markers or Quest log")
+	main.quests = c12_was
+	main._quest_markers_changed()
 		# Phase 10A: the army forms up along the path you walked, so turning on the
 	# spot moves no one's place (before 10A, the whole formation swung round you).
 	var f10_follower = null

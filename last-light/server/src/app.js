@@ -2,6 +2,7 @@
 // src/index.js wires this to Turso inside a Cloudflare Worker; the tests use a local database.
 import { checkProgression } from "./progression.js";
 import { checkObjectives } from "./objectives.js";
+import { checkQuests } from "./quests.js";
 
 export const DAY_SECONDS = 960; // must match DAY_LENGTH in game/scripts/main.gd
 export const WORLD_PX = 1024 * 16; // island size in pixels (World.SIZE * World.TILE)
@@ -376,6 +377,8 @@ async function putSave(ctx) {
   if (checkProgression(body.save.progression) !== "") throw new HttpError(400, "bad_progression");
   // Phase 12B: objectives no honest game could hold (see src/objectives.js).
   if (checkObjectives(body.save.objectives, body.save.progression) !== "") throw new HttpError(400, "bad_objectives");
+  // Phase 12C: quests no honest game could hold (see src/quests.js).
+  if (checkQuests(body.save.quests, body.save.progression) !== "") throw new HttpError(400, "bad_quests");
   const data = JSON.stringify(body.save);
   if (data.length > MAX_SAVE) throw new HttpError(413, "save_too_large");
 

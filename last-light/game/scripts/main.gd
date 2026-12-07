@@ -3350,11 +3350,7 @@ func _use_poi(place: Poi) -> void:
 			return
 	if place.kind == "shrine":
 		if int(shrine_days.get(id, -1)) == day:
-			if _can_offer("pilgrimage"):
-				hud.open_dialog(place.display_name(), "The shrine is quiet. Come back tomorrow for its blessing.",
-					PackedStringArray(["Close", "Ask for guidance"]), func(c, _t): if c == 1: _offer_quest("pilgrimage", id))
-			else:
-				hud.toast("The shrine is quiet. Come back tomorrow.")
+			hud.toast("The shrine is quiet. Come back tomorrow.")   # (12C: its guidance is offered with the day's blessing)
 			return
 		shrine_days[id] = day
 		player.sanity = 100.0
