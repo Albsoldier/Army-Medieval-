@@ -141,7 +141,17 @@ No place is generated for this. They are the island's own places (`world.pois`),
 - **Lightweight:** the layer draws only while a card shows and stops itself after (measured in section 8).
 - **Fits every screen size** (section 6). With the old HUD (`?hud=0`) a plain notice says the same.
 
-SCREENSHOTS_CARDS
+**Screenshots** (native, Xvfb; `perf/rewards/shots/`, with `_closeup` crops):
+
+| Shot | Shows |
+|---|---|
+| `card_quest_1280x720` | A quest's reward claimed in the Quest log: "Reward · Quest", Firewood for the Hearth, quest finished, +40 experience, 2 bread |
+| `card_exploration_1280x720` | A place's finds taken: The Old Watchtower: 8 stone, 1 iron, 6 berries |
+| `card_level_1280x720` | Level 3: +1 skill point, 2 healing salve, 3 bread |
+| `card_achievement_1280x720` | Treasure Seeker: +80 experience, 4 gold |
+| `card_several_1280x720` | Four at once on one card: "4 rewards", their names, the totals, "See them all in your Rewards (O)" |
+| `card_achievement_1920x1080`, `1024x768`, `844x390`, `768x1024` | The card on other screens: on screen at every size (`logs/shots_layout.txt`) |
+| `shots_off/off_claim_1280x720` | `?rewards=0`: the Journal's claim says it in the old notice; no card |
 
 ---
 
@@ -169,7 +179,16 @@ Above the list: **totals** in the record (experience, skill points, items) and *
 
 **Lightweight:** at most 200 entries saved (the oldest drop off; the claimed keys stay). The page draws only when something changes.
 
-SCREENSHOTS_PAGE
+**Screenshots** (`perf/rewards/shots/`; browser in `browser/`):
+
+| Shot | Shows |
+|---|---|
+| `page_1280x720` | Part way through a game: 2 of 8 achievements (Treasure Seeker, Master of a Craft) with checks, the rest with progress (Shieldbearer 31/50, Fortress 1/22…); charts (Lighthouses 2/2); the history: an achievement, levels with their point and supplies, a chart, milestone tiers, objectives, a quest, a place's finds; totals; "Next supplies at level 8" |
+| `page2_1280x720` | The history's second page |
+| `page_1920x1080`, `1024x768`, `844x390`, `768x1024` | Fit on other screens: on screen at every size; the smallest text 8.2 px at 844×390 (scaled ×1.26), as 12A–12D |
+| `older_save_1280x720` | A save with its rewards record removed: everything already paid listed as "Before this record", nothing paid again |
+| `shots_off/off_pause_1280x720` | `?rewards=0`: no Rewards in the pause menu |
+| `browser/browser-new-page`, `-pause`, five sizes | Chromium: a new game's page (0 of 8, an empty history, "Next supplies at level 3") and the pause menu's Rewards entry |
 
 ---
 
@@ -195,13 +214,95 @@ SCREENSHOTS_PAGE
 
 ## 8. Performance
 
-PERF_PENDING
+All numbers below come from **software rendering** (Mesa llvmpipe on the CPU), **not a GPU**. They are useful for comparing one build with the other, not as real frame rates.
+
+**Native** (`perf/rewards/logs/perf_on.txt`, `perf_off.txt`; a village, 1280×720; a new game's ledger):
+
+| | 12E | `?rewards=0` |
+|---|---|---|
+| Draw calls, nothing showing | 508 | 508 |
+| Draw calls, **a reward card showing** | **510** (+2) | — |
+| Draw calls, **Rewards page** open | **529** | — |
+| Card layer redraws in 20 frames: idle / showing a card | **0** / 21 | — |
+| Card layer still running after its card is gone | **no** (it stops itself) | — |
+| Rewards page redraws in 20 frames while open | **0** | — |
+| `_rewards_check()` (levels, 6 charts, 8 achievements) | **43.6 µs** per call, on events only, never per frame | 0.1 µs (returns at once) |
+| The page's data (`_rewards_model()`) | 118 µs with an empty history; **337 µs with 19 entries** (built when the page opens or changes) | — |
+| Rewards in the save | 56 bytes new; **3,559 bytes with 19 entries**; at most 200 entries (about 40 KB) | written back as loaded |
+
+The populated run (`logs/shots_layout.txt`) measured the page at 591 draw calls against 544 idle in a fuller village: +47.
+
+**Browser** (Chromium, WebGL 2 through ANGLE on llvmpipe, software renderer; `perf/rewards/browser/web-bench-*.json`; order new, old, old, new):
+
+| Scene | 12E: frame ms avg (two runs) | `?rewards=0` (two runs) | Video memory |
+|---|---|---|---|
+| empty_area | 694, 726 | 613, 645 | 50.6 MB |
+| forest | 966, **1334** | 1044, 1009 | 50.4 MB |
+| village | 699, 723 | 742, 804 | 58.9 MB |
+| village_10_soldiers | 705, 669 | 659, 615 | 64.8 MB |
+| village_30_soldiers | 715, 757 | 708, 716 | 70.5 MB |
+| night_village_30_soldiers | 803, 833 | 816, 739 | 70.7 MB |
+| area_transitions | 769, 829 | 779, 777 | 59.8–60.5 MB |
+
+The benchmark earns no rewards, so the only difference is the code being present. Video memory is the same with the switch on or off. **Frame times go both ways and are within this software renderer's noise**:
+- the village is 43–105 ms faster with 12E, and empty_area 49–113 ms slower;
+- **one outlier:** the second 12E forest run (1,334 ms, with 350 draw calls against 332–335 in the others). The first 12E run was 966 ms, faster than both runs without 12E. I don't attribute it to 12E, which does nothing per frame there.
+- draw calls are otherwise within ±6.
+
+**No measurable cost.**
+
+**Load and size:** `index.pck` 11,412,496 bytes (11.41 MB; +25 KB since 12D). The browser test loaded in 9.5 s (12E) and 10.0 s (off); the benchmark loads were 15.7 / 16.4 s (12E) and 15.6 / 15.4 s (off). These overlap.
 
 ---
 
 ## 9. Test results
 
-TESTS_PENDING
+**Everything below was run in this session; logs are in `perf/rewards/logs/`.**
+
+| Test | Result |
+|---|---|
+| `tools/rewards_test.gd` (behaviour) | **29/29 pass** (`rewards_test.txt`) |
+| `tools/rewards_test.gd -- --rewards=0` | **3/3 pass** (`rewards_test_off.txt`) |
+| 12D unlocks test (regression) | 44/44 pass |
+| 12A progression test (regression) | 61/61 pass |
+| 12B objectives test (regression) | 38/38 pass |
+| 12C quests test (regression) | 44/44 pass |
+| Smoke test: default, and with `?rewards=0`, `?unlockables=0`, `?quests=0`, `?objectives=0`, `?progression=0`, `?charui=0` | **395 ok, 0 FAIL in each of the seven runs**, exit 0 |
+| Server (`npm test`) | **37/37 pass**, including 4 new reward tests (the tables read from the game's files; rewards accepted; 25 kinds of impossible rewards refused; `PUT /api/save` refuses `bad_rewards` and keeps the last good save) |
+| Browser (`perf/run_rewards_test.cjs`, Chromium) | O opens the Rewards page; all five sizes fit; the pause menu lists Rewards. With `?rewards=0`: no page, no entry. **The only console error in both runs is the expected 404 for the optional `wasm-gz.js`** |
+
+**The behaviour test covers:**
+- **quest rewards:** claimed through the game's own claim, paid (its experience and items), recorded, shown on a card; **claimed again: refused, nothing paid**;
+- **objective and milestone rewards:** recorded; a tier claimed twice: refused;
+- **exploration:** a place's finds recorded, once; **a chart** paid only once every lighthouse is found (not after the first), with its supplies and 12A's key;
+- **levels:** each level's point listed and level 3's supplies paid; **skill points not doubled** (still one a level); paid once;
+- **achievements:**
+  - Treasure Seeker, paid only once the sixth kind of place is searched;
+  - Master of a Craft, paid when Forager reaches its top rank (not before), learned the game's way;
+  - Shieldbearer, after 50 blocks through the game's own blocking;
+  - one not yet earned (Lamplighter) shows its progress and pays nothing;
+  - each achievement paid once;
+- **cards:** the same reward never shown twice; several rewards at once on one card;
+- **invalid requests:**
+  - unknown and unearned claims refused, nothing paid;
+  - negative, fractional and negative-experience amounts, unknown categories and a key paid twice, all refused;
+  - a tampered save repaired (duplicates, unclaimed entries, bad amounts and unknown stats dropped), and non-dictionary data;
+- **history:** newest first, with game time and totals; the page opens with O;
+- **saves:**
+  - save and load keep the ledger, the pack, the level and the experience exactly;
+  - **a save with its rewards record stripped:** everything listed as earlier, **nothing paid again**;
+  - a save from before 12E (no 12E keys anywhere) gets level 3's supplies **once**;
+  - a death keeps the rewards;
+- **switch off:** claims work as before with no ledger entry or card; no level rewards or page; saved rewards kept byte for byte.
+
+**Fixed along the way:**
+- **Test assumptions:** the first run of the test failed 6 of 29, and all six were in the test's own assumptions:
+  - claimed experience also reaches a level, whose reward is listed, so the history counts were off;
+  - one check needed a frame for the deferred check;
+  - the card queue was full;
+  - the save test set places as searched without taking their finds.
+- **Switch-off test:** it expected an empty ledger, but the game correctly holds the saved one untouched.
+- **Card measurement:** the first full run measured the card at the same draw calls as idle. Rerun with the card confirmed on screen (21 redraws in 20 frames), it was +2. The table uses the rerun.
 
 ---
 
@@ -227,4 +328,12 @@ No new assets: the cards and page use the existing icon set and fonts.
 
 ## Known limitations
 
-LIMITATIONS_PENDING
+- **The server trusts a self-consistent save.** It checks every reward against the rest of the same save, but it can't see play, so it can't refuse an edit that changes everything consistently (as in 12A–12D). Achievements about what stands now (Beacons, walls, gear held) are checked by what they need (an unlock, buildings raised), since what stands can later change.
+- **History before 12E** is filled in from what the save shows. Exact amounts come from the game's tables, but not when it happened ("Before this record").
+- **The history keeps the newest 200 entries.** Older ones drop off the list; their claims (and so their protection against being paid twice) stay.
+- **Shieldbearer's count lives in the rewards record.** A save stripped of it starts the count again (the reward itself, if paid, stays paid by 12A's key).
+- **Charts need every place of a kind.** The island is fixed, but if a place failed to generate on some island the chart would be out of reach (the counts are `POI_COUNTS`; I didn't see this happen).
+- **Cards queue at most six.** More at once (only possible when a test injects them) are still in the history; one card already sums any batch of three or more.
+- **The browser test opens the page on a new game** (no rewards yet). The cards are checked natively; there's no quick way to earn a reward in a browser test without play.
+- **All performance numbers are software-rendered** (llvmpipe). No GPU measurement was possible here.
+- **Not tested:** real phones and tablets (only browser viewport sizes), and real-time multiplayer (it doesn't exist).

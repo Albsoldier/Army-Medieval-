@@ -1,0 +1,2 @@
+REWARD_PERF {"card_layer_processing_after":false,"card_layer_redraws_idle_20_frames":0,"card_redraws_20_frames_showing":21,"card_showing":true,"draw_calls_card_showing":510,"draw_calls_idle":508,"draw_calls_rewards_page":529,"history_entries":0,"page_redraws_20_frames":0,"rewards_check_us":43.6,"rewards_model_us":117.9,"save_bytes_rewards":56}
+REWARD_SHOTS_DONE

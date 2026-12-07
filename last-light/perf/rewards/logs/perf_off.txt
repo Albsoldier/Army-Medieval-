@@ -1,0 +1,2 @@
+REWARD_PERF {"draw_calls_idle":508,"rewards_check_us":0.1}
+REWARD_SHOTS_DONE

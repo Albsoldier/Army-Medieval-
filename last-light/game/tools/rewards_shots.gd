@@ -314,6 +314,11 @@ func _measure() -> void:
 		await process_frame
 	var out := {}
 	out["draw_calls_idle"] = (await _info(20))[0]
+	if main.use_rewards and main.hud._rewards_layer == null:
+		main.hud.reward_card({"key": "warm", "title": "Warm", "type": "Test", "icon": "gold", "lines": [], "reason": ""})   # (the layer is made at the first card)
+		_clear_cards()
+		for i in 4:
+			await process_frame
 	var layer = main.hud._rewards_layer
 	if layer:
 		var d0: int = layer.draws
@@ -323,8 +328,14 @@ func _measure() -> void:
 		main.hud.reward_card({"key": "measure", "title": "Measure", "type": "Test", "icon": "coin",
 			"lines": [{"icon": "xp", "text": "+60 experience"}, {"icon": "gold", "text": "3 gold"}], "reason": "A card for the measurement"})
 		layer._t = layer.IN + 0.5
+		var d2: int = layer.draws
 		out["draw_calls_card_showing"] = (await _info(20))[0]
+		out["card_redraws_20_frames_showing"] = layer.draws - d2
+		out["card_showing"] = not layer.current().is_empty()
 		_clear_cards()
+		for i in 60:
+			await process_frame
+		out["card_layer_processing_after"] = layer.is_processing()
 	if main.use_rewards:
 		var e := InputEventAction.new()
 		e.action = "rewards"
