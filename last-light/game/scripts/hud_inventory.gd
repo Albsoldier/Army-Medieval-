@@ -219,7 +219,7 @@ func _draw_equipment() -> void:
 	y += step
 	if sh:
 		var s: Dictionary = eq["shield"]
-		_equip_row(Vector2(16, y), "Shield", "", "", "shield", s["name"], s["stat"], "on your arm" if s["worn"] else "on your back", s["worn"], false, sz)
+		_equip_row(Vector2(16, y), "Shield", "", "", "shield", s["name"], s["stat"], "on arm" if s["worn"] else "on back", s["worn"], false, sz)
 		y += step
 	# Light: the lantern, or a torch.
 	if eq.has("lantern"):

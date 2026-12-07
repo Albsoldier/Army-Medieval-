@@ -27,6 +27,7 @@ var main: Node
 var bench
 var _dir := ""
 var _spot := Vector2.ZERO
+var _open := Vector2.ZERO   # an open spot, for the gear (nothing in front of you)
 
 
 func _initialize() -> void:
@@ -58,6 +59,7 @@ func _run() -> void:
 		wolf.queue_free()
 	main.wolves.clear()
 	_spot = spots["village"]
+	_open = spots.get("empty", spots.get("empty_area", _spot))
 	bench._go(_spot)
 	bench._build_village(_spot)
 	main.home = _spot
@@ -86,8 +88,8 @@ func _run() -> void:
 				await process_frame
 		await _shot_locked()
 		if main.use_unlockables:
+			await _shot_more_gear()   # (before the beacon goes up in front of you)
 			await _shot_world()
-			await _shot_more_gear()
 			await _shot_screens()
 	await _measure()
 	print("UNLOCK_SHOTS_DONE")
@@ -238,6 +240,7 @@ func _shot_more_gear() -> void:
 	p.torch_time = 0.0
 	main.clock = main.DAY_LENGTH * 0.3
 	main.zoom = 0.55
+	bench._go(_open)
 	for setup in [["lance_scutum", 7, -1, 3, "spear", true], ["war_sword_shield", -1, 3, 2, "sword", true],
 			["ember_blade", -1, 4, 1, "sword", false], ["shield_on_back", -1, -1, 1, "hands", false]]:
 		if setup[1] >= 0:
@@ -253,6 +256,7 @@ func _shot_more_gear() -> void:
 		print("UNLOCK_GEAR %s anim %s shield_on_arm %s" % [setup[0], str(p._body._current), str(p.shield_on_arm())])
 	main._fought_ms = -100000
 	main.zoom = 1.0
+	bench._go(_spot)
 
 
 ## The inventory and the Character page, a shield among your equipment.

@@ -4444,7 +4444,7 @@ func _inventory_model() -> Dictionary:
 	if player.has_shield():   # Phase 12D
 		var sh := Gear.info("shield", player.shield_tier)
 		equipment["shield"] = {"id": "shield", "name": Gear.tier_name("shield", player.shield_tier),
-			"stat": "Blocks for %d stamina a blow" % int(round(BLOCK_COST * (1.0 - float(sh["block"])))),
+			"stat": "Blocks for %d stamina" % int(round(BLOCK_COST * (1.0 - float(sh["block"])))),
 			"detail": "Covers %d° each side when you block" % int(round(rad_to_deg(acos(float(sh["arc"]))))),
 			"worn": player.shield_on_arm(),
 			"about": ("On your arm: hold the right mouse button to block behind it." if player.shield_on_arm()
