@@ -174,7 +174,47 @@ Nothing has been merged and there is no pull request. The work stops here for re
 
 ## 5. Performance, before and after
 
-PERF_PENDING
+All numbers below come from **software rendering** (Mesa llvmpipe on the CPU), **not a GPU**. They're useful for comparing builds, not as real frame rates. **"main"** is a checkout of `27018ab` running the same measuring tool; **"off"** is this branch with `?buildSystem=0`.
+
+**Native** (`perf/building_system/logs/perf_*.txt`): a built village (46 buildings), 1280×720, two runs each.
+
+| | 14A (two runs) | main (two runs) | off (two runs) |
+|---|---|---|---|
+| Draw calls, village (not in build mode) | 523, 523 | 523, 523 | 523, 523 |
+| Draw calls, **build mode** (ghost and markers) | **522**, 522 | 519, 519 | 519, 519 |
+| Frame time, village (ms) | 540, 523 | 556, 531 | 543, 537 |
+| Frame time, build mode (ms) | 565, 552 | 553, 550 | 539, 566 |
+| **The preview, per frame** (`_update_build_preview`, µs) | **474, 736** | 262, 426 | 231, 340 |
+| Valid ↔ invalid tile, 100 switches: ghosts made again | **0** | **99** | 99 |
+| … time per switch (µs) | 595, 676 | 499, 645 | 454, 474 |
+
+**What this shows:**
+- **Outside build mode nothing changed:** the same draw calls, and frame times within run-to-run noise.
+- **In build mode the markers add 3 draw calls** (frame, fill and arrow; the pin only far out). Frame times are within noise.
+- **The ghost is no longer remade when validity changes** (0 against 99 in 100 switches on `main`), so there's no new material and no new nodes each time.
+- **But the preview's own per-frame work is higher:** about **0.2–0.3 ms more per frame, in build mode only**, from the markers, the camera-distance check, and building the palette's and card's larger data each frame (as 8D already did for its own). On a 500+ ms software frame it doesn't show; on a GPU it would be a fraction of a millisecond. Section 8 records it.
+
+**Browser** (Chromium, WebGL 2 through ANGLE on llvmpipe, software renderer). **14A and `main` each exported and run four times**, in the order new, old, old, new, then old, new, new, old (`perf/building_system/browser/web-bench-*.json`). The benchmark doesn't enter build mode.
+
+| Scene | 14A: mean [range] ms | main: mean [range] ms | Difference of means | Video memory (both) |
+|---|---|---|---|---|
+| empty_area | 819 [770–874] | 775 [715–810] | +44 | 50.6 MB |
+| forest | 1238 [1122–1325] | 1116 [1068–1231] | **+122** | 50.4 MB |
+| diag_forest_no_sun_shadows | 552 [538–571] | 540 [507–582] | +12 | 50.4 MB |
+| diag_forest_no_props | 301 [294–308] | 296 [275–307] | +5 | 50.4 MB |
+| village | 836 [808–909] | 828 [789–894] | +8 | 58.9 MB |
+| village_10_soldiers | 744 [704–762] | 744 [703–792] | 0 | 64.8 MB |
+| village_30_soldiers | 820 [812–825] | 839 [802–894] | −19 | 70.5 MB |
+| night_village_30_soldiers | 934 [887–1030] | 902 [836–998] | +33 | 70.7 MB |
+| area_transitions | 932 [919–947] | 907 [857–977] | +25 | 60.1–60.3 MB |
+
+**Honest reading:**
+- **The ranges overlap in every scene,** and video memory and draw calls are the same (within ±8, as between runs of one build).
+- **But 14A's mean is higher in 7 of 9 scenes,** most in the **forest (+122 ms, 11%)**, where one `main` run (1,231) was slower than one 14A run (1,122).
+- **The cause is unexplained.** Outside build mode, 14A adds only a flag check per frame to the hint update and to each building's `_process`, and the forest scene has no buildings.
+- **I can't rule a real cost out on this software renderer, nor confirm one.** It should be checked on a GPU before merging (section 8).
+
+**Load and size:** `index.pck` is 11,427,728 bytes with 14A against 11,412,560 on `main` (+15 KB: the two new scripts). The browser test loaded in 11.6 s (14A), 10.2 s (14A, off) and 10.9 s (`main`); these vary run to run.
 
 ---
 
@@ -231,5 +271,6 @@ PERF_PENDING
 - **Notices overlap the palette's top row** in build mode. This is the same on `main` (visible in 12D's screenshots).
 - **Taking a building down still asks to stand next to it outside build mode, or aim at it in build mode;** there's no click-to-select from afar outside build mode, because the left mouse button attacks there.
 - **Buildings still go up at once** (the rise is visual). Construction stages would change gameplay and were out of scope.
+- **The browser benchmark's means are higher with 14A in 7 of 9 scenes** (up to +122 ms, 11%, in the forest), with overlapping ranges, over four runs of each build. I found no cause: 14A does nothing per frame outside build mode beyond a flag check. **Worth checking on a GPU before merging.**
 - **All performance numbers are software-rendered** (llvmpipe). No GPU measurement was possible here.
 - **Not tested:** real phones and tablets (only browser viewport sizes), and real-time multiplayer (it doesn't exist).
