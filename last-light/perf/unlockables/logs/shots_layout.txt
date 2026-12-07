@@ -1,0 +1,16 @@
+PERF_RESULT {"label":"village_built","settlers":4,"structures":46}
+UNLOCK_LAYOUT fresh_catalogue_officer_spear_1280x720 scale 1.0 on_screen true text12_px 12.0 preview true preview_renders 12
+UNLOCK_LAYOUT mid_catalogue_beacon_1280x720 scale 1.0 on_screen true text12_px 12.0 preview true preview_renders 11
+UNLOCK_LAYOUT late_catalogue_officer_spear_1280x720 scale 1.0 on_screen true text12_px 12.0 preview true preview_renders 11
+UNLOCK_LAYOUT late_catalogue_emberforged_armour_1280x720 scale 1.0 on_screen true text12_px 12.0 preview true preview_renders 11
+UNLOCK_LAYOUT late_catalogue_pitch_torch_1280x720 scale 1.0 on_screen true text12_px 12.0 preview true preview_renders 11
+UNLOCK_LAYOUT late_catalogue_hearty_stew_1280x720 scale 1.0 on_screen true text12_px 12.0 preview false preview_renders 0
+UNLOCK_LAYOUT late_catalogue_beacon_1280x720 scale 1.0 on_screen true text12_px 12.0 preview true preview_renders 11
+UNLOCK_LAYOUT mid_catalogue_beacon_1920x1080 scale 1.0 on_screen true text12_px 18.0 preview true preview_renders 12
+UNLOCK_LAYOUT mid_catalogue_beacon_1024x768 scale 1.0 on_screen true text12_px 9.6 preview true preview_renders 12
+UNLOCK_LAYOUT mid_catalogue_beacon_844x390 scale 1.26 on_screen true text12_px 8.2 preview true preview_renders 12
+UNLOCK_LAYOUT mid_catalogue_beacon_768x1024 scale 1.29 on_screen true text12_px 9.3 preview true preview_renders 12
+UNLOCK_FORGE actions ["station:forge:iron", "station:forge:steel", "station:forge:lantern", "make:gear:spear:2", "make:gear:spear:3", "make:gear:spear:4", "make:gear:sword:0", "make:gear:sword:1", "make:gear:sword:2", "make:gear:armour:1", "make:gear:armour:2", "make:gear:armour:3"]
+UNLOCK_WORLD beacons 1 torch posts 7
+UNLOCK_PERF {"draw_calls_closed":533,"draw_calls_open_character":571,"draw_calls_open_unlocks":565,"preview_freed_on_close_character":true,"preview_freed_on_close_unlocks":true,"preview_renders_in_20_frames":20,"redraws_in_20_frames_character":0,"redraws_in_20_frames_unlocks":0}
+UNLOCK_SHOTS_DONE

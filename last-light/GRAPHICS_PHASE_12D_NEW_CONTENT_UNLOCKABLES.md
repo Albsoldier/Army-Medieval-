@@ -123,7 +123,21 @@ Below the preview: where it's made, and its cost. Locked previews are dimmed.
 
 **Fit:** desktop and small screens as 12A–12C.
 
-SCREENSHOTS_PENDING
+**Screenshots** (native, Xvfb, `perf/unlockables/shots/`; switch off in `shots_off/`; browser in `browser/`):
+
+| Shot | Shows |
+|---|---|
+| `fresh_catalogue_officer_spear_1280x720` | A new game: 0 of 5 unlocked, every requirement box empty, the spear held by your survivor in the preview |
+| `mid_catalogue_beacon_1280x720` | Part way: the pitch torch and the Beacon unlocked, the Beacon marked **New**, its building preview |
+| `late_catalogue_*` (five) | Each entry unlocked: spear, armour, torch, stew (icon, no 3D preview), Beacon |
+| `mid_catalogue_beacon_1920x1080`, `1024x768`, `844x390`, `768x1024` | Fit on other screens. Every layout check is on screen; the smallest text is 8.2 px at 844×390 (scaled ×1.26), as 12A–12C |
+| `locked_forge_1280x720` | The forge listing the new spear and armour as locked, with what's missing |
+| `locked_build_palette_1280x720` | Build page 2 with the Beacon card locked |
+| `world_beacon_night_1280x720` | A Beacon lit at night in the village; the player in the Ember-forged armour holding the officer's spear |
+| `world_gear_day_1280x720` | The new gear by day |
+| `shots_off/locked_build_palette_1280x720` | `?unlockables=0`: page 2 has no Beacon; `shots_off/locked_forge` has no new rows |
+
+**Note on the `late_*` shots:** the screenshot tool grants the unlocks directly rather than playing through every quest, so one requirement row ("Finish the quest Wreckers' Tide") shows an empty box next to "Unlocked". The rows show the save's current state; in play an unlock only happens when every row is met, and stays once earned.
 
 ---
 
@@ -161,13 +175,68 @@ SCREENSHOTS_PENDING
 
 ## 7. Performance
 
-PERF_PENDING
+All numbers below come from **software rendering** (Mesa llvmpipe on the CPU), **not a GPU**. They are useful for comparing one build with the other, not as real frame rates.
+
+**Native** (`perf/unlockables/logs/perf_on.txt`, `perf_off.txt`; village with 46 structures, 1280×720):
+
+| | 12D | `?unlockables=0` |
+|---|---|---|
+| Draw calls, screen closed | 558 | 558 |
+| Draw calls, Character page | 597 | 596 |
+| Draw calls, **Catalogue** (with its 3D preview) | **592** | — |
+| Redraws in 20 frames while open (Character / Catalogue) | 0 / **0** | 0 |
+| Preview renders in 20 frames (the preview's own viewport) | 20 | — |
+| Preview freed when the screen closes | **yes** | yes |
+
+Unlock checks run only on events (level up, skill, objective, quest, a place searched, load), never per frame.
+
+**Browser** (Chromium, WebGL 2 through ANGLE on llvmpipe, software renderer; `perf/unlockables/browser/web-bench-*.json`; order new, old, old, new):
+
+| Scene | 12D: frame ms avg (two runs) | `?unlockables=0` (two runs) | Video memory |
+|---|---|---|---|
+| empty_area | 691, 675 | 674, 695 | 50.1 MB |
+| forest | 1123, 936 | 1037, 1064 | 49.8 MB |
+| village | 812, 727 | 806, 764 | 58.4 MB |
+| village_10_soldiers | 673, 655 | 759, 682 | 64.6 MB |
+| village_30_soldiers | 785, 708 | 794, 720 | 70.3 MB |
+| night_village_30_soldiers | 835, 858 | 849, 837 | 70.5 MB |
+| area_transitions | 790, 819 | 871, 851 | 59.7–59.8 MB |
+
+Draw calls in each scene are the same within ±3 (the benchmark builds no Beacon). Video memory is identical. The differences in frame time are within the run-to-run noise of this software renderer: the forest varies by 187 ms between two runs of the same build. **No measurable cost.**
+
+**Load and size:** `index.pck` 11,352,528 bytes (11.35 MB). The browser test loaded in 10.4 s (12D) and 9.2 s (off); the benchmark loads were 16.9 / 16.1 s (12D) and 15.2 / 16.8 s (off). These overlap, so there's no load-time difference I can claim.
 
 ---
 
 ## 8. Test results
 
-TESTS_PENDING
+**Everything below was run in this session; logs are in `perf/unlockables/logs/`.**
+
+| Test | Result |
+|---|---|
+| `tools/unlocks_test.gd` (behaviour) | **29/29 pass** (`unlocks_test.txt`) |
+| `tools/unlocks_test.gd -- --unlockables=0` | **6/6 pass** (`unlocks_test_off.txt`) |
+| 12A progression test (regression) | 61/61 pass |
+| 12B objectives test (regression) | 38/38 pass |
+| 12C quests test (regression) | 44/44 pass |
+| Smoke test: default, and with `?unlockables=0`, `?quests=0`, `?objectives=0`, `?progression=0`, `?charui=0` | **391 ok, 0 FAIL in each of the six runs**, exit 0 |
+| Server (`npm test`, Node test runner) | **33/33 pass**, including 4 new unlock tests |
+| Browser (`perf/run_catalogue_test.cjs`, Chromium) | Catalogue opens with U, rows clicked, previews draw, all five sizes fit, build page 2 shows the locked Beacon. With `?unlockables=0`: U does nothing and there's no Beacon. **The only console error in both runs is the expected 404 for the optional `wasm-gz.js`** |
+
+**The behaviour test covers:**
+- everything locked at the start; the forge shows the new gear locked;
+- locked gear, recipe, item and building refused;
+- the palette card locked;
+- unlocking by exploration, level and objective, milestone and skill, quest and level, and quest alone;
+- the pitch torch burning 360 s;
+- the Beacon built, lit, farther-reaching than a torch post, and capped at 4;
+- stew made and eaten, and present in the inventory;
+- the officer's spear made and held (damage 14, the right model);
+- the armour made and worn;
+- unlocking only once; "New" until seen; a Catalogue click marks it seen and builds a preview; the preview is freed on close;
+- save and load; an old save getting what it earned; tampered and non-dict data repaired; a death keeping unlocks.
+
+**Fixed along the way:** an earlier run of the same test failed 6 of 29 (test setup, not game bugs: the palette needed the Beacon chosen, the spear needs level 8, quests must be done in order). Also, the smoke test's spear-balance guard now checks the five original spears only, because the sixth is new by design.
 
 ---
 
@@ -206,4 +275,13 @@ TESTS_PENDING
 
 ## Known limitations
 
-LIMITATIONS_PENDING
+- **Not supported:**
+  - **Shields:** the player has no off-hand slot.
+  - **Lance and pilum:** too long for the player's spear animations.
+  - **New swords:** there are no new sword models.
+- **The server trusts a self-consistent save.** It checks that unlocks follow from the rest of the save, but it can't see play (as in 12A–12C).
+- **Stew** has an icon in the Catalogue, not a 3D preview.
+- **The screenshot tool** grants unlocks directly, so one requirement row in the `late_*` shots shows an empty box (see section 4).
+- **Unlocks are permanent.** One whose requirement later stops holding (for example, a cloud save repaired back) stays unlocked.
+- **All performance numbers are software-rendered** (llvmpipe). No GPU measurement was possible here.
+- **Not tested:** real phones and tablets (only browser viewport sizes), and real-time multiplayer (it doesn't exist).
