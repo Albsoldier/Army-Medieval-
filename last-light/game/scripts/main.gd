@@ -2867,8 +2867,7 @@ func _rewards_round(paid: Array) -> void:
 		var cp := _chart_progress(kind)
 		if cp[0] >= cp[1]:
 			var c: Array = Rewards.CHARTS[kind]
-			var e: Dictionary = _grant(key, "exploration", "Every %s charted" % Rewards.CHART_NAMES[kind].trim_suffix("s") if kind != "ruins" else "All the ruins charted",
-				"All %d %s found" % [cp[1], Rewards.CHART_NAMES[kind]], "exploration", int(c[0]), c[1])
+			var e: Dictionary = _grant(key, "exploration", _chart_title(kind), "All %d %s found" % [cp[1], Rewards.CHART_NAMES[kind]], "exploration", int(c[0]), c[1])
 			if not e.is_empty():
 				paid.append(e)
 	# Achievements.
@@ -2901,13 +2900,13 @@ func _show_reward_cards(entries: Array) -> void:
 		for item in e["items"]:
 			items[item] = int(items.get(item, 0)) + int(e["items"][item])
 	hud.reward_card({"key": "batch:%d" % rewards.history.size(), "title": "%d rewards" % entries.size(), "type": "Rewards",
-		"icon": "coin", "lines": _reward_lines(xp, pts, items), "reason": ", ".join(titles.slice(0, 4)) + (" and more" if titles.size() > 4 else ""),
+		"icon": "gold", "lines": _reward_lines(xp, pts, items), "reason": ", ".join(titles.slice(0, 4)) + (" and more" if titles.size() > 4 else ""),
 		"more": "See them all in your Rewards (O)."})
 
 
 func _reward_card(e: Dictionary) -> Dictionary:
-	var icon: String = {"quest": "m_horn", "objective": "m_scroll", "milestone": "m_scroll", "exploration": "m_cog",
-		"level": "xp", "achievement": "coin"}.get(str(e["c"]), "coin")
+	var icon: String = {"quest": "m_horn", "objective": "m_scroll", "milestone": "m_scroll", "exploration": "lantern",
+		"level": "xp", "achievement": "gold"}.get(str(e["c"]), "gold")
 	return {"key": str(e["k"]), "title": str(e["t"]), "type": Rewards.CATEGORY_NAMES.get(str(e["c"]), "Reward"), "icon": icon,
 		"lines": _reward_lines(int(e["xp"]), int(e["pts"]), e["items"]), "reason": str(e["r"])}
 
@@ -2922,6 +2921,10 @@ func _reward_lines(xp: int, pts: int, items: Dictionary) -> Array:
 	for item in items:
 		lines.append({"icon": str(item), "text": "%d %s" % [int(items[item]), str(ITEM_NAMES.get(item, item))]})
 	return lines
+
+
+func _chart_title(kind: String) -> String:
+	return "All the ruins charted" if kind == "ruins" else "Every %s charted" % str(Rewards.CHART_NAMES[kind]).trim_suffix("s")
 
 
 ## Places of `kind` found, and how many there are (the island is fixed).
@@ -3014,7 +3017,8 @@ func _rewards_reconcile() -> void:
 		# 12E's charts and achievements already paid (12A keeps their keys).
 		for kind in Rewards.CHARTS:
 			if prog.firsts.has("chart:" + kind):
-				add.call("chart:" + kind, "exploration", "Every %s charted" % Rewards.CHART_NAMES[kind], "All found", int(Rewards.CHARTS[kind][0]), Rewards.CHARTS[kind][1])
+				add.call("chart:" + kind, "exploration", _chart_title(kind), "All %d %s found" % [int(World.POI_COUNTS.get(kind, 0)), Rewards.CHART_NAMES[kind]],
+					int(Rewards.CHARTS[kind][0]), Rewards.CHARTS[kind][1])
 		for ach in Rewards.ACHIEVEMENTS:
 			if prog.firsts.has("ach:" + str(ach["id"])):
 				add.call("ach:" + str(ach["id"]), "achievement", str(ach["title"]), str(ach["desc"]), int(ach["xp"]), ach["items"])
@@ -7142,7 +7146,7 @@ func _pause_model() -> Dictionary:
 		items.insert(1, {"icon": "b_beacon", "label": "Catalogue", "action": "catalogue",
 			"detail": "U · %d of %d unlocked" % [unlocks.unlocked.size(), Unlocks.UNLOCKS.size()] + (" · %d new" % fresh if fresh > 0 else "")})
 	if use_rewards and not hud.character_classic and started:
-		items.insert(1, {"icon": "coin", "label": "Rewards", "action": "rewards",
+		items.insert(1, {"icon": "gold", "label": "Rewards", "action": "rewards",
 			"detail": "O · %d of %d achievements · %d rewards earned" % [_achievements_done(), Rewards.ACHIEVEMENTS.size(), rewards.claimed.size()]})
 	if api.is_online():
 		items.append({"icon": "m_person", "label": "Account", "detail": api.username if api.has_account() else "Play on any device", "action": "account"})

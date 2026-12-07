@@ -1093,7 +1093,7 @@ func _free_cat_preview() -> void:
 
 
 const ROW_H := 30.0   # a Catalogue row
-const HIST_ROWS := 9  # Phase 12E: history entries on a page
+const HIST_ROWS := 8  # Phase 12E: history entries on a page
 var rpage := 0        # Phase 12E: which page of the history (0: the newest)
 
 
@@ -1126,7 +1126,7 @@ func _draw_rewards_page() -> void:
 		_regions.append([r, "tip", "", "%s\n%s\nReward: %s" % [a["title"], a["desc"], ", ".join(parts)]])
 		_rect(r, Color(0.16, 0.13, 0.06, 0.95) if done else Color(0.1, 0.08, 0.06, 0.6))
 		_outline(r, Color(0.78, 0.6, 0.3) if done else Color(0.3, 0.24, 0.15), 1.2)
-		_icon("coin", Rect2(x + 7, y + 8, 30, 30), Color.WHITE if done else Color(1, 1, 1, 0.35))
+		_icon("gold", Rect2(x + 7, y + 8, 30, 30), Color.WHITE if done else Color(1, 1, 1, 0.3))
 		_text(_font, Vector2(x + 46, y + 19), str(a["title"]), 13, TEXT if done else DIM)
 		_text(_font, Vector2(x + 46, y + 37), _rfit(str(a["desc"]), 250, 10), 10, DIM)
 		var have := int(a["have"])
@@ -1189,11 +1189,11 @@ func _draw_rewards_page() -> void:
 		_rect(badge, _type_color(str(e["category"])))
 		_text(_font, Vector2(badge.position.x, badge.position.y + 11), str(e["type"]).to_upper(), 8, INK, HORIZONTAL_ALIGNMENT_CENTER, badge.size.x)
 		_text(_font, Vector2(hx + 88, hy + 17), _rfit(str(e["title"]), hw - 96, 12), 12, TEXT)
-		_text(_font, Vector2(hx + 6, hy + 35), _rfit(", ".join(parts) if not parts.is_empty() else str(e["reason"]), hw - 140, 10), 10, Color(0.62, 0.86, 0.5))
-		_text(_font, Vector2(hx + hw - 130, hy + 35), str(e["when"]), 10, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 124)
+		_text(_font, Vector2(hx + 6, hy + 35), _rfit(", ".join(parts) if not parts.is_empty() else str(e["reason"]), hw - 196, 10), 10, Color(0.62, 0.86, 0.5))
+		_text(_font, Vector2(hx + hw - 186, hy + 35), _rfit(str(e["when"]), 180, 10), 10, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 180)
 		hy += 45
 	if bool(rm["earlier"]):
-		_text(_font, Vector2(hx, H - 38), "Rewards from before this record are listed as \"before this record\".", 10, DIM)
+		_text(_font, Vector2(hx, H - 42), "Rewards earned before this record began are listed as \"before this record\".", 10, DIM)
 	if pages > 1:
 		_page_button(Rect2(hx, H - 32, 90, 22), "Newer", -1, rpage > 0)
 		_text(_font, Vector2(hx, H - 16), "Page %d of %d" % [rpage + 1, pages], 10, DIM, HORIZONTAL_ALIGNMENT_CENTER, hw)
