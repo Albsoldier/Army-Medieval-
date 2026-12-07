@@ -11,6 +11,7 @@ const Api = preload("res://scripts/api.gd")
 const SaveGame = preload("res://scripts/save_game.gd")
 const Structure = preload("res://scripts/structure.gd")
 const Soldier = preload("res://scripts/soldier.gd")
+const Progression = preload("res://scripts/progression.gd")
 const FormationTrail = preload("res://scripts/formation_trail.gd")
 const Boat = preload("res://scripts/boat.gd")
 const Gear = preload("res://scripts/gear.gd")
@@ -234,6 +235,16 @@ var ai_usec := {"enemies": 0, "army": 0, "village": 0}
 ## their cooldowns and the wheat they hoe count the same game time. Developers:
 ## ?aiOptimization=0 (or --aiOptimization=0) updates every NPC every frame, as before.
 static var ai_optimization := true
+## Phase 12A (GRAPHICS_PHASE_12A_PLAYER_PROGRESSION.md): experience, levels and
+## skills (scripts/progression.gd). ?progression=0 (or --progression=0): none of
+## it (no experience, no skill effects, no Progression page), and a save's
+## progression is kept exactly as it was, untouched, for when it's back on.
+static var use_progression := true
+var prog = Progression.new()
+var _prog_raw: Variant = null      # the saved progression (written back as is with ?progression=0)
+var _build_pending: Array = []     # [cell, kind, built_ms]: buildings paid in experience once they stand past the undo time
+var _yield_carry := {}             # the fractions of the gathering skills' extra yields, carried to the next strike
+var _prog_timer := 0.0
 const AI_FAR := 720.0          # beyond this from you (the soldiers' drawing distance): far
 const AI_FAR_EVERY := 4
 var ai_ticked := 0             # NPCs updated this frame (for the benchmarks)
@@ -362,6 +373,11 @@ func _ready() -> void:
 	ai_optimization = aiopt_flag != "0"
 	Soldier.stuck_recovery = ai_optimization
 	Settler.cheap_updates = ai_optimization
+	var prog_flag := PerfOverlay.url_value("progression")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--progression="):
+			prog_flag = arg.trim_prefix("--progression=")
+	use_progression = prog_flag != "0"
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
 	Soldier.use_legionary_model = legionary_model != "0"  # developers: ?legionary=0 shows the old legionary, for comparing
 	var centurion_model := PerfOverlay.url_value("centurion")
@@ -870,6 +886,7 @@ func _process(delta: float) -> void:
 		for fire in campfires:
 			fire.tick(delta)
 		_tick_survival(delta)
+		_tick_progression(delta)
 		# Phase 10F: each AI system's time this frame (microseconds), for the
 		# benchmarks and the developer overlay. Four clock reads a frame.
 		var ai_t0 := Time.get_ticks_usec()
@@ -1039,6 +1056,9 @@ func _advance_clock(delta: float) -> void:
 		world.regrow(day)
 		player.sanity = minf(player.sanity + 10.0, 100.0)
 		hud.toast("Dawn of day %d. You made it through the night." % day)
+		if alive and use_progression and day > prog.dawn_day:
+			prog.dawn_day = day
+			_xp("survival", Progression.XP_DAWN)
 		_village_dawn()
 		var new_season := season_of(day)
 		if new_season != world.season:
@@ -1324,6 +1344,7 @@ func _tick_survival(delta: float) -> void:
 			loss *= 0.4
 		if loss > 0.0:
 			loss *= 1.0 - player.armour_warmth()
+			loss *= 1.0 - player.mod("hardy")   # Phase 12A: Hardy
 		player.warmth = clampf(player.warmth - loss * NIGHT_PACE * delta, 0.0, 100.0)
 
 	if near_fire or has_torch or player.lantern_lit() or n < 0.5 or _nearest(_torch_posts(), player.pos, Structure.TORCH_RADIUS) != null:
@@ -1480,7 +1501,7 @@ func _tick_wolves(delta: float) -> void:
 					pass   # blocked: no harm, it cost stamina
 				elif victim == null:
 					# Armour stops part of every blow.
-					_hurt(wolf.bite * (1.0 - player.armour_reduction()), "raiders" if raider else "wolves", wolf.pos)
+					_hurt(wolf.bite * (1.0 - player.armour_reduction()) * (1.0 - player.mod("thick_skin")), "raiders" if raider else "wolves", wolf.pos)
 					if player.armour_reduction() > 0.0 and hud.feedback_on():
 						# Phase 8F: what the armour took (the same numbers, shown).
 						hud.feedback_float("armour %d" % int(round(wolf.bite * player.armour_reduction())),
@@ -1741,6 +1762,7 @@ func _tick_camps() -> void:
 		if dist < 380.0 and not camps_found.has(id):
 			camps_found[id] = true
 			hud.toast("You spot %s. Its raiders defend it, but they never leave it." % c["name"])
+			_xp("exploration", Progression.XP_CAMP_SPOTTED, "spot:" + id)
 			_save_timer = SAVE_INTERVAL - 1.0
 		if near and not _camp_guards.has(id) and _camp_holds(id) and not _near_base(at, BASE_SAFE_RADIUS):
 			_spawn_camp_guards(c)
@@ -1751,6 +1773,7 @@ func _tick_camps() -> void:
 				_camp_guards.erase(id)
 				camps_cleared[id] = day
 				_camp_cleared(c)
+				_xp("combat", Progression.XP_CAMP_CLEARED, "camp:%s:%d" % [id, day])   # (again only once it's been retaken)
 			elif not near:
 				# Out of sight: the guards go back to their tents.
 				for r in alive_guards:
@@ -1830,6 +1853,8 @@ func _kill_wolf(wolf: Wolf, by_army: bool, by: String = "") -> void:
 	var fall_time: float = wolf.die()
 	get_tree().create_timer(fall_time + 1.0).timeout.connect(wolf.queue_free)
 	var who := by if by != "" else ("Your soldiers bring down" if by_army else "You bring down")
+	if not by_army and by == "":
+		_xp("combat", int(Progression.XP_KILL.get(wolf.kind, 4)))   # Phase 12A: your own kills only
 	hud.toast("%s the %s. +%s" % [who, wolf.display_name(), _items_text(loot)])
 
 
@@ -1907,9 +1932,13 @@ func _interact() -> void:
 		for item in gained:
 			var amount := int(gained[item])
 			amount *= _tool_bonus(item)
+			amount += _skill_yield(item, amount)   # Phase 12A: Woodcutter, Quarryman, Forager
 			player.add_item(item, amount)
 			# Phase 8F: the gain rises off what you gathered; the notifications add it up.
 			hud.feedback_gain(item, amount, ITEM_NAMES[item], world.to_3d(world.cell_center(cell)))
+		for item in gained:
+			_xp("gathering", int(Progression.XP_GATHER.get(item, 1)))   # (per strike or bush, not per piece)
+			break
 
 
 ## How much you gather per hit with the right tool in hand: an axe gives 20 wood,
@@ -1924,6 +1953,181 @@ func _tool_bonus(item: String) -> int:
 	return 1
 
 
+# ---------- Phase 12A: progression ----------
+
+const SKILL_ICONS := {"quick_hands": "sword", "thick_skin": "cuirass", "woodcutter": "axe", "quarryman": "pickaxe",
+	"forager": "berries", "torchmaker": "torch", "mender": "b_wood_wall", "endurance": "stamina", "hardy": "warmth",
+	"pathfinder": "winded", "keen_eye": "lantern"}
+const CATEGORY_ICONS := {"combat": "sword", "gathering": "axe", "crafting": "b_workbench", "survival": "fire", "exploration": "m_scroll"}
+
+
+## Awards experience (Progression.award(): daily caps, one-off keys), shows it
+## and any level gained. Returns the experience actually given (0 with
+## ?progression=0, before the game starts, or once a cap is reached).
+func _xp(source: String, amount: int, first_key := "") -> int:
+	if not use_progression or not started:
+		return 0
+	var r: Dictionary = prog.award(source, amount, day, first_key)
+	var gained := int(r["gained"])
+	if gained > 0:
+		hud.feedback_xp(gained)
+	if int(r["levels"]) > 0:
+		_on_level_up(int(r["levels"]))
+	return gained
+
+
+func _on_level_up(levels: int) -> void:
+	var pts := levels * Progression.POINTS_PER_LEVEL
+	audio.play("discover")
+	var msg := "Level %d! +%d skill point%s." % [prog.level, pts, "" if pts == 1 else "s"]
+	if not hud.character_classic:
+		msg += " Spend %s on your Progression page (K)." % ("it" if prog.points() == 1 else "them")
+	hud.toast(msg)
+	hud.feedback_float("Level %d" % prog.level, player.position + Vector3(0, 2.6, 0), Color(0.96, 0.8, 0.38), "xp", 26)
+	_save_timer = SAVE_INTERVAL - 1.0
+	if hud.is_character_open():
+		hud.refresh_character(_character_model())
+
+
+## Experience for making something (station recipes, a campfire, a torch).
+## Gear (spears, swords, armour) is paid in _make_gear, once per tier.
+func _craft_xp(id: String) -> void:
+	if id.begins_with("gear:"):
+		return
+	if TOOLS.has(id):
+		_xp("crafting", Progression.XP_CRAFT_TOOL, "tool:" + id)   # a tool: once
+		return
+	match id:
+		"smoke", "torch":
+			_xp("crafting", Progression.XP_CRAFT_SMALL)
+		"campfire":
+			_xp("crafting", Progression.XP_CAMPFIRE)
+		_:
+			_xp("crafting", Progression.XP_CRAFT)
+	if id != "smoke":
+		_xp("crafting", Progression.XP_FIRST_TIME, "craft:" + id)   # the first time only
+
+
+## The gathering skills' extra yield for a strike that gave `amount` of `item`:
+## Woodcutter (wood) and Quarryman (stone, ore, gold) add a share, with the
+## fraction carried to the next strike (so +10% of 1 by hand is one extra in
+## ten strikes); Forager adds whole handfuls of berries.
+func _skill_yield(item: String, amount: int) -> int:
+	var share := 0.0
+	match item:
+		"wood":
+			share = player.mod("woodcutter")
+		"stone", "ore", "gold":
+			share = player.mod("quarryman")
+		"berries":
+			return int(player.mod("forager"))
+	if share <= 0.0:
+		return 0
+	var extra := amount * share + float(_yield_carry.get(item, 0.0))
+	var whole := int(floor(extra + 0.0001))
+	_yield_carry[item] = maxf(extra - whole, 0.0)
+	return whole
+
+
+## Gives the player the skills' changes (none with ?progression=0).
+func _apply_progression() -> void:
+	var mods := {}
+	if use_progression:
+		for sk in Progression.SKILLS:
+			if prog.rank(sk["id"]) > 0:
+				mods[sk["id"]] = prog.effect(sk["id"])
+	player.prog_mods = mods
+
+
+## Once a second: buildings that have stood past the undo time (so can't be
+## taken down for all their materials back) are paid in experience.
+func _tick_progression(delta: float) -> void:
+	_prog_timer += delta
+	if _prog_timer < 1.0 or _build_pending.is_empty():
+		return
+	_prog_timer = 0.0
+	var now := Time.get_ticks_msec()
+	var waiting := []
+	for pb in _build_pending:
+		if now - int(pb[2]) < int(UNDO_SECONDS * 1000.0):
+			waiting.append(pb)
+			continue
+		var b: Structure = buildings.get(pb[0])
+		if b != null and b.kind == pb[1] and b.built_ms == int(pb[2]):
+			_xp("building", _build_xp(str(pb[1])))
+			_xp("building", Progression.XP_FIRST_TIME, "build:" + str(pb[1]))
+	_build_pending = waiting
+
+
+## A building's experience: 4 plus a quarter of the materials it took, at most 30.
+func _build_xp(kind: String) -> int:
+	var cost := 0
+	var c: Dictionary = Structure.info(kind)["cost"]
+	for item in c:
+		cost += int(c[item])
+	return clampi(Progression.XP_BUILD_MIN + cost / 4, Progression.XP_BUILD_MIN, Progression.XP_BUILD_MAX)
+
+
+## Learns the next rank of skill `id` (from the Progression page, after you
+## confirm). Returns "" or why not; refused requests change nothing.
+func _learn_skill(id: String) -> String:
+	if not use_progression:
+		return "Progression is off."
+	var why: String = prog.learn(id)
+	if why != "":
+		hud.toast(why)
+		return why
+	_apply_progression()
+	var sk := Progression.skill(id)
+	audio.play("craft")
+	hud.toast("You learn %s (rank %d of %d): %s %s." % [sk["name"], prog.rank(id), int(sk["max"]),
+		str(sk["value"]).to_lower(), Progression.effect_text(sk, prog.rank(id))])
+	_save_timer = SAVE_INTERVAL - 1.0
+	hud.refresh_character(_character_model())
+	return ""
+
+
+## The Progression page's data: level, experience, points, the values the
+## skills change (with and without them), each category's skills, and how much
+## each everyday activity can still give today.
+func _progression_model() -> Dictionary:
+	var tile := float(World.TILE)
+	var base_cd := Gear.SWORD_COOLDOWN if player.holding("sword") else Gear.SPEAR_COOLDOWN
+	var attrs := [
+		{"id": "sword", "skill": "quick_hands", "name": "Strike interval", "base": "%.2f s" % base_cd, "now": "%.2f s" % player.attack_cooldown()},
+		{"id": "cuirass", "skill": "thick_skin", "name": "Bite damage taken", "base": "%d%%" % int(round((1.0 - player.armour_reduction()) * 100.0)),
+			"now": "%d%%" % int(round((1.0 - player.armour_reduction()) * (1.0 - player.mod("thick_skin")) * 100.0))},
+		{"id": "axe", "skill": "woodcutter", "name": "Wood per axe chop", "base": "%d" % AXE_WOOD, "now": "%.0f" % (AXE_WOOD * (1.0 + player.mod("woodcutter")))},
+		{"id": "pickaxe", "skill": "quarryman", "name": "Stone per pick strike", "base": "%d" % PICK_STONE, "now": "%.0f" % (PICK_STONE * (1.0 + player.mod("quarryman")))},
+		{"id": "berries", "skill": "forager", "name": "Berries per bush", "base": "3", "now": "%d" % (3 + int(player.mod("forager")))},
+		{"id": "torch", "skill": "torchmaker", "name": "Torch burns", "base": "180 s", "now": "%d s" % int(180.0 * (1.0 + player.mod("torchmaker")))},
+		{"id": "b_wood_wall", "skill": "mender", "name": "Repair per patch-up", "base": "40%", "now": "%d%%" % int(round((0.4 + player.mod("mender")) * 100.0))},
+		{"id": "stamina", "skill": "endurance", "name": "Stamina recovery", "base": "22.0 / s", "now": "%.1f / s" % (22.0 * (1.0 + player.mod("endurance")))},
+		{"id": "warmth", "skill": "hardy", "name": "Cold's toll", "base": "100%", "now": "%d%%" % int(round((1.0 - player.mod("hardy")) * 100.0))},
+		{"id": "winded", "skill": "pathfinder", "name": "Sprint stamina", "base": "%.0f / s" % Player.SPRINT_COST, "now": "%.0f / s" % (Player.SPRINT_COST * (1.0 - player.mod("pathfinder")))},
+		{"id": "lantern", "skill": "keen_eye", "name": "Discover places at", "base": "%.1f m" % (DISCOVER_RADIUS / tile), "now": "%.1f m" % (DISCOVER_RADIUS * (1.0 + player.mod("keen_eye")) / tile)},
+	]
+	var skills := []
+	for sk in Progression.SKILLS:
+		var r: int = prog.rank(sk["id"])
+		var top := r >= int(sk["max"])
+		skills.append({"id": sk["id"], "name": sk["name"], "category": sk["category"], "icon": SKILL_ICONS.get(sk["id"], "xp"),
+			"rank": r, "max": int(sk["max"]), "desc": sk["desc"], "value": sk["value"],
+			"now": Progression.effect_text(sk, r) if r > 0 else "none",
+			"next": "" if top else Progression.effect_text(sk, r + 1),
+			"cost": 0 if top else int(sk["costs"][r]), "need_level": 0 if top else int(sk["levels"][r]),
+			"why": prog.cannot_learn(sk["id"])})
+	var cats := []
+	for c in Progression.CATEGORIES:
+		cats.append({"id": c, "name": Progression.CATEGORY_NAMES[c], "icon": CATEGORY_ICONS[c]})
+	var today := []
+	for src in Progression.SOURCES:
+		today.append({"id": src, "name": Progression.SOURCE_NAMES[src], "room": prog.room_today(src, day),
+			"cap": int(Progression.DAILY_CAP.get(src, -1)), "total": int(prog.totals.get(src, 0))})
+	return {"level": prog.level, "xp": prog.xp, "need": Progression.xp_to_next(prog.level), "max_level": Progression.MAX_LEVEL,
+		"points": prog.points(), "spent": prog.points_spent(), "attributes": attrs, "categories": cats, "skills": skills, "today": today}
+
+
 func _use_fire(fire: Campfire) -> void:
 	var whose := " left by %s" % fire.owner_name if fire.owner_name != "" else ""
 	if fire.is_lit():
@@ -1932,6 +2136,7 @@ func _use_fire(fire: Campfire) -> void:
 			player.add_item("raw_meat", -raw)
 			player.add_item("cooked_meat", raw)
 			hud.toast("You cook %d meat over the flames." % raw)
+			_xp("crafting", Progression.XP_CRAFT_SMALL)
 		elif player.count("wood") > 0:
 			player.add_item("wood", -1)
 			fire.add_fuel(120.0)
@@ -2093,6 +2298,7 @@ func _craft(what: String) -> void:
 			_add_campfire(pos, 360.0, "")
 			audio.play("craft", world.to_3d(pos))
 			hud.toast("You build a campfire. If you fall, you'll wake here.")
+			_craft_xp("campfire")
 			home = pos
 			save_game()
 			if api.can_post():
@@ -2102,9 +2308,10 @@ func _craft(what: String) -> void:
 				hud.toast("You're already carrying a lit torch.")
 				return
 			player.pay(cost)
-			player.torch_time = 180.0
+			player.torch_time = 180.0 * (1.0 + player.mod("torchmaker"))   # Phase 12A: Torchmaker
 			audio.play("craft")
 			hud.toast("You light a torch. It will last a while.")
+			_craft_xp("torch")
 		"spear":
 			_make_gear("spear", 1)  # a flint spear
 
@@ -2435,6 +2642,7 @@ func _on_station_action(action: String) -> void:
 	if parts[0] == "station":
 		for r in Structure.RECIPES[parts[1]]:
 			if r["id"] == parts[2] and _make(r):
+				_craft_xp(str(r["id"]))
 				_save_timer = SAVE_INTERVAL - 1.0
 		_open_station(parts[1])
 
@@ -2533,6 +2741,7 @@ func _make_gear(kind: String, tier: int) -> bool:
 		hud.toast("You put on your new %s (%s)." % [str(g["name"]).to_lower(), Gear.stat_text(kind, tier)])
 	else:
 		hud.toast("You make a %s (%s) and take it in hand." % [str(g["name"]).to_lower(), Gear.stat_text(kind, tier)])
+	_xp("crafting", Progression.XP_GEAR_BASE + Progression.XP_GEAR_PER_TIER * tier, "gear:%s:%d" % [kind, tier])
 	_save_timer = SAVE_INTERVAL - 1.0
 	return true
 
@@ -2611,12 +2820,13 @@ func _update_pois(delta: float, force: bool = false) -> void:
 		elif poi_nodes.has(id) and dist > 2600.0:
 			poi_nodes[id].queue_free()
 			poi_nodes.erase(id)
-		if started and alive and not poi_found.has(id) and dist < DISCOVER_RADIUS:
+		if started and alive and not poi_found.has(id) and dist < DISCOVER_RADIUS * (1.0 + player.mod("keen_eye")):
 			poi_found[id] = true
 			if poi_nodes.has(id):
 				poi_nodes[id].discovered = true
 			audio.play("discover")
 			hud.toast("Discovered: %s" % data["name"])
+			_xp("exploration", Progression.XP_PLACE_FOUND, "place:" + id)
 			_save_timer = SAVE_INTERVAL - 1.0
 
 
@@ -2854,6 +3064,7 @@ func _try_build(kind: String, cell: Vector2i) -> bool:
 	player.pay(Structure.info(kind)["cost"])
 	var built := _add_structure(kind, cell)
 	built.built_ms = Time.get_ticks_msec()
+	_build_pending.append([cell, kind, built.built_ms])   # Phase 12A: paid once it stands (not undone)
 	audio.play("build", world.to_3d(world.cell_center(cell)))
 	if kind == "tent":
 		home = world.cell_center(cell)
@@ -3532,12 +3743,16 @@ func _character_model() -> Dictionary:
 	]
 	return {"name": api.player_name if api.player_name != "" else "Wanderer", "subtitle": "A survivor on %s" % island_name,
 		"vitals": vitals, "stats": stats, "tools": inv["tools"], "equipment": inv["equipment"], "held": held,
-		"record": record}
+		"record": record, "progression": _progression_model() if use_progression else {}}
 
 
 func _on_inventory_action(action: String) -> void:
 	var parts := action.split(":")
 	match parts[0]:
+		"learn":   # Phase 12A: the Progression page's confirmed request
+			if parts.size() > 1:
+				_learn_skill(parts[1])
+			return
 		"eat":
 			_eat_item(parts[1])
 		"salve":
@@ -3638,7 +3853,7 @@ func _use_building(b: Structure) -> void:
 		hud.toast("Repairs need 1 %s." % material)
 		return
 	player.add_item(material, -1)
-	b.repair(max_hp * 0.4)
+	b.repair(max_hp * (0.4 + player.mod("mender")))   # Phase 12A: Mender
 	hud.toast("You patch up the %s." % b.display_name().to_lower())
 
 
@@ -4075,6 +4290,7 @@ func _harvest_field(f: Structure, by_you: bool) -> void:
 		player.add_item("wheat", Structure.FIELD_YIELD)
 		audio.play("pick", f.position, -4.0)
 		hud.toast("You harvest %d wheat and sow the field again. Bake bread at a smokehouse." % Structure.FIELD_YIELD)
+		_xp("gathering", Progression.XP_HARVEST_FIELD)
 	else:
 		_store_produce({"wheat": Structure.FIELD_YIELD}, f.pos)
 	_save_timer = SAVE_INTERVAL - 1.0
@@ -6044,6 +6260,8 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		"horses": {"tame": _export_horses(),
 			"riding": tame_horses.find(riding_horse) if riding_horse != null else -1, "taken": horses_taken.keys()},
 		"sailing": boats.find(sailing) if sailing != null else -1,
+		# Phase 12A: beside "player", so a death (which rewrites "player") keeps it.
+		"progression": prog.to_dict() if use_progression else _prog_raw,
 		"player": {
 			"pos": [player.pos.x, player.pos.y],
 			"facing": [player.facing.x, player.facing.y],
@@ -6145,6 +6363,11 @@ func _apply_save(save: Dictionary) -> bool:
 		player.armour_on = bool(p.get("armour_on", true))
 		player.lantern_on = bool(p.get("lantern_on", true))
 		player.torch_time = maxf(float(p.get("torch", 0.0)), 0.0)
+
+	# Phase 12A: saves from before 12A have none: a fresh level-1 survivor.
+	_prog_raw = save.get("progression", null)
+	prog = Progression.from_dict(_prog_raw)
+	_apply_progression()
 
 	var map_hex: Variant = save.get("map", "")
 	if typeof(map_hex) == TYPE_STRING and map_hex != "":

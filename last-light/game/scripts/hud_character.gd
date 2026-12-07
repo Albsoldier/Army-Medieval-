@@ -10,9 +10,14 @@
 ## to the inventory, then the survival record the game keeps (days lived,
 ## longest life, places found, raider camps, army ranks, village).
 ##
-## Last Light has no levels, experience, skill or attribute points: none are
-## shown. Presentation only: it reads main.gd's _character_model() and changes
-## nothing; its one button opens the inventory.
+## Phase 12A (GRAPHICS_PHASE_12A_PLAYER_PROGRESSION.md): a second page,
+## Progression (tabs in the header): your level, experience and skill points,
+## the experience each activity can still give today, the skills by category,
+## the values they change (without and with your skills), and the chosen
+## skill's card, where a point is spent in two steps (Learn, then Confirm).
+## The page only asks main.gd ("learn:<id>"), which checks and applies it.
+## With ?progression=0 the model has no progression and the screen is 8C's.
+## Otherwise presentation only: it reads main.gd's _character_model().
 extends Control
 
 const Icons = preload("res://scripts/hud_icons.gd")
@@ -43,6 +48,12 @@ var _hover := -1
 var _dragging := false
 var _frame: StyleBoxFlat
 var _card: StyleBoxFlat
+## Phase 12A: which page is shown, the category and skill chosen on the
+## Progression page, and whether it's asking to confirm spending a point.
+var page := "character"
+var category := "combat"
+var chosen := ""
+var confirming := false
 
 
 func _init() -> void:
@@ -58,12 +69,26 @@ func _init() -> void:
 func open(m: Dictionary, action: Callable, player: Node3D) -> void:
 	model = m
 	on_action = action
+	confirming = false
+	if (model.get("progression", {}) as Dictionary).is_empty():
+		page = "character"
 	close_preview()
 	preview = Preview.new()
 	preview.size = Vector2i(int(PREVIEW_RECT.size.x), int(PREVIEW_RECT.size.y))
 	add_child(preview)
 	preview.build_from(player)
 	queue_redraw()
+
+
+## Phase 12A: new data (a point spent, a level gained), same page and preview.
+func refresh(m: Dictionary) -> void:
+	model = m
+	confirming = false
+	queue_redraw()
+
+
+func has_progression() -> bool:
+	return not (model.get("progression", {}) as Dictionary).is_empty()
 
 
 ## Frees the preview and everything it loaded (the screen is closing).
@@ -93,6 +118,10 @@ func _draw() -> void:
 		_card.set_border_width_all(2)
 		_card.set_corner_radius_all(3)
 	draw_style_box(_frame, Rect2(Vector2.ZERO, size))
+	if page == "progression" and has_progression():
+		_draw_progression_page()
+		_flush()
+		return
 	draw_style_box(_card, Rect2(664, 300, 300, 244))
 	# The portrait: a dark, softly lit niche for the model.
 	_rect(PREVIEW_RECT, Color(0.05, 0.04, 0.035, 0.95))
@@ -102,13 +131,24 @@ func _draw() -> void:
 	for c in [Vector2(8, 8), Vector2(W - 8, 8), Vector2(8, H - 8), Vector2(W - 8, H - 8)]:
 		_icon("rivet", Rect2(c - Vector2(3.5, 3.5), Vector2(7, 7)))
 	_text(_title, Vector2(18, 38), "Character", 22, GOLD)
+	_tabs()
 	_button(Rect2(W - 150, 16, 132, 28), "Inventory  (I)", "inventory")
 	_text(_font, Vector2(W - 160 - 420, 36), "K or Esc to close", 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 420)
 	_rect(Rect2(16, 52, W - 32, 1), Color(0.55, 0.42, 0.25, 0.45))
 	_regions.append([PREVIEW_RECT, "preview", "", "Drag to turn"])
-	_text(_title, Vector2(20, 490), str(model.get("name", "")), 18, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 300)
-	_text(_font, Vector2(20, 510), str(model.get("subtitle", "")), 12, DIM, HORIZONTAL_ALIGNMENT_CENTER, 300)
-	_text(_font, Vector2(20, 530), "Drag to turn", 11, Color(DIM, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 300)
+	if has_progression():
+		var pg: Dictionary = model["progression"]
+		_text(_title, Vector2(20, 486), str(model.get("name", "")), 18, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 300)
+		_text(_font, Vector2(20, 504), str(model.get("subtitle", "")), 12, DIM, HORIZONTAL_ALIGNMENT_CENTER, 300)
+		var lv := Rect2(60, 512, 220, 20)
+		_regions.append([lv, "tab", "progression", "Your level and experience. Click for your Progression page."])
+		_icon("xp", Rect2(lv.position.x, lv.position.y + 1, 17, 17))
+		_text(_font, Vector2(lv.position.x + 22, lv.position.y + 14), "Level %d  ·  %s" % [int(pg["level"]), _xp_text(pg)], 12, GOLD, HORIZONTAL_ALIGNMENT_LEFT, 200)
+		_text(_font, Vector2(20, 546), "Drag to turn", 10, Color(DIM, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 300)
+	else:
+		_text(_title, Vector2(20, 490), str(model.get("name", "")), 18, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 300)
+		_text(_font, Vector2(20, 510), str(model.get("subtitle", "")), 12, DIM, HORIZONTAL_ALIGNMENT_CENTER, 300)
+		_text(_font, Vector2(20, 530), "Drag to turn", 11, Color(DIM, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 300)
 	_draw_attributes()
 	_draw_equipment()
 	_draw_record()
@@ -202,8 +242,273 @@ func _draw_record() -> void:
 			value += "  (%s)" % rec["detail"]
 		_text(_font, Vector2(790, y + 16), value, 12, INK, HORIZONTAL_ALIGNMENT_RIGHT, 158)
 		y += 24
+	if has_progression():
+		var pg: Dictionary = model["progression"]
+		var pts := int(pg["points"])
+		_text(_font, Vector2(680, 524), "Level %d of %d." % [int(pg["level"]), int(pg["max_level"])], 10, INK_DIM, HORIZONTAL_ALIGNMENT_LEFT, 268)
+		_text(_font, Vector2(680, 537), ("%d skill point%s to spend: see Progression." % [pts, "" if pts == 1 else "s"]) if pts > 0
+			else "You also grow by your gear, your army and your village.", 10, INK if pts > 0 else INK_DIM, HORIZONTAL_ALIGNMENT_LEFT, 268)
+		return
 	_text(_font, Vector2(680, 524), "Last Light has no levels or experience:", 10, INK_DIM, HORIZONTAL_ALIGNMENT_LEFT, 268)
 	_text(_font, Vector2(680, 537), "you grow by your gear, your army and your village.", 10, INK_DIM, HORIZONTAL_ALIGNMENT_LEFT, 268)
+
+
+# ---------- Phase 12A: the Progression page ----------
+
+## The two page tabs (only when there is progression).
+func _tabs() -> void:
+	if not has_progression():
+		return
+	var pts := int(model["progression"]["points"])
+	var tabs := [["character", "Character"], ["progression", "Progression" + ("  (%d)" % pts if pts > 0 else "")]]
+	var x := 160.0
+	for t in tabs:
+		var r := Rect2(x, 16, 124 if t[0] == "character" else 150, 28)
+		var on: bool = page == t[0]
+		var i := _regions.size()
+		_regions.append([r, "tab", t[0], "%s page" % t[1]])
+		_rect(r, Color(0.36, 0.25, 0.11) if on else Color(0.13, 0.1, 0.07))
+		if i == _hover and not on:
+			_rect(r, Color(1, 0.85, 0.5, 0.1))
+		_outline(r, Color(0.85, 0.66, 0.34) if on else Color(0.45, 0.35, 0.21), 1.5)
+		_text(_font, Vector2(r.position.x, r.position.y + 19), str(t[1]), 13, TEXT if on else DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		x += r.size.x + 8
+
+
+func _xp_text(pg: Dictionary) -> String:
+	if int(pg["level"]) >= int(pg["max_level"]):
+		return "highest level"
+	return "%d / %d XP" % [int(pg["xp"]), int(pg["need"])]
+
+
+func _draw_progression_page() -> void:
+	var pg: Dictionary = model["progression"]
+	for c in [Vector2(8, 8), Vector2(W - 8, 8), Vector2(8, H - 8), Vector2(W - 8, H - 8)]:
+		_icon("rivet", Rect2(c - Vector2(3.5, 3.5), Vector2(7, 7)))
+	_text(_title, Vector2(18, 38), "Character", 22, GOLD)
+	_tabs()
+	_button(Rect2(W - 150, 16, 132, 28), "Inventory  (I)", "inventory")
+	_text(_font, Vector2(W - 160 - 420, 36), "K or Esc to close", 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 420)
+	_rect(Rect2(16, 52, W - 32, 1), Color(0.55, 0.42, 0.25, 0.45))
+	var skills: Array = pg["skills"]
+	if chosen == "" or skills.filter(func(k): return k["id"] == chosen).is_empty():
+		var first: Array = skills.filter(func(k): return k["category"] == category)
+		chosen = str(first[0]["id"]) if not first.is_empty() else str(skills[0]["id"])
+	_draw_level(pg)
+	_draw_skills(pg)
+	_draw_attributes_12a(pg)
+	_draw_skill_card(pg)
+
+
+## Left: level, experience, points, and what each activity can still give today.
+func _draw_level(pg: Dictionary) -> void:
+	var x := 20.0
+	_rect(Rect2(x, 62, 300, 482), Color(0.1, 0.08, 0.06, 0.55))
+	_outline(Rect2(x, 62, 300, 482), Color(0.42, 0.32, 0.19), 1.0)
+	_icon("xp", Rect2(x + 14, 76, 58, 58))
+	_text(_font, Vector2(x + 86, 92), "LEVEL", 10, DIM)
+	_text(_title, Vector2(x + 86, 122), "%d" % int(pg["level"]), 30, GOLD)
+	_text(_font, Vector2(x + 132, 122), "of %d" % int(pg["max_level"]), 12, DIM)
+	var lvl := int(pg["level"])
+	var top := lvl >= int(pg["max_level"])
+	var bar := Rect2(x + 16, 150, 268, 12)
+	_regions.append([Rect2(x + 10, 142, 280, 40), "tip", "", "Experience towards level %d. Each level needs more: %d for this one.\nLevels give skill points." % [lvl + 1, int(pg["need"])] if not top else "You have reached the highest level."])
+	_rect(bar.grow(2), Color(0.07, 0.06, 0.05))
+	_outline(bar.grow(2), Color(0.45, 0.36, 0.22), 1.0)
+	_rect(bar, Color(0.04, 0.035, 0.03))
+	var f := 1.0 if top else clampf(float(pg["xp"]) / maxf(float(pg["need"]), 1.0), 0.0, 1.0)
+	if f > 0.0:
+		_rect(Rect2(bar.position, Vector2(bar.size.x * f, bar.size.y)), Color(0.86, 0.66, 0.25))
+		_rect(Rect2(bar.position, Vector2(bar.size.x * f, 3)), Color(1, 1, 1, 0.2))
+	_text(_font, Vector2(x + 16, 180), _xp_text(pg), 12, TEXT)
+	if not top:
+		_text(_font, Vector2(x + 16, 180), "%d to level %d" % [int(pg["need"]) - int(pg["xp"]), lvl + 1], 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 268)
+	# Skill points.
+	var pts := int(pg["points"])
+	var pr := Rect2(x + 16, 194, 268, 40)
+	_regions.append([pr, "tip", "", "Each level gives a skill point. Spend them on skills (middle); %d spent so far." % int(pg["spent"])])
+	_rect(pr, Color(0.3, 0.21, 0.09, 0.85) if pts > 0 else Color(0.08, 0.065, 0.05, 0.9))
+	_outline(pr, Color(0.85, 0.66, 0.34) if pts > 0 else Color(0.35, 0.28, 0.18), 1.5)
+	_text(_title, Vector2(pr.position.x + 14, pr.position.y + 27), "%d" % pts, 20, GOLD if pts > 0 else DIM)
+	_text(_font, Vector2(pr.position.x + 44, pr.position.y + 25), "skill point%s to spend" % ("" if pts == 1 else "s"), 13, TEXT if pts > 0 else DIM)
+	_text(_font, Vector2(pr.position.x, pr.position.y + 25), "%d spent" % int(pg["spent"]), 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, pr.size.x - 10)
+	# Experience today.
+	_header(Vector2(x + 16, 248), "Experience today", 268)
+	var y := 274.0
+	for t in pg["today"]:
+		var r := Rect2(x + 16, y, 268, 30)
+		var cap := int(t["cap"])
+		var room := int(t["room"])
+		var tip := "%s: %d experience earned in all." % [t["name"], int(t["total"])]
+		if cap > 0:
+			tip += "\nEveryday %s gives up to %d a day; %d left today." % [str(t["name"]).to_lower(), cap, room]
+		else:
+			tip += "\nFrom one-off events (places found, camps spotted, a new dawn): always counted, once each."
+		_regions.append([r, "tip", "", tip])
+		_text(_font, Vector2(r.position.x, y + 13), str(t["name"]), 12, TEXT)
+		if cap > 0:
+			var b := Rect2(r.position.x + 104, y + 5, 120, 8)
+			_rect(b, Color(0.04, 0.035, 0.03))
+			var used := clampf(float(cap - room) / float(cap), 0.0, 1.0)
+			if used > 0.0:
+				_rect(Rect2(b.position, Vector2(b.size.x * used, b.size.y)), Color(0.62, 0.5, 0.28) if room > 0 else Color(0.5, 0.3, 0.2))
+			_text(_font, Vector2(r.position.x, y + 13), ("%d left" % room) if room > 0 else "done today", 11, DIM if room > 0 else Color(0.85, 0.55, 0.4), HORIZONTAL_ALIGNMENT_RIGHT, 268)
+		else:
+			_text(_font, Vector2(r.position.x, y + 13), "one-off events", 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 268)
+		_text(_font, Vector2(r.position.x, y + 26), "%d earned" % int(t["total"]), 10, Color(DIM, 0.75))
+		y += 34
+	_wrap(Vector2(x + 16, 486), "Gathering, crafting, building and fighting give up to a day's worth each. Discoveries, firsts and each new dawn always count.", 10, Color(DIM, 0.85), 268, 4)
+
+
+## Middle top: the categories and their skills.
+func _draw_skills(pg: Dictionary) -> void:
+	var x := 340.0
+	var cats: Array = pg["categories"]
+	var w := 306.0 / cats.size()
+	for i in cats.size():
+		var c: Dictionary = cats[i]
+		var r := Rect2(x + i * w, 62, w - 4, 40)
+		var on: bool = category == c["id"]
+		var spendable := (pg["skills"] as Array).filter(func(k): return k["category"] == c["id"] and str(k["why"]) == "").size()
+		var ri := _regions.size()
+		_regions.append([r, "cat", c["id"], "%s skills%s" % [c["name"], ("\n%d you can learn now" % spendable) if spendable > 0 else ""]])
+		_rect(r, Color(0.32, 0.23, 0.1) if on else Color(0.1, 0.08, 0.06, 0.9))
+		if ri == _hover and not on:
+			_rect(r, Color(1, 0.85, 0.5, 0.1))
+		_outline(r, Color(0.85, 0.66, 0.34) if on else Color(0.38, 0.3, 0.19), 1.5 if on else 1.0)
+		_icon(str(c["icon"]), Rect2(r.position.x + (r.size.x - 22) / 2.0, r.position.y + 3, 22, 22))
+		_text(_font, Vector2(r.position.x, r.position.y + 36), str(c["name"]), 9, TEXT if on else DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		if spendable > 0:
+			_rect(Rect2(r.end.x - 9, r.position.y + 3, 6, 6), Color(0.95, 0.75, 0.3))
+	var y := 110.0
+	for k in pg["skills"]:
+		if k["category"] != category:
+			continue
+		var r := Rect2(x, y, 306, 58)
+		var on: bool = chosen == k["id"]
+		var ri := _regions.size()
+		_regions.append([r, "skill", k["id"], "%s: %s\n%s" % [k["name"], k["desc"], ("Next: " + str(k["why"])) if str(k["why"]) != "" else "Ready to learn."]])
+		_rect(r, Color(0.2, 0.15, 0.08, 0.95) if on else Color(0.1, 0.08, 0.06, 0.6))
+		if ri == _hover and not on:
+			_rect(r, Color(1, 0.85, 0.5, 0.08))
+		_outline(r, Color(0.85, 0.66, 0.34) if on else Color(0.32, 0.25, 0.16), 1.5 if on else 1.0)
+		var mastered := int(k["rank"]) >= int(k["max"])
+		_icon(str(k["icon"]), Rect2(x + 8, y + 9, 38, 38), Color.WHITE if int(k["rank"]) > 0 else Color(1, 1, 1, 0.55))
+		_text(_font, Vector2(x + 56, y + 20), str(k["name"]), 14, TEXT)
+		_pips(Vector2(x + 56, y + 28), int(k["rank"]), int(k["max"]))
+		_text(_font, Vector2(x + 56, y + 52), "%s: %s" % [str(k["value"]), str(k["now"])], 10, DIM, HORIZONTAL_ALIGNMENT_LEFT, 240)
+		if mastered:
+			_text(_font, Vector2(x, y + 20), "Mastered", 11, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 298)
+		else:
+			var ready := str(k["why"]) == ""
+			_text(_font, Vector2(x, y + 20), "%d pt%s" % [int(k["cost"]), "" if int(k["cost"]) == 1 else "s"], 11, GOLD if ready else DIM, HORIZONTAL_ALIGNMENT_RIGHT, 298)
+			if int(k["need_level"]) > int(pg["level"]):
+				_text(_font, Vector2(x, y + 36), "level %d" % int(k["need_level"]), 10, Color(0.85, 0.55, 0.4), HORIZONTAL_ALIGNMENT_RIGHT, 298)
+		y += 62
+
+
+## Rank pips: filled for ranks held.
+func _pips(at: Vector2, r: int, top: int) -> void:
+	for i in top:
+		var p := Rect2(at.x + i * 16, at.y, 12, 7)
+		_rect(p, Color(0.9, 0.7, 0.3) if i < r else Color(0.05, 0.04, 0.03))
+		_outline(p, Color(0.6, 0.47, 0.27), 1.0)
+
+
+## Middle bottom: the values the skills change, without and with your skills.
+func _draw_attributes_12a(pg: Dictionary) -> void:
+	var x := 340.0
+	_header(Vector2(x, 300), "Attributes", 306)
+	_text(_font, Vector2(x, 316), "base", 9, Color(DIM, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, 226)
+	_text(_font, Vector2(x, 316), "yours", 9, Color(DIM, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, 304)
+	var y := 322.0
+	for a in pg["attributes"]:
+		var r := Rect2(x, y, 306, 20)
+		var changed: bool = str(a["base"]) != str(a["now"])
+		var sk: Dictionary = {}
+		for k in pg["skills"]:
+			if k["id"] == a["skill"]:
+				sk = k
+		_regions.append([r, "skill", a["skill"], "%s: %s (base %s)\nChanged by %s%s." % [a["name"], a["now"], a["base"], sk.get("name", ""),
+			(" (rank %d)" % int(sk["rank"])) if int(sk.get("rank", 0)) > 0 else ", not yet learned"]])
+		_icon(str(a["id"]), Rect2(x, y + 2, 15, 15), Color.WHITE if changed else Color(1, 1, 1, 0.6))
+		_text(_font, Vector2(x + 22, y + 14), str(a["name"]), 11, TEXT if changed else DIM)
+		_text(_font, Vector2(x, y + 14), str(a["base"]), 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 226)
+		_text(_font, Vector2(x, y + 14), str(a["now"]), 11, GOLD if changed else DIM, HORIZONTAL_ALIGNMENT_RIGHT, 304)
+		y += 20
+
+
+## Right: the chosen skill's card: what it does now and next, its cost, and
+## the two-step Learn / Confirm.
+func _draw_skill_card(pg: Dictionary) -> void:
+	var k: Dictionary = {}
+	for s in pg["skills"]:
+		if s["id"] == chosen:
+			k = s
+	if k.is_empty():
+		return
+	var card := Rect2(664, 62, 300, 482)
+	_rect_q.push_front([card, PARCHMENT])   # (under everything on it)
+	_outline(card, Color(0.42, 0.31, 0.18), 2.0)
+	var x := card.position.x + 18
+	var wdt := card.size.x - 36
+	_icon(str(k["icon"]), Rect2(x, 78, 48, 48))
+	_text(_title, Vector2(x + 60, 100), str(k["name"]), 18, INK)
+	var cat_name := ""
+	for c in pg["categories"]:
+		if c["id"] == k["category"]:
+			cat_name = c["name"]
+	_text(_font, Vector2(x + 60, 120), "%s  ·  rank %d of %d" % [cat_name, int(k["rank"]), int(k["max"])], 11, INK_DIM)
+	_pips(Vector2(x + 60, 128), int(k["rank"]), int(k["max"]))
+	_rect(Rect2(x, 146, wdt, 1), Color(0.42, 0.31, 0.18, 0.5))
+	_wrap(Vector2(x, 168), str(k["desc"]), 12, INK, wdt, 4)
+	var y := 240.0
+	_text(_font, Vector2(x, y), "CHANGES", 9, INK_DIM)
+	_text(_font, Vector2(x, y + 16), str(k["value"]), 12, INK, HORIZONTAL_ALIGNMENT_LEFT, wdt)
+	y += 38
+	_text(_font, Vector2(x, y), "NOW", 9, INK_DIM)
+	_text(_font, Vector2(x, y + 16), str(k["now"]), 13, INK)
+	var mastered := int(k["rank"]) >= int(k["max"])
+	if not mastered:
+		_text(_font, Vector2(x + wdt / 2.0, y), "RANK %d" % (int(k["rank"]) + 1), 9, INK_DIM)
+		_text(_font, Vector2(x + wdt / 2.0, y + 16), str(k["next"]), 13, Color(0.45, 0.25, 0.05))
+	y += 38
+	if mastered:
+		_text(_font, Vector2(x, y + 6), "Mastered: no higher rank.", 12, INK_DIM)
+		return
+	_text(_font, Vector2(x, y), "COST", 9, INK_DIM)
+	_text(_font, Vector2(x, y + 16), "%d skill point%s" % [int(k["cost"]), "" if int(k["cost"]) == 1 else "s"], 13, INK)
+	_text(_font, Vector2(x + wdt / 2.0, y), "NEEDS", 9, INK_DIM)
+	_text(_font, Vector2(x + wdt / 2.0, y + 16), "level %d" % int(k["need_level"]), 13,
+		INK if int(pg["level"]) >= int(k["need_level"]) else Color(0.6, 0.2, 0.1))
+	y += 44
+	var why := str(k["why"])
+	if why != "":
+		_wrap(Vector2(x, y + 4), why, 11, Color(0.55, 0.2, 0.1), wdt, 3)
+		var r := Rect2(x, 470, wdt, 34)
+		_rect(r, Color(0.55, 0.48, 0.36))
+		_outline(r, Color(0.42, 0.31, 0.18), 1.5)
+		_text(_font, Vector2(r.position.x, r.position.y + 22), "Learn rank %d" % (int(k["rank"]) + 1), 13, Color(0.3, 0.24, 0.16), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		_regions.append([r, "tip", "", why])
+		return
+	if confirming:
+		_wrap(Vector2(x, y + 4), "Spend %d skill point%s on %s rank %d (%s: %s)? This can't be undone." % [int(k["cost"]), "" if int(k["cost"]) == 1 else "s",
+			k["name"], int(k["rank"]) + 1, str(k["value"]).to_lower(), k["next"]], 12, INK, wdt, 4)
+		_ink_button(Rect2(x, 470, wdt / 2.0 - 4, 34), "Confirm", "confirm", true)
+		_ink_button(Rect2(x + wdt / 2.0 + 4, 470, wdt / 2.0 - 4, 34), "Cancel", "cancel", false)
+	else:
+		_text(_font, Vector2(x, y + 16), "You have %d point%s." % [int(pg["points"]), "" if int(pg["points"]) == 1 else "s"], 12, INK_DIM)
+		_ink_button(Rect2(x, 470, wdt, 34), "Learn rank %d" % (int(k["rank"]) + 1), "learn", true)
+
+
+func _ink_button(r: Rect2, label: String, id: String, primary: bool) -> void:
+	var i := _regions.size()
+	_regions.append([r, id, chosen, ""])
+	_rect(r, Color(0.38, 0.24, 0.1) if primary else Color(0.62, 0.54, 0.4))
+	if i == _hover:
+		_rect(r, Color(1, 0.9, 0.6, 0.15))
+	_outline(r, Color(0.25, 0.16, 0.07), 1.5)
+	_text(_font, Vector2(r.position.x, r.position.y + 22), label, 13, TEXT if primary else INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
 func _button(r: Rect2, label: String, id: String) -> void:
@@ -242,10 +547,15 @@ func _text(font: Font, at: Vector2, text: String, fsize: int, color: Color, alig
 	_text_q.append([font, at, text, align, width, fsize, color])
 
 
+## Phase 12A: text wrapped to `width`, at most `lines` lines.
+func _wrap(at: Vector2, text: String, fsize: int, color: Color, width: float, lines: int) -> void:
+	_text_q.append([_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, width, fsize, color, lines])
+
+
 func _flush() -> void:
 	for q in _rect_q:
 		draw_rect(q[0], q[1])
-	if preview:
+	if preview and page == "character":
 		# The survivor, over the niche's backdrop and under the frame's text.
 		draw_texture_rect(preview.get_texture(), PREVIEW_RECT.grow(-1.5), false)
 	for q in _icon_q:
@@ -253,7 +563,10 @@ func _flush() -> void:
 	for font in [_font, _title]:
 		for q in _text_q:
 			if q[0] == font:
-				draw_string(q[0], q[1], q[2], q[3], q[4], q[5], q[6])
+				if q.size() > 7:
+					draw_multiline_string(q[0], q[1], q[2], q[3], q[4], q[5], q[7], q[6])
+				else:
+					draw_string(q[0], q[1], q[2], q[3], q[4], q[5], q[6])
 	_rect_q.clear()
 	_icon_q.clear()
 	_text_q.clear()
@@ -291,10 +604,45 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	match _regions[i][1]:
 		"preview":
-			_dragging = true
+			_dragging = page == "character"
 		"inventory", "do":
 			if on_action.is_valid():
 				on_action.call("inventory")
+		"tab":
+			show_page(str(_regions[i][2]))
+		"cat":
+			category = str(_regions[i][2])
+			chosen = ""
+			confirming = false
+			queue_redraw()
+		"skill":
+			chosen = str(_regions[i][2])
+			for k in model.get("progression", {}).get("skills", []):
+				if k["id"] == chosen:
+					category = k["category"]
+			confirming = false
+			queue_redraw()
+		"learn":
+			confirming = true
+			queue_redraw()
+		"cancel":
+			confirming = false
+			queue_redraw()
+		"confirm":
+			# The request goes to main.gd, which checks it again (points, rank,
+			# level) and refreshes this screen; a refused one changes nothing.
+			confirming = false
+			if on_action.is_valid():
+				on_action.call("learn:" + str(_regions[i][2]))
+			queue_redraw()
+
+
+## Phase 12A: shows a page ("character" or "progression"; progression only if there is any).
+func show_page(p: String) -> void:
+	page = p if p == "character" or has_progression() else "character"
+	confirming = false
+	_hover = -1
+	queue_redraw()
 
 
 func _get_tooltip(at: Vector2) -> String:
