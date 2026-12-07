@@ -1,0 +1,2 @@
+PROG_PERF {"draw_calls_closed":553,"draw_calls_open_character":594,"draw_calls_open_progression":598,"frame_ms_closed":367.8,"frame_ms_open_character":404.5,"frame_ms_open_progression":412.4,"redraws_in_20_frames_character":0,"redraws_in_20_frames_progression":0}
+PROG_PERF {"draw_calls_closed":553,"draw_calls_open_character":594,"frame_ms_closed":375.7,"frame_ms_open_character":408.3,"redraws_in_20_frames_character":0}

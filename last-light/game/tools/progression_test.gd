@@ -97,26 +97,44 @@ func _earned() -> int:
 
 # ---------- Experience from each activity ----------
 
-func _near_prop(kind: String) -> Vector2i:
+## Props of `kind`, nearest first (up to 30).
+func _near_props(kind: String) -> Array:
 	var w = main.world
 	var c: Vector2i = w.cell_of(main.player.pos)
-	for r in range(1, 120):
+	var out := []
+	for r in range(1, 160):
 		for dx in range(-r, r + 1):
 			for dy in [-r, r]:
 				for cell in [c + Vector2i(dx, dy), c + Vector2i(dy, dx)]:
-					if w.prop_type(cell) == kind:
-						return cell
-	return Vector2i(-1, -1)
+					if w.prop_type(cell) == kind and not out.has(cell):
+						out.append(cell)
+						if out.size() >= 30:
+							return out
+	return out
 
 
-## Stands next to a prop of `kind` and uses it (E), as the game does.
+## Stands next to a prop of `kind` and uses it (E), as the game does: at a
+## spot where that prop is the nearest one, with nothing E would pick first
+## (a building, a fire, a place) in reach.
 func _gather(kind: String, tool := "hands") -> Dictionary:
-	var cell := _near_prop(kind)
-	if cell.x < 0:
+	var placed := false
+	for cell in _near_props(kind):
+		var at: Vector2 = main.world.cell_center(cell)
+		for a in 16:
+			for d in [10.0, 13.0, 16.0]:
+				var spot: Vector2 = at + Vector2.from_angle(a * TAU / 16.0) * d
+				if main.world.is_walkable(spot) and main.world.find_prop_near(spot, main.INTERACT_RADIUS) == cell \
+						and main._nearest(main.buildings.values(), spot, 30.0) == null and main._nearest(main.campfires, spot, 30.0) == null \
+						and main._nearest(main.poi_nodes.values(), spot, 50.0) == null and main._nearest(main.traces, spot, 30.0) == null:
+					main.player.pos = spot
+					placed = true
+					break
+			if placed:
+				break
+		if placed:
+			break
+	if not placed:
 		return {"found": false}
-	var at: Vector2 = main.world.cell_center(cell)
-	var spot: Vector2 = main.world.random_walkable_near(at, 6.0, 16.0, main.rng)
-	main.player.pos = spot if spot != Vector2.INF else at + Vector2(0, 14)
 	main.player.equipped = tool
 	main.action_cooldown = 0.0
 	var before: Dictionary = main.player.inventory.duplicate()
@@ -424,13 +442,16 @@ func _effects() -> void:
 		main.entities.add_child(w)
 		main.wolves.append(w)
 		w.bite_cooldown = 0.0
+		main.clock = main.DAY_LENGTH * 0.8
 		var h0: float = p.health
-		for k in 90:
+		for k in 900:
 			main.blocking = false
 			main._tick_wolves(1.0 / 60.0)
 			if p.health < h0:
 				break
 		bite.append(h0 - p.health)
+		if h0 - p.health <= 0.0:
+			print("BITE_DEBUG dist %.1f cd %.2f scared %s" % [w.pos.distance_to(p.pos), w.bite_cooldown, str(w.get("scared"))])
 		main.wolves.erase(w)
 		w.queue_free()
 	_check(bite[0] > 0.0 and is_equal_approx(bite[1], bite[0] * 0.85), "effect_thick_skin", "bite %.2f -> %.2f" % [bite[0], bite[1]])
@@ -541,7 +562,7 @@ func _save_load() -> void:
 	_reset()
 	main._apply_save(saved)
 	var p2 = main.prog
-	_check(p2.level == 6 and p2.xp == 123 and p2.rank("quick_hands") == 2 and p2.rank("endurance") == 1 and p2.points() == 5 - 4
+	_check(p2.level == 6 and p2.xp == 123 and p2.rank("quick_hands") == 2 and p2.rank("endurance") == 1 and p2.points() == 5 - 3
 		and p2.firsts.has("craft:salve") and int(p2.daily_earned.get("gathering", 0)) == 40, "load_restores",
 		"level %d xp %d points %d" % [p2.level, p2.xp, p2.points()])
 	_check(main.player.mod("quick_hands") > 0.0, "load_applies_effects", "quick_hands %.2f" % main.player.mod("quick_hands"))

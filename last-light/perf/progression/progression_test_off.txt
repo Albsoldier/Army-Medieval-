@@ -1,0 +1,5 @@
+PROG_TEST off_no_xp PASS +0
+PROG_TEST off_no_effects PASS {  }
+PROG_TEST off_no_page PASS 
+PROG_TEST off_save_kept_as_is PASS {"extra_field_kept":true,"firsts":["x"],"level":9,"ranks":{"hardy":1,"quick_hands":2},"v":1,"xp":77}
+PROG_TEST_DONE 4/4

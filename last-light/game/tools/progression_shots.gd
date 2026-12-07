@@ -65,6 +65,8 @@ func _run() -> void:
 	p.equipped = "spear"
 	var sizes: Array = SIZES
 	var only := ""
+	if OS.get_cmdline_user_args().has("--measure-only"):
+		sizes = []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--sizes="):
 			sizes = Array(a.trim_prefix("--sizes=").split(",")).map(func(t): return Vector2i(int(t.split("x")[0]), int(t.split("x")[1])))
@@ -164,10 +166,13 @@ func _measure() -> void:
 	var out := {"frame_ms_closed": closed[1], "draw_calls_closed": closed[0]}
 	for pg in (["character", "progression"] if main.use_progression else ["character"]):
 		_open("late", pg)
+		for i in 3:
+			await process_frame
+		var d0: int = main.hud._char_view.draws
 		var opened := await _info(20)
 		out["frame_ms_open_" + pg] = opened[1]
 		out["draw_calls_open_" + pg] = opened[0]
-		out["redraws_" + pg] = main.hud._char_view.draws
+		out["redraws_in_20_frames_" + pg] = main.hud._char_view.draws - d0
 		main.hud.close_character()
 		for i in 3:
 			await process_frame
