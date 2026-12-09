@@ -2725,10 +2725,13 @@ func _run_game() -> void:
 				a9_sol._body.play("ss_guard")
 				a9_sol._hold = 1.0
 				var b9_moving: bool = a9_sol._moving
+				var b9_formation: String = a9_sol.formation
 				a9_sol._moving = false   # (standing on guard: a soldier still finding its way round something would be running)
+				a9_sol.formation = "line"   # (on guard, not in a shield wall, whose pose an earlier check may have left the army in)
 				a9_sol._animate(0.016)
 				b9_along = a9_sol._spear.global_transform.basis.y.normalized().dot(a9_sol._right_hand.global_transform.basis.orthonormalized().z)
 				a9_sol._moving = b9_moving
+				a9_sol.formation = b9_formation
 				a9_sol._engaged = false
 		if main.CombatAnims.spear_shield:
 			b9_thrusts.sort()

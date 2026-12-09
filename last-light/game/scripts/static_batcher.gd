@@ -92,9 +92,16 @@ func _adopt(owner_node: Node3D) -> void:
 		_dirty[key] = true
 	if keys.is_empty():
 		return
-	_owner_keys[owner_node.get_instance_id()] = keys
-	owner_node.visibility_changed.connect(_touch.bind(owner_node))
-	owner_node.tree_exiting.connect(_touch.bind(owner_node))
+	# (Phase 14C: adopted again at a new level, its new meshes join its batches.)
+	var all: Array = _owner_keys.get(owner_node.get_instance_id(), [])
+	for k in keys:
+		if not k in all:
+			all.append(k)
+	_owner_keys[owner_node.get_instance_id()] = all
+	var touch := _touch.bind(owner_node)
+	if not owner_node.visibility_changed.is_connected(touch):
+		owner_node.visibility_changed.connect(touch)
+		owner_node.tree_exiting.connect(touch)
 	set_process(true)
 
 

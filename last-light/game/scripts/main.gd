@@ -34,6 +34,7 @@ const BuildPalette = preload("res://scripts/hud_build.gd")
 const Catalog = preload("res://scripts/building_catalog.gd")      # Phase 14A
 const BuildMarkers = preload("res://scripts/build_markers.gd")    # Phase 14A
 const Plans = preload("res://scripts/enterable_plans.gd")          # Phase 14B
+const Upgrades = preload("res://scripts/upgrades.gd")              # Phase 14C
 const CombatAnims = preload("res://scripts/combat_anims.gd")  # Phase 9A  # Phase 8D: the build groups
 ## The sun's shadow setups compared in GRAPHICS_SHADOWS.md: cascades (splits)
 ## and shadow-map atlas size. All keep the 70 m shadow distance.
@@ -339,6 +340,11 @@ var _rooms: Array = []           # the buildings you can walk into (Structure)
 var _room_light: OmniLight3D     # lights the room you're in (one, made at first use)
 var _room_in: Structure          # the building you're inside, or null
 var rooms_compact := 0           # buildings from a save that couldn't spread over their tiles
+## Phase 14C (GRAPHICS_PHASE_14C_SETTLEMENT_UPGRADES.md): settlement upgrades.
+## ?upgrades=0: none offered; levels in a save kept and written back as they were.
+static var use_upgrades := true
+var _upgrades_raw: Variant = null   # the save's "upgrades", for ?upgrades=0
+var _help_cd := 0.0                 # E helping the work: a moment between strokes
 const ROOM_MAX_SLOPE := 0.9      # metres of rise across a room's tiles, at most
 var _ghost: Structure
 var audio: Audio
@@ -453,6 +459,11 @@ func _ready() -> void:
 		if arg.begins_with("--baseRoad="):
 			road_flag = arg.trim_prefix("--baseRoad=")
 	Player.use_helm = helm_flag != "0"
+	var up_flag := PerfOverlay.url_value("upgrades")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--upgrades="):
+			up_flag = arg.trim_prefix("--upgrades=")
+	use_upgrades = up_flag != "0"
 	Boat.use_helm = helm_flag != "0"
 	load("res://scripts/village_paths.gd").base_road_on = road_flag != "0"
 	Settler.cheap_updates = ai_optimization
@@ -863,6 +874,7 @@ func _setup_input() -> void:
 	_bind("journal", [KEY_J])     # Phase 12B: the Journal (objectives and milestones)
 	_bind("quests", [KEY_L])      # Phase 12C: the Quest log
 	_bind("catalogue", [KEY_U])   # Phase 12D: the Catalogue of unlockables
+	_bind("upgrade", [KEY_P])     # Phase 14C: upgrade the building next to you
 	_bind("rewards", [KEY_O])     # Phase 12E: the Rewards page (achievements, history)
 	if not InputMap.has_action("block"):
 		InputMap.add_action("block")   # hold the right mouse button
@@ -1031,6 +1043,7 @@ func _process(delta: float) -> void:
 		var ai_t2 := Time.get_ticks_usec()
 		_tick_defences(delta)
 		_tick_village(delta)
+		_tick_upgrades(delta)   # Phase 14C
 		var ai_t3 := Time.get_ticks_usec()
 		ai_usec["enemies"] = ai_t1 - ai_t0
 		ai_usec["army"] = ai_t2 - ai_t1
@@ -1140,6 +1153,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_open_catalogue()
 	elif event.is_action_pressed("rewards"):
 		_open_rewards()
+	elif event.is_action_pressed("upgrade") and use_upgrades:
+		var near := _nearest(buildings.values(), player.pos, 30.0)   # Phase 14C: P upgrades the building next to you
+		if near != null:
+			_try_upgrade(near)
+		else:
+			hud.toast("Stand next to one of your buildings and press P to upgrade it.")
 	elif event.is_action_pressed("demolish"):
 		_ask_demolish()
 	elif _slot_pressed(event) >= 0:
@@ -4373,14 +4392,123 @@ func _enter_test_setup() -> void:
 			for c in [c0 + Vector2i(dx, -r), c0 + Vector2i(dx, r)]:
 				if _room_problem("house", c, 0, true) == "" and world.is_walkable(Plans.to_world(Plans.door_point("house"), Structure.room_for(world, "house", c, 0)["centre"], 0) * World.TILE + Vector2(0, 24)):
 					var b := _add_structure("house", c)
-					player.pos = b.door_pos() + Vector2(0, 26)
+					player.pos = b.door_pos() + Vector2(0, 10 if PerfOverlay.url_value("upgradetest") == "1" else 26)   # (14C's test: close enough for P)
 					player.facing = Vector2(0, -1)
 					cam_yaw = 0.0
 					zoom = 1.0
 					_enter_test = true
 					print("ENTER_TEST_SETUP house at %s" % str(c))
+					if PerfOverlay.url_value("upgradetest") == "1":
+						for item in ["wood", "stone", "iron"]:   # (Phase 14C's browser test: enough to upgrade it twice)
+							player.add_item(item, 80)
 					return
 	print("ENTER_TEST_SETUP no room")
+
+
+# ---------- Phase 14C: settlement upgrades ----------
+
+## A building's number at its level (`table`: level -> value), or `base` with ?upgrades=0.
+func _up(b: Structure, table: Dictionary, base: float) -> float:
+	if not use_upgrades:
+		return base
+	return float(table.get(b.level, base))
+
+
+func _field_wheat(f: Structure) -> int:
+	return int(_up(f, Upgrades.FIELD_WHEAT, Structure.FIELD_YIELD))
+
+
+## The beds in `houses`, by each one's level (2 each, as before, with ?upgrades=0).
+func _beds(houses: Array) -> int:
+	var n := 0
+	for h in houses:
+		n += int(_up(h, Upgrades.BEDS, HOUSE_BEDS))
+	return n
+
+
+## Phase 14C: the card's upgrade button: its level, and what the next costs.
+func _upgrade_card(b: Structure) -> Dictionary:
+	if not use_upgrades or not Upgrades.has(b.kind):
+		return {}
+	var out := {"level": b.level, "max_level": Upgrades.MAX_LEVEL}
+	if b.level < Upgrades.MAX_LEVEL and b.build_to == 0:
+		var nxt: Dictionary = Upgrades.level(b.kind, b.level + 1)
+		var problem := _upgrade_problem(b)
+		out["upgrade"] = problem == ""
+		out["upgrade_tip"] = "P: upgrade to %s (%s): %s. %s" % [nxt["name"], _items_text(nxt["cost"]), nxt["does"], problem]
+	return out
+
+
+## Why `b` can't be upgraded now, or "".
+func _upgrade_problem(b: Structure) -> String:
+	if not use_upgrades or not Upgrades.has(b.kind):
+		return "This can't be upgraded."
+	if b.build_to > 0:
+		return "The work on it is under way."
+	if b.level >= Upgrades.MAX_LEVEL:
+		return "It's as fine as it gets."
+	if not purge.is_empty() and purge["vault"] == b:
+		return "Not during the purge!"
+	var cost := Upgrades.cost(b.kind, b.level + 1)
+	if not player.can_afford(cost):
+		return "Needs %s." % _items_text(cost)
+	return ""
+
+
+## Pays for its next level and starts the work (scaffolding goes up).
+func _try_upgrade(b: Structure) -> bool:
+	var problem := _upgrade_problem(b)
+	if problem != "":
+		hud.toast(problem)
+		return false
+	var to := b.level + 1
+	player.pay(Upgrades.cost(b.kind, to))
+	b.set_work(to, float(Upgrades.BUILD_TIME[to]))
+	if _enter_test:
+		print("UPGRADE_START %s %d" % [b.kind, to])
+	audio.play("build", b.position)
+	hud.toast("Work begins on the %s: it will be a %s. E there helps it along." % [b.display_name().to_lower(), Upgrades.level_name(b.kind, to).to_lower()])
+	_save_timer = SAVE_INTERVAL - 1.0
+	return true
+
+
+## E at a building under work: a stroke of help.
+func _help_build(b: Structure) -> void:
+	if _help_cd > 0.0:
+		return
+	_help_cd = 0.4
+	player.swing()
+	audio.play("build", b.position, -6.0, 0.2)
+	b.build_left = maxf(b.build_left - Upgrades.HELP, 0.0)
+
+
+## The work goes on: done, the building stands at its new level.
+func _tick_upgrades(delta: float) -> void:
+	_help_cd = maxf(_help_cd - delta, 0.0)
+	if not use_upgrades:
+		return
+	for b in buildings.values():
+		if b.build_to <= 0:
+			continue
+		b.build_left -= delta
+		if b.build_left <= 0.0:
+			var to: int = b.build_to
+			b.set_work(0, 0.0)
+			b.set_level(to)
+			if _enter_test:
+				print("UPGRADE_DONE %s %d" % [b.kind, to])
+			audio.play("build", b.position)
+			hud.toast("The %s is finished." % b.display_name().to_lower())
+			_save_timer = SAVE_INTERVAL - 1.0
+
+
+## Levels for the save ("x,y": [level, building to, seconds left]), those above level 1 or under work.
+func _export_upgrades() -> Dictionary:
+	var out := {}
+	for b in buildings.values():
+		if b.level > 1 or b.build_to > 0:
+			out["%d,%d" % [b.cell.x, b.cell.y]] = [b.level, b.build_to, snappedf(b.build_left, 0.1)]
+	return out
 
 
 ## Phase 14B: the facing a building of `kind` would be built with.
@@ -4755,7 +4883,7 @@ func _on_build_palette(action: String) -> void:
 ## gave and the building's own state (health, stores, growth), as data.
 func _building_card_model(b: Structure, hint: String) -> Dictionary:
 	var info: Dictionary = Structure.info(b.kind)
-	var max_hp := Structure.max_hp(b.kind)
+	var max_hp := b.full_hp()   # (Phase 14C: at its level)
 	var damaged: bool = b.hp < max_hp - 1.0
 	var lines := []
 	var progress := -1.0
@@ -4794,6 +4922,13 @@ func _building_card_model(b: Structure, hint: String) -> Dictionary:
 			lines.append("%d damage every %.1f s to what steps on it" % [Structure.TRAP_DAMAGE, Structure.TRAP_COOLDOWN])
 		"oil_gate":
 			lines.append("Scalds for %d every %.1f s" % [Structure.OIL_DAMAGE, Structure.OIL_COOLDOWN])
+	if use_upgrades and Upgrades.has(b.kind):
+		# Phase 14C: its level, the work under way, or what the next one does.
+		if b.build_to > 0:
+			progress = 1.0 - b.build_left / float(Upgrades.BUILD_TIME[b.build_to])
+			progress_label = "Building: %s (%d s)" % [Upgrades.level_name(b.kind, b.build_to), ceili(b.build_left)]
+			use = "Help build"
+		lines.push_front("Level %d of %d" % [b.level, Upgrades.MAX_LEVEL] + (("  ·  next: %s, %s" % [Upgrades.level_name(b.kind, b.level + 1), Upgrades.level(b.kind, b.level + 1)["does"]]) if b.level < Upgrades.MAX_LEVEL and b.build_to == 0 else ""))
 	var material := "stone" if b.kind == "stone_wall" else "wood"
 	var use_tip := hint
 	if use == "" and damaged:
@@ -4809,7 +4944,7 @@ func _building_card_model(b: Structure, hint: String) -> Dictionary:
 		return {"kind": b.kind, "name": b.display_name(), "category": Catalog.category_name(b.kind),
 			"hp": snappedf(b.hp, 1.0), "max_hp": max_hp, "lines": lines, "progress": snappedf(progress, 0.01),
 			"progress_label": progress_label, "use": use, "use_tip": use_tip, "can_demolish": not locked,
-			"demolish_tip": "Take it down (asks first). You get back %s." % (_items_text(refund) if not refund.is_empty() else "nothing")}.merged(extra)
+			"demolish_tip": "Take it down (asks first). You get back %s." % (_items_text(refund) if not refund.is_empty() else "nothing")}.merged(extra).merged(_upgrade_card(b))
 	return {"kind": b.kind, "name": b.display_name(), "category": str(BuildPalette.GROUPS.get(b.kind, "")),
 		"hp": snappedf(b.hp, 1.0), "max_hp": max_hp, "lines": lines, "progress": snappedf(progress, 0.01),
 		"progress_label": progress_label, "use": use, "use_tip": use_tip, "can_demolish": not locked,
@@ -4824,6 +4959,8 @@ func _on_building_card(action: String, b: Structure) -> void:
 		_use_building(b)
 	elif action == "demolish":
 		_ask_demolish()
+	elif action == "upgrade":
+		_try_upgrade(b)   # Phase 14C
 
 
 func _build_action_text(cell: Vector2i, problem: String) -> String:
@@ -4838,7 +4975,10 @@ func _build_action_text(cell: Vector2i, problem: String) -> String:
 ## What you get back for taking down a building: everything if you built it
 ## in the last minute (a mistake), otherwise half.
 func _refund(b: Structure) -> Dictionary:
-	var cost: Dictionary = Structure.info(b.kind)["cost"]
+	var cost: Dictionary = Structure.info(b.kind)["cost"].duplicate()
+	# Phase 14C: and what its upgrades cost (the one being built too), at the same share.
+	for item in Upgrades.spent(b.kind, maxi(b.level, b.build_to)):
+		cost[item] = int(cost.get(item, 0)) + int(Upgrades.spent(b.kind, maxi(b.level, b.build_to))[item])
 	var full: bool = b.built_ms >= 0 and Time.get_ticks_msec() - b.built_ms <= int(UNDO_SECONDS * 1000.0)
 	var out := {}
 	for item in cost:
@@ -5398,7 +5538,9 @@ func _on_inventory_action(action: String) -> void:
 
 
 func _building_hint(b: Structure) -> String:
-	var damaged: bool = b.hp < Structure.max_hp(b.kind) - 1.0
+	if b.build_to > 0 and use_upgrades:
+		return "E: help build the %s (%d s of work left)" % [Upgrades.level_name(b.kind, b.build_to).to_lower(), ceili(b.build_left)]
+	var damaged: bool = b.hp < b.full_hp() - 1.0
 	match b.kind:
 		"chest":
 			return "E: open the chest"
@@ -5420,11 +5562,14 @@ func _building_hint(b: Structure) -> String:
 			if b.enterable and _room_in != b:
 				return "The door is by the lantern: walk in, and up the ladder to the lookout"   # Phase 14B
 	if damaged:
-		return "E: repair the %s (%d%%)" % [b.display_name().to_lower(), int(100.0 * b.hp / Structure.max_hp(b.kind))]
+		return "E: repair the %s (%d%%)" % [b.display_name().to_lower(), int(100.0 * b.hp / b.full_hp())]
 	return ""
 
 
 func _use_building(b: Structure) -> void:
+	if b.build_to > 0 and use_upgrades:
+		_help_build(b)   # Phase 14C: the work on its upgrade
+		return
 	match b.kind:
 		"field":
 			if b.is_ripe():
@@ -5459,7 +5604,7 @@ func _use_building(b: Structure) -> void:
 		"workbench", "forge", "smokehouse":
 			_open_station(b.kind)
 			return
-	var max_hp := Structure.max_hp(b.kind)
+	var max_hp := b.full_hp()
 	if b.hp >= max_hp - 1.0:
 		hud.toast("The %s is in good shape." % b.display_name().to_lower())
 		return
@@ -5721,17 +5866,17 @@ func _tick_defences(delta: float) -> void:
 			continue
 		match b.kind:
 			"archer_tower":
-				var foe := _nearest_enemy(b.pos, Structure.TOWER_RANGE)
+				var foe := _nearest_enemy(b.pos, Structure.TOWER_RANGE * _up(b, Upgrades.REACH, 1.0))
 				if foe != null:
 					b.cooldown = Structure.TOWER_COOLDOWN
 					b.shoot(foe.position + Vector3(0, 0.6, 0))
-					_defence_hit(foe, Structure.TOWER_DAMAGE, "Your archer tower brings down")
+					_defence_hit(foe, int(_up(b, Upgrades.TOWER_HIT, Structure.TOWER_DAMAGE)), "Your archer tower brings down")
 			"spike_trap":
 				var foe := _nearest_enemy(b.pos, 11.0)
 				if foe != null:
 					b.cooldown = Structure.TRAP_COOLDOWN
 					audio.play("hit", b.position, -6.0)
-					_defence_hit(foe, Structure.TRAP_DAMAGE, "Your spike trap brings down")
+					_defence_hit(foe, int(_up(b, Upgrades.TRAP_HIT, Structure.TRAP_DAMAGE)), "Your spike trap brings down")
 			"oil_gate":
 				if _nearest_enemy(b.pos, Structure.OIL_RANGE) != null:
 					b.cooldown = Structure.OIL_COOLDOWN
@@ -5739,7 +5884,7 @@ func _tick_defences(delta: float) -> void:
 					audio.play("hurt", b.position, -8.0)
 					for w in wolves.duplicate():
 						if not w.dead and w.pos.distance_to(b.pos) < Structure.OIL_RANGE:
-							_defence_hit(w, Structure.OIL_DAMAGE, "Boiling oil brings down")
+							_defence_hit(w, int(_up(b, Upgrades.OIL_HIT, Structure.OIL_DAMAGE)), "Boiling oil brings down")
 
 
 func _defence_hit(foe: Wolf, amount: int, by: String) -> void:
@@ -5902,13 +6047,13 @@ func _harvest_field(f: Structure, by_you: bool) -> void:
 		return
 	f.set_growth(0.0)
 	if by_you:
-		player.add_item("wheat", Structure.FIELD_YIELD)
+		player.add_item("wheat", _field_wheat(f))
 		audio.play("pick", f.position, -4.0)
-		hud.toast("You harvest %d wheat and sow the field again. Bake bread at a smokehouse." % Structure.FIELD_YIELD)
+		hud.toast("You harvest %d wheat and sow the field again. Bake bread at a smokehouse." % _field_wheat(f))
 		_xp("gathering", Progression.XP_HARVEST_FIELD)
 		_obj_event("harvest", "", 1)
 	else:
-		_store_produce({"wheat": Structure.FIELD_YIELD}, f.pos)
+		_store_produce({"wheat": _field_wheat(f)}, f.pos)
 	_save_timer = SAVE_INTERVAL - 1.0
 
 
@@ -6054,7 +6199,7 @@ func _village_dawn() -> void:
 		else:
 			player.add_item("gold", taxes_last)
 	var arrived := PackedStringArray()
-	var beds := houses.size() * HOUSE_BEDS - settlers.size()
+	var beds := _beds(houses) - settlers.size()   # (Phase 14C: by each cottage's level)
 	for k in mini(beds, 2):
 		if _food_in_store() < SETTLER_FOOD * 2:
 			break
@@ -6133,7 +6278,7 @@ func _open_village() -> void:
 	var houses := _count("house")
 	var ripe := _fields.filter(func(f): return f.is_ripe()).size()
 	var about := [
-		{"name": "Cottages", "detail": "%d  (%d beds)" % [houses, houses * HOUSE_BEDS]},
+		{"name": "Cottages", "detail": "%d  (%d beds)" % [houses, _beds(buildings.values().filter(func(b): return b.kind == "house"))]},
 		{"name": "Settlers", "detail": "%d" % settlers.size()},
 		{"name": "Food in your chests", "detail": "%d  (they eat %d a day)" % [_food_in_store(), settlers.size() * SETTLER_FOOD]},
 		{"name": "Taxes this morning", "detail": "%d gold" % taxes_last},
@@ -6583,7 +6728,11 @@ func _tick_boat() -> void:
 # ---------- Army ----------
 
 func _army_capacity() -> int:
-	return mini(Soldier.MAX_ARMY, Soldier.PER_BARRACKS * _count("barracks"))
+	var room := 0
+	for b in buildings.values():
+		if b.kind == "barracks":
+			room += int(Upgrades.BARRACKS_ROOM[b.level]) if use_upgrades else Soldier.PER_BARRACKS   # (Phase 14C: by its level)
+	return mini(Soldier.MAX_ARMY, room)
 
 
 func _count_kind(kind: String) -> int:
@@ -7938,6 +8087,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		"places": {"found": poi_found.keys(), "looted": poi_looted.keys(), "shrine_days": shrine_days},
 		"structures": _export_structures(),
 		"facings": _export_facings() if use_build_system else _facings_raw,   # Phase 14A (buildings turned with R)
+		"upgrades": _export_upgrades() if use_upgrades else _upgrades_raw,   # Phase 14C
 		"soldiers": _export_soldiers(),
 		"army_mode": army_mode,
 		"formation": formation,
@@ -8126,6 +8276,24 @@ func _apply_save(save: Dictionary) -> bool:
 		if not ordered.has(oc):
 			ordered[oc] = buildings[oc]
 	buildings = ordered
+	# Phase 14C: levels, and work under way ("x,y": [level, building to, seconds left]).
+	# A save from before 14C has none: every building at level 1, as it was.
+	_upgrades_raw = save.get("upgrades", null)
+	if use_upgrades and typeof(_upgrades_raw) == TYPE_DICTIONARY:
+		for key in _upgrades_raw:
+			var parts := str(key).split(",")
+			var row: Variant = _upgrades_raw[key]
+			if parts.size() != 2 or typeof(row) != TYPE_ARRAY or (row as Array).size() < 3:
+				continue
+			var ub: Structure = buildings.get(Vector2i(int(parts[0]), int(parts[1])))
+			if ub == null or not Upgrades.has(ub.kind):
+				continue
+			var hp_now := ub.hp
+			ub.set_level(Upgrades.clean_level(row[0]))
+			ub.hp = minf(hp_now, ub.full_hp())   # (the health saved, at its level)
+			var to := int(row[1]) if typeof(row[1]) in [TYPE_INT, TYPE_FLOAT] else 0
+			if to == ub.level + 1 and to <= Upgrades.MAX_LEVEL:
+				ub.set_work(to, clampf(float(row[2]) if typeof(row[2]) in [TYPE_INT, TYPE_FLOAT] else 0.0, 0.0, float(Upgrades.BUILD_TIME[to])))
 	army_mode = "guard" if str(save.get("army_mode", "follow")) == "guard" else "follow"
 	var raids: Variant = save.get("raids", {})
 	if typeof(raids) == TYPE_DICTIONARY:

@@ -36,14 +36,47 @@ static var _glow_mat: StandardMaterial3D
 # The mesh being made, by part.
 var _parts := {}
 var _part := "lower"
+var _level := 1   # Phase 14C: the level being drawn
 
 
-static func meshes(kind: String) -> Dictionary:
-	if not _cache.has(kind):
+static func meshes(kind: String, lv := 1) -> Dictionary:
+	var key := "%s:%d" % [kind, lv]
+	if not _cache.has(key):
 		var b = load("res://scripts/enterable_models.gd").new()
+		b._level = lv
 		b._build(kind)
-		_cache[kind] = b._commit_all()
-	return _cache[kind]
+		_cache[key] = b._commit_all()
+	return _cache[key]
+
+
+## Phase 14C: a small building's additions at level `lv` (2, 3), on the same
+## material: one mesh, made once per kind and level; null at level 1.
+static func trim(kind: String, lv: int) -> Mesh:
+	if lv < 2:
+		return null
+	var key := "trim:%s:%d" % [kind, lv]
+	if not _cache.has(key):
+		var b = load("res://scripts/enterable_models.gd").new()
+		b._part = "lower"
+		b._trim_build(kind, lv)
+		var m: Dictionary = b._commit_all()
+		_cache[key] = m["lower"] if (m["lower"] as ArrayMesh).get_surface_count() > 0 else null
+	return _cache[key]
+
+
+## Phase 14C: scaffolding for the work on an upgrade, round a building you
+## walk into of `kind` (its plan's walls), or round a one-tile building ("").
+## Poles, two lifts of planks, braces and a ladder, half a metre outside the
+## walls, with the door left clear; timber and stone stacked by the back
+## corners. One mesh per kind.
+static func scaffold(kind: String) -> Mesh:
+	var key := "scaffold:" + kind
+	if not _cache.has(key):
+		var b = load("res://scripts/enterable_models.gd").new()
+		b._part = "lower"
+		b._scaffold_build(kind)
+		_cache[key] = b._commit_all()["lower"]
+	return _cache[key]
 
 
 static func glow_material() -> StandardMaterial3D:
@@ -214,6 +247,9 @@ func _build(kind: String) -> void:
 			_box(Vector3(float(ch[0]), (top + float(p["ridge"]) + 1.0) * 0.5, float(ch[1])), Vector3(0.6, float(p["ridge"]) + 1.0 - top, 0.6), BRICK, Color(0.85, 0.7, 0.62))
 			_part = "lower"
 	_furnish(kind, p, hw, hd)
+	if _level >= 2:
+		_upgrade_outside(kind, p, hw, hd)
+		_upgrade_inside(kind, p, hw, hd)
 
 
 ## Timber framing on a plastered building's outside: corner posts, a sill and a rail.
@@ -293,7 +329,7 @@ func _gable_roof(hw: float, hd: float, top: float, ridge: float, wall_layer: int
 	for side: float in [-1.0, 1.0]:
 		var eave := Vector3(0, top - 0.05, side * (hd + over))
 		var peak := Vector3(0, ridge, 0)
-		_slab(eave, peak, hw * 2.0 + over * 2.0, 0.16, TILES, ROOF)
+		_slab(eave, peak, hw * 2.0 + over * 2.0, 0.16, TILES, _roof_tint())
 	_box(Vector3(0, ridge + 0.06, 0), Vector3(hw * 2.0 + over * 2.0, 0.14, 0.24), WOOD, DARK)   # the ridge beam
 	# Gable ends: stacked boards narrowing to the ridge.
 	var steps := 6
@@ -310,7 +346,7 @@ func _gable_roof(hw: float, hd: float, top: float, ridge: float, wall_layer: int
 func _lean_roof(hw: float, hd: float, top: float, ridge: float) -> void:
 	var keep := _part
 	_part = "upper"
-	_slab(Vector3(0, ridge, -hd - 0.3), Vector3(0, top, hd + 0.5), hw * 2.0 + 0.6, 0.16, TILES, ROOF)
+	_slab(Vector3(0, ridge, -hd - 0.3), Vector3(0, top, hd + 0.5), hw * 2.0 + 0.6, 0.16, TILES, _roof_tint())
 	# The back wall rises to the roof; the sides' gables.
 	_box(Vector3(0, (top + ridge) * 0.5, -hd + 0.15), Vector3(hw * 2.0, ridge - top, 0.3), UNEVEN, PALE)
 	for x: float in [-hw + 0.15, hw - 0.15]:
@@ -702,3 +738,357 @@ func _commit_all() -> Dictionary:
 		gm.surface_set_material(0, glow_material())
 	out["glow"] = gm
 	return out
+
+
+# ---------- Phase 14C (GRAPHICS_PHASE_14C_SETTLEMENT_UPGRADES.md): levels ----------
+#
+# A room at level 2 and 3 keeps its walls, roof, door and floor plan; what
+# it gains is drawn on the outside of its walls or inside against them, above
+# head height, or within the furniture already there (on the table, the
+# shelves, behind the racks): the plan's solids and so the floor you walk on
+# are unchanged (the test checks every level's furniture against the plan).
+
+const BANNER := Color(0.62, 0.14, 0.12)
+const GOLDEN := Color(1.0, 0.82, 0.35)
+
+
+## Phase 14C: the roof's colour by level, so a settlement shows its levels
+## from above: bright clay tiles (1), weathered tiles (2), dark old tiles (3).
+func _roof_tint() -> Color:
+	return [ROOF, Color(0.74, 0.66, 0.56), Color(0.46, 0.44, 0.48)][clampi(_level, 1, 3) - 1]
+
+
+## The outside: level 2 a stone plinth round the walls, window boxes with
+## flowers, a second lantern at the door; level 3 the lower walls faced in
+## dressed stone, stone quoins at the corners, banners either side of the
+## door, a finial on the ridge.
+func _upgrade_outside(kind: String, p: Dictionary, hw: float, hd: float) -> void:
+	var keep := _part
+	var top := float(p["height"])
+	var stone: bool = p.get("stone", false)
+	if p.get("canvas", false):
+		_part = "lower"
+		# Guy ropes and pegs (2), a pennant on the ridge pole (3).
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				_box(Vector3(sx * (hw + 0.45), 0.05, sz * (hd - 0.6)), Vector3(0.06, 0.12, 0.06), WOOD, DARK)
+				_slab(Vector3(sx * (hw + 0.45), 0.08, sz * (hd - 0.6)), Vector3(sx * hw * 0.55, float(p["ridge"]) * 0.45, sz * (hd - 0.6)), 0.02, 0.02, PROPS, LINEN)
+		if _level >= 3:
+			_part = "upper"
+			_box(Vector3(0, float(p["ridge"]) + 0.6, hd - 0.1), Vector3(0.04, 1.2, 0.04), WOOD, DARK)
+			_box(Vector3(0.25, float(p["ridge"]) + 1.0, hd - 0.1), Vector3(0.45, 0.28, 0.02), CLOTH, BANNER)
+			_box(Vector3(0, float(p["ridge"]) + 0.03, 0), Vector3(0.12, 0.06, hd * 2.0), CLOTH, BANNER)   # a red ridge strip
+		_part = keep
+		return
+	var open: bool = p.get("open_front", false)
+	_part = "lower"
+	# Level 2: a stone plinth round the outside, knee high.
+	for r in [[-hw - 0.06, -hd - 0.06, hw + 0.06, -hd + 0.02], [-hw - 0.06, -hd - 0.06, -hw + 0.02, hd + 0.06], [hw - 0.02, -hd - 0.06, hw + 0.06, hd + 0.06]]:
+		_box(Vector3((r[0] + r[2]) * 0.5, 0.3, (r[1] + r[3]) * 0.5), Vector3(r[2] - r[0], 0.42, r[3] - r[1]), ROCK, Color(0.72, 0.7, 0.66))
+	if not open:
+		var door: Array = p["door"]
+		for seg in [[-hw - 0.06, float(door[0]) - 0.1], [float(door[1]) + 0.1, hw + 0.06]]:
+			if seg[1] - seg[0] > 0.1:
+				_box(Vector3((seg[0] + seg[1]) * 0.5, 0.3, hd + 0.02), Vector3(seg[1] - seg[0], 0.42, 0.08), ROCK, Color(0.72, 0.7, 0.66))
+		# A second lantern, the other side of the door.
+		var lx := float(door[0]) - 0.35
+		_box(Vector3(lx, 1.95, hd + 0.1), Vector3(0.05, 0.05, 0.25), METAL, IRON)
+		_box(Vector3(lx, 1.8, hd + 0.2), Vector3(0.14, 0.2, 0.14), METAL, Color(0.35, 0.35, 0.37))
+		_glow(Vector3(lx, 1.8, hd + 0.2), Vector3(0.1, 0.14, 0.1), Color(1.0, 0.78, 0.4))
+	# Window boxes with flowers (where it has windows).
+	if not open and top >= 2.2 and kind != "archer_tower":
+		_part = "upper"
+		var y := minf(1.75, top - 0.6) - 0.5
+		for side in [-1.0, 1.0]:
+			var x: float = side * (hw + 0.14)
+			_box(Vector3(x, y, 0.0), Vector3(0.22, 0.18, 0.8), WOOD, DARK)
+			for k in 4:
+				var col: Color = [Color(0.85, 0.2, 0.25), Color(0.95, 0.85, 0.3), Color(0.55, 0.3, 0.75), Color(0.95, 0.5, 0.2)][k]
+				_box(Vector3(x, y + 0.14, -0.3 + k * 0.2), Vector3(0.14, 0.1, 0.12), PROPS, col)
+	if kind == "archer_tower":
+		# Torches either side of the door (2); a pennant on the parapet (3).
+		_part = "lower"
+		for sx in [-1.0, 1.0]:
+			_box(Vector3(sx * 0.95, 1.7, hd + 0.08), Vector3(0.06, 0.4, 0.06), WOOD, DARK)
+			_glow(Vector3(sx * 0.95, 1.95, hd + 0.08), Vector3(0.1, 0.14, 0.1), Color(1.0, 0.6, 0.2))
+	if _level >= 3:
+		var look := float(p["lookout"][0]) if p.has("lookout") else 0.0
+		# Dressed stone over the lower walls (stone buildings: their corners in brick).
+		_part = "lower"
+		if not stone:
+			for r in [[-hw - 0.05, -hd - 0.05, hw + 0.05, -hd + 0.01], [-hw - 0.05, -hd - 0.05, -hw + 0.01, hd + 0.05], [hw - 0.01, -hd - 0.05, hw + 0.05, hd + 0.05]]:
+				_box(Vector3((r[0] + r[2]) * 0.5, 0.92, (r[1] + r[3]) * 0.5), Vector3(r[2] - r[0], 0.8, r[3] - r[1]), ROCK, Color(0.8, 0.78, 0.74))
+		# Quoins up the corners.
+		var corner_top := top if look == 0.0 else look + 0.9
+		for x in [-hw, hw]:
+			for z in [-hd, hd]:
+				var n := int((corner_top - 0.5) / 0.36)
+				for i in n:
+					var yy := 0.6 + i * 0.36
+					_part = "lower" if yy < CUT else "upper"
+					var long := i % 2 == 0
+					_box(Vector3(x + signf(x) * 0.02 - signf(x) * (0.18 if long else 0.1), yy, z + signf(z) * 0.02 - signf(z) * (0.1 if long else 0.18)),
+						Vector3(0.36 if long else 0.2, 0.3, 0.2 if long else 0.36), ROCK if not stone else BRICK, Color(0.86, 0.84, 0.8) if not stone else Color(0.82, 0.62, 0.52))
+		# Banners either side of the door (not on the open sheds' fronts: on their sides).
+		_part = "upper"
+		if not open:
+			var door2: Array = p["door"]
+			for bx in [float(door2[0]) - 0.75, float(door2[1]) + 0.75]:
+				if absf(bx) < hw - 0.3:
+					_box(Vector3(bx, minf(top, 2.6) - 0.1, hd + 0.08), Vector3(0.5, 0.06, 0.06), WOOD, DARK)
+					_box(Vector3(bx, minf(top, 2.6) - 0.7, hd + 0.06), Vector3(0.44, 1.1, 0.03), CLOTH, BANNER)
+					_box(Vector3(bx, minf(top, 2.6) - 0.6, hd + 0.08), Vector3(0.16, 0.16, 0.02), PROPS, GOLDEN)
+		else:
+			for sx in [-1.0, 1.0]:
+				_box(Vector3(sx * (hw + 0.05), 2.0, 0.6), Vector3(0.03, 1.1, 0.44), CLOTH, BANNER)
+		if p.has("ridge") and str(p["roof"]) == "gable":
+			_box(Vector3(0, float(p["ridge"]) + 0.45, 0), Vector3(0.06, 0.8, 0.06), METAL, IRON)   # the finial
+			_box(Vector3(0.15, float(p["ridge"]) + 0.75, 0), Vector3(0.3, 0.2, 0.02), METAL, GOLDEN)
+		if kind == "archer_tower":
+			_box(Vector3(hw - 0.15, look + 1.6, -hd + 0.15), Vector3(0.05, 1.6, 0.05), WOOD, DARK)
+			_box(Vector3(hw - 0.45, look + 2.15, -hd + 0.15), Vector3(0.6, 0.4, 0.02), CLOTH, BANNER)
+	_part = keep
+
+
+## The inside, against the walls, above head height or within the furniture.
+func _upgrade_inside(kind: String, p: Dictionary, hw: float, hd: float) -> void:
+	var keep := _part
+	_part = "decor"
+	var f := Plans.FLOOR_Y
+	var w := hw - Plans.WALL - 0.03   # the inside face of the side walls
+	var b := -hd + Plans.WALL + 0.03  # ... of the back wall
+	var l3 := _level >= 3
+	match kind:
+		"house":
+			_wall_shelf(Vector3(-w + 0.15, f + 1.45, 0.8), 0.9, false)
+			_sconce(Vector3(-0.2, f + 1.7, b + 0.1))
+			_herbs(Vector3(1.3, 2.25, -0.18))
+			_box(Vector3(1.0, f + 0.83, -0.25), Vector3(0.24, 0.02, 0.24), PROPS, Color(0.78, 0.74, 0.66))   # a plate on the table
+			if l3:
+				_tapestry(Vector3(w - 0.02, f + 1.55, 0.6), false, Color(0.25, 0.32, 0.55))
+				_sconce(Vector3(2.3, f + 1.7, b + 0.1))
+				_box(Vector3(1.6, f + 0.9, -0.1), Vector3(0.12, 0.2, 0.12), METAL, Color(0.7, 0.55, 0.3))   # a jug
+				_candle(Vector3(1.9, f + 1.53, -1.95))   # on the mantel
+				_candle(Vector3(1.6, f + 1.53, -1.95))
+		"barracks":
+			for z in [1.4, 2.0]:
+				_wall_shield(Vector3(w, 1.9, z), Vector3.LEFT, Color(0.25, 0.3, 0.55))
+			_banner_wall(Vector3(0, 2.2, b + 0.05), BANNER)
+			_crate(Vector3(3.3, f + 0.55, 2.2), 0.4, 0.3)   # on the crates
+			if l3:
+				_chandelier(Vector3(0, 2.4, 0.75))
+				for z in [-0.4, 0.2]:
+					_wall_shield(Vector3(-w, 2.45, z + 1.4), Vector3.RIGHT, Color(0.8, 0.65, 0.25))   # (above the spear rack)
+				_banner_wall(Vector3(-2.1, 2.2, b + 0.05), Color(0.2, 0.3, 0.55))
+				_banner_wall(Vector3(2.1, 2.2, b + 0.05), Color(0.2, 0.3, 0.55))
+		"workbench":
+			for i in 3:
+				_box(Vector3(-0.9 + i * 0.9, f + 1.55, b + 0.05), Vector3(0.5, 0.04, 0.03), METAL, IRON)   # saws on the back wall
+			_box(Vector3(-2.3, f + 1.0, 0.95), Vector3(0.1, 0.1, 1.2), WOOD, OAK)   # planks on the stack
+			if l3:
+				_wall_shelf(Vector3(0.0, f + 1.9, b + 0.2), 2.4, true)
+				_lantern(Vector3(0, 2.45, -0.8))
+				_box(Vector3(-0.6, f + 0.98, -1.75), Vector3(0.3, 0.12, 0.18), METAL, Color(0.5, 0.5, 0.52))   # a vice on the bench
+		"forge":
+			_box(Vector3(-1.6, 2.3, -1.6), Vector3(1.8, 0.5, 1.0), BRICK, Color(0.78, 0.62, 0.55))   # a hood over the hearth (above head height)
+			for i in 4:
+				_box(Vector3(-0.3 + i * 0.35, f + 1.6, b + 0.05), Vector3(0.05, 0.5, 0.04), METAL, IRON)   # tongs on the back wall
+			if l3:
+				for i in 3:   # swords on a wall rack
+					_box(Vector3(w, f + 1.5, -0.6 + i * 0.35), Vector3(0.04, 0.9, 0.06), METAL, Color(0.86, 0.86, 0.9))
+				_box(Vector3(2.3, f + 0.75, 1.0), Vector3(0.5, 0.06, 0.5), METAL, IRON)   # bars on the ore crate
+				_lantern(Vector3(0.6, 2.45, 0.2))
+		"smokehouse":
+			for i in 3:
+				_box(Vector3(-1.45, f + 1.28, -1.0 + i * 0.5), Vector3(0.16, 0.3, 0.12), PROPS, Color(0.6, 0.28, 0.2))
+				_box(Vector3(1.45, f + 1.28, -1.0 + i * 0.5), Vector3(0.16, 0.3, 0.12), PROPS, Color(0.6, 0.28, 0.2))
+			if l3:
+				for i in 5:   # sausages hung from the beam, over the racks
+					_box(Vector3(-1.45, f + 1.9, -1.2 + i * 0.4), Vector3(0.05, 0.35, 0.05), PROPS, Color(0.55, 0.22, 0.15))
+					_box(Vector3(1.45, f + 1.9, -1.2 + i * 0.4), Vector3(0.05, 0.35, 0.05), PROPS, Color(0.55, 0.22, 0.15))
+				_barrel(Vector3(1.45, f, 0.7), 0.2, 0.55)
+		"vault":
+			for x in [-1.95, 1.95]:
+				for i in 3:
+					_cyl(Vector3(x, f + 1.1, -1.6 + i * 0.6), 0.08, 0.05, METAL, GOLDEN, 8)   # gold on the shelves
+			if l3:
+				_banner_wall(Vector3(0, 2.0, b + 0.05), BANNER)
+				_sconce(Vector3(-0.9, f + 1.6, b + 0.1))
+				_sconce(Vector3(0.9, f + 1.6, b + 0.1))
+				for i in 5:
+					_cyl(Vector3(-0.5 + i * 0.25, f + 0.31, -1.35), 0.07, 0.03, METAL, GOLDEN, 8)   # coins on the plinth
+		"tent":
+			_chest(Vector3(1.45, f, 1.2), -PI / 2)
+			if l3:
+				_rug(Vector3(0, 0, -0.2), 1.1, 2.6, BANNER)
+				_lantern(Vector3(0, 2.2, 0.2))
+		"archer_tower":
+			for i in 4:
+				_cyl(Vector3(-1.28 + (i % 2) * 0.1, f + 1.05, -1.28 + (i / 2) * 0.1), 0.012, 0.6, WOOD, OAK, 4)   # more arrows
+			_wall_shield(Vector3(w, 1.7, -0.1), Vector3.LEFT, Color(0.25, 0.3, 0.55))
+			if l3:
+				_sconce(Vector3(0.0, f + 1.8, b + 0.1))
+				_crate(Vector3(1.2, f + 0.55, 1.1), 0.4, 0.4)
+	_part = keep
+
+
+func _wall_shelf(at: Vector3, length: float, along_x: bool) -> void:
+	var s := Vector3(length, 0.04, 0.26) if along_x else Vector3(0.26, 0.04, length)
+	_box(at, s, FURNITURE, OAK)
+	for i in 4:
+		var o := Vector3(-length * 0.35 + i * length * 0.23, 0.12, 0) if along_x else Vector3(0, 0.12, -length * 0.35 + i * length * 0.23)
+		var col: Color = [Color(0.72, 0.45, 0.3), Color(0.55, 0.62, 0.5), Color(0.88, 0.82, 0.66), Color(0.6, 0.5, 0.42)][i]
+		_cyl(at + o, 0.07, 0.2, PROPS, col, 8)
+
+
+func _sconce(at: Vector3) -> void:
+	_box(at + Vector3(0, -0.12, 0), Vector3(0.08, 0.06, 0.12), METAL, IRON)
+	_candle(at + Vector3(0, -0.09, 0))
+
+
+func _herbs(at: Vector3) -> void:
+	for i in 4:
+		_box(at + Vector3(-0.3 + i * 0.2, 0, 0), Vector3(0.08, 0.3, 0.08), CLOTH, Color(0.45, 0.6, 0.3).darkened(i * 0.08))
+
+
+func _tapestry(at: Vector3, along_x: bool, col: Color) -> void:
+	_box(at, Vector3(1.2, 1.0, 0.03) if along_x else Vector3(0.03, 1.0, 1.2), CLOTH, col)
+	_box(at + Vector3(0, 0.52, 0), Vector3(1.3, 0.05, 0.05) if along_x else Vector3(0.05, 0.05, 1.3), WOOD, DARK)
+
+
+func _banner_wall(at: Vector3, col: Color) -> void:
+	_box(at + Vector3(0, 0.45, 0), Vector3(0.7, 0.05, 0.05), WOOD, DARK)
+	_box(at, Vector3(0.6, 0.9, 0.03), CLOTH, col)
+	_box(at + Vector3(0, 0.1, 0.02), Vector3(0.2, 0.2, 0.02), PROPS, GOLDEN)
+
+
+func _chandelier(at: Vector3) -> void:
+	_box(at + Vector3(0, 0.25, 0), Vector3(0.03, 0.5, 0.03), METAL, IRON)
+	_cyl(at, 0.45, 0.04, METAL, IRON, 12)
+	for i in 6:
+		var a := TAU * i / 6.0
+		_candle(at + Vector3(cos(a) * 0.42, 0.02, sin(a) * 0.42))
+
+
+## A small building's additions at level `lv`.
+func _trim_build(kind: String, lv: int) -> void:
+	var l3 := lv >= 3
+	match kind:
+		"wood_wall":
+			_box(Vector3(0, 1.05, -0.2), Vector3(1.0, 0.1, 0.08), WOOD, DARK)   # a rail behind
+			_slab(Vector3(-0.42, 0.2, -0.2), Vector3(0.42, 1.0, -0.2), 0.08, 0.08, WOOD, DARK)   # a brace
+			if l3:
+				for y in [0.45, 1.35]:
+					_box(Vector3(0, y, 0.0), Vector3(1.02, 0.07, 0.34), METAL, Color(0.3, 0.3, 0.32))
+		"stone_wall":
+			for y in [0.6, 1.2]:
+				_box(Vector3(0, y, 0.0), Vector3(1.02, 0.05, 1.22), ROCK, Color(0.6, 0.58, 0.54))
+			if l3:
+				for x in [-0.33, 0.33]:
+					_box(Vector3(x, 2.45, 0.0), Vector3(0.3, 0.32, 1.0), ROCK, STONE)   # merlons
+		"gate", "oil_gate":
+			for y in [0.45, 1.25]:
+				_box(Vector3(0, y, 0.06), Vector3(0.84, 0.1, 0.05), WOOD, DARK)
+			if l3:
+				for x in [-0.3, 0.0, 0.3]:
+					_box(Vector3(x, 0.8, 0.09), Vector3(0.06, 1.2, 0.03), METAL, Color(0.3, 0.3, 0.32))
+				for x in [-0.45, 0.45]:
+					_box(Vector3(x, 2.25, 0), Vector3(0.05, 0.5, 0.05), WOOD, DARK)
+					_box(Vector3(x, 2.35, 0.05), Vector3(0.3, 0.3, 0.02), CLOTH, BANNER)
+		"torch_post":
+			for y in [1.75, 2.2]:
+				_box(Vector3(0, y, 0), Vector3(0.36, 0.03, 0.36), METAL, Color(0.3, 0.3, 0.32))
+			for x in [-0.17, 0.17]:
+				for z in [-0.17, 0.17]:
+					_box(Vector3(x, 1.97, z), Vector3(0.03, 0.45, 0.03), METAL, Color(0.3, 0.3, 0.32))   # a lantern cage
+			if l3:
+				_cyl(Vector3(0, 0.2, 0), 0.32, 0.4, ROCK, STONE, 8)   # a stone footing
+		"beacon":
+			_cyl(Vector3(0, 2.1, 0), 0.52, 0.06, METAL, Color(0.3, 0.3, 0.32), 10)
+			if l3:
+				for a in [0.0, PI]:
+					_box(Vector3(cos(a) * 0.68, 1.4, sin(a) * 0.68), Vector3(0.05, 1.6, 0.05), WOOD, DARK)
+					_box(Vector3(cos(a) * 0.68 + 0.2, 1.9, sin(a) * 0.68), Vector3(0.36, 0.5, 0.02), CLOTH, BANNER)
+		"chest":
+			for x in [-0.25, 0.25]:
+				_box(Vector3(x, 0.32, 0), Vector3(0.05, 0.6, 0.6), METAL, Color(0.3, 0.3, 0.32))
+			if l3:
+				_box(Vector3(0, 0.42, 0.29), Vector3(0.16, 0.18, 0.03), METAL, GOLDEN)   # a lock plate
+				for x in [-0.38, 0.38]:
+					_box(Vector3(x, 0.32, 0), Vector3(0.05, 0.6, 0.6), METAL, GOLDEN)
+		"field":
+			for s in [-1.0, 1.0]:   # a low fence along two sides
+				_box(Vector3(0, 0.35, s * 0.48), Vector3(1.0, 0.05, 0.04), WOOD, DARK)
+				for x in [-0.45, 0.0, 0.45]:
+					_box(Vector3(x, 0.22, s * 0.48), Vector3(0.05, 0.44, 0.05), WOOD, DARK)
+			if l3:
+				_box(Vector3(0.38, 0.7, -0.38), Vector3(0.05, 1.4, 0.05), WOOD, DARK)   # a scarecrow
+				_box(Vector3(0.38, 1.1, -0.38), Vector3(0.6, 0.05, 0.05), WOOD, DARK)
+				_box(Vector3(0.38, 1.0, -0.38), Vector3(0.28, 0.4, 0.14), CLOTH, Color(0.55, 0.4, 0.25))
+				_cyl(Vector3(0.38, 1.35, -0.38), 0.18, 0.1, CLOTH, Color(0.8, 0.68, 0.4), 8)   # its straw hat
+		"dock":
+			for x in [-0.5, 0.5]:
+				_cyl(Vector3(x, 0.55, 1.75), 0.07, 0.6, WOOD, DARK, 6)   # mooring posts
+			if l3:
+				_crate(Vector3(0.3, 0.26, 0.0), 0.4, 0.2)
+				_barrel(Vector3(-0.3, 0.26, 0.3), 0.18, 0.45)
+				_box(Vector3(-0.45, 1.3, -0.2), Vector3(0.08, 2.1, 0.08), WOOD, DARK)   # a little crane
+				_box(Vector3(-0.2, 2.3, -0.2), Vector3(0.6, 0.07, 0.07), WOOD, DARK)
+		"spike_trap":
+			for x in [-0.42, 0.42]:
+				_box(Vector3(x, 0.08, 0), Vector3(0.06, 0.08, 0.9), METAL, Color(0.3, 0.3, 0.32))
+			if l3:
+				for i in 4:
+					_box(Vector3(-0.3 + i * 0.2, 0.25, 0.42), Vector3(0.04, 0.3, 0.04), METAL, IRON)
+					_box(Vector3(-0.3 + i * 0.2, 0.25, -0.42), Vector3(0.04, 0.3, 0.04), METAL, IRON)
+
+
+## Scaffolding round a room of `kind` (or a one-tile building: "").
+func _scaffold_build(kind: String) -> void:
+	var hw := 0.75
+	var hd := 0.75
+	var top := 2.4
+	var door := [-0.5, 0.5]
+	var open_front := false
+	if kind != "":
+		var p: Dictionary = Plans.plan(kind)
+		hw = float(p["size"][0]) * 0.5 + 0.5
+		hd = float(p["size"][1]) * 0.5 + 0.5
+		top = minf(float(p["height"]) + 0.5, 3.6) if not p.get("canvas", false) else 2.4
+		door = p["door"]
+		open_front = p.get("open_front", false)
+	var dx0 := float(door[0]) - 0.6
+	var dx1 := float(door[1]) + 0.6
+	var poles := []
+	for side in [-1.0, 1.0]:
+		var n := maxi(2, int(hd * 2.0 / 1.8) + 1)
+		for i in n:
+			poles.append(Vector2(side * hw, -hd + i * hd * 2.0 / (n - 1)))
+	var nx := maxi(2, int(hw * 2.0 / 1.8) + 1)
+	for i in nx:
+		var x := -hw + i * hw * 2.0 / (nx - 1)
+		poles.append(Vector2(x, -hd))
+		if open_front or x < dx0 or x > dx1:
+			if not open_front:
+				poles.append(Vector2(x, hd))
+	for q in poles:
+		_box(Vector3(q.x, top * 0.5, q.y), Vector3(0.08, top, 0.08), WOOD, Color(0.8, 0.68, 0.5))
+	# Planks at two lifts: the back and the sides all along; the front either side of the door.
+	for y in [1.3, top - 0.1]:
+		_box(Vector3(0, y, -hd), Vector3(hw * 2.0, 0.05, 0.3), WOOD, Color(0.85, 0.72, 0.55))
+		for side in [-1.0, 1.0]:
+			_box(Vector3(side * hw, y, 0), Vector3(0.3, 0.05, hd * 2.0), WOOD, Color(0.85, 0.72, 0.55))
+		if not open_front:
+			for seg in [[-hw, dx0], [dx1, hw]]:
+				if seg[1] - seg[0] > 0.2:
+					_box(Vector3((seg[0] + seg[1]) * 0.5, y, hd), Vector3(seg[1] - seg[0], 0.05, 0.3), WOOD, Color(0.85, 0.72, 0.55))
+	# Braces along the back and a ladder at one side.
+	_slab(Vector3(-hw, 0.1, -hd - 0.05), Vector3(hw * 0.2, top - 0.2, -hd - 0.05), 0.06, 0.06, WOOD, Color(0.75, 0.62, 0.45))
+	for s in [-0.2, 0.2]:
+		_box(Vector3(-hw - 0.25, top * 0.5, s), Vector3(0.05, top, 0.05), WOOD, OAK)
+	for i in int(top / 0.35):
+		_box(Vector3(-hw - 0.25, 0.3 + i * 0.35, 0), Vector3(0.05, 0.04, 0.42), WOOD, OAK)
+	# Timber and stone by the back corners.
+	_logs(Vector3(hw + 0.7, 0.0, -hd + 0.3), 5, true)
+	for i in 6:
+		_box(Vector3(-hw - 0.6 + (i % 3) * 0.32, 0.14 + (i / 3) * 0.28, -hd - 0.5), Vector3(0.3, 0.26, 0.3), ROCK, STONE)

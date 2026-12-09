@@ -76,7 +76,8 @@ const PLANS := {
 		"ladder": [1.1, -1.25], "lookout": [5.0, 1.55],
 		"solids": [[-1.65, -1.65, -0.9, -0.9],             # arrows by the barrel
 			[-1.65, -0.25, -1.25, 1.45],                    # the weapon rack
-			[0.75, -1.65, 1.45, -0.95]]},                   # the ladder's foot (climbed with E)
+			[0.75, -1.65, 1.45, -0.95],                     # the ladder's foot (climbed with E)
+			[0.9, 0.8, 1.5, 1.4]]},                         # the crate (Phase 14C: it stood on free floor)
 }
 
 
