@@ -1,6 +1,6 @@
 Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
 
-Combat clips baked: 18 in 231.0 ms
+Combat clips baked: 18 in 184.0 ms
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
@@ -1806,6 +1806,55 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ENTER_TEST soldiers_find_their_way_round_a_barracks PASS 6 of 6 caught up in 2.0 s, 4 searches
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
 ENTER_TEST save_rows_as_before PASS [[725,459,"house",250.0,{}],[720,471,"barracks",300.0,{}]]
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
@@ -2999,7 +3048,7 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
 ENTER_TEST old_save_rooms_where_they_fit_compact_where_not PASS first true, second false, wall kept true, compact 1
 ENTER_TEST old_save_people_inside_step_out_settler_home_at_door PASS player ok true, home at door true
 ENTER_TEST old_save_written_back_unchanged PASS 
-ENTER_TEST_DONE 102/102
+ENTER_TEST_DONE 103/103
 WARNING: 3 RIDs of type "CanvasItem" were leaked.
      at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2679)
 ERROR: 13 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.

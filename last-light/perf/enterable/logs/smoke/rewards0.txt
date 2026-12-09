@@ -1,7 +1,7 @@
 Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
 
   ..   loading the main scene
-Combat clips baked: 18 in 192.5 ms
+Combat clips baked: 18 in 185.6 ms
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
@@ -572,7 +572,7 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
-  ..   main scene ready in 2771 ms
+  ..   main scene ready in 2937 ms
   ok   the island is big (1024 m across)
   ok   spawn is on land
   ok   player spawns on walkable ground
@@ -589,7 +589,7 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
   ok   wolf can play 'attack'
   ok   wolf can play 'death'
   ok   spawn height looks sane (1.93 m)
-  ..   island generated in 672 ms
+  ..   island generated in 626 ms
   ok   generation is deterministic
   ok   run started
   ok   campfire crafted
@@ -2999,7 +2999,7 @@ ERROR: Parameter "material" is null.
   ok   recruited archers
   ok   recruited a horseman
   ok   one centurion per barracks
-  ok   every soldier has a Roman name (Gnaeus Aurelius)
+  ok   every soldier has a Roman name (Vibius Antonius)
   ok   kills make veterans, elites and heroes
   ok   the soldier who killed the wolf is credited
   ok   an elite has more health and hits harder
@@ -3958,24 +3958,24 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
    at: set_buffer (scene/resources/multimesh.cpp:205)
   ok   a new building gets a footpath, gone again when it's taken down; the roads and props stay as they were (248, 249, 248)
   ok   the terrain draws the road surfaces and the cobbled places
-  ok   roadside details are the same every time, all 9 kinds, 601 of them, none on a road, path, building, prop or water (0 bad), 6 signposts
-  ok   roadside details are drawn with the props (96 near the start) but aren't props
+  ok   roadside details are the same every time, all 9 kinds, 594 of them, none on a road, path, building, prop or water (0 bad), 6 signposts
+  ok   roadside details are drawn with the props (89 near the start) but aren't props
   ok   building over a roadside detail clears it, and it's back when the building goes (rs_post)
 places to discover hash: 120632883 (31)
-  ok   abandoned props and ruins are the same every time, 13 kinds, 864 within 260 tiles of the start, none on a route, building, place, prop, rock, plant, detail, water or islet (0 bad)
-  ok   wooden props share one wood-grain material, ruins the shared stone (129 near the start)
+  ok   abandoned props and ruins are the same every time, 13 kinds, 869 within 260 tiles of the start, none on a route, building, place, prop, rock, plant, detail, water or islet (0 bad)
+  ok   wooden props share one wood-grain material, ruins the shared stone (134 near the start)
   ok   small scatter casts no shadow and has a draw distance (276 MultiMeshes), and remembered placement matches fresh
   ok   by default (no --scatterBatch=1): one MultiMesh per kind (319)
-  ok   ground vegetation is the same every time, 6 kinds, 2837 within 120 tiles of the start, none on a road, path, building, place, prop, detail, rock or water (0 bad)
-  ok   ground vegetation is drawn with the props (1649 near the start), on the props' shared leaf material
+  ok   ground vegetation is the same every time, 6 kinds, 2838 within 120 tiles of the start, none on a road, path, building, place, prop, detail, rock or water (0 bad)
+  ok   ground vegetation is drawn with the props (1650 near the start), on the props' shared leaf material
   ok   the terrain draws the forest floor
-  ok   decorative rocks are the same every time, 7 kinds, 988 within 200 tiles of the start, none on a road, path, building, place, prop, roadside detail or water (0 bad)
-  ok   rocks are drawn with the props (273 near the start), every rock mesh on one shared material
+  ok   decorative rocks are the same every time, 7 kinds, 989 within 200 tiles of the start, none on a road, path, building, place, prop, roadside detail or water (0 bad)
+  ok   rocks are drawn with the props (274 near the start), every rock mesh on one shared material
   ok   the terrain draws layered stone on rock ground
   ok   the swash on the shore follows the shoreline effects (true)
   ok   the surf follows the shoreline effects (true)
   ok   the open-sea floor plane is where it was, in the matching colour
-water and shore hash around spawn: 1787329961
+water and shore hash around spawn: 2432814096
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
@@ -4076,6 +4076,36 @@ ERROR: Parameter "material" is null.
    at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
 ERROR: Parameter "material" is null.
    at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
@@ -4188,6 +4218,36 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
   ok   taking a new cottage down removes it
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
@@ -4225,9 +4285,9 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
-  ok   walls are still drawn one by one, their shadow cast by one batch (3, then 2 once one is taken down)
+  ok   walls are still drawn one by one, their shadow cast by one batch (4, then 3 once one is taken down)
   ok   tree and bush shadow proxies are one surface each (134), the seabed casts no shadow, the terrain's fast paths are on
-  ok   places to discover are baked: 1 places, 6 mesh nodes
+  ok   places to discover are baked: 6 places, 6 mesh nodes
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
@@ -5251,7 +5311,7 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
-  ..   step 0/11520, day 1, 20793 ms
+  ..   step 0/11520, day 1, 23164 ms
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
@@ -5294,15 +5354,15 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
-  ..   step 200/11520, day 1, 21608 ms
-  ..   step 400/11520, day 1, 21983 ms
-  ..   step 600/11520, day 1, 22340 ms
-  ..   step 800/11520, day 1, 22681 ms
-  ..   step 1000/11520, day 1, 23031 ms
-  ..   step 1200/11520, day 1, 23446 ms
-  ..   step 1400/11520, day 1, 23923 ms
-  ..   step 1600/11520, day 1, 24327 ms
-  ..   step 1800/11520, day 1, 24738 ms
+  ..   step 200/11520, day 1, 23967 ms
+  ..   step 400/11520, day 1, 24336 ms
+  ..   step 600/11520, day 1, 24629 ms
+  ..   step 800/11520, day 1, 24937 ms
+  ..   step 1000/11520, day 1, 25293 ms
+  ..   step 1200/11520, day 1, 25603 ms
+  ..   step 1400/11520, day 1, 26008 ms
+  ..   step 1600/11520, day 1, 26475 ms
+  ..   step 1800/11520, day 1, 26973 ms
   ok   time passes (day 1, alive false)
   ok   death opens the epitaph dialog
   ok   after death you wake with empty hands
@@ -5355,6 +5415,6 @@ ERROR: 106 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvanc
 ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
      at: cleanup (core/object/object.cpp:2378)
-ERROR: 27 resources still in use at exit (run with --verbose for details).
+ERROR: 1 resources still in use at exit (run with --verbose for details).
    at: clear (core/io/resource.cpp:614)
 EXIT 0

@@ -1,6 +1,6 @@
 Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
 
-Combat clips baked: 18 in 164.6 ms
+Combat clips baked: 18 in 170.0 ms
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
@@ -1223,6 +1223,6 @@ ERROR: 27 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvance
 ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
      at: cleanup (core/object/object.cpp:2378)
-ERROR: 19 resources still in use at exit (run with --verbose for details).
+ERROR: 1 resources still in use at exit (run with --verbose for details).
    at: clear (core/io/resource.cpp:614)
 exit 0

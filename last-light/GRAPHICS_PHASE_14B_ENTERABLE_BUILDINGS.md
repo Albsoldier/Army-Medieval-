@@ -138,6 +138,19 @@ These keep their behaviour; only the point they aim for moved from the building'
 - **What stays the same:** formations, guard duty, fighting and their targets. The side lanes are still used when there's no route.
 - **Comparison switch:** `?soldierPaths=0` (natively `--soldierPaths=0`) gives soldiers as before.
 - **Not included:** wolves, raiders and settlers are unchanged. Settlers already search a route home; wolves and raiders have 10B's own unsticking.
+- **Ordered soldiers:** a soldier sent somewhere (click order) plans its route to where it was sent, not to the marching point a little ahead of it.
+- **Results** (run on the final code, `1be0fe5`; `perf/enterable/logs/soldier_paths/`):
+
+| Check | With route-finding | `?soldierPaths=0` |
+|---|---|---|
+| Walk-in test: six soldiers at a barracks door, you behind it | **6 of 6** caught up in 2.0 s | 4 of 6 in 15 s (the check fails) |
+| Smoke test: "soldiers gather behind you", the barracks in the way | **10 of 10** | 3 of 10 (fails) |
+| Smoke test: "selected soldiers march where you send them" | 5 of 5 | 4 of 5 |
+| AI QA (10F): a soldier sent 300 px past corners, you 900 px away | arrives in **5.0 s** | 7.2 s (2 side lanes) |
+| … you 90 px away | arrives in **4.9 s** | 8.6 s (3 side lanes) |
+
+- **AI QA tool fix:** the 10F QA tool started its walking soldier on a fixed spot, which is now inside one of the village's new buildings. It now starts on the nearest open ground.
+- **Full regression rerun on `1be0fe5`:** walk-in test 103/103; 14A building test 21/21, 21/21 and 7/7; the earlier phases' tests as before; smoke test 396/396 under all eight switches; server 37/37.
 
 ### 2.6 Assets and licences
 
@@ -183,7 +196,7 @@ All were run in this session.
 
 | Test | Result |
 |---|---|
-| **Walk-in test** (`tools/enterable_test.gd`, new) | **102/102** |
+| **Walk-in test** (`tools/enterable_test.gd`, new) | **103/103** (with the soldiers' check, section 2.6) |
 | … with `--enterable=0` (one tile each, as before; not walked into) | **2/2** |
 | 14A building test | 21/21; 21/21 with `--enterable=0`; 7/7 with `--buildSystem=0` |
 | Earlier phases: rewards, unlocks, progression, objectives, quests | 29/29, 44/44, 61/61, 38/38, 44/44 |

@@ -1,7 +1,7 @@
 Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
 
   ..   loading the main scene
-Combat clips baked: 18 in 188.1 ms
+Combat clips baked: 18 in 173.1 ms
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
@@ -572,7 +572,7 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
-  ..   main scene ready in 2987 ms
+  ..   main scene ready in 2814 ms
   ok   the island is big (1024 m across)
   ok   spawn is on land
   ok   player spawns on walkable ground
@@ -589,7 +589,7 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
   ok   wolf can play 'attack'
   ok   wolf can play 'death'
   ok   spawn height looks sane (1.93 m)
-  ..   island generated in 630 ms
+  ..   island generated in 557 ms
   ok   generation is deterministic
   ok   run started
   ok   campfire crafted
@@ -2999,7 +2999,7 @@ ERROR: Parameter "material" is null.
   ok   recruited archers
   ok   recruited a horseman
   ok   one centurion per barracks
-  ok   every soldier has a Roman name (Manius Valerius)
+  ok   every soldier has a Roman name (Appius Aurelius)
   ok   kills make veterans, elites and heroes
   ok   the soldier who killed the wolf is credited
   ok   an elite has more health and hits harder
@@ -4306,7 +4306,7 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
-  ok   effects: leaves in autumn only (149), dust in dry daylight only (176), embers on fires (3 fires), nothing piling up
+  ok   effects: leaves in autumn only (144), dust in dry daylight only (176), embers on fires (3 fires), nothing piling up
   ok   ambient sound: 14 players made once, its buses, heavy rain and thunder follow the weather, its switch mutes it
   ok   HUD: a hit takes exactly 10 (80.0 -> 70.0) and lights the edges; the panel follows health, the pack (+3 stone) and a torch; a heal glows; all of it on screen (hit true pack true heal true on screen true [] [P: (0.0, 0.0), S: (1280.0, 1280.0)])
   ok   inventory screen: shows the pack exactly; a click takes the axe in hand; eating takes one; a failed craft changes nothing and says "A torch needs 2 wood."; closing loses nothing (pack true equip true eat true fail true closed true)
@@ -4524,7 +4524,7 @@ ERROR: Parameter "material" is null.
    at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
   ok   raiders: a blow takes its damage and they flinch (HitRecieve)
   ok   enemy AI: goes for the closest, keeps it when another is only a little nearer, turns to another it can reach
-  ok   spear and shield: thrusts low and high ["Combat_sp2_thrust", "Combat_sp2_thrust_high"] ["Combat_ss_thrust", "Combat_ss_thrust_high"], a blow on the shield (Combat_ss_block, harm 0.5 as before), the spear along the hand (1.000)
+  ok   spear and shield: thrusts low and high ["Combat_sp2_thrust", "Combat_sp2_thrust_high"] ["Combat_ss_thrust", "Combat_ss_thrust_high"], a blow on the shield (Combat_ss_block, harm 0.5 as before), the spear along the hand (0.999)
   ok   atmosphere as one: storm wind 5.8 m/s, embers bend with it; light: rain 4000 -> 2000, leaves 420 -> 210; the ground fades into a new season; densities ease (one frame: 0.06 of the way)
   ok   weather: every state shows (rain 1200, storm 4000, snow 7000 particles), nothing left behind, the same weather for the same day and hour (clear)
   ok   tree and bush shadows: full proxies nearer than 45 m, fewer sides beyond (119 chunks' kinds)
@@ -5311,7 +5311,7 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
-  ..   step 0/11520, day 1, 20245 ms
+  ..   step 0/11520, day 1, 21329 ms
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
@@ -5354,15 +5354,15 @@ ERROR: Cannot set a buffer on a Multimesh that is a different size from the Mult
    at: set_buffer (scene/resources/multimesh.cpp:205)
 ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
    at: set_buffer (scene/resources/multimesh.cpp:205)
-  ..   step 200/11520, day 1, 20878 ms
-  ..   step 400/11520, day 1, 21140 ms
-  ..   step 600/11520, day 1, 21414 ms
-  ..   step 800/11520, day 1, 21688 ms
-  ..   step 1000/11520, day 1, 21976 ms
-  ..   step 1200/11520, day 1, 22253 ms
-  ..   step 1400/11520, day 1, 22548 ms
-  ..   step 1600/11520, day 1, 22830 ms
-  ..   step 1800/11520, day 1, 23107 ms
+  ..   step 200/11520, day 1, 22015 ms
+  ..   step 400/11520, day 1, 22350 ms
+  ..   step 600/11520, day 1, 22650 ms
+  ..   step 800/11520, day 1, 22938 ms
+  ..   step 1000/11520, day 1, 23201 ms
+  ..   step 1200/11520, day 1, 23482 ms
+  ..   step 1400/11520, day 1, 23799 ms
+  ..   step 1600/11520, day 1, 24105 ms
+  ..   step 1800/11520, day 1, 24511 ms
   ok   time passes (day 1, alive false)
   ok   death opens the epitaph dialog
   ok   after death you wake with empty hands
@@ -5415,6 +5415,6 @@ ERROR: 106 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvanc
 ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
      at: cleanup (core/object/object.cpp:2378)
-ERROR: 35 resources still in use at exit (run with --verbose for details).
+ERROR: 37 resources still in use at exit (run with --verbose for details).
    at: clear (core/io/resource.cpp:614)
 EXIT 0
