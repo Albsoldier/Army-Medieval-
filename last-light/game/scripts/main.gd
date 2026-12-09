@@ -4392,7 +4392,7 @@ func _enter_test_setup() -> void:
 			for c in [c0 + Vector2i(dx, -r), c0 + Vector2i(dx, r)]:
 				if _room_problem("house", c, 0, true) == "" and world.is_walkable(Plans.to_world(Plans.door_point("house"), Structure.room_for(world, "house", c, 0)["centre"], 0) * World.TILE + Vector2(0, 24)):
 					var b := _add_structure("house", c)
-					player.pos = b.door_pos() + Vector2(0, 26)
+					player.pos = b.door_pos() + Vector2(0, 10 if PerfOverlay.url_value("upgradetest") == "1" else 26)   # (14C's test: close enough for P)
 					player.facing = Vector2(0, -1)
 					cam_yaw = 0.0
 					zoom = 1.0
