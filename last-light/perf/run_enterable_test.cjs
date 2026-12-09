@@ -26,9 +26,11 @@ const { chromium } = require('playwright');
   await page.keyboard.press('h');   // (the controls list, out of the way)
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${out}-door.png`, timeout: 120000 });
+  // (A software renderer runs a frame a second or so: hold W until the game says you're in, up to 60 s.)
   await page.keyboard.down('w');
-  await page.waitForTimeout(900);
+  for (let i = 0; i < 120 && !logs.some(l => l.startsWith('ROOM_IN')); i++) await page.waitForTimeout(500);
   await page.keyboard.up('w');
+  const inMs = Date.now();
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${out}-inside.png`, timeout: 120000 });
   for (const [w, h] of [[844, 390], [768, 1024]]) {
@@ -39,7 +41,8 @@ const { chromium } = require('playwright');
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.waitForTimeout(1500);
   await page.keyboard.down('s');
-  await page.waitForTimeout(1400);
+  for (let i = 0; i < 120 && !logs.includes('ROOM_OUT'); i++) await page.waitForTimeout(500);
+  await page.waitForTimeout(1500);
   await page.keyboard.up('s');
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${out}-out.png`, timeout: 120000 });
