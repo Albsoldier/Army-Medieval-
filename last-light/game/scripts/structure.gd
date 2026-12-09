@@ -9,6 +9,7 @@ const Effects = preload("res://scripts/effects.gd")
 const Catalog = preload("res://scripts/building_catalog.gd")
 const Plans = preload("res://scripts/enterable_plans.gd")
 const Models = preload("res://scripts/enterable_models.gd")
+const Upgrades = preload("res://scripts/upgrades.gd")
 
 ## Everything that can be built, in build-menu order.
 ## blocks: "all" (nobody passes), "wolves" (only wolves are stopped) or "none".
@@ -154,6 +155,17 @@ var _model: MeshInstance3D  # the building model, when this type has one
 ## something next to it) stays as it was: one tile, its old model ("compact").
 ## Off with ?enterable=0 (every building as before), to compare.
 static var use_enterable := true
+
+## Phase 14C (GRAPHICS_PHASE_14C_SETTLEMENT_UPGRADES.md): its level (1 as
+## built, up to 3), and the work on its next one: the level being built (0:
+## none) and the seconds of work left. While the work goes on, scaffolding
+## stands round it (outside its walls, clear of its door) and it works as
+## before; done, it stands at the new level (upgrades.gd).
+var level := 1
+var build_to := 0
+var build_left := 0.0
+var _trim: MeshInstance3D       # small buildings: the level's additions to the model
+var _scaffold: Node3D
 var enterable := false
 var room: Dictionary = {}       # (world.gd rooms) kind, centre, facing, base
 var _upper: MeshInstance3D      # the roof and upper walls (faded)
@@ -260,6 +272,7 @@ func _ready() -> void:
 		_build_room()
 		rotation.y = facing * PI / 2.0   # (its plan turns with it, whatever ?buildSystem says)
 		_parts = [_model, _upper, _decor] + get_children().filter(func(n): return n is MeshInstance3D and not n in [_model, _upper, _decor])
+		_show_scaffold(build_to > 0)
 		return
 	_build_model()
 	if use_facing and facing != 0 and Catalog.can_turn(kind):
@@ -270,6 +283,9 @@ func _ready() -> void:
 	_parts = Art.bake(self, _parts, "structure:" + kind) + crops  # every building of a kind is built alike
 	if _model:
 		_parts.append(_model)  # already one mesh and one shared material: nothing to bake
+	if level > 1:
+		_make_trim()   # Phase 14C (before the batches adopt it)
+	_show_scaffold(build_to > 0)
 
 
 func is_lit() -> bool:
@@ -330,7 +346,37 @@ func pour() -> void:
 	_flash = 0.15
 
 
+## Phase 14C: its health at full, at its level.
+func full_hp() -> float:
+	return max_hp(kind) * Upgrades.hp_factor(level)
+
+
+## Phase 14C: what level its looks and effects are at (the work on the next
+## shows only as scaffolding until it's done).
+func set_level(lv: int) -> void:
+	var was := level
+	level = clampi(lv, 1, Upgrades.MAX_LEVEL)
+	if kind == "torch_post":
+		radius = TORCH_RADIUS * float(Upgrades.REACH[level])
+	elif kind == "beacon":
+		radius = BEACON_RADIUS * float(Upgrades.REACH[level])
+	if was != level and hp > 0.0:
+		hp = minf(hp * Upgrades.hp_factor(level) / Upgrades.hp_factor(was), full_hp())   # (the same share of its health)
+	if is_inside_tree():
+		_apply_level_look()
+
+
+## Phase 14C: the work on level `to` begins (`left` seconds of it), or ends (to 0).
+func set_work(to: int, left: float) -> void:
+	build_to = to
+	build_left = maxf(left, 0.0)
+	if is_inside_tree():
+		_show_scaffold(build_to > 0)
+
+
 func display_name() -> String:
+	if level > 1 and Upgrades.level_name(kind, level) != "":
+		return Upgrades.level_name(kind, level)
 	return str(info(kind).get("name", kind))
 
 
@@ -342,7 +388,7 @@ func damage(amount: float) -> bool:
 
 
 func repair(amount: float) -> void:
-	hp = minf(hp + amount, max_hp(kind))
+	hp = minf(hp + amount, full_hp())
 	_update_wear()
 
 
@@ -436,7 +482,7 @@ func _update_wear() -> void:
 	if enterable:
 		return   # (Phase 14B: a building you walk into stands straight: its floor is level)
 	# Damaged structures lean a little, so you can see what needs repair.
-	var wear := 1.0 - clampf(hp / max_hp(kind), 0.0, 1.0)
+	var wear := 1.0 - clampf(hp / full_hp(), 0.0, 1.0)
 	rotation.z = wear * 0.12
 	rotation.x = wear * 0.06
 	StaticBatcher.touch(self)
@@ -488,6 +534,7 @@ static func _surface_material(mesh: Mesh, surface: int) -> Material:
 ## A smoking chimney at `at` (the smokehouse's).
 func _add_smoke(at: Vector3) -> void:
 	var smoke := CPUParticles3D.new()
+	smoke.name = "Smoke"
 	var puff := Art.sphere(0.12, 3, 6)
 	var smoke_mat := Art.material(Color(0.6, 0.6, 0.6, 0.35))
 	smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -704,7 +751,7 @@ func _build_model() -> void:
 ## Its meshes (enterable_models.gd, made once per kind): the lower walls and
 ## floor, the roof and upper walls, the furniture, what glows.
 func _build_room() -> void:
-	var m: Dictionary = Models.meshes(kind)
+	var m: Dictionary = Models.meshes(kind, level)
 	_model = _room_part("Model", m["lower"])
 	_upper = _room_part("Upper", m["upper"])
 	_decor = _room_part("Decor", m["decor"])
@@ -717,6 +764,8 @@ func _build_room() -> void:
 	if (m["glow"] as ArrayMesh).get_surface_count() > 0:
 		var glow := _room_part("Glow", m["glow"])
 		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if get_node_or_null("Smoke") != null:
+		return   # (rebuilt at a new level: the chimney smokes already)
 	if kind == "smokehouse":
 		var ch: Array = Plans.plan(kind)["chimney"]
 		_add_smoke(Vector3(float(ch[0]), float(Plans.plan(kind)["ridge"]) + 1.1, float(ch[1])))
@@ -765,3 +814,57 @@ func _step_fade(delta: float) -> void:
 	_upper.visible = _fade > 0.01
 	if win:
 		win.visible = _fade > 0.5
+
+
+# ---------- Phase 14C: levels and the work on them ----------
+
+## Its looks at its level: a room's meshes made again at the level (shared by
+## every room of that kind and level); a small building's model as it was,
+## plus the level's additions (one shared mesh).
+func _apply_level_look() -> void:
+	if enterable:
+		for n in ["Model", "Upper", "Decor", "Windows", "Glow"]:
+			var old := get_node_or_null(n)
+			if old:
+				remove_child(old)
+				old.queue_free()
+		StaticBatcher.touch(self)
+		_fade = 1.0
+		_fade_to = 1.0
+		_build_room()
+		_parts = [_model, _upper, _decor] + get_children().filter(func(n): return n is MeshInstance3D and not n in [_model, _upper, _decor] and n.name != "Scaffold")
+		StaticBatcher.adopt(self)
+		return
+	if _trim:
+		_parts.erase(_trim)
+		remove_child(_trim)
+		_trim.queue_free()
+		_trim = null
+		StaticBatcher.touch(self)
+	if _make_trim():
+		StaticBatcher.adopt(self)
+
+
+func _make_trim() -> bool:
+	var mesh: Mesh = Models.trim(kind, level)
+	if mesh == null:
+		return false
+	_trim = MeshInstance3D.new()
+	_trim.name = "Trim"
+	_trim.mesh = mesh
+	add_child(_trim)
+	_parts.append(_trim)
+	return true
+
+
+func _show_scaffold(on: bool) -> void:
+	if on and _scaffold == null:
+		var mesh: Mesh = Models.scaffold(kind) if enterable else Models.scaffold("")
+		_scaffold = MeshInstance3D.new()
+		_scaffold.name = "Scaffold"
+		(_scaffold as MeshInstance3D).mesh = mesh
+		add_child(_scaffold)
+	elif not on and _scaffold != null:
+		remove_child(_scaffold)
+		_scaffold.queue_free()
+		_scaffold = null
