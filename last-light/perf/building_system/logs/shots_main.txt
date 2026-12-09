@@ -1,0 +1,14 @@
+BUILD_SHOT place_close_main marker - card false
+BUILD_SHOT place_middle_main marker - card false
+BUILD_SHOT place_far_main marker - card false
+BUILD_SHOT invalid_dock_inland_main marker - card false
+BUILD_SHOT turn_0_main marker - card false
+BUILD_SHOT turn_1_main marker - card false
+BUILD_SHOT turn_2_main marker - card false
+BUILD_SHOT turn_3_main marker - card false
+BUILD_SHOT rise_and_pulse_main marker - card false
+BUILD_SHOT inspect_in_build_mode_main marker - card false
+BUILD_SHOT out_of_reach_main marker - card false
+BUILD_SHOT inspect_standing_at_main marker - card true
+BUILD_PERF {"buildings":47,"draw_calls_build_mode":514,"draw_calls_village":518,"frame_ms_build_mode":548.28,"frame_ms_village":536.47,"ghosts_made_in_100_switches":0,"preview_us_per_frame":328.0,"preview_valid_invalid_us":391.3}
+BUILD_SHOTS_DONE

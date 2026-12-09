@@ -1,0 +1,1 @@
+BUILD_PERF {"buildings":46,"draw_calls_build_mode":522,"draw_calls_village":523,"frame_ms_build_mode":552.06,"frame_ms_village":523.42,"ghosts_made_in_100_switches":0,"invalid_tile_problem":"You can't build there.","preview_us_per_frame":735.9,"preview_valid_invalid_us":676.2}

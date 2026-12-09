@@ -1068,6 +1068,13 @@ func show_building_card(model: Dictionary, on_action: Callable) -> void:
 	if _card_view == null:
 		_card_view = _bottom_view(BuildingCard.new(), 80.0)
 	_card_view.show_model(model, on_action)
+	# Phase 14A: in build mode it sits above the palette (the building you aim at).
+	var lift := 80.0
+	if _build_view != null and _build_view.visible:
+		lift = 8.0 + _build_view.size.y + 8.0
+	if _card_view.offset_bottom != -lift:
+		_card_view.offset_top = -lift - _card_view.custom_minimum_size.y
+		_card_view.offset_bottom = -lift
 	if not _card_view.visible:
 		_card_view.visible = true
 		_place_toasts()

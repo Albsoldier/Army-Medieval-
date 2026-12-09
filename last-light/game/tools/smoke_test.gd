@@ -1073,6 +1073,15 @@ func _run_game() -> void:
 	main.player.equipped = d12_held
 	main.unlocks = d12_was
 	main.player.spear_tier = d12_tier
+	# Phase 14A (GRAPHICS_PHASE_14A_ADVANCED_BUILDING_SYSTEM.md): the palette's
+	# pages and keys as before; a building with a front turns and keeps it.
+	var a14_pages: Array = main._build_pages()
+	if main.use_build_system:
+		var a14_cat = load("res://scripts/building_catalog.gd")
+		_check(a14_pages[0].size() == 12 and a14_pages[0][0] == "wood_wall" and a14_cat.can_turn("house") and not a14_cat.can_turn("wood_wall")
+			and a14_cat.turn(3, 1) == 0, "building system: pages and keys as before; cottages turn, walls line up")
+	else:
+		_check(a14_pages[0].size() == 12 and main._markers == null, "--buildSystem=0: 8D's build mode")
 	# Phase 12E (GRAPHICS_PHASE_12E_REWARDS_SYSTEM.md): a reward is paid once and
 	# listed; with --rewards=0 there's no ledger, card or page.
 	var e12_was = main.rewards

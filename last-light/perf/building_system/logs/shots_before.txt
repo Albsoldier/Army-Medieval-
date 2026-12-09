@@ -1,0 +1,14 @@
+BUILD_SHOT place_close_before marker - card false
+BUILD_SHOT place_middle_before marker - card false
+BUILD_SHOT place_far_before marker - card false
+BUILD_SHOT invalid_dock_inland_before marker - card false
+BUILD_SHOT turn_0_before marker - card false
+BUILD_SHOT turn_1_before marker - card false
+BUILD_SHOT turn_2_before marker - card false
+BUILD_SHOT turn_3_before marker - card false
+BUILD_SHOT rise_and_pulse_before marker - card false
+BUILD_SHOT inspect_in_build_mode_before marker - card false
+BUILD_SHOT out_of_reach_before marker - card false
+BUILD_SHOT inspect_standing_at_before marker - card true
+BUILD_PERF {"buildings":47,"draw_calls_build_mode":514,"draw_calls_village":518,"frame_ms_build_mode":572.45,"frame_ms_village":578.51,"ghosts_made_in_100_switches":0,"preview_us_per_frame":202.5,"preview_valid_invalid_us":248.7}
+BUILD_SHOTS_DONE

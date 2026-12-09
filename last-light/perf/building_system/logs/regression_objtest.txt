@@ -1,0 +1,45 @@
+OBJ_TEST main_path_opens_in_order PASS open: first_light
+OBJ_TEST gather_counts_what_you_get PASS one axe chop: 20 wood -> First Light [20, 20], Woodsman +20
+OBJ_TEST multi_requirement_waits_for_all PASS wood done, stone [0, 10]: open
+OBJ_TEST main_completes_and_opens_next PASS First Light done; open now: against_the_dark
+OBJ_TEST craft_requirements PASS after the campfire open, after the torch done
+OBJ_TEST building_counts_once_it_stands PASS at once open, after the undo time done
+OBJ_TEST undone_building_doesnt_count PASS tent [0, 1]
+OBJ_TEST optional_kills_yours_only PASS Wolf Hunter [2, 5], Slayer +2
+OBJ_TEST optional_berries PASS Forager [3, 30]
+OBJ_TEST optional_independent_of_main PASS the main path is still at shelter
+OBJ_TEST state_requirement_place PASS Keeper's Light done, places 0 -> 1
+OBJ_TEST milestone_nights PASS 0 -> 1
+OBJ_TEST milestone_buildings PASS 1 -> 2
+OBJ_TEST invalid_events_change_nothing PASS negative, zero, oversized, unknown; refresh twice
+OBJ_TEST done_stops_counting PASS 
+OBJ_TEST claimable_count PASS 4 rewards waiting
+OBJ_TEST claim_pays_xp_and_items PASS +30 XP, 6 berries
+OBJ_TEST claim_twice_refused PASS Already claimed.
+OBJ_TEST claim_not_done_refused PASS Not done yet.
+OBJ_TEST claim_malformed_refused PASS [true, true, true, true, true, true, true]
+OBJ_TEST claim_from_screen PASS claimed
+OBJ_TEST duplicate_blocked_by_12a_key PASS Already claimed.
+OBJ_TEST claim_needs_progression PASS Experience rewards need progression, which is off (?progression=0). The reward waits for you.
+OBJ_TEST milestone_claim_once_per_tier PASS  / Reach 500 wood gathered first.
+OBJ_TEST milestone_next_tier PASS 
+OBJ_TEST claim_on_page PASS claimed
+OBJ_TEST save_writes PASS {"claimed":["against_the_dark","first_light","a_place_to_work"],"done":["first_light","against_the_dark","a_place_to_work","keepers_light"],"ms":{"woodsman":2},"progress":{"chieftain":[0],"deep_seams"
+OBJ_TEST load_restores PASS 
+OBJ_TEST old_save_defaults PASS path at first_light; places 1, buildings 2, nights 1
+OBJ_TEST tampered_done_out_of_order PASS {"claimed":[],"done":[],"ms":{},"progress":{},"stats":{},"v":1}
+OBJ_TEST tampered_claimed_not_done PASS {"claimed":["first_light"],"done":["first_light"],"ms":{},"progress":{},"stats":{},"v":1}
+OBJ_TEST tampered_unknown_ids PASS {"claimed":[],"done":[],"ms":{},"progress":{},"stats":{},"v":1}
+OBJ_TEST tampered_progress_over_need PASS {"claimed":[],"done":[],"ms":{},"progress":{"first_light":[20,0]},"stats":{},"v":1}
+OBJ_TEST tampered_milestone_over_reached PASS {"claimed":[],"done":[],"ms":{"woodsman":1},"progress":{},"stats":{"wood":150},"v":1}
+OBJ_TEST tampered_wrong_types PASS {"claimed":[],"done":[],"ms":{},"progress":{},"stats":{},"v":1}
+OBJ_TEST tampered_not_a_dict PASS {"claimed":[],"done":[],"ms":{},"progress":{},"stats":{},"v":1}
+OBJ_TEST tampered_stat_negative PASS {"claimed":[],"done":[],"ms":{},"progress":{},"stats":{"kills":100000000,"wood":0},"v":1}
+OBJ_TEST death_keeps_objectives PASS 
+OBJ_TEST_DONE 38/38
+ERROR: 16 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 67 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+ERROR: 15 resources still in use at exit (run with --verbose for details).
+exit 0

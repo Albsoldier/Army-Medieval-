@@ -10,17 +10,24 @@
 ##
 ## Buildings here go up at once and have no upgrades, so there is no
 ## construction progress or upgrade button to show (see the report).
+##
+## Phase 14A (GRAPHICS_PHASE_14A_ADVANCED_BUILDING_SYSTEM.md): a row below
+## with what it cost (chips) and what taking it down gives back now, which way
+## it faces and what it stops; shown in build mode too, for the building you
+## aim at. Off with ?buildSystem=0 (with_costs false: the 8D card).
 extends "res://scripts/hud_draw.gd"
 
 const WIDTH := 410.0
 const HEIGHT := 96.0
+const FOOT := 30.0                 # Phase 14A: the cost row
+static var with_costs := false     # set by main.gd before the first card
 
 var model: Dictionary = {}
 
 
 func _init() -> void:
 	super()
-	custom_minimum_size = Vector2(WIDTH, HEIGHT)
+	custom_minimum_size = Vector2(WIDTH, HEIGHT + (FOOT if with_costs else 0.0))
 	size = custom_minimum_size
 
 
@@ -65,10 +72,32 @@ func _draw() -> void:
 		y += 16
 	for line in model.get("lines", []):
 		if y > HEIGHT - 6:
-			break
+			break   # (the cost row starts at HEIGHT)
 		_text(_font, Vector2(x, y), _fit(str(line), 214, 11), 11, DIM)
 		y += 15
 	_regions.append([Rect2(x, 14, 216, HEIGHT - 20), "tip", "", "\n".join(PackedStringArray(model.get("lines", [])))])
+	if with_costs and model.has("cost"):
+		# Phase 14A: what it cost, what taking it down gives back now, which way it faces.
+		var fy := HEIGHT - 2.0
+		_rect(Rect2(12, fy - 4, WIDTH - 24, 1), LINE)
+		_text(_font, Vector2(12, fy + 16), "COST", 9, DIM)
+		var have := {}
+		for item in model["cost"]:
+			have[item] = 1 << 20   # (shown as plain chips, not against your pack)
+		var cx := _chips(Vector2(46, fy + 4), model["cost"], have, 14.0, 11)
+		var refund: Dictionary = model.get("refund", {})
+		_text(_font, Vector2(cx + 10, fy + 16), "BACK IF TAKEN DOWN", 9, DIM)
+		var rx := cx + 10 + _font.get_string_size("BACK IF TAKEN DOWN", HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 6
+		if refund.is_empty():
+			_text(_font, Vector2(rx, fy + 16), "nothing", 11, DIM)
+		else:
+			var rhave := {}
+			for item in refund:
+				rhave[item] = 1 << 20
+			rx = _chips(Vector2(rx, fy + 4), refund, rhave, 14.0, 11)
+		var facing := str(model.get("facing", ""))
+		if facing != "":
+			_text(_font, Vector2(WIDTH - 12 - 110, fy + 16), "Faces " + facing, 11, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 110)
 	# Its actions, with their keys.
 	var bx := WIDTH - 104
 	var use := str(model.get("use", ""))
