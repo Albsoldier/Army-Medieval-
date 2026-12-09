@@ -9,6 +9,8 @@
 extends Node
 
 const PerfOverlay = preload("res://scripts/perf_overlay.gd")
+const Structure = preload("res://scripts/structure.gd")
+const Plans = preload("res://scripts/enterable_plans.gd")
 const WARMUP := 3.0  # seconds to settle before measuring
 const SAMPLE := 6.0  # seconds measured per scene
 const TRAVEL := 14.0  # seconds of travel for the area-transition run (about 6 chunks)
@@ -1146,6 +1148,53 @@ func _build_village(centre: Vector2) -> void:
 					var c: Vector2i = c0 + Vector2i(dx, dz)
 					if w.can_build(c):
 						free.append(c)
+	# Phase 14B: the buildings you walk into first, each where all its tiles
+	# are clear and its door opens onto clear ground (nearest the middle);
+	# then the rest on the tiles left, as before. (Before 14B every building
+	# was one tile: they took the first free tiles in plan order.)
+	var rooms_on: bool = main.get("_rooms") != null and Structure.use_enterable
+	var keep_clear := {}
+	var picked := {}
+	if rooms_on:
+		var spots := []
+		for r in range(3, 34):
+			for dz in range(-r, r + 1):
+				for dx in range(-r, r + 1):
+					if maxi(absi(dx), absi(dz)) == r:
+						spots.append(c0 + Vector2i(dx, dz))
+		for i in plan.size():
+			if not Structure.can_enter(plan[i]):
+				continue
+			for c in spots:
+				if _room_fits(plan[i], c, keep_clear):
+					picked[i] = c
+					var room: Dictionary = Structure.room_for(w, plan[i], c, 0)
+					for fc in Plans.cells(plan[i], c, 0):
+						keep_clear[fc] = true
+					var door: Vector2i = w.cell_of(Plans.to_world(Plans.door_point(plan[i]), room["centre"], 0) * w.TILE)
+					for dz in range(-1, 2):
+						for dx in range(-1, 2):
+							keep_clear[door + Vector2i(dx, dz)] = true
+					break
+		free = free.filter(func(c): return not keep_clear.has(c))
+		var rest := 0
+		for i in plan.size():
+			if picked.has(i):
+				main._add_structure(plan[i], picked[i])
+				continue
+			if rest >= free.size():
+				continue
+			var b2 = main._add_structure(plan[i], free[rest])
+			rest += 1
+			if plan[i] == "chest":
+				b2.items["wheat"] = 60
+			if plan[i] == "field":
+				b2.set_growth(fmod(0.3 + 0.12 * i, 1.0))
+		main._add_campfire(_clear_near(centre + Vector2(0, 24)), 9999.0, "")
+		main._village_dawn()
+		main._village_dawn()
+		_note("village_built", {"structures": main.buildings.size(), "settlers": main.settlers.size(), "rooms": main._rooms.size()})
+		return
 	for i in mini(free.size(), plan.size()):
 		var b = main._add_structure(plan[i], free[i])
 		if plan[i] == "chest":
@@ -1156,6 +1205,34 @@ func _build_village(centre: Vector2) -> void:
 	main._village_dawn()
 	main._village_dawn()
 	_note("village_built", {"structures": main.buildings.size(), "settlers": main.settlers.size()})
+
+
+## Phase 14B: whether a building you walk into fits on `c` (its tiles clear,
+## none kept clear for another's door, its own door onto clear ground).
+func _room_fits(kind: String, c: Vector2i, keep_clear: Dictionary) -> bool:
+	var w = main.world
+	for fc in Plans.cells(kind, c, 0):
+		if keep_clear.has(fc) or not w.can_build(fc):
+			return false
+	if main._room_problem(kind, c, 0, true) != "":
+		return false
+	var room: Dictionary = Structure.room_for(w, kind, c, 0)
+	var door: Vector2i = w.cell_of(Plans.to_world(Plans.door_point(kind), room["centre"], 0) * w.TILE)
+	return w.can_build(door) and not keep_clear.has(door)
+
+
+## Phase 14B: `p`, or the nearest clear tile's middle (not in a building).
+func _clear_near(p: Vector2) -> Vector2:
+	var w = main.world
+	if w.is_walkable(p):
+		return p
+	var c: Vector2i = w.cell_of(p)
+	for r in range(1, 10):
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dz)) == r and w.is_walkable(w.cell_center(c + Vector2i(dx, dz))):
+					return w.cell_center(c + Vector2i(dx, dz))
+	return p
 
 
 ## Recruits n soldiers, a mixed army (or only `only`, a kind).

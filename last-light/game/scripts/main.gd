@@ -4073,7 +4073,7 @@ func _add_structure(kind: String, cell: Vector2i, hp: float = -1.0, items: Dicti
 	b.facing = Catalog.turn(facing, 0) if Catalog.can_turn(kind) else 0   # Phase 14A
 	# Phase 14B: a building you walk into spreads over its tiles (the caller
 	# has checked they're free); otherwise it's the one tile, as before.
-	if as_room and Structure.can_enter(kind):
+	if as_room and Structure.can_enter(kind) and _room_problem(kind, cell, b.facing, true) == "":
 		b.make_room(Structure.room_for(world, kind, cell, b.facing))
 	if hp > 0.0:
 		b.hp = minf(hp, Structure.max_hp(kind))
@@ -4152,6 +4152,8 @@ func _room_problem(kind: String, cell: Vector2i, facing: int, loading := false, 
 	if loading:
 		return ""
 	var room := Structure.room_for(world, kind, cell, facing)
+	if not world.is_walkable(Plans.to_world(Plans.door_point(kind), room["centre"], facing) * World.TILE):
+		return "Its door would open onto something: leave the ground in front of it clear."
 	var inside := func(p: Vector2) -> bool:
 		var l := Plans.to_local(p / World.TILE, room["centre"], facing)
 		return Plans.distance(kind, l) <= 0.3
@@ -7949,8 +7951,8 @@ func _apply_save(save: Dictionary) -> bool:
 	var p: Variant = save.get("player", {})
 	if typeof(p) == TYPE_DICTIONARY:
 		var pos := _to_vec(p.get("pos", null))
-		if pos != Vector2.INF and world.is_walkable(pos):
-			player.pos = pos
+		if pos != Vector2.INF and (world.is_walkable(pos) or world.player_can_be_at(pos, 0) or world.player_can_be_at(pos, 1)):
+			player.pos = pos   # (Phase 14B: or on a building's floor)
 		var facing := _to_vec(p.get("facing", null))
 		if facing != Vector2.INF and facing.length() > 0.1:
 			player.facing = facing.normalized()
@@ -8040,6 +8042,16 @@ func _apply_save(save: Dictionary) -> bool:
 				var built := _add_structure(str(st[2]), cell, float(st[3]), items if typeof(items) == TYPE_DICTIONARY else {}, turned, as_room)
 				if st.size() > 5 and built.kind == "field":
 					built.set_growth(float(st[5]))
+	# (Back in the save's order, so the next save writes the rows as they were.)
+	var ordered := {}
+	for st in rows:
+		var oc := Vector2i(int(st[0]), int(st[1]))
+		if buildings.has(oc) and not ordered.has(oc):
+			ordered[oc] = buildings[oc]
+	for oc in buildings:
+		if not ordered.has(oc):
+			ordered[oc] = buildings[oc]
+	buildings = ordered
 	army_mode = "guard" if str(save.get("army_mode", "follow")) == "guard" else "follow"
 	var raids: Variant = save.get("raids", {})
 	if typeof(raids) == TYPE_DICTIONARY:

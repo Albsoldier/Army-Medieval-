@@ -524,8 +524,8 @@ func _logs(at: Vector3, n: int, along_z := true) -> void:
 	for i in n:
 		var row := i / 3
 		var col := i % 3
-		var o := Vector3(-0.25 + col * 0.25 + row * 0.12, 0.13 + row * 0.22, 0)
-		if along_z:
+		var o := Vector3(-0.25 + col * 0.25 + row * 0.12, 0.13 + row * 0.22, 0)   # (side by side across the logs)
+		if not along_z:
 			o = Vector3(o.z, o.y, o.x)
 		var a := _arr(_part)
 		var before := (a["v"] as Array).size()
@@ -574,22 +574,22 @@ func _furnish(kind: String, p: Dictionary, hw: float, hd: float) -> void:
 				_wall_shield(Vector3(-3.66, 1.9, z), Vector3.RIGHT)
 			_armour_stand(Vector3(3.42, f, 0.55))
 			_armour_stand(Vector3(3.42, f, 1.1))
-			_table(Vector3(0, f, 0), 2.0, 0.8)
-			_bench(Vector3(0, f, -0.65), 1.9)
-			_bench(Vector3(0, f, 0.65), 1.9)
-			_candle(Vector3(-0.4, f + 0.79, 0))
-			_candle(Vector3(0.5, f + 0.79, 0.1))
+			_table(Vector3(0, f, 0.75), 1.6, 0.7)
+			_bench(Vector3(-1.05, f, 0.75), 0.75, false)
+			_bench(Vector3(1.05, f, 0.75), 0.75, false)
+			_candle(Vector3(-0.4, f + 0.79, 0.75))
+			_candle(Vector3(0.5, f + 0.79, 0.85))
 			_crate(Vector3(2.75, f, 2.05), 0.65, 0.1)
 			_crate(Vector3(3.3, f, 2.15), 0.55, -0.2)
 			_crate(Vector3(2.8, f + 0.65, 2.05), 0.45, 0.4)
-			_dummy(Vector3(-2.2, f, 1.6))
+			_dummy(Vector3(-2.2, f, 1.6))   # (training)
 			_lantern(Vector3(0, 2.55, 0))
 		"workbench":
 			_table(Vector3(0, f, -1.7), 3.0, 0.8, 0.85)
 			for i in 3:   # tools on the bench
 				_box(Vector3(-0.9 + i * 0.6, f + 0.92, -1.7), Vector3(0.4, 0.05, 0.1), METAL, IRON)
 			_box(Vector3(0.6, f + 0.95, -1.55), Vector3(1.2, 0.1, 0.3), WOOD, OAK)   # a plank being planed
-			_logs(Vector3(-2.3, f, 0.2), 6)
+			_logs(Vector3(-2.3, f, 0.4), 6)
 			_box(Vector3(2.4, f + 1.0, -2.0), Vector3(0.4, 1.8, 0.1), WOOD, DARK)   # the tool board
 			for i in 3:
 				_box(Vector3(2.4, f + 1.4 - i * 0.35, -1.92), Vector3(0.3, 0.06, 0.05), METAL, IRON)
@@ -637,7 +637,7 @@ func _furnish(kind: String, p: Dictionary, hw: float, hd: float) -> void:
 			for i in 8:
 				var a := TAU * i / 8.0
 				_cyl(Vector3(-1.28 + cos(a) * 0.12, f + 1.0, -1.28 + sin(a) * 0.12), 0.012, 0.6, WOOD, OAK, 4)   # arrows
-			_spear_rack(Vector3(-1.45, f, 1.0))
+			_spear_rack(Vector3(-1.45, f, 0.6))
 			_wall_shield(Vector3(1.66, 1.7, 0.6), Vector3.LEFT)
 			_crate(Vector3(1.2, f, 1.1), 0.55)
 			# The ladder to the lookout.

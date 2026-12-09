@@ -42,12 +42,13 @@ const PLANS := {
 		"solids": [[-3.65, -2.65, -2.7, -0.7], [-2.5, -2.65, -1.55, -0.7], [1.55, -2.65, 2.5, -0.7], [2.7, -2.65, 3.65, -0.7],   # four bunks
 			[-3.65, 0.2, -3.25, 2.2],                       # weapon racks, left wall
 			[3.2, 0.3, 3.65, 1.3],                          # armour stands, right wall
-			[-1.2, -0.5, 1.2, 0.5],                         # the long table and benches
+			[-1.25, 0.35, 1.25, 1.15],                      # the table, a bench at each end
+			[-2.45, 1.35, -1.95, 1.85],                     # the training dummy
 			[2.4, 1.6, 3.65, 2.65]]},                       # supply crates
 	# The carpenter's workshop: a shed open at the front.
 	"workbench": {"name": "Workshop", "size": [6, 5], "door": [-2.7, 2.7], "height": 2.8, "roof": "lean", "ridge": 3.6, "open_front": true,
 		"solids": [[-1.6, -2.15, 1.6, -1.25],              # the workbench along the back
-			[-2.65, -1.0, -1.9, 1.4],                       # timber stacked by the left wall
+			[-2.65, -0.6, -1.9, 1.4],                       # timber stacked by the left wall
 			[2.1, -2.15, 2.65, -0.6]]},                     # the tool rack and barrel
 	# The smithy: open at the front, the forge and its chimney at the back.
 	"forge": {"name": "Smithy", "size": [6, 5], "door": [-2.7, 2.7], "height": 2.8, "roof": "lean", "ridge": 3.6, "open_front": true, "chimney": [-1.6, -1.9],
@@ -71,7 +72,7 @@ const PLANS := {
 	"archer_tower": {"name": "Archer tower", "size": [4, 4], "door": [-0.6, 0.6], "height": 2.6, "roof": "tower", "ridge": 6.0, "stone": true,
 		"ladder": [1.1, -1.25], "lookout": [5.0, 1.55],
 		"solids": [[-1.65, -1.65, -0.9, -0.9],             # arrows by the barrel
-			[-1.65, 0.6, -1.2, 1.4],                        # the weapon rack
+			[-1.65, -0.25, -1.25, 1.45],                    # the weapon rack
 			[0.75, -1.65, 1.45, -0.95]]},                   # the ladder's foot (climbed with E)
 }
 
@@ -134,8 +135,8 @@ static func walls(kind: String) -> Array:
 	var out := [[-hw, -hd, hw, -hd + t], [-hw, -hd, -hw + t, hd], [hw - t, -hd, hw, hd]]
 	var door: Array = p["door"]
 	if p.get("open_front", false):
-		# Posts only: at the corners and between.
-		for x in [-hw, -0.15, hw - 0.3]:
+		# Posts only, at the corners: the front is open its whole width.
+		for x in [-hw, hw - 0.3]:
 			out.append([x, hd - 0.3, x + 0.3, hd])
 	else:
 		out.append([-hw, hd - t, float(door[0]), hd])
