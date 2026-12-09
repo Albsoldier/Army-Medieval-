@@ -7,6 +7,7 @@ const Art = preload("res://scripts/art.gd")
 const StaticBatcher = preload("res://scripts/static_batcher.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Catalog = preload("res://scripts/building_catalog.gd")
+const Interiors = preload("res://scripts/interiors.gd")
 
 ## Everything that can be built, in build-menu order.
 ## blocks: "all" (nobody passes), "wolves" (only wolves are stopped) or "none".
@@ -133,6 +134,16 @@ var facing := 0
 static var use_facing := true
 static var _ghost_mats: Array = []   # Phase 14A: the preview's two materials (valid, not), shared
 var _rise := -1.0                    # Phase 14A: going up (0 to RISE_TIME), -1 when it stands
+## Phase 14B (GRAPHICS_PHASE_14B_INTERIOR_DECORATIONS.md): the building's
+## inside, shown cut away while you're at it (show_inside), and the gear set
+## out around a workshop or the vault (always, faded out by distance).
+## Off with ?interiors=0.
+static var use_interiors := true
+const DECOR_FAR := 45.0              # the outdoor gear fades out this far from the camera
+var _design := ""                    # which model it is (a village design, or a KayKit model's name)
+var _inside: Node3D                  # the cutaway and the furniture (made the first time it's shown)
+var _inside_light: OmniLight3D
+var inside_shown := false
 const RISE_TIME := 0.28
 var growth := 0.0  # fields: 0 just sown, 1 ripe
 
@@ -269,8 +280,8 @@ func make_ghost(valid: bool, shared := false) -> void:
 		var light := child as Light3D
 		if light:
 			light.visible = false
-		if child.name == "Embers":
-			(child as Node3D).visible = false   # phase 6D: no embers on a preview
+		if child.name == "Embers" or child.name == "Decor":
+			(child as Node3D).visible = false   # phase 6D: no embers on a preview (14B: nor the gear around it)
 
 
 static func _ghost_material(valid: bool) -> StandardMaterial3D:
@@ -282,6 +293,85 @@ static func _ghost_material(valid: bool) -> StandardMaterial3D:
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			_ghost_mats.append(m)
 	return _ghost_mats[0 if valid else 1]
+
+
+## Phase 14B: the gear set out around a workshop or the vault (shared mesh,
+## no shadow, faded out from DECOR_FAR).
+func _add_outdoor_decor() -> void:
+	if not use_interiors or not kind in ["workbench", "forge", "vault"]:
+		return
+	var mesh := Interiors.decor(kind)
+	if mesh == null:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Decor"
+	mi.mesh = mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = DECOR_FAR
+	mi.visibility_range_end_margin = 4.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	add_child(mi)
+	var g := Interiors.glow(kind)
+	if g:
+		var gi := MeshInstance3D.new()
+		gi.name = "DecorGlow"
+		gi.mesh = g
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gi.visibility_range_end = DECOR_FAR
+		add_child(gi)
+
+
+## Phase 14B: whether this building has an inside to show (a model with walls).
+func has_inside() -> bool:
+	return use_interiors and _model != null and Interiors.has_inside(_design)
+
+
+## Phase 14B: shows the building cut away (its walls below their cut height,
+## no roof) with its furniture, or whole again. `night` (0 to 1) lights the
+## room warmly at dusk and night.
+func show_inside(on: bool, night := 0.0) -> void:
+	if not has_inside() or on == inside_shown:
+		if on and inside_shown:
+			_light_inside(night)
+		return
+	inside_shown = on
+	if on and _inside == null:
+		_inside = Node3D.new()
+		_inside.name = "Inside"
+		var shell := MeshInstance3D.new()
+		shell.mesh = Interiors.shell(_model.mesh, _design)
+		if shell.mesh.get_surface_count() > 0:
+			var mat: Material = _model.get_surface_override_material(0)
+			if mat:
+				shell.set_surface_override_material(0, mat)
+		_inside.add_child(shell)
+		var decor := MeshInstance3D.new()
+		decor.mesh = Interiors.decor(_design)
+		decor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_inside.add_child(decor)
+		var g := Interiors.glow(_design)
+		if g:
+			var gi := MeshInstance3D.new()
+			gi.mesh = g
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_inside.add_child(gi)
+		var at := Interiors.light_at(_design)
+		if at != Vector3.INF:
+			_inside_light = Art.omni(Color(1.0, 0.72, 0.42), 1.6, 0.0)
+			_inside_light.position = at
+			_inside_light.shadow_enabled = false
+			_inside.add_child(_inside_light)
+		add_child(_inside)
+	_model.visible = not on
+	_inside.visible = on
+	if on:
+		_light_inside(night)
+
+
+func _light_inside(night: float) -> void:
+	if _inside_light:
+		_inside_light.visible = night > 0.05
+		_inside_light.light_energy = 1.4 * night
 
 
 ## Phase 14A: a preview made with make_ghost(_, true), turned green or red.
@@ -410,6 +500,7 @@ func _build_model() -> void:
 	if use_village and VILLAGE_MODELS.has(kind):
 		var designs: Array = VILLAGE_MODELS[kind]
 		var design: String = designs[posmod(cell.x * 7 + cell.y * 13, designs.size())]
+		_design = design
 		_model = MeshInstance3D.new()
 		_model.name = "Model"
 		_model.mesh = _village_mesh(design)
@@ -418,15 +509,18 @@ func _build_model() -> void:
 		add_child(_model)
 		if kind == "smokehouse":
 			_add_smoke(VILLAGE_SMOKE)
+		_add_outdoor_decor()
 		_update_wear()
 		return
 	if use_models and BUILDING_MODELS.has(kind):
+		_design = BUILDING_MODELS[kind]
 		_model = MeshInstance3D.new()
 		_model.name = "Model"
 		_model.mesh = _model_mesh(BUILDING_MODELS[kind])
 		for i in _model.mesh.get_surface_count():
 			_model.set_surface_override_material(i, _surface_material(_model.mesh, i))
 		add_child(_model)
+		_add_outdoor_decor()
 		_update_wear()
 		return
 	match kind:
@@ -596,4 +690,5 @@ func _build_model() -> void:
 			_add(Art.box(Vector3(0.3, 0.6, 0.04)), Color("2b1d12"), Vector3(0, 0.3, 0.51))
 			_add(Art.cylinder(0.025, 0.025, 1.0, 4), Color("5a3d22"), Vector3(0.42, 2.1, 0.42))
 			_add(Art.box(Vector3(0.35, 0.22, 0.02)), Color("b83a3a"), Vector3(0.6, 2.45, 0.42))
+	_add_outdoor_decor()
 	_update_wear()

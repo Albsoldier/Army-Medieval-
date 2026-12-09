@@ -330,6 +330,12 @@ var _markers: Node3D           # build_markers.gd (made at the first use)
 var _facings_raw: Variant = null
 var _target_far := false       # the mouse is past your reach (the tile in front of you is used)
 var _inspected: Structure      # the building whose card shows in build mode
+## Phase 14B (GRAPHICS_PHASE_14B_INTERIOR_DECORATIONS.md): the building you're
+## at (its card shows, or you aim at it in build mode) is shown cut away with
+## its furniture, in the strategy camera (not first person). One at a time.
+## ?interiors=0 (or --interiors=0): buildings as before, no furniture.
+var _inside_target: Structure  # the building to show inside this frame (null: none)
+var _inside_shown: Structure   # the building shown inside now
 var _ghost: Structure
 var audio: Audio
 var poi_nodes: Dictionary = {}  # poi id -> Poi node (built when you come near)
@@ -462,6 +468,11 @@ func _ready() -> void:
 			bs_flag = arg.trim_prefix("--buildSystem=")
 	use_build_system = bs_flag != "0"
 	Structure.use_facing = use_build_system
+	var int_flag := PerfOverlay.url_value("interiors")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--interiors="):
+			int_flag = arg.trim_prefix("--interiors=")
+	Structure.use_interiors = int_flag != "0"
 	load("res://scripts/hud_building.gd").with_costs = use_build_system   # (Phase 14A: the card's cost row)
 	Player.use_shields = use_unlockables   # Phase 12D: shields are 12D's (a saved one is kept with it off)
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
@@ -999,6 +1010,7 @@ func _process(delta: float) -> void:
 			_refresh_selection_panel()
 		_update_hint()
 		_update_build_preview()
+		_update_inside()   # Phase 14B
 		if player.health <= 0.0:
 			_die()
 	# Phase 9A: the player's stance: on guard near an enemy or just after a fight, blocking.
@@ -3420,6 +3432,7 @@ func _update_hint() -> void:
 		hud.feedback_prompt("", Vector3.INF)
 		return  # the build bar uses the hint line
 	var card_of: Structure = null   # Phase 8D: the building whose card shows
+	_inside_target = null   # (Phase 14B: set below to the building whose card shows)
 	var hint_at := Vector3.INF   # Phase 8F: where the hinted thing is (its prompt goes above it)
 	var hint_hold := false
 	var boat := _nearest(boats, pos, 36.0)
@@ -3482,6 +3495,8 @@ func _update_hint() -> void:
 	elif use_build_system and card_of != null:
 		_ensure_markers()
 		_markers.show_selection(card_of.position)
+	if card_of != null and not hud.is_modal():
+		_inside_target = card_of   # Phase 14B
 	if not hud.management_classic:
 		if card_of != null and not hud.is_modal():
 			hud.show_building_card(_building_card_model(card_of, hint), _on_building_card.bind(card_of))
@@ -4317,6 +4332,7 @@ func _update_build_preview_14a(kind: String, cell: Vector2i, problem: String) ->
 	_markers.show_target(at, state, facing, Catalog.can_turn(kind), cam_dist, here if _target_far else Vector3.INF, BUILD_RANGE)
 	_markers.show_selection(existing.position if existing != null else Vector3.INF)
 	_inspected = existing
+	_inside_target = existing   # Phase 14B
 	if not hud.management_classic:
 		hud.set_hint("")
 		hud.show_build_palette(_build_palette_model(kind, cell, problem), _on_build_palette)
@@ -4326,6 +4342,20 @@ func _update_build_preview_14a(kind: String, cell: Vector2i, problem: String) ->
 			hud.show_building_card({}, Callable())
 		return
 	hud.set_hint("%s: %s. %s" % [Structure.info(kind)["name"], _items_text(Structure.info(kind)["cost"]), _build_action_text(cell, problem)])
+
+
+## Phase 14B: shows the building you're at cut away (and the one before
+## whole again), lit warmly at dusk and night. Not in first person.
+func _update_inside() -> void:
+	var want: Structure = _inside_target if Structure.use_interiors and not first_person and alive else null
+	if want != null and (not is_instance_valid(want) or not want.has_inside()):
+		want = null
+	if _inside_shown != want:
+		if _inside_shown != null and is_instance_valid(_inside_shown):
+			_inside_shown.show_inside(false)
+		_inside_shown = want
+	if _inside_shown != null:
+		_inside_shown.show_inside(true, night_amount())
 
 
 ## Phase 14A: buildings' facings for the save ("x,y": quarter turns), those not facing the default way.
