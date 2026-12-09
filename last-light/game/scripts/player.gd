@@ -67,6 +67,12 @@ var first_person := false
 ## Afloat: set by main.gd while you're on a boat.
 var on_boat := false
 var riding := false  # on horseback (set with mount())
+## Phase 14B (GRAPHICS_PHASE_14B_ENTERABLE_BUILDINGS.md): which floor you're
+## on in a building you walk into: 0 the ground floor (or outside), 1 a
+## tower's lookout (up the ladder). The building's plan decides where you can
+## stand (world.gd player_can_be_at); its floor how high you stand.
+var floor_level := 0
+var _stand_y := NAN   # the height you stand at, eased over a door's step
 var _mount: Node3D
 var _mount_look: Dictionary = {}
 var _saddle := 0.0  # how much higher you sit on your horse
@@ -361,13 +367,20 @@ func is_winded() -> bool:
 
 
 func _can_be_at(p: Vector2) -> bool:
-	return world.is_sailable(p, boat_deep) if on_boat else world.is_walkable(p)
+	if on_boat:
+		return world.is_sailable(p, boat_deep)
+	if riding:
+		return world.is_walkable(p)   # (Phase 14B: not into buildings on horseback)
+	return world.player_can_be_at(p, floor_level)
 
 
 ## Where the survivor stands in 3D: on the ground, or on the deck of a boat.
 func ground_point() -> Vector3:
 	if on_boat:
 		return Vector3(pos.x / World.TILE, World.WATER_LEVEL + deck_height, pos.y / World.TILE)
+	var floor_y := world.floor_height(pos, floor_level)   # Phase 14B: on a building's floor
+	if not is_nan(floor_y):
+		return Vector3(pos.x / World.TILE, floor_y, pos.y / World.TILE)
 	return world.to_3d(pos)
 
 
@@ -375,6 +388,12 @@ func tick_visuals(delta: float) -> void:
 	hurt_flash = maxf(hurt_flash - delta, 0.0)
 	swing_time = maxf(swing_time - delta, 0.0)
 	position = ground_point()
+	# Phase 14B: over a door's step (a floor up to a little above the ground
+	# outside), up or down smoothly rather than in a jump. Elsewhere it never
+	# differs from the ground by more than a frame's walk.
+	if not is_nan(_stand_y) and absf(position.y - _stand_y) < 1.2 and not on_boat:
+		position.y = move_toward(_stand_y, position.y, delta * 3.0)
+	_stand_y = position.y
 	_model.rotation.y = lerp_angle(_model.rotation.y, atan2(facing.x, facing.y), minf(delta * 12.0, 1.0))
 	_body.tick(delta)
 	if not dead:

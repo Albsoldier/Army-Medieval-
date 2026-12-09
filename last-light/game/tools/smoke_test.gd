@@ -491,10 +491,12 @@ func _run_game() -> void:
 	main._chest_take(chest)
 	_check(main.player.count("wood") == wood_before, "the chest gives them back")
 	_check(main._recruit(1) == 0, "no soldiers without a barracks")
-	_check(main._try_build("barracks", cells[3]), "built a barracks")
+	var bar_cell := _room_cell(main, "barracks", cells[3])   # (Phase 14B: a barracks covers 8 x 6 tiles)
+	_check(main._try_build("barracks", bar_cell), "built a barracks")
 	_check(main._recruit(25) == 10, "one barracks houses 10 soldiers")
 	_check(main._try_build("torch_post", cells[4]), "built a torch post")
-	_check(main._try_build("tent", cells[5]), "pitched a tent")
+	var tent_cell := _room_cell(main, "tent", cells[5])
+	_check(main._try_build("tent", tent_cell), "pitched a tent")
 	var line: Array = _free_line(world, world.cell_of(main.player.pos) + Vector2i(0, 13))
 	_check(line.size() == 3, "found room for a north-south wall")
 	for c in line:
@@ -502,7 +504,7 @@ func _run_game() -> void:
 	_check(is_equal_approx(main.buildings[line[1]].rotation.y, PI / 2), "walls in a north-south line turn to match")
 	for c in line:
 		main._demolish(c)
-	_check(main.home == world.cell_center(cells[5]), "the tent is your new home")
+	_check(main.home == main.buildings[tent_cell].door_pos(), "the tent is your new home")   # (Phase 14B: at its door; its tile when it's one tile)
 	main._toggle_army_mode()
 	_check(main.army_mode == "guard" and main.soldiers[0].mode == "guard", "soldiers can guard a spot")
 	main._toggle_army_mode()
@@ -591,8 +593,11 @@ func _run_game() -> void:
 
 	# Crafting stations.
 	var station_cells := _free_cells(world, world.cell_of(main.player.pos), 9, [tree_cell] + cells)
+	station_cells[6] = _room_cell(main, "workbench", station_cells[6])   # (Phase 14B: room for all its tiles)
 	_check(main._try_build("workbench", station_cells[6]), "built a workbench")
+	station_cells[7] = _room_cell(main, "forge", station_cells[7])   # (Phase 14B: room for all its tiles)
 	_check(main._try_build("forge", station_cells[7]), "built a forge")
+	station_cells[8] = _room_cell(main, "smokehouse", station_cells[8])   # (Phase 14B: room for all its tiles)
 	_check(main._try_build("smokehouse", station_cells[8]), "built a smokehouse")
 	var bench: Array = load("res://scripts/structure.gd").RECIPES["workbench"]
 	var forge: Array = load("res://scripts/structure.gd").RECIPES["forge"]
@@ -875,6 +880,7 @@ func _run_game() -> void:
 	main.player.add_item("hide", 6)
 	main.player.add_item("iron", 10)
 	main.player.add_item("gold", 4)
+	more_room[11] = _room_cell(main, "barracks", more_room[11])   # (Phase 14B: room for all its tiles)
 	_check(main._try_build("barracks", more_room[11]), "built a second barracks")
 	_check(main._recruit(2, "archer") == 2, "recruited archers")
 	_check(main._recruit(1, "cavalry") == 1, "recruited a horseman")
@@ -1344,6 +1350,8 @@ func _run_game() -> void:
 	main.player.add_item("wood", 20)
 	main.player.add_item("iron", 6)
 	main.player.add_item("gold", 2)
+	if row.size() == 6:
+		row[0] = _room_cell(main, "vault", row[0])   # (Phase 14B: room for all its tiles)
 	var vault_ok: bool = row.size() == 6 and main._try_build("vault", row[0])
 	_check(vault_ok, "a treasure vault can be built")
 	if vault_ok:
@@ -1363,6 +1371,11 @@ func _run_game() -> void:
 		var army: Array = main.soldiers.duplicate()
 		main.soldiers.clear()
 		main.player.pos = vault.pos + Vector2(0, 400)
+		if vault.enterable:
+			# (Phase 14B: the treasury's door, a wall across the way to it, the raider beyond.)
+			var dl: Array = _door_line(main, vault)
+			row[2] = dl[0] + dl[1] * 1
+			row[5] = dl[0] + dl[1] * 4
 		var wall_up: bool = main._try_build("wood_wall", row[2])
 		var breaker = main._spawn_raider("raider", world.cell_center(row[5]))
 		breaker.purge = true
@@ -1408,6 +1421,7 @@ func _run_game() -> void:
 	main.player.add_item("iron", 10)
 	_check(def_cells.size() == 3, "found room for the defences")
 	if def_cells.size() == 3:
+		def_cells[0] = _room_cell(main, "archer_tower", def_cells[0])   # (Phase 14B: room for all its tiles)
 		var tower_ok: bool = main._try_build("archer_tower", def_cells[0])
 		var tower = main.buildings.get(def_cells[0])
 		var target = main._spawn_raider("raider", tower.pos + Vector2(110, 0) if tower else home_pos)
@@ -1499,6 +1513,7 @@ func _run_game() -> void:
 			main._tick_army(0.1)
 		_check(field.growth > g0, "a farmer makes the wheat grow")
 		# The village: a cottage, food in a chest, and settlers come at dawn.
+		farm_cells[1] = _room_cell(main, "house", farm_cells[1])   # (Phase 14B: room for all its tiles)
 		var house_ok: bool = main._try_build("house", farm_cells[1])
 		var pantry_ok: bool = main._try_build("chest", farm_cells[2])
 		_check(house_ok and pantry_ok, "a cottage and a pantry chest can be built")
@@ -3115,3 +3130,42 @@ func _alone(world, cell: Vector2i) -> bool:
 			if (dx != 0 or dz != 0) and world.prop_type(cell + Vector2i(dx, dz)) != "":
 				return false
 	return true
+
+
+## Phase 14B: `want`, or the nearest tile near you where `kind` can go (a
+## building you walk into needs all its tiles clear).
+func _room_cell(main, kind: String, want: Vector2i) -> Vector2i:
+	if not main.Structure.can_enter(kind):
+		return want
+	var c: Vector2i = main.world.cell_of(main.player.pos)
+	for r in range(2, 60):
+		for dx in range(-r, r + 1):
+			for cell in [c + Vector2i(dx, r), c + Vector2i(dx, -r), c + Vector2i(r, dx), c + Vector2i(-r, dx)]:
+				if main._build_problem(kind, cell) == "" and _door_front_clear(main, kind, cell):
+					return cell
+	return want
+
+
+## Phase 14B: open ground for 5 tiles in front of the door (and 2 either side),
+## as there was round a building of one tile, for the checks that follow.
+func _door_front_clear(main, kind: String, cell: Vector2i) -> bool:
+	var Plans = load("res://scripts/enterable_plans.gd")
+	var f: int = main._facing_for(kind)
+	var room: Dictionary = main.Structure.room_for(main.world, kind, cell, f)
+	var door: Vector2i = main.world.cell_of(Plans.to_world(Plans.door_point(kind), room["centre"], f) * 16.0)
+	var out: Vector2i = door - main.world.cell_of(room["centre"] * 16.0)
+	out = Vector2i(signi(out.x), 0) if absi(out.x) > absi(out.y) else Vector2i(0, signi(out.y))
+	var side := Vector2i(out.y, out.x)
+	for k in 6:
+		for s in range(-2, 3):
+			if not main.world.can_build(door + out * k + side * s):
+				return false
+	return true
+
+
+## Phase 14B: a building you walk into's door, and the way out of it (tiles).
+func _door_line(main, b) -> Array:
+	var door: Vector2i = main.world.cell_of(b.door_pos())
+	var out: Vector2i = door - main.world.cell_of(b.pos)
+	out = Vector2i(signi(out.x), 0) if absi(out.x) > absi(out.y) else Vector2i(0, signi(out.y))
+	return [door, out]

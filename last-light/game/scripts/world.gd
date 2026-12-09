@@ -11,6 +11,8 @@
 ## also what the server stores. In 3D, one tile is one metre: see to_3d().
 extends Node3D
 
+const Plans = preload("res://scripts/enterable_plans.gd")
+
 const TILE := 16
 const SIZE := 1024  # tiles per side: about a kilometre
 const CHUNK := 32
@@ -55,6 +57,13 @@ var prop_changes: Dictionary = {}
 ## Vector2i cell -> structure type, for everything the player built. The 3D
 ## nodes and their hit points live in main.gd.
 var structures: Dictionary = {}
+## Phase 14B (GRAPHICS_PHASE_14B_ENTERABLE_BUILDINGS.md): the buildings you can
+## walk into, by every tile they cover: cell -> {"kind", "centre" (tiles, 3D
+## x z), "facing", "base" (the floor's ground height, metres)}, one dictionary
+## shared by a building's tiles. Their tiles are in `structures` too, so
+## creatures, props, paths and building treat them as built on, as before;
+## only the survivor (player_can_be_at) walks in, through the door.
+var rooms: Dictionary = {}
 ## Places to discover: Array of {"id", "type", "cell", "name", "seed"}. Fixed by the seed.
 var pois: Array = []
 ## The explored map: one pixel per MAP_SCALE tiles, dark until explored.
@@ -504,6 +513,32 @@ func is_walkable(pos: Vector2, wolf: bool = false) -> bool:
 	if _poi_centers.has(cell):
 		return false
 	return not prop_type(cell) in SOLID_PROPS
+
+
+## Phase 14B: whether the survivor can stand at `pos` on `level` (0 the
+## ground or a floor, 1 a tower's lookout): inside a building you can walk
+## into, its plan decides (walls, furniture, the door); elsewhere, as before.
+func player_can_be_at(pos: Vector2, level := 0) -> bool:
+	var room: Dictionary = rooms.get(cell_of(pos), {})
+	if room.is_empty():
+		return level == 0 and is_walkable(pos)
+	return Plans.can_stand(room["kind"], Plans.to_local(pos / TILE, room["centre"], room["facing"]), level)
+
+
+## Phase 14B: the building you can walk into at `pos`, or {}.
+func room_at(pos: Vector2) -> Dictionary:
+	return rooms.get(cell_of(pos), {})
+
+
+## Phase 14B: the height of the floor you stand on at `pos` (`level` 1: a
+## lookout), or NAN off any building's floor.
+func floor_height(pos: Vector2, level := 0) -> float:
+	var room: Dictionary = rooms.get(cell_of(pos), {})
+	if room.is_empty():
+		return NAN
+	if level == 1:
+		return float(room["base"]) + float((Plans.plan(room["kind"]).get("lookout", [0.0]) as Array)[0])
+	return float(room["base"]) + Plans.FLOOR_Y
 
 
 ## In winter, lakes and shallow sea freeze over and can be walked on.

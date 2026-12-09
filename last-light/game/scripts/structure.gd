@@ -7,6 +7,8 @@ const Art = preload("res://scripts/art.gd")
 const StaticBatcher = preload("res://scripts/static_batcher.gd")
 const Effects = preload("res://scripts/effects.gd")
 const Catalog = preload("res://scripts/building_catalog.gd")
+const Plans = preload("res://scripts/enterable_plans.gd")
+const Models = preload("res://scripts/enterable_models.gd")
 
 ## Everything that can be built, in build-menu order.
 ## blocks: "all" (nobody passes), "wolves" (only wolves are stopped) or "none".
@@ -143,6 +145,91 @@ var _crop_spots: Array = []  # where each stalk stands (x, z)
 var _stage := -1
 var _model: MeshInstance3D  # the building model, when this type has one
 
+## Phase 14B (GRAPHICS_PHASE_14B_ENTERABLE_BUILDINGS.md): the buildings you can
+## walk into (enterable_plans.gd: the cottage, barracks, workshop, smithy,
+## smokehouse, treasury, tent and archer tower) stand on several tiles round
+## the tile they're placed on, at the survivor's scale, with a door, a floor,
+## furniture. Their roofs and upper walls fade when you're inside or behind
+## them. One that can't spread over its tiles (an old save's building with
+## something next to it) stays as it was: one tile, its old model ("compact").
+## Off with ?enterable=0 (every building as before), to compare.
+static var use_enterable := true
+var enterable := false
+var room: Dictionary = {}       # (world.gd rooms) kind, centre, facing, base
+var _upper: MeshInstance3D      # the roof and upper walls (faded)
+var _decor: MeshInstance3D      # the furniture
+var _fade := 1.0                # the roof's opacity now (1 drawn, 0 gone)
+var _fade_to := 1.0
+var _fade_mat: ShaderMaterial
+const FADE_SPEED := 3.5         # opacity per second
+const DECOR_FAR := 34.0         # metres: furniture isn't drawn further away
+static var _fade_shader: Shader
+
+
+## Phase 14B: whether `kind` is a building you can walk into (when on).
+static func can_enter(kind: String) -> bool:
+	return use_enterable and Plans.has(kind)
+
+
+## Phase 14B: the room a building of `kind` placed on `anchor` facing `facing`
+## would be (its floor at the highest ground under its corners and middle).
+static func room_for(w: World, kind: String, anchor: Vector2i, facing: int) -> Dictionary:
+	var centre := Plans.centre(kind, anchor, facing)
+	var s := Plans.size(kind, facing)
+	var o := Vector2(Plans.origin(kind, anchor, facing))
+	var base := -INF
+	for p in [o + Vector2(0.3, 0.3), o + Vector2(s.x - 0.3, 0.3), o + Vector2(0.3, s.y - 0.3), o + Vector2(s) - Vector2(0.3, 0.3), centre]:
+		base = maxf(base, w.height_at(p * World.TILE))
+	return {"kind": kind, "centre": centre, "facing": facing, "base": base}
+
+
+## Phase 14B: the ground's rise across a room's tiles (metres): too steep and it isn't built.
+static func room_slope(w: World, kind: String, anchor: Vector2i, facing: int) -> float:
+	var s := Plans.size(kind, facing)
+	var o := Vector2(Plans.origin(kind, anchor, facing))
+	var lo := INF
+	var hi := -INF
+	for z in s.y + 1:
+		for x in s.x + 1:
+			var h := w.height_at((o + Vector2(x, z).clamp(Vector2(0.2, 0.2), Vector2(s) - Vector2(0.2, 0.2))) * World.TILE)
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+	return hi - lo
+
+
+## Phase 14B: makes this a building you walk into, standing on `r` (room_for).
+func make_room(r: Dictionary) -> void:
+	enterable = true
+	room = r
+	var c: Vector2 = r["centre"]
+	pos = c * World.TILE
+
+
+## Phase 14B: the tiles it covers (its own tile, unless it's a room).
+func cells() -> Array:
+	return Plans.cells(kind, cell, facing) if enterable else [cell]
+
+
+## Phase 14B: where you stand just outside its door (game pixels); its own
+## middle for the others.
+func door_pos() -> Vector2:
+	if not enterable:
+		return pos
+	return Plans.to_world(Plans.door_point(kind), room["centre"], facing) * World.TILE
+
+
+## Phase 14B: how far `p` is from it (game pixels): from its walls for a room
+## (0 inside), from its middle for the others, as always.
+func reach_distance(p: Vector2) -> float:
+	if not enterable:
+		return p.distance_to(pos)
+	return Plans.distance(kind, Plans.to_local(p / World.TILE, room["centre"], facing)) * World.TILE
+
+
+## Phase 14B: whether `p` (game pixels) is inside it, under its roof.
+func has_inside(p: Vector2) -> bool:
+	return enterable and Plans.inside(kind, Plans.to_local(p / World.TILE, room["centre"], facing))
+
 
 static func info(type_name: String) -> Dictionary:
 	return TYPES.get(type_name, {})
@@ -167,6 +254,13 @@ func setup(p_world: World, p_kind: String, p_cell: Vector2i) -> void:
 func _ready() -> void:
 	position = world.to_3d(pos)
 	rotation.y = 0.0
+	if enterable:
+		var c: Vector2 = room["centre"]
+		position = Vector3(c.x, float(room["base"]), c.y)
+		_build_room()
+		rotation.y = facing * PI / 2.0   # (its plan turns with it, whatever ?buildSystem says)
+		_parts = [_model, _upper, _decor] + get_children().filter(func(n): return n is MeshInstance3D and not n in [_model, _upper, _decor])
+		return
 	_build_model()
 	if use_facing and facing != 0 and Catalog.can_turn(kind):
 		rotation.y = facing * PI / 2.0   # (before the batches adopt it)
@@ -221,6 +315,8 @@ func shoot(at: Vector3) -> void:
 	Art.part(arrow, Art.cylinder(0.012, 0.012, 0.7, 4), Color("caa472"), Vector3.ZERO, Vector3(PI / 2, 0, 0))
 	Art.part(arrow, Art.cylinder(0.0, 0.03, 0.08, 4), Color("8a8f95"), Vector3(0, 0, 0.38), Vector3(PI / 2, 0, 0))
 	var from := global_position + Vector3(0, 4.4 if _model else 3.0, 0)  # from the top-floor windows of the tower model
+	if enterable:
+		from = global_position + Vector3(0, float(Plans.plan(kind)["lookout"][0]) + 1.2, 0)   # Phase 14B: from the lookout
 	arrow.global_position = from
 	if from.distance_to(at) > 0.1:
 		arrow.look_at(at, Vector3.UP, true)
@@ -319,6 +415,8 @@ func _joins(structures: Dictionary, offset: Vector2i) -> bool:
 
 
 func _process(delta: float) -> void:
+	if _upper and _fade != _fade_to:
+		_step_fade(delta)
 	if _rise >= 0.0:
 		_rise += delta
 		var u := clampf(_rise / RISE_TIME, 0.0, 1.0)
@@ -335,6 +433,8 @@ func _process(delta: float) -> void:
 
 
 func _update_wear() -> void:
+	if enterable:
+		return   # (Phase 14B: a building you walk into stands straight: its floor is level)
 	# Damaged structures lean a little, so you can see what needs repair.
 	var wear := 1.0 - clampf(hp / max_hp(kind), 0.0, 1.0)
 	rotation.z = wear * 0.12
@@ -597,3 +697,71 @@ func _build_model() -> void:
 			_add(Art.cylinder(0.025, 0.025, 1.0, 4), Color("5a3d22"), Vector3(0.42, 2.1, 0.42))
 			_add(Art.box(Vector3(0.35, 0.22, 0.02)), Color("b83a3a"), Vector3(0.6, 2.45, 0.42))
 	_update_wear()
+
+
+# ---------- Phase 14B: the building you walk into ----------
+
+## Its meshes (enterable_models.gd, made once per kind): the lower walls and
+## floor, the roof and upper walls, the furniture, what glows.
+func _build_room() -> void:
+	var m: Dictionary = Models.meshes(kind)
+	_model = _room_part("Model", m["lower"])
+	_upper = _room_part("Upper", m["upper"])
+	_decor = _room_part("Decor", m["decor"])
+	_decor.visibility_range_end = DECOR_FAR
+	_decor.visibility_range_end_margin = 2.0
+	_decor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # (small, indoors, under a roof)
+	if (m["windows"] as ArrayMesh).get_surface_count() > 0:
+		var win := _room_part("Windows", m["windows"])
+		win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if (m["glow"] as ArrayMesh).get_surface_count() > 0:
+		var glow := _room_part("Glow", m["glow"])
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if kind == "smokehouse":
+		var ch: Array = Plans.plan(kind)["chimney"]
+		_add_smoke(Vector3(float(ch[0]), float(Plans.plan(kind)["ridge"]) + 1.1, float(ch[1])))
+	elif kind == "forge":
+		var fc: Array = Plans.plan(kind)["chimney"]
+		_add_smoke(Vector3(float(fc[0]), float(Plans.plan(kind)["ridge"]) + 1.1, float(fc[1])))
+
+
+func _room_part(part_name: String, mesh: Mesh) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = part_name
+	mi.mesh = mesh
+	add_child(mi)
+	return mi
+
+
+## Phase 14B: fades the roof and upper walls towards `to` (1 drawn, 0 gone):
+## while you're inside, or it stands between the camera and you.
+func set_fade(to: float) -> void:
+	if not enterable or _upper == null:
+		return
+	_fade_to = clampf(to, 0.0, 1.0)
+
+
+func fade() -> float:
+	return _fade
+
+
+func _step_fade(delta: float) -> void:
+	_fade = move_toward(_fade, _fade_to, FADE_SPEED * delta)
+	var win := get_node_or_null("Windows") as GeometryInstance3D
+	if _fade >= 0.999:
+		_upper.material_override = null   # back to the shared material, as built
+		_upper.visible = true
+		if win:
+			win.visible = true
+		return
+	if _fade_mat == null:
+		if _fade_shader == null:
+			_fade_shader = load("res://shaders/village_fade.gdshader")
+		_fade_mat = ShaderMaterial.new()
+		_fade_mat.shader = _fade_shader
+		_fade_mat.set_shader_parameter("textures", (load(Models.VILLAGE_MAT) as ShaderMaterial).get_shader_parameter("textures"))
+	_fade_mat.set_shader_parameter("fade", _fade)
+	_upper.material_override = _fade_mat
+	_upper.visible = _fade > 0.01
+	if win:
+		win.visible = _fade > 0.5
