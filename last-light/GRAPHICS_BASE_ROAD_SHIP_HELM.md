@@ -18,6 +18,14 @@ Your save isn't on this machine, so this isn't a road drawn by hand for one base
 - **It's redrawn when you build or take something down.** The route is reused while its two ends stay put.
 - **It disappears if your base is taken down.**
 
+**No trees over roads (added after review):**
+- **On the island's own roads,** no tree grows within 2 tiles of a road or trail's edge, so no crown hangs over them.
+  - This changes the island's generated forest along its roads.
+  - In an existing save, a tree you'd felled there leaves its stump record behind. That's harmless.
+- **On the road from your base,** everything that grew on it is cleared: trees, bushes, rocks and stumps (ore stays). Trees within 2 tiles of its edge are cleared too.
+  - The clearing is kept in the save like felling.
+  - If you take your base down, the road goes but the cleared trees stay cleared.
+
 **What it doesn't do:**
 - Like the island's roads, it's only the look. It changes no heights, collision or walking speed, isn't saved (the same base gives the same road), and grass is cleared from it.
 
@@ -32,7 +40,8 @@ Your save isn't on this machine, so this isn't a road drawn by hand for one base
 
 **Now:** you stand **at the helm, inside the ship, and steer her:**
 - **Galley:**
-  - **She's now drawn 1.6 times larger.** The ship model was only 1.7 m in the beam and 6 m long, smaller than the people aboard, so there was no "inside" to stand in. She's now 2.7 × 9.6 m, which is still a small ship for a crew. Her speed and the water she can sail are unchanged.
+  - **She's now drawn 2.4 times larger** (first 1.6, raised after review because she still looked small). The ship model was only 1.7 m in the beam and 6 m long, smaller than the people aboard, so there was no "inside" to stand in. She's now 4.1 × 14.4 m, with her quarterdeck 2.9 m above the water. Her speed and the water she can sail are unchanged.
+  - **The camera** stays at least 24 m back while you're at her helm, so it sees her whole rather than from among her sails.
   - **You stand on her quarterdeck behind a new ship's wheel,** inside the stern rail. The spot was measured from the hull and rigging: the quarterdeck is 1.2 m up between the mizzen mast and the stern.
   - **The wheel spins as you put the helm over.**
 - **Raft:** you stand at the stern by a new steering oar, which swings as you steer.
@@ -43,8 +52,8 @@ Your save isn't on this machine, so this isn't a road drawn by hand for one base
 - **The hint** says "At the helm of the galley · W/S sail, A/D steer · E: go ashore".
 
 **Boarding and going ashore:**
-- **Boarding:** you can board a galley from up to 80 px from her middle, against 36 px for a raft, because she's larger.
-- **Going ashore:** the search for land reaches 96 px from her middle, because her middle now lies further from the shore.
+- **Boarding:** you can board a galley from up to 120 px from her middle, against 36 px for a raft, because she's larger.
+- **Going ashore:** the search for land reaches 136 px from her middle, because her middle now lies further from the shore.
 
 **Code:**
 - `player.gd`: `sail()`, standing at the helm.
@@ -55,7 +64,7 @@ Your save isn't on this machine, so this isn't a road drawn by hand for one base
 
 | Test | Result |
 |---|---|
-| New test `tools/helm_road_test.gd` | **10/10** |
+| New test `tools/helm_road_test.gd` | **12/12** (with the two tree checks) |
 | … with `--helm=0 --baseRoad=0` (no road drawn) | 1/1 |
 | Smoke test: default, `--helm=0`, `--baseRoad=0` | **396 ok, 0 failed** in each |
 | Phase 14B walk-in test | 103/103 |
@@ -66,6 +75,8 @@ Your save isn't on this machine, so this isn't a road drawn by hand for one base
   - a base put up 25–60 tiles from the nearest road gets a road 23 tiles long, starting beside the base and ending on a road;
   - its whole length is drawn;
   - the footpaths join it;
+  - nothing stands on it and no tree within 2 tiles of it;
+  - no tree within 2 tiles of the island's roads near the start (438 trees checked);
   - taken down, it goes.
 - **The galley:**
   - you stand at her wheel on the quarterdeck;
@@ -86,7 +97,6 @@ Your save isn't on this machine, so this isn't a road drawn by hand for one base
 
 ## 4. Limitations
 
-- **Trees on the road:** where your base road has to pass through forest, the trees there still stand on it. They're real trees you can chop, so I didn't hide them. The route avoids forest where it can.
 - **Minimap:** the road isn't drawn on the minimap or island map. They draw the island's roads when the map is first painted.
 - **The larger galley pokes further over the shore** when moored close in, because her position is still one point, as before.
 - **No GPU or browser runs** were done for this change; the tests ran natively on a software renderer.

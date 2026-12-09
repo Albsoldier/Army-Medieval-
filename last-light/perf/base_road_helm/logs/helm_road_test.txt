@@ -7,25 +7,27 @@ ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
 WARNING: All audio drivers failed, falling back to the dummy driver.
      at: initialize (servers/audio_server.cpp:246)
 
-Combat clips baked: 18 in 186.0 ms
+Combat clips baked: 18 in 223.2 ms
 HR_TEST road_from_the_base_to_the_nearest_road PASS 23 tiles long, from (491.5, 527.5) (base (487, 527)) to (508, 516) (on the road true), 12/12 samples drawn
 HR_TEST road_footpaths_join_it PASS 5 footpath links
+HR_TEST road_clear_of_trees PASS 0 on it, 0 trees beside it
+HR_TEST island_roads_clear_of_trees PASS 0 trees within 2 tiles of a road, of 436 near the start
 HR_SHOT road_from_base
 HR_SHOT road_at_base
 HR_TEST road_gone_with_the_base PASS 
-HR_TEST helm_you_stand_at_the_wheel_on_the_quarterdeck PASS at (0.0, 1.991401, -2.960007) in her frame (deck 0.96)
+HR_TEST helm_you_stand_at_the_wheel_on_the_quarterdeck PASS at (0.0, 2.967349, -4.440002) in her frame (deck 1.44)
 HR_SHOT helm_galley_on
 HR_TEST helm_w_sails_her_ahead_you_standing PASS moved (0.0, 101.0383), speed 133 px/s
 HR_TEST helm_a_turns_her_to_port PASS turned -99 degrees, now facing (0.986423, -0.164225)
-HR_TEST helm_the_wheel_turns PASS 0.72 rad
+HR_TEST helm_the_wheel_turns PASS 0.68 rad
 HR_SHOT helm_galley_turning
-HR_TEST helm_s_slows_her PASS 105 -> -48 px/s
-HR_TEST helm_you_stay_at_the_wheel PASS (0.0, 1.917352, -2.960007)
+HR_TEST helm_s_slows_her PASS 102 -> -48 px/s
+HR_TEST helm_you_stay_at_the_wheel PASS (0.0, 2.893135, -4.440018)
 HR_SHOT helm_galley_first_person
 HR_SHOT helm_galley_close
-HR_TEST helm_raft_at_the_steering_oar PASS at (0.0, 0.193285, -0.75)
+HR_TEST helm_raft_at_the_steering_oar PASS at (0.0, 0.191835, -0.75)
 HR_SHOT helm_raft_on
-HR_TEST_DONE 10/10
+HR_TEST_DONE 12/12
 WARNING: 3 RIDs of type "CanvasItem" were leaked.
      at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2679)
 ERROR: 11 RID allocations of type 'N5GLES37TextureE' were leaked at exit.
