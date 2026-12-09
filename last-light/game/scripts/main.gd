@@ -1396,6 +1396,8 @@ func _update_camera(delta: float) -> void:
 	var t := clampf((zoom - 0.55) / (3.2 - 0.55), 0.0, 1.0)
 	var pitch := clampf(deg_to_rad(lerpf(30.0, 58.0, t)) + tp_tilt, deg_to_rad(14.0), deg_to_rad(80.0))
 	var dist := lerpf(7.0, 34.0, t)
+	if sailing != null and Boat.use_helm and sailing.kind == "galley":
+		dist = maxf(dist, 24.0)   # (at a galley's helm: back far enough to see her whole, not from among her sails)
 	var offset := Vector3(sin(cam_yaw) * cos(pitch), sin(pitch), cos(cam_yaw) * cos(pitch)) * dist
 	var desired := target + offset
 	var weight := 1.0 if delta >= 1.0 else 1.0 - exp(-delta * 6.0)
@@ -6506,7 +6508,7 @@ func _go_ashore() -> bool:
 	if sailing == null:
 		return false
 	var landing := Vector2.INF
-	for r in ([18.0, 26.0, 34.0, 42.0, 52.0] + ([66.0, 80.0, 96.0] if Boat.use_helm and sailing.kind == "galley" else [])):   # (a galley is bigger at the helm: further from the shore)
+	for r in ([18.0, 26.0, 34.0, 42.0, 52.0] + ([66.0, 80.0, 96.0, 116.0, 136.0] if Boat.use_helm and sailing.kind == "galley" else [])):   # (a galley is bigger at the helm: further from the shore)
 		for i in 16:
 			var p: Vector2 = player.pos + Vector2.from_angle(i * TAU / 16.0) * r
 			if world.is_walkable(p):
@@ -6538,12 +6540,12 @@ func _go_ashore() -> bool:
 
 
 ## A boat close enough to board from `pos`: a raft within 36 px, as before; a
-## galley at the helm, drawn larger, within 80 px of her middle.
+## galley at the helm, drawn larger, within 120 px of her middle.
 func _boat_near(pos: Vector2) -> Node3D:
 	var best: Node3D = null
 	var best_d := INF
 	for b in boats:
-		var reach := 80.0 if Boat.use_helm and b.kind == "galley" else 36.0
+		var reach := 120.0 if Boat.use_helm and b.kind == "galley" else 36.0
 		var d: float = pos.distance_to(b.pos)
 		if d < reach and d < best_d:
 			best_d = d

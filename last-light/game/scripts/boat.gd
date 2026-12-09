@@ -16,7 +16,7 @@ const SHIP_SHADOW := "res://models/ships/ship_sails_shadow.res"
 static var use_new_ship := true
 ## The modelled ship's main deck, above the water (the hull's waist).
 const SHIP_DECK := 0.6
-## At the helm (GRAPHICS_BASE_ROAD_SHIP_HELM.md): the galley drawn at 1.6 times
+## At the helm (GRAPHICS_BASE_ROAD_SHIP_HELM.md): the galley drawn at 2.4 times
 ## the model's size, so you stand inside her (she was 1.7 m in the beam and
 ## 6 m long, smaller than her crew), and where you stand to steer: behind the
 ## wheel on the quarterdeck (measured from the hull and rigging: the
@@ -24,7 +24,7 @@ const SHIP_DECK := 0.6
 ## mast stands at 1.4), or at a raft's stern by its steering
 ## oar. Off with ?helm=0 (the ship as before, you at her middle).
 static var use_helm := true
-const SHIP_SCALE := 1.6
+const SHIP_SCALE := 2.4
 const SHIP_HELM := Vector3(0.0, 1.22, -1.85)   # (the model's own size: scaled with it; between the mizzen mast, at -1.4, and the stern)
 const SHIP_WHEEL := Vector3(0.0, 1.21, -1.62)
 const RAFT_HELM := Vector3(0.0, 0.0, -0.75)

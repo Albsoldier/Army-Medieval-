@@ -143,6 +143,32 @@ func _road() -> void:
 			if (l[1] as Vector2).distance_to(pts[i]) < 3.0:
 				joined = true
 	_check(joined, "road_footpaths_join_it", "%d footpath links" % vp.links.size())
+	# Nothing grows on it, and no tree stands within 2 tiles of its edge.
+	var trees := 0
+	var on_road := 0
+	for i in pts.size():
+		var c := Vector2i(pts[i])
+		for dz in range(-4, 5):
+			for dx in range(-4, 5):
+				var q := c + Vector2i(dx, dz)
+				var d := Vector2(q).distance_to(pts[i])
+				if d <= 1.6 and w.prop_type(q) in ["tree", "rock", "bush"]:
+					on_road += 1
+				elif d <= 3.4 and w.prop_type(q) == "tree":
+					trees += 1
+	_check(on_road == 0 and trees == 0, "road_clear_of_trees", "%d on it, %d trees beside it" % [on_road, trees])
+	# The island's own roads: no tree within 2 tiles either.
+	var near_island := 0
+	var checked := 0
+	var c0: Vector2i = w.spawn_cell
+	for dz in range(-60, 61, 2):
+		for dx in range(-60, 61, 2):
+			var q := c0 + Vector2i(dx, dz)
+			if w.prop_type(q) == "tree":
+				checked += 1
+				if w._road_near(q, 2):
+					near_island += 1
+	_check(near_island == 0, "island_roads_clear_of_trees", "%d trees within 2 tiles of a road, of %d near the start" % [near_island, checked])
 	# From above.
 	main.set_first_person(false)
 	main.player.pos = (w.cell_center(base) + Vector2(road) * 16.0 + Vector2(8, 8)) * 0.5
