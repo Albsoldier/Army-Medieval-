@@ -70,6 +70,8 @@ Your save isn't on this machine, so this isn't a road drawn by hand for one base
 | Phase 14B walk-in test | 103/103 |
 | 14A building test | 21/21 |
 
+**All of the above were rerun on the final code,** after the tree clearing and the larger galley (`perf/base_road_helm/logs/`).
+
 **What the new test covers:**
 - **The road:**
   - a base put up 25–60 tiles from the nearest road gets a road 23 tiles long, starting beside the base and ending on a road;

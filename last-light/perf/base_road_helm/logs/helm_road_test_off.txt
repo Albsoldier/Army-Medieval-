@@ -7,7 +7,7 @@ ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
 WARNING: All audio drivers failed, falling back to the dummy driver.
      at: initialize (servers/audio_server.cpp:246)
 
-Combat clips baked: 18 in 251.0 ms
+Combat clips baked: 18 in 297.9 ms
 HR_TEST road_off_none_drawn PASS 0 points
 HR_SHOT helm_galley_off
 HR_SHOT helm_raft_off
