@@ -1618,7 +1618,7 @@ func _tick_wolves(delta: float) -> void:
 		var at_vault := false
 		if raider and wolf.purge and not purge.is_empty() and best > PURGE_REACH:
 			# Purge raiders go for the vault, turning on you or your soldiers only up close.
-			target_pos = (purge["vault"] as Structure).pos
+			target_pos = (purge["vault"] as Structure).door_pos()   # (Phase 14B: its door; its own tile when it's one tile)
 			victim = null
 			villager = null
 			at_vault = true
@@ -4746,7 +4746,7 @@ func _building_card_model(b: Structure, hint: String) -> Dictionary:
 			lines.append("With %d gold you can start a purge." % PURGE_MIN_GOLD)
 			use = "Open"
 		"tent":
-			lines.append("You wake here if you fall." if home == b.pos else "Rest here to wake here if you fall.")
+			lines.append("You wake here if you fall." if home == b.door_pos() else "Rest here to wake here if you fall.")   # (Phase 14B: at its door)
 			use = "Sleep" if is_night() else "Rest"
 		"barracks":
 			lines.append("Army %d / %d  ·  houses %d" % [soldiers.size(), _army_capacity(), Soldier.PER_BARRACKS])
@@ -5421,7 +5421,7 @@ func _use_building(b: Structure) -> void:
 			_open_chest(b)
 			return
 		"tent":
-			home = b.pos
+			home = b.door_pos()   # (Phase 14B: you wake at its door; its own tile, as before, when it's one tile)
 			if is_night():
 				hud.open_dialog("Sleep until morning?",
 					"You crawl into your tent. Your soldiers keep watch.",
@@ -6685,7 +6685,7 @@ func _recruit(n: int, kind: String = "legionary") -> int:
 			hud.toast("Each %s needs %s." % [str(Soldier.info(kind)["name"]).to_lower(), _items_text(cost)])
 			break
 		player.pay(cost)
-		var spot := world.random_walkable_near(barracks.pos, 16.0, 40.0, rng)
+		var spot := world.random_walkable_near(barracks.door_pos(), 16.0, 40.0, rng)   # (Phase 14B: out of its door)
 		_spawn_soldier(spot if spot != Vector2.INF else player.pos, -1.0, army_mode, player.pos, kind)
 		joined += 1
 	if joined > 0:
