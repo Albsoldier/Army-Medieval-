@@ -65,9 +65,12 @@ const PLANS := {
 		"solids": [[-0.8, -2.15, 0.8, -1.25],              # the vault chest, at the back
 			[-2.15, -2.15, -1.75, 1.0], [1.75, -2.15, 2.15, 1.0]]},   # shelves along both sides
 	# The tent: canvas over a ridge pole, a bedroll inside.
-	"tent": {"name": "Tent", "size": [4, 4], "door": [-0.7, 0.7], "height": 0.6, "roof": "tent", "ridge": 2.4, "canvas": true,
-		"solids": [[-1.65, -1.65, -0.7, 0.4],              # the bedroll
-			[1.0, -1.65, 1.65, -0.9]]},                     # a pack and a lantern
+	# (Under its sloping canvas you stand only near the ridge: the low sides,
+	# where the bedroll and the pack lie, are solid. The canvas is 1.9 m up
+	# where you can stand furthest out.)
+	"tent": {"name": "Tent", "size": [4, 4], "door": [-0.7, 0.7], "height": 0.6, "roof": "tent", "ridge": 3.0, "canvas": true,
+		"solids": [[-1.9, -1.9, -1.0, 1.9],                # the low side, the bedroll on it
+			[1.0, -1.9, 1.9, 1.9]]},                        # the low side, a pack and a lantern
 	# The archer tower: a stone guardroom, a ladder to a lookout behind a parapet.
 	"archer_tower": {"name": "Archer tower", "size": [4, 4], "door": [-0.6, 0.6], "height": 2.6, "roof": "tower", "ridge": 6.0, "stone": true,
 		"ladder": [1.1, -1.25], "lookout": [5.0, 1.55],
