@@ -329,7 +329,7 @@ func _gable_roof(hw: float, hd: float, top: float, ridge: float, wall_layer: int
 	for side: float in [-1.0, 1.0]:
 		var eave := Vector3(0, top - 0.05, side * (hd + over))
 		var peak := Vector3(0, ridge, 0)
-		_slab(eave, peak, hw * 2.0 + over * 2.0, 0.16, TILES, ROOF)
+		_slab(eave, peak, hw * 2.0 + over * 2.0, 0.16, TILES, _roof_tint())
 	_box(Vector3(0, ridge + 0.06, 0), Vector3(hw * 2.0 + over * 2.0, 0.14, 0.24), WOOD, DARK)   # the ridge beam
 	# Gable ends: stacked boards narrowing to the ridge.
 	var steps := 6
@@ -346,7 +346,7 @@ func _gable_roof(hw: float, hd: float, top: float, ridge: float, wall_layer: int
 func _lean_roof(hw: float, hd: float, top: float, ridge: float) -> void:
 	var keep := _part
 	_part = "upper"
-	_slab(Vector3(0, ridge, -hd - 0.3), Vector3(0, top, hd + 0.5), hw * 2.0 + 0.6, 0.16, TILES, ROOF)
+	_slab(Vector3(0, ridge, -hd - 0.3), Vector3(0, top, hd + 0.5), hw * 2.0 + 0.6, 0.16, TILES, _roof_tint())
 	# The back wall rises to the roof; the sides' gables.
 	_box(Vector3(0, (top + ridge) * 0.5, -hd + 0.15), Vector3(hw * 2.0, ridge - top, 0.3), UNEVEN, PALE)
 	for x: float in [-hw + 0.15, hw - 0.15]:
@@ -750,6 +750,12 @@ func _commit_all() -> Dictionary:
 
 const BANNER := Color(0.62, 0.14, 0.12)
 const GOLDEN := Color(1.0, 0.82, 0.35)
+
+
+## Phase 14C: the roof's colour by level, so a settlement shows its levels
+## from above: the red clay tiles (1), weathered brown tiles (2), slate (3).
+func _roof_tint() -> Color:
+	return [ROOF, Color(0.78, 0.62, 0.5), Color(0.5, 0.56, 0.64)][clampi(_level, 1, 3) - 1]
 
 
 ## The outside: level 2 a stone plinth round the walls, window boxes with

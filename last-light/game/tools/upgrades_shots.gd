@@ -110,10 +110,10 @@ func _rooms() -> void:
 			b.set_level(lv)
 			# Outside, from its door, three-quarters on.
 			main.player.floor_level = 0
-			main.player.pos = b.door_pos() + Vector2(0, 30)
+			main.player.pos = b.door_pos() + Vector2(0, 6)
 			main.player.facing = Vector2(0, -1)
-			main.zoom = 1.35 if kind != "barracks" else 1.6
-			main.cam_yaw = 0.55
+			main.zoom = 1.25 if kind != "barracks" else 1.5
+			main.cam_yaw = 0.3
 			await _frames(30)
 			await _snap("%s_L%d_outside" % [kind, lv])
 			# Inside.
@@ -126,9 +126,9 @@ func _rooms() -> void:
 			await _snap("%s_L%d_inside" % [kind, lv])
 			if lv == 1:
 				b.set_work(2, 30.0)
-				main.player.pos = b.door_pos() + Vector2(0, 30)
-				main.zoom = 1.35 if kind != "barracks" else 1.6
-				main.cam_yaw = 0.55
+				main.player.pos = b.door_pos() + Vector2(0, 6)
+				main.zoom = 1.25 if kind != "barracks" else 1.5
+				main.cam_yaw = 0.3
 				await _frames(30)
 				await _snap("%s_work" % kind)
 				b.set_work(0, 0.0)

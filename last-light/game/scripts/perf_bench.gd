@@ -1200,6 +1200,7 @@ func _build_village(centre: Vector2) -> void:
 		main._add_campfire(_clear_near(centre + Vector2(0, 24)), 9999.0, "")
 		main._village_dawn()
 		main._village_dawn()
+		_set_levels()
 		_note("village_built", {"structures": main.buildings.size(), "settlers": main.settlers.size(), "rooms": main._rooms.size()})
 		return
 	for i in mini(free.size(), plan.size()):
@@ -1212,6 +1213,19 @@ func _build_village(centre: Vector2) -> void:
 	main._village_dawn()
 	main._village_dawn()
 	_note("village_built", {"structures": main.buildings.size(), "settlers": main.settlers.size()})
+
+
+## Phase 14C: ?benchLevel=2 or 3 (--benchLevel=): the benchmark village's
+## buildings at that level, to measure upgraded settlements.
+func _set_levels() -> void:
+	var lv := PerfOverlay.url_value("benchLevel")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--benchLevel="):
+			lv = arg.trim_prefix("--benchLevel=")
+	if lv in ["2", "3"]:
+		for b in main.buildings.values():
+			if b.has_method("set_level"):
+				b.set_level(int(lv))
 
 
 ## Phase 14B: whether a building you walk into fits on `c` (its tiles clear,
