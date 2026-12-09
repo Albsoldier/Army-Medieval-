@@ -878,6 +878,8 @@ func _on_name_chosen(choice: int, text: String) -> void:
 
 func _begin_run() -> void:
 	started = true
+	if PerfOverlay.url_value("entertest") == "1" and Structure.use_enterable:
+		_enter_test_setup()   # Phase 14B: the browser test (perf/run_enterable_test.cjs)
 	_quest_start_main()   # Phase 12C: the story's chapter (if none is under way)
 	_unlock_check()   # Phase 12D: what's already earned (an older save) unlocks now
 	_rewards_check()   # Phase 12E: likewise, rewards already earned are paid now
@@ -4278,6 +4280,8 @@ func _room_blocks_view(b: Structure, from: Vector3, to: Vector3) -> bool:
 func _set_room_in(b: Structure) -> void:
 	if b == _room_in and (b == null or _room_light != null):
 		return
+	if _enter_test:
+		print("ROOM_IN %s" % b.kind if b != null else "ROOM_OUT")
 	_room_in = b
 	if b == null:
 		if _room_light != null:
@@ -4329,6 +4333,30 @@ func _use_ladder() -> bool:
 	audio.play("step", player.position, -10.0, 0.1)
 	action_cooldown = 0.35
 	return true
+
+
+## Phase 14B, the browser test only (?entertest=1): a cottage put up near you,
+## its door facing the camera, and you a few steps in front of it, so the
+## test can walk in (W) and out (S) with the keyboard. Says "ROOM_IN <kind>"
+## and "ROOM_OUT" in the console as you go in and out.
+var _enter_test := false
+
+
+func _enter_test_setup() -> void:
+	var c0 := world.cell_of(player.pos)
+	for r in range(3, 40):
+		for dx in range(-r, r + 1):
+			for c in [c0 + Vector2i(dx, -r), c0 + Vector2i(dx, r)]:
+				if _room_problem("house", c, 0, true) == "" and world.is_walkable(Plans.to_world(Plans.door_point("house"), Structure.room_for(world, "house", c, 0)["centre"], 0) * World.TILE + Vector2(0, 24)):
+					var b := _add_structure("house", c)
+					player.pos = b.door_pos() + Vector2(0, 26)
+					player.facing = Vector2(0, -1)
+					cam_yaw = 0.0
+					zoom = 1.0
+					_enter_test = true
+					print("ENTER_TEST_SETUP house at %s" % str(c))
+					return
+	print("ENTER_TEST_SETUP no room")
 
 
 ## Phase 14B: the facing a building of `kind` would be built with.
