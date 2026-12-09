@@ -438,6 +438,12 @@ func _ready() -> void:
 	# Phase 10F: ?aiOptimization=0 is the AI's updates as before (every NPC every frame).
 	ai_optimization = aiopt_flag != "0"
 	Soldier.stuck_recovery = ai_optimization
+	# Phase 14B: soldiers find a way round buildings in their way. ?soldierPaths=0: as before.
+	var sp_flag := PerfOverlay.url_value("soldierPaths")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--soldierPaths="):
+			sp_flag = arg.trim_prefix("--soldierPaths=")
+	Soldier.use_paths = sp_flag != "0"
 	Settler.cheap_updates = ai_optimization
 	var prog_flag := PerfOverlay.url_value("progression")
 	for arg in OS.get_cmdline_user_args():

@@ -174,6 +174,23 @@ static var place_checks := 0
 ## left it stuck for good). Off with ?aiOptimization=0 (as before).
 static var stuck_recovery := true
 static var unsticks := 0
+## Phase 14B (GRAPHICS_PHASE_14B_ENTERABLE_BUILDINGS.md): a soldier blocked for
+## a moment (a building several tiles wide in the way: a side lane doesn't get
+## round it) finds a way round, tile by tile (A*, no cutting corners, within
+## PATH_RADIUS tiles), and follows it while its goal stays put. Searched only
+## when blocked, at most once every PATH_RETRY seconds each. Off with
+## ?soldierPaths=0 (as before: straight on, side lanes, the middle line).
+static var use_paths := true
+static var path_searches := 0
+static var path_usec := 0
+const PATH_RADIUS := 28
+const PATH_MAX_NODES := 3000
+const PATH_RETRY := 1.5
+const PATH_BLOCKED := 0.5      # seconds without headway before it searches
+var _path: Array = []          # tile centres still to walk to
+var _path_goal := Vector2.INF  # the goal it was found for
+var _path_wait := 0.0
+var _blocked := 0.0
 ## On guard (T): its post beside one of your towers, gates or barracks, and
 ## the way it faces from there (main.gd hands these out), or INF: the ring.
 var guard_post := Vector2.INF
@@ -572,14 +589,29 @@ static func formation_offset(i: int, n: int, shape: String) -> Vector2:
 func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float, boost := true) -> void:
 	var to_goal := goal - pos
 	_moving = to_goal.length() > stop_at
+	_path_wait = maxf(_path_wait - delta, 0.0)
 	if not _moving:
 		_progress = 1.0
+		_path.clear()
+		_blocked = 0.0
 		# (10A: a soldier striking keeps facing what it strikes.)
 		if mode == "hold" and order_facing.length() > 0.1 and not (use_formations and _in_reach):
 			facing = order_facing.normalized()
 		return
-	facing = to_goal.normalized()
-	var pace := speed * (1.4 if boost and to_goal.length() > 120.0 else 1.0)
+	# Phase 14B: on a way round something, toward its next tile instead.
+	var full_goal := goal
+	if not _path.is_empty():
+		if _path_goal.distance_to(goal) > 40.0:
+			_path.clear()   # (the goal moved on: straight for it again, searching if blocked)
+		else:
+			while _path.size() > 1 and pos.distance_to(_path[0]) < 6.0:
+				_path.pop_front()
+			if _path.size() == 1 and pos.distance_to(_path[0]) < 6.0:
+				_path.clear()
+			else:
+				to_goal = (_path[0] as Vector2) - pos
+	facing = to_goal.normalized() if to_goal.length() > 0.001 else facing
+	var pace := speed * (1.4 if boost and (full_goal - pos).length() > 120.0 else 1.0)
 	var step := facing * minf(pace * delta, to_goal.length())
 	var before := pos
 	var next_x := pos + Vector2(step.x, 0)
@@ -589,7 +621,20 @@ func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float, boo
 	if world.is_walkable(next_y):
 		pos = next_y
 	_progress = pos.distance_to(before) / maxf(step.length(), 0.001)
-	if pos.distance_to(before) < step.length() * 0.3:
+	if use_paths:
+		if _progress < 0.3:
+			_blocked += delta
+		else:
+			_blocked = maxf(_blocked - delta, 0.0)
+		if _blocked > PATH_BLOCKED and _path_wait <= 0.0:
+			_blocked = 0.0
+			_path_wait = PATH_RETRY
+			_path = _find_path(full_goal)
+			_path_goal = full_goal
+			if not _path.is_empty():
+				_detour_time = 0.0
+				return
+	if pos.distance_to(before) < step.length() * 0.3 and _path.is_empty():
 		# Blocked by a tree or a rock: step round it, keeping to one side.
 		if _detour_time <= 0.0:
 			_detour_side = 1.0 if (slot + int(Time.get_ticks_msec() / 2000)) % 2 == 0 else -1.0
@@ -724,6 +769,9 @@ func _march_to(goal: Vector2, delta: float, speed: float) -> void:
 		_stuck += delta
 	else:
 		_stuck = maxf(_stuck - delta * 2.0, 0.0)
+	if not _path.is_empty():
+		_stuck = 0.0   # (Phase 14B: on a way round: no side lanes)
+		return
 	if stuck_recovery and _stuck > 1.2 and _fall_in <= 0.0:
 		var lane := _side_lane(goal)
 		if lane != Vector2.INF:
@@ -736,6 +784,96 @@ func _march_to(goal: Vector2, delta: float, speed: float) -> void:
 		_stuck = 0.0
 		_fall_in = 1.5
 		_fall_in_point = _centre
+
+
+## Phase 14B: the way to `goal` as tile centres (A* over walkable tiles, eight
+## ways, no squeezing diagonally between two obstacles, within PATH_RADIUS
+## tiles of here), ending at `goal` itself (or the tile beside it nearest, if
+## it's on something). Empty if there's none.
+func _find_path(goal: Vector2) -> Array:
+	var t0 := Time.get_ticks_usec()
+	path_searches += 1
+	var start := world.cell_of(pos)
+	var end := world.cell_of(goal)
+	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+		Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
+	var heap := [[_h(start, end), start]]   # a binary heap of [f, tile]
+	var g := {start: 0.0}
+	var came := {}
+	var done := {}
+	var found := Vector2i(-99999, -99999)
+	var nodes := 0
+	while not heap.is_empty() and nodes < PATH_MAX_NODES:
+		var c: Vector2i = _heap_pop(heap)[1]
+		if done.has(c):
+			continue
+		done[c] = true
+		nodes += 1
+		if c == end or (maxi(absi(c.x - end.x), absi(c.y - end.y)) <= 1 and not world.is_walkable(world.cell_center(end))):
+			found = c
+			break
+		for d in dirs:
+			var n: Vector2i = c + d
+			if done.has(n) or maxi(absi(n.x - start.x), absi(n.y - start.y)) > PATH_RADIUS:
+				continue
+			if not world.is_walkable(world.cell_center(n)):
+				continue
+			if d.x != 0 and d.y != 0 and not (world.is_walkable(world.cell_center(c + Vector2i(d.x, 0))) and world.is_walkable(world.cell_center(c + Vector2i(0, d.y)))):
+				continue
+			var ng: float = float(g[c]) + (1.414 if d.x != 0 and d.y != 0 else 1.0)
+			if ng < float(g.get(n, INF)):
+				g[n] = ng
+				came[n] = c
+				_heap_push(heap, [ng + _h(n, end), n])
+	var out: Array = []
+	if found.x != -99999:
+		var at := found
+		while at != start:
+			out.push_front(world.cell_center(at))
+			at = came[at]
+		if found == end:
+			out.append(goal)
+	path_usec += Time.get_ticks_usec() - t0
+	return out
+
+
+static func _heap_push(heap: Array, item: Array) -> void:
+	heap.append(item)
+	var i := heap.size() - 1
+	while i > 0:
+		var up := (i - 1) / 2
+		if float(heap[up][0]) <= float(item[0]):
+			break
+		heap[i] = heap[up]
+		i = up
+	heap[i] = item
+
+
+static func _heap_pop(heap: Array) -> Array:
+	var top: Array = heap[0]
+	var last: Array = heap.pop_back()
+	if heap.is_empty():
+		return top
+	var i := 0
+	var n := heap.size()
+	while true:
+		var l := i * 2 + 1
+		if l >= n:
+			break
+		var r := l + 1
+		var m := r if r < n and float(heap[r][0]) < float(heap[l][0]) else l
+		if float(heap[m][0]) >= float(last[0]):
+			break
+		heap[i] = heap[m]
+		i = m
+	heap[i] = last
+	return top
+
+
+static func _h(a: Vector2i, b: Vector2i) -> float:
+	var dx := absi(a.x - b.x)
+	var dy := absi(a.y - b.y)
+	return float(maxi(dx, dy)) + 0.414 * float(mini(dx, dy))
 
 
 ## Phase 10F: a point beside you (16 or 32 px, nearer first, then the other

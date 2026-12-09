@@ -85,6 +85,7 @@ func _run() -> void:
 		await _one("barracks", 1, "turned_east_")
 		await _tower()
 		await _settlers()
+		await _soldiers_round()
 		await _saves()
 	else:
 		await _switched_off()
@@ -369,6 +370,43 @@ func _settlers() -> void:
 		s.queue_free()
 	main._demolish(anchor)
 	main._demolish(chest_at)
+
+
+# ---------- Soldiers round a building ----------
+
+## Six soldiers at a barracks' door, you behind it: following you,
+## they find their way round it (Phase 14B, soldier.gd _find_path).
+func _soldiers_round() -> void:
+	bench._go(_spot)
+	_rich()
+	var anchor := _free_anchor("barracks", 0)
+	main._try_build("barracks", anchor)
+	var b = main.buildings.get(anchor)
+	await _frames(5)
+	var p = main.player
+	p.pos = Plans.to_world(Vector2(0, -4.5), b.room["centre"], 0) * World.TILE
+	var made := []
+	for i in 6:
+		var at: Vector2 = Plans.to_world(Vector2(-2.5 + i, 4.2), b.room["centre"], 0) * World.TILE
+		if not main.world.is_walkable(at):
+			at = main._out_of_buildings(at)
+		made.append(main._spawn_soldier(at, -1.0, "follow", p.pos, "legionary"))
+	main._reassign_slots()
+	var t := -1.0
+	var near := 0
+	for i in 150:
+		main._tick_army(0.1)
+		near = made.filter(func(s): return s.pos.distance_to(p.pos) < 120.0).size()
+		if near >= 6 and t < 0.0:
+			t = (i + 1) * 0.1
+			break
+	var searches: int = load("res://scripts/soldier.gd").path_searches
+	_check(near >= 5, "soldiers_find_their_way_round_a_barracks", "%d of 6 caught up%s, %d searches" % [near, (" in %.1f s" % t) if t > 0.0 else " in 15 s", searches])
+	for s in made:
+		main.soldiers.erase(s)
+		s.queue_free()
+	main._reassign_slots()
+	main._demolish(anchor)
 
 
 # ---------- Saves ----------

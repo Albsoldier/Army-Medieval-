@@ -505,12 +505,6 @@ func _run_game() -> void:
 	for c in line:
 		main._demolish(c)
 	_check(main.home == main.buildings[tent_cell].door_pos(), "the tent is your new home")   # (Phase 14B: at its door; its tile when it's one tile)
-	# (Phase 14B: you stand outside the barracks' door, where the recruits came
-	# out: soldiers following you don't find their way round a building 8 tiles
-	# wide (GRAPHICS_PHASE_14B_ENTERABLE_BUILDINGS.md, known issues).)
-	if main.buildings[bar_cell].enterable:
-		var dl: Array = _door_line(main, main.buildings[bar_cell])
-		main.player.pos = world.cell_center(dl[0] + dl[1] * 3)
 	main._toggle_army_mode()
 	_check(main.army_mode == "guard" and main.soldiers[0].mode == "guard", "soldiers can guard a spot")
 	main._toggle_army_mode()
