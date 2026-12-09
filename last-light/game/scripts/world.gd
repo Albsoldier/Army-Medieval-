@@ -909,6 +909,7 @@ func _rebuild_village_paths() -> void:
 		return
 	_scatter_memo.clear()  # phase 5D.5: the paths changed, so may what lies beside them
 	var old_links: Array = village_paths.links.duplicate()
+	var old_road: PackedVector2Array = village_paths.base_road
 	_path_mask = village_paths.build(self, roads.mask)
 	if _road_tex != null:
 		var img: Image = _path_mask.duplicate()
@@ -920,6 +921,8 @@ func _rebuild_village_paths() -> void:
 		for t in 9:
 			var q: Vector2 = (l[0] as Vector2).lerp(l[1], t / 8.0)
 			changed[_chunk_of_cell(Vector2i(q))] = true
+	for q in old_road + village_paths.base_road:   # (the road from your base too)
+		changed[_chunk_of_cell(Vector2i(q))] = true
 	for ck in changed:
 		_grass_changed(ck * CHUNK)
 

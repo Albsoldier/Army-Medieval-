@@ -72,6 +72,15 @@ var riding := false  # on horseback (set with mount())
 ## tower's lookout (up the ladder). The building's plan decides where you can
 ## stand (world.gd player_can_be_at); its floor how high you stand.
 var floor_level := 0
+## At the helm (GRAPHICS_BASE_ROAD_SHIP_HELM.md): aboard, you stand at the
+## helm, inside the ship (the wheel on a galley's quarterdeck, the steering
+## oar at a raft's stern), and steer it: W/S sail on and slow (a little
+## astern), A/D put the helm over. The boat keeps its way and turns as boats
+## do; you stand. Off with ?helm=0: as before (you run about, the boat under you).
+static var use_helm := true
+var helm_local := Vector3.ZERO   # where you stand, in the boat's frame (x across, y up from its deck, z forward)
+var boat_v := 0.0                # the boat's speed ahead (game pixels a second; below 0: astern)
+var steer := 0.0                 # the helm, -1 (hard to port) to 1 (to starboard), for the wheel
 var _stand_y := NAN   # the height you stand at, eased over a door's step
 var _mount: Node3D
 var _mount_look: Dictionary = {}
@@ -315,6 +324,30 @@ func move(dir: Vector2, delta: float, sprint: bool = false) -> void:
 		pos = next_y
 
 
+## At the helm: `throttle` -1 to 1 (W ahead, S slow and astern), `turn` -1 to
+## 1 (A to port, D to starboard). The boat gathers way and loses it gently,
+## turns faster with way on, and stops against the shore.
+func sail(throttle: float, turn: float, delta: float) -> void:
+	var top := SPEED * boat_speed
+	var want := clampf(throttle, -0.3, 1.0) * top
+	boat_v = move_toward(boat_v, want, top * (0.55 if absf(want) > absf(boat_v) else 0.9) * delta)
+	steer = move_toward(steer, clampf(turn, -1.0, 1.0), delta * 3.0)
+	var way := clampf(absf(boat_v) / maxf(top, 1.0), 0.0, 1.0)
+	if absf(steer) > 0.01:
+		facing = facing.rotated(steer * (0.35 + 0.95 * way) * delta * (1.0 if boat_v >= 0.0 else -1.0)).normalized()
+	var step := facing * boat_v * delta
+	var before := pos
+	var next_x := pos + Vector2(step.x, 0)
+	if _can_be_at(next_x):
+		pos = next_x
+	var next_y := pos + Vector2(0, step.y)
+	if _can_be_at(next_y):
+		pos = next_y
+	if step.length() > 0.001 and pos.distance_to(before) < step.length() * 0.5:
+		boat_v *= 0.5   # aground: she loses her way
+	_moving = false     # (you stand at the helm: no running)
+
+
 ## Gets on a horse of the given coat colour, or off it (coat ignored).
 func mount(on: bool, coat_color: Color = Color.BLACK) -> void:
 	riding = on
@@ -377,7 +410,10 @@ func _can_be_at(p: Vector2) -> bool:
 ## Where the survivor stands in 3D: on the ground, or on the deck of a boat.
 func ground_point() -> Vector3:
 	if on_boat:
-		return Vector3(pos.x / World.TILE, World.WATER_LEVEL + deck_height, pos.y / World.TILE)
+		var deck := Vector3(pos.x / World.TILE, World.WATER_LEVEL + deck_height, pos.y / World.TILE)
+		if use_helm:
+			deck += Basis(Vector3.UP, atan2(facing.x, facing.y)) * helm_local   # (at the helm)
+		return deck
 	var floor_y := world.floor_height(pos, floor_level)   # Phase 14B: on a building's floor
 	if not is_nan(floor_y):
 		return Vector3(pos.x / World.TILE, floor_y, pos.y / World.TILE)
@@ -412,7 +448,7 @@ func tick_visuals(delta: float) -> void:
 			else:
 				_body.play("idle")
 		else:
-			_body.play("idle" if riding else ("run" if _moving else "idle"))
+			_body.play("idle" if riding or (on_boat and use_helm) else ("run" if _moving else "idle"))
 	_body.advance(delta)   # Phase 9A: this frame's pose, before the gear goes on it
 	if riding:
 		Horse.animate(_mount_look, delta, 1.0 if _moving else 0.0)
