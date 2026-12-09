@@ -177,8 +177,10 @@ All tests were run in this session.
 | Earlier phases: rewards, unlocks, progression, objectives, quests | 29/29, 44/44, 61/61, 38/38, 44/44 |
 | Smoke test, 9 runs: default, `--upgrades=0`, `--enterable=0`, `--buildSystem=0`, `--rewards=0`, `--unlockables=0`, `--quests=0`, `--objectives=0`, `--progression=0` | 396/396 in 8; **395/396 in `--progression=0`** (see below), then 396/396 three times after the fix |
 | Server (`npm test`) | **42/42** (37 before, plus 5 new upgrade tests) |
-| Browser upgrade test (`perf/run_upgrade_test.cjs`, new) | see below |
+| Browser upgrade test (`perf/run_upgrade_test.cjs`, new; Chromium, WebGL 2) | **passed:** P started the work ("UPGRADE_START house 2"); E (held, a stroke every 2 s) saw it done ("UPGRADE_DONE house 2"); walked in ("ROOM_IN house"). The only console error was the usual 404 for the optional `wasm-gz.js` |
 | Browser walk-in test (14B) and 14A build-mode test with `?upgrades=0` | passed |
+
+**Which code these ran on:** the browser upgrade test ran on the final code. In its first run the test placed the player 1.6 m from the cottage, out of P's reach, so it failed; the test hook now places them 0.6 m away, and it passed. The other tests ran before the last two changes (the smoke test's spear check and that hook); the smoke test was rerun after its change, as above.
 
 **What the upgrade test covers:**
 - **Data:** all 18 types have levels 2 and 3, priced in the island's own items.
@@ -237,7 +239,7 @@ All tests were run in this session.
   - Frame times at level 3 are within noise of level 1 in the village scenes.
   - **One forest run at level 3 (1,507 ms) was the slowest of all.** The forest has no buildings, so I read that as noise, but I can't prove it on this renderer.
 - **Without upgrades:** building at level 1 and `?upgrades=0` add nothing per frame. The work is ticked only for buildings under way.
-- **Download:** `index.pck` is **11,522,800 bytes against 11,502,560 on `main` (+20 KB)**: the scripts and tools. No textures or models were added.
+- **Download:** `index.pck` is **11,522,816 bytes against 11,502,560 on `main` (+20 KB)**: the scripts and tools. No textures or models were added.
 
 **Not measured:** the native benchmarks this time. The browser runs above are the measurement.
 
