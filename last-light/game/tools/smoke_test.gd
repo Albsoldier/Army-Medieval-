@@ -1226,13 +1226,13 @@ func _run_game() -> void:
 	# The galley is the modelled ship (GRAPHICS_SHIPS.md): one mesh, one surface;
 	# speed, deep water and the raft unchanged. Off with --ships=0.
 	var BoatScript = load("res://scripts/boat.gd")
-	var ship_meshes: Array = galley.find_children("*", "MeshInstance3D", true, false)
+	var ship_meshes: Array = galley.find_children("*", "MeshInstance3D", true, false).filter(func(m): return (m as MeshInstance3D).mesh.resource_path.begins_with("res://models/ships"))   # (not the helm's wheel)
 	if BoatScript.use_new_ship:
 		_check(ship_meshes.map(func(m): return (m as MeshInstance3D).mesh.resource_path) == BoatScript.SHIP_MODELS + [BoatScript.SHIP_SHADOW]
 			and (ship_meshes[1] as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			and (ship_meshes[2] as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			and ship_meshes.all(func(m): return (m as MeshInstance3D).mesh.get_surface_count() == 1)
-			and is_equal_approx(galley.deck_height(), BoatScript.SHIP_DECK),
+			and is_equal_approx(galley.deck_height(), BoatScript.SHIP_DECK * (BoatScript.SHIP_SCALE if BoatScript.use_helm else 1.0)),   # (drawn larger at the helm)
 			"the galley is the modelled sailing ship: its hull and its rigging, one surface each (the sails cast the rigging's shadow)")
 	else:
 		_check(ship_meshes.size() > 5 and is_equal_approx(galley.deck_height(), 0.35), "--ships=0: the old galley")
