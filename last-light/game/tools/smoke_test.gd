@@ -491,10 +491,12 @@ func _run_game() -> void:
 	main._chest_take(chest)
 	_check(main.player.count("wood") == wood_before, "the chest gives them back")
 	_check(main._recruit(1) == 0, "no soldiers without a barracks")
-	_check(main._try_build("barracks", cells[3]), "built a barracks")
+	var bar_cell := _room_cell(main, "barracks", cells[3])   # (Phase 14B: a barracks covers 8 x 6 tiles)
+	_check(main._try_build("barracks", bar_cell), "built a barracks")
 	_check(main._recruit(25) == 10, "one barracks houses 10 soldiers")
 	_check(main._try_build("torch_post", cells[4]), "built a torch post")
-	_check(main._try_build("tent", cells[5]), "pitched a tent")
+	var tent_cell := _room_cell(main, "tent", cells[5])
+	_check(main._try_build("tent", tent_cell), "pitched a tent")
 	var line: Array = _free_line(world, world.cell_of(main.player.pos) + Vector2i(0, 13))
 	_check(line.size() == 3, "found room for a north-south wall")
 	for c in line:
@@ -502,7 +504,7 @@ func _run_game() -> void:
 	_check(is_equal_approx(main.buildings[line[1]].rotation.y, PI / 2), "walls in a north-south line turn to match")
 	for c in line:
 		main._demolish(c)
-	_check(main.home == world.cell_center(cells[5]), "the tent is your new home")
+	_check(main.home == main.buildings[tent_cell].door_pos(), "the tent is your new home")   # (Phase 14B: at its door; its tile when it's one tile)
 	main._toggle_army_mode()
 	_check(main.army_mode == "guard" and main.soldiers[0].mode == "guard", "soldiers can guard a spot")
 	main._toggle_army_mode()
@@ -3115,3 +3117,17 @@ func _alone(world, cell: Vector2i) -> bool:
 			if (dx != 0 or dz != 0) and world.prop_type(cell + Vector2i(dx, dz)) != "":
 				return false
 	return true
+
+
+## Phase 14B: `want`, or the nearest tile near you where `kind` can go (a
+## building you walk into needs all its tiles clear).
+func _room_cell(main, kind: String, want: Vector2i) -> Vector2i:
+	if main._build_problem(kind, want) == "":
+		return want
+	var c: Vector2i = main.world.cell_of(main.player.pos)
+	for r in range(2, 50):
+		for dx in range(-r, r + 1):
+			for cell in [c + Vector2i(dx, r), c + Vector2i(dx, -r), c + Vector2i(r, dx), c + Vector2i(-r, dx)]:
+				if main._build_problem(kind, cell) == "":
+					return cell
+	return want

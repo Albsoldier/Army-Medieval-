@@ -1176,7 +1176,14 @@ func _build_village(centre: Vector2) -> void:
 						for dx in range(-1, 2):
 							keep_clear[door + Vector2i(dx, dz)] = true
 					break
-		free = free.filter(func(c): return not keep_clear.has(c))
+		# The rest on clear tiles round the middle, as before (further out: the rooms take room).
+		free = []
+		for r in range(2, 40):
+			for dz in range(-r, r + 1):
+				for dx in range(-r, r + 1):
+					var fc: Vector2i = c0 + Vector2i(dx, dz)
+					if maxi(absi(dx), absi(dz)) == r and free.size() < plan.size() and (dx + dz) % 2 == 0 and w.can_build(fc) and not keep_clear.has(fc):
+						free.append(fc)
 		var rest := 0
 		for i in plan.size():
 			if picked.has(i):

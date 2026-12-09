@@ -57,7 +57,7 @@ func _run() -> void:
 	main.hud._help.visible = false
 	main.set_first_person(false)
 	root.get_window().size = Vector2i(1280, 720)
-	var rooms_on: bool = main.get("_rooms") != null and Structure.use_enterable
+	var rooms_on: bool = main.get("_rooms") != null and not OS.get_cmdline_user_args().has("--enterable=0")
 	var out := {"build": "14B" if main.get("_rooms") != null else "main", "enterable": rooms_on,
 		"buildings": main.buildings.size(), "rooms": (main._rooms.size() if main.get("_rooms") != null else 0)}
 	main.cam_yaw = 0.5
