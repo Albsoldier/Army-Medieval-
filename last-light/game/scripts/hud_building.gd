@@ -8,8 +8,9 @@
 ## did: open, recruit, harvest, repair) and X (take it down, after asking,
 ## with the refund). The buttons call the same functions as the keys.
 ##
-## Buildings here go up at once and have no upgrades, so there is no
-## construction progress or upgrade button to show (see the report).
+## Phase 14C (GRAPHICS_PHASE_14C_SETTLEMENT_UPGRADES.md): its level beside
+## its name, the work on an upgrade as the progress bar, and a third button,
+## P: upgrade (greyed when you can't, its tip saying why and what it costs).
 ##
 ## Phase 14A (GRAPHICS_PHASE_14A_ADVANCED_BUILDING_SYSTEM.md): a row below
 ## with what it cost (chips) and what taking it down gives back now, which way
@@ -54,7 +55,10 @@ func _draw() -> void:
 	var name := str(model["name"])
 	_text(_title, Vector2(x, 28), name, 15, GOLD)
 	var nw := _title.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-	_text(_font, Vector2(x + nw + 8, 27), str(model.get("category", "")).to_upper(), 10, DIM)
+	var cat := str(model.get("category", "")).to_upper()
+	if model.has("level"):
+		cat = "LEVEL %d/%d  ·  %s" % [int(model["level"]), int(model["max_level"]), cat]   # Phase 14C
+	_text(_font, Vector2(x + nw + 8, 27), cat, 10, DIM)
 	# Health.
 	var hp := float(model["hp"])
 	var mx := maxf(float(model["max_hp"]), 1.0)
@@ -101,10 +105,16 @@ func _draw() -> void:
 	# Its actions, with their keys.
 	var bx := WIDTH - 104
 	var use := str(model.get("use", ""))
+	var three := model.has("upgrade")   # Phase 14C: three buttons, closer together
+	var ys := [10.0, 37.0, 64.0] if three else [16.0, 52.0]
+	var bh := 24.0 if three else 26.0
 	if use != "":
-		_key(Rect2(bx, 16, 18, 26), "E")
-		_button(Rect2(bx + 20, 16, 74, 26), use, "use", true, str(model.get("use_tip", use)), 11)
+		_key(Rect2(bx, ys[0], 18, bh), "E")
+		_button(Rect2(bx + 20, ys[0], 74, bh), use, "use", true, str(model.get("use_tip", use)), 11)
+	if three:
+		_key(Rect2(bx, ys[1], 18, bh), "P")
+		_button(Rect2(bx + 20, ys[1], 74, bh), "Upgrade", "upgrade", bool(model["upgrade"]), str(model.get("upgrade_tip", "")), 11)
 	if model.get("can_demolish", true):
-		_key(Rect2(bx, 52, 18, 26), "X")
-		_button(Rect2(bx + 20, 52, 74, 26), "Take down", "demolish", true, str(model.get("demolish_tip", "")), 11)
+		_key(Rect2(bx, ys[ys.size() - 1], 18, bh), "X")
+		_button(Rect2(bx + 20, ys[ys.size() - 1], 74, bh), "Take down", "demolish", true, str(model.get("demolish_tip", "")), 11)
 	_flush()
