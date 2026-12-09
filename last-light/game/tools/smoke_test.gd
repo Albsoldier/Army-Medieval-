@@ -905,12 +905,17 @@ func _run_game() -> void:
 		if so.kind == "archer" and Soldier.info("archer")["reach"] > 100.0:
 			archer_ok = true
 	_check(archer_ok, "archers shoot from a distance")
-	for i in 30:
-		main._tick_army(0.1)
+	# (Up to 10 s: with buildings you walk into, a centurion recruited at the
+	# second barracks can come out of its door further from the rest.)
 	var inspired := 0
-	for so in main.soldiers:
-		if so.inspired:
-			inspired += 1
+	for i in 100:
+		main._tick_army(0.1)
+		inspired = 0
+		for so in main.soldiers:
+			if so.inspired:
+				inspired += 1
+		if i >= 29 and inspired > 0:
+			break
 	_check(inspired > 0, "soldiers near a centurion are inspired (%d)" % inspired)
 	for shape in Soldier.FORMATIONS:
 		var spots := {}
@@ -1226,13 +1231,13 @@ func _run_game() -> void:
 	# The galley is the modelled ship (GRAPHICS_SHIPS.md): one mesh, one surface;
 	# speed, deep water and the raft unchanged. Off with --ships=0.
 	var BoatScript = load("res://scripts/boat.gd")
-	var ship_meshes: Array = galley.find_children("*", "MeshInstance3D", true, false)
+	var ship_meshes: Array = galley.find_children("*", "MeshInstance3D", true, false).filter(func(m): return (m as MeshInstance3D).mesh.resource_path.begins_with("res://models/ships"))   # (not the helm's wheel)
 	if BoatScript.use_new_ship:
 		_check(ship_meshes.map(func(m): return (m as MeshInstance3D).mesh.resource_path) == BoatScript.SHIP_MODELS + [BoatScript.SHIP_SHADOW]
 			and (ship_meshes[1] as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			and (ship_meshes[2] as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			and ship_meshes.all(func(m): return (m as MeshInstance3D).mesh.get_surface_count() == 1)
-			and is_equal_approx(galley.deck_height(), BoatScript.SHIP_DECK),
+			and is_equal_approx(galley.deck_height(), BoatScript.SHIP_DECK * (BoatScript.SHIP_SCALE if BoatScript.use_helm else 1.0)),   # (drawn larger at the helm)
 			"the galley is the modelled sailing ship: its hull and its rigging, one surface each (the sails cast the rigging's shadow)")
 	else:
 		_check(ship_meshes.size() > 5 and is_equal_approx(galley.deck_height(), 0.35), "--ships=0: the old galley")
@@ -2719,8 +2724,11 @@ func _run_game() -> void:
 				a9_sol._engaged = true
 				a9_sol._body.play("ss_guard")
 				a9_sol._hold = 1.0
+				var b9_moving: bool = a9_sol._moving
+				a9_sol._moving = false   # (standing on guard: a soldier still finding its way round something would be running)
 				a9_sol._animate(0.016)
 				b9_along = a9_sol._spear.global_transform.basis.y.normalized().dot(a9_sol._right_hand.global_transform.basis.orthonormalized().z)
+				a9_sol._moving = b9_moving
 				a9_sol._engaged = false
 		if main.CombatAnims.spear_shield:
 			b9_thrusts.sort()

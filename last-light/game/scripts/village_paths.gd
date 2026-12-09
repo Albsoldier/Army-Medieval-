@@ -31,6 +31,22 @@ var worn_ground := false
 const WORN_RADIUS := 1.7     # tiles of worn ground around a building
 const WORN_STRENGTH := 0.55  # fainter than a path
 
+## The road from your base (GRAPHICS_BASE_ROAD_SHIP_HELM.md): a dirt road,
+## as wide as the island's own roads and drawn the same way (ruts and all),
+## from the edge of your base (the building nearest the island's roads, of
+## those people walk to) to the nearest road, routed over the ground as the
+## island's roads were (round steep slopes and rock, through forest only
+## where it must, never across deep water). Your base's footpaths then join
+## it. Only when the nearest road is further than BASE_ROAD_MIN tiles (closer,
+## the footpaths reach it) and within BASE_ROAD_SEARCH. Like the paths it's
+## only the look, worked out again when you build or take something down (the
+## route kept while its two ends stay put), and not saved. Off with ?baseRoad=0.
+static var base_road_on := true
+const BASE_ROAD_MIN := 10
+const BASE_ROAD_SEARCH := 220
+var base_road: PackedVector2Array = PackedVector2Array()   # its points, in tiles (empty: none)
+var _base_key := ""
+
 ## The links drawn: [[from: Vector2, to: Vector2]] in tiles.
 var links: Array = []
 var build_ms := 0.0
@@ -48,8 +64,20 @@ func build(world, base: Image) -> Image:
 	spots.sort()  # the same order every time for the same buildings
 	var img: Image = base.duplicate()
 	if spots.is_empty():
+		base_road = PackedVector2Array()
+		_base_key = ""
 		build_ms = (Time.get_ticks_usec() - t0) / 1000.0
 		return img
+	# The road from your base, first: the footpaths then join it.
+	if base_road_on and world.roads != null:
+		_update_base_road(world, base, spots)
+		if base_road.size() >= 2:
+			var rb := img.get_data()
+			world.roads.draw_road(rb, img.get_width(), base_road)
+			img = Image.create_from_data(img.get_width(), img.get_height(), false, Image.FORMAT_RG8, rb)
+			base = img
+	else:
+		base_road = PackedVector2Array()
 	# The nearest road tile to each building (or none in reach).
 	var road_pt := []
 	for c in spots:
@@ -93,6 +121,59 @@ func build(world, base: Image) -> Image:
 	img = Image.create_from_data(size, size, false, Image.FORMAT_RG8, bytes)
 	build_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	return img
+
+
+## Finds the road from the base to the nearest road (kept while its ends stay put).
+func _update_base_road(world, base: Image, spots: Array) -> void:
+	# The base's middle: its buildings' average; the nearest road to it.
+	var mid := Vector2.ZERO
+	for c in spots:
+		mid += Vector2(c)
+	mid /= spots.size()
+	var data := base.get_data()
+	var size := base.get_width()
+	var target := _nearest_road_in(data, size, Vector2i(mid.round()), BASE_ROAD_SEARCH)
+	if target.x < 0:
+		base_road = PackedVector2Array()
+		_base_key = ""
+		return
+	# Starting beside the building nearest that road (the edge of the base).
+	var start: Vector2i = spots[0]
+	for c in spots:
+		if Vector2(c).distance_to(Vector2(target)) < Vector2(start).distance_to(Vector2(target)):
+			start = c
+	if Vector2(start).distance_to(Vector2(target)) <= BASE_ROAD_MIN:
+		base_road = PackedVector2Array()   # (close enough: the footpaths reach it)
+		_base_key = ""
+		return
+	var key := "%s>%s" % [start, target]
+	if key == _base_key:
+		return
+	_base_key = key
+	base_road = world.roads.route_points(start, target)
+
+
+## The nearest dirt-road tile to `c` within `reach` tiles (rings outward), or (-1, -1).
+func _nearest_road_in(data: PackedByteArray, size: int, c: Vector2i, reach: int) -> Vector2i:
+	for r in range(1, reach):
+		var best := Vector2i(-1, -1)
+		var best_d := INF
+		for dz in range(-r, r + 1):
+			var step := 1 if absi(dz) == r else 2 * r
+			var dx := -r
+			while dx <= r:
+				var q := c + Vector2i(dx, dz)
+				if q.x >= 0 and q.y >= 0 and q.x < size and q.y < size:
+					var i := (q.y * size + q.x) * 2
+					if data[i] > 178 and data[i + 1] > 76:
+						var d := Vector2(dx, dz).length()
+						if d < best_d:
+							best_d = d
+							best = q
+				dx += step
+		if best.x >= 0:
+			return best
+	return Vector2i(-1, -1)
 
 
 ## The nearest tile of road (not trail) within reach, or (-1, -1).

@@ -444,6 +444,17 @@ func _ready() -> void:
 		if arg.begins_with("--soldierPaths="):
 			sp_flag = arg.trim_prefix("--soldierPaths=")
 	Soldier.use_paths = sp_flag != "0"
+	# At the helm and the road from your base (GRAPHICS_BASE_ROAD_SHIP_HELM.md).
+	var helm_flag := PerfOverlay.url_value("helm")
+	var road_flag := PerfOverlay.url_value("baseRoad")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--helm="):
+			helm_flag = arg.trim_prefix("--helm=")
+		if arg.begins_with("--baseRoad="):
+			road_flag = arg.trim_prefix("--baseRoad=")
+	Player.use_helm = helm_flag != "0"
+	Boat.use_helm = helm_flag != "0"
+	load("res://scripts/village_paths.gd").base_road_on = road_flag != "0"
 	Settler.cheap_updates = ai_optimization
 	var prog_flag := PerfOverlay.url_value("progression")
 	for arg in OS.get_cmdline_user_args():
@@ -983,7 +994,12 @@ func _process(delta: float) -> void:
 		var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down").rotated(-cam_yaw)
 		# Right mouse held: block (not on horseback or afloat).
 		blocking = Input.is_action_pressed("block") and riding_horse == null and sailing == null
-		if blocking:
+		if sailing != null and Player.use_helm:
+			# At the helm: W/S sail on and slow, A/D put the helm over.
+			var raw := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+			player.sail(-raw.y, raw.x, delta)
+			sailing.steer = player.steer
+		elif blocking:
 			player.move(dir, delta * BLOCK_PACE, false)   # half pace, no sprint
 		else:
 			player.move(dir, delta, Input.is_action_pressed("sprint"))
@@ -992,7 +1008,7 @@ func _process(delta: float) -> void:
 		_tick_boat()
 		_tick_riding()
 		_tick_horses(delta)
-		if first_person:
+		if first_person and not (sailing != null and Player.use_helm):
 			player.facing = _look_2d()  # you face where you look, even when stepping sideways
 		if dir != Vector2.ZERO and sailing == null:
 			_step_timer -= delta
@@ -1380,6 +1396,8 @@ func _update_camera(delta: float) -> void:
 	var t := clampf((zoom - 0.55) / (3.2 - 0.55), 0.0, 1.0)
 	var pitch := clampf(deg_to_rad(lerpf(30.0, 58.0, t)) + tp_tilt, deg_to_rad(14.0), deg_to_rad(80.0))
 	var dist := lerpf(7.0, 34.0, t)
+	if sailing != null and Boat.use_helm and sailing.kind == "galley":
+		dist = maxf(dist, 24.0)   # (at a galley's helm: back far enough to see her whole, not from among her sails)
 	var offset := Vector3(sin(cam_yaw) * cos(pitch), sin(pitch), cos(cam_yaw) * cos(pitch)) * dist
 	var desired := target + offset
 	var weight := 1.0 if delta >= 1.0 else 1.0 - exp(-delta * 6.0)
@@ -2032,7 +2050,7 @@ func _interact() -> void:
 	if dock != null:
 		_open_dock(dock)
 		return
-	var boat := _nearest(boats, pos, 36.0)
+	var boat := _boat_near(pos)
 	if boat != null:
 		_board(boat)
 		return
@@ -3453,7 +3471,7 @@ func _update_hint() -> void:
 	var card_of: Structure = null   # Phase 8D: the building whose card shows
 	var hint_at := Vector3.INF   # Phase 8F: where the hinted thing is (its prompt goes above it)
 	var hint_hold := false
-	var boat := _nearest(boats, pos, 36.0)
+	var boat := _boat_near(pos)
 	var horse_near := _nearest(tame_horses, pos, 30.0)
 	if horse_near == null:
 		horse_near = _nearest(_wild_horses.values(), pos, 30.0)
@@ -3463,7 +3481,7 @@ func _update_hint() -> void:
 	elif ladder != "":
 		hint = ladder
 	elif sailing != null:
-		hint = "Sailing the %s · E: go ashore" % sailing.display_name().to_lower()
+		hint = ("At the helm of the %s · W/S sail, A/D steer · E: go ashore" if Player.use_helm else "Sailing the %s · E: go ashore") % sailing.display_name().to_lower()
 	elif horse_near != null:
 		var hn: Horse = horse_near
 		hint = "E: your horse (ride, saddlebags)" if not hn.wild else "E: offer %d berries to the wild horse (trust %d / %d)" % [Horse.BERRIES_PER_FEED, hn.trust, Horse.FEEDS_TO_TAME]
@@ -6477,6 +6495,9 @@ func _board(boat: Boat) -> void:
 	player.boat_deep = boat.can_cross_deep()
 	player.boat_speed = boat.speed_factor()
 	player.deck_height = boat.deck_height()
+	player.helm_local = boat.helm_point()   # (at the helm)
+	player.boat_v = 0.0
+	player.steer = 0.0
 	player.pos = boat.pos
 	player.facing = boat.facing
 	hud.toast("You push off in the %s. E to go ashore." % boat.display_name().to_lower())
@@ -6487,7 +6508,7 @@ func _go_ashore() -> bool:
 	if sailing == null:
 		return false
 	var landing := Vector2.INF
-	for r in [18.0, 26.0, 34.0, 42.0, 52.0]:
+	for r in ([18.0, 26.0, 34.0, 42.0, 52.0] + ([66.0, 80.0, 96.0, 116.0, 136.0] if Boat.use_helm and sailing.kind == "galley" else [])):   # (a galley is bigger at the helm: further from the shore)
 		for i in 16:
 			var p: Vector2 = player.pos + Vector2.from_angle(i * TAU / 16.0) * r
 			if world.is_walkable(p):
@@ -6518,14 +6539,31 @@ func _go_ashore() -> bool:
 	return true
 
 
+## A boat close enough to board from `pos`: a raft within 36 px, as before; a
+## galley at the helm, drawn larger, within 120 px of her middle.
+func _boat_near(pos: Vector2) -> Node3D:
+	var best: Node3D = null
+	var best_d := INF
+	for b in boats:
+		var reach := 120.0 if Boat.use_helm and b.kind == "galley" else 36.0
+		var d: float = pos.distance_to(b.pos)
+		if d < reach and d < best_d:
+			best_d = d
+			best = b
+	return best
+
+
 func _leave_boat() -> void:
 	if sailing == null:
 		return
 	sailing.pos = player.pos
 	sailing.facing = player.facing
 	sailing.crewed = false
+	sailing.steer = 0.0
 	sailing = null
 	player.on_boat = false
+	player.boat_v = 0.0
+	player.steer = 0.0
 
 
 func _leave_boat_if_frozen() -> void:
@@ -6538,6 +6576,8 @@ func _tick_boat() -> void:
 	if sailing != null:
 		sailing.pos = player.pos
 		sailing.facing = player.facing
+		if Player.use_helm:
+			player.position = player.ground_point()   # (at the helm as she moves this frame, not a frame behind)
 
 
 # ---------- Army ----------

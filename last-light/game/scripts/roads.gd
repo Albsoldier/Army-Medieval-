@@ -428,6 +428,53 @@ func _rasterize() -> void:
 	mask = Image.create_from_data(size, size, false, Image.FORMAT_RG8, bytes)
 
 
+## The road from your base (GRAPHICS_BASE_ROAD_SHIP_HELM.md): the way from
+## tile `a` to tile `b` over the ground, routed the way the island's roads
+## were (the same costs, along roads already laid where it can), smoothed.
+## Empty if there's no way.
+func route_points(a: Vector2i, b: Vector2i) -> PackedVector2Array:
+	var cells := _route(_grid_of(a), _grid_of(b))
+	var pts := PackedVector2Array()
+	if cells.is_empty():
+		return pts
+	pts.append(Vector2(a) + Vector2(0.5, 0.5))
+	for k in range(1, cells.size() - 1):
+		pts.append(Vector2(cells[k] * STEP) + Vector2(STEP, STEP) * 0.5)
+	pts.append(Vector2(b) + Vector2(0.5, 0.5))
+	return _smooth(pts)
+
+
+## Draws a dirt road along `pts` into `bytes` (an RG8 mask `size` wide), as
+## _rasterize draws the island's roads: R how much road, G near its middle.
+static func draw_road(bytes: PackedByteArray, size: int, pts: PackedVector2Array) -> void:
+	var half := ROAD_HALF
+	var soft := 1.0
+	var reach := half + soft
+	for k in pts.size() - 1:
+		var p: Vector2 = pts[k]
+		var q: Vector2 = pts[k + 1]
+		var x0 := clampi(floori(minf(p.x, q.x) - reach), 0, size - 1)
+		var x1 := clampi(ceili(maxf(p.x, q.x) + reach), 0, size - 1)
+		var z0 := clampi(floori(minf(p.y, q.y) - reach), 0, size - 1)
+		var z1 := clampi(ceili(maxf(p.y, q.y) + reach), 0, size - 1)
+		var seg := q - p
+		var len2 := maxf(seg.length_squared(), 1e-6)
+		for z in range(z0, z1 + 1):
+			for x in range(x0, x1 + 1):
+				var c := Vector2(x + 0.5, z + 0.5)
+				var tt := clampf((c - p).dot(seg) / len2, 0.0, 1.0)
+				var d := c.distance_to(p + seg * tt)
+				if d > reach:
+					continue
+				var i := (z * size + x) * 2
+				var v := int(clampf((reach - d) / soft, 0.0, 1.0) * 255.0)
+				if v > bytes[i]:
+					bytes[i] = v
+				var centre := int(clampf(1.0 - d / (half + 0.5), 0.0, 1.0) * 255.0)
+				if centre > bytes[i + 1]:
+					bytes[i + 1] = centre
+
+
 ## How much road is on a tile (0-1), for keeping props and grass off it.
 func at(cell: Vector2i) -> float:
 	if mask == null or cell.x < 0 or cell.y < 0 or cell.x >= mask.get_width() or cell.y >= mask.get_height():

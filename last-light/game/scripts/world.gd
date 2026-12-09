@@ -909,7 +909,10 @@ func _rebuild_village_paths() -> void:
 		return
 	_scatter_memo.clear()  # phase 5D.5: the paths changed, so may what lies beside them
 	var old_links: Array = village_paths.links.duplicate()
+	var old_road: PackedVector2Array = village_paths.base_road
 	_path_mask = village_paths.build(self, roads.mask)
+	if village_paths.base_road.size() >= 2:
+		_clear_along(village_paths.base_road, roads.ROAD_HALF)
 	if _road_tex != null:
 		var img: Image = _path_mask.duplicate()
 		img.generate_mipmaps()
@@ -920,6 +923,8 @@ func _rebuild_village_paths() -> void:
 		for t in 9:
 			var q: Vector2 = (l[0] as Vector2).lerp(l[1], t / 8.0)
 			changed[_chunk_of_cell(Vector2i(q))] = true
+	for q in old_road + village_paths.base_road:   # (the road from your base too)
+		changed[_chunk_of_cell(Vector2i(q))] = true
 	for ck in changed:
 		_grass_changed(ck * CHUNK)
 
@@ -986,10 +991,54 @@ func _chunk_props(ck: Vector2i) -> Dictionary:
 				SAND:
 					if roll < 0.012:
 						kind = "rock"
+			if kind == "tree" and roads != null and _road_near(cell, TREE_ROAD_CLEAR):
+				continue   # (no tree's crown over a road: trees keep back from them)
 			if kind != "":
 				props[cell] = kind
 	_base_props[ck] = props
 	return props
+
+
+## Trees keep this many tiles back from a road's edge, so no crown hangs over it.
+const TREE_ROAD_CLEAR := 2
+
+
+## Whether a road or trail is within `r` tiles of `cell`.
+func _road_near(cell: Vector2i, r: int) -> bool:
+	for dz in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if dx * dx + dz * dz <= r * r and roads.at(cell + Vector2i(dx, dz)) > 0.3:
+				return true
+	return false
+
+
+## The road from your base: what grows on it, and trees beside it whose crowns
+## would hang over it, are cleared (as felled: kept in the save like any other
+## change). Ore stays. The island's own roads never had any (_chunk_props).
+func _clear_along(pts: PackedVector2Array, half: float) -> void:
+	var done := {}
+	var reach := half + float(TREE_ROAD_CLEAR) + 0.5   # (from the soft edge)
+	for k in pts.size() - 1:
+		var p: Vector2 = pts[k]
+		var q: Vector2 = pts[k + 1]
+		var seg := q - p
+		var len2 := maxf(seg.length_squared(), 1e-6)
+		for z in range(floori(minf(p.y, q.y) - reach), ceili(maxf(p.y, q.y) + reach) + 1):
+			for x in range(floori(minf(p.x, q.x) - reach), ceili(maxf(p.x, q.x) + reach) + 1):
+				var cell := Vector2i(x, z)
+				if done.has(cell):
+					continue
+				var c := Vector2(x + 0.5, z + 0.5)
+				var d := c.distance_to(p + seg * clampf((c - p).dot(seg) / len2, 0.0, 1.0))
+				if d > reach:
+					continue
+				done[cell] = true
+				var kind := prop_type(cell)
+				var on_road := d <= half + 1.0   # (its soft edge too)
+				if (kind == "tree" or (on_road and kind in ["rock", "bush", "bush_empty", "stump", "rubble"])) and not structures.has(cell):
+					prop_changes[cell] = {"type": "cleared", "hp": 0, "regrow_day": 0}
+					_mark_props_dirty(cell)
+					_grass_changed(cell)
 
 
 func _find_spawn() -> void:
