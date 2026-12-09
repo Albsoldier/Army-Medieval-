@@ -905,12 +905,17 @@ func _run_game() -> void:
 		if so.kind == "archer" and Soldier.info("archer")["reach"] > 100.0:
 			archer_ok = true
 	_check(archer_ok, "archers shoot from a distance")
-	for i in 30:
-		main._tick_army(0.1)
+	# (Up to 10 s: with buildings you walk into, a centurion recruited at the
+	# second barracks can come out of its door further from the rest.)
 	var inspired := 0
-	for so in main.soldiers:
-		if so.inspired:
-			inspired += 1
+	for i in 100:
+		main._tick_army(0.1)
+		inspired = 0
+		for so in main.soldiers:
+			if so.inspired:
+				inspired += 1
+		if i >= 29 and inspired > 0:
+			break
 	_check(inspired > 0, "soldiers near a centurion are inspired (%d)" % inspired)
 	for shape in Soldier.FORMATIONS:
 		var spots := {}
@@ -2719,8 +2724,11 @@ func _run_game() -> void:
 				a9_sol._engaged = true
 				a9_sol._body.play("ss_guard")
 				a9_sol._hold = 1.0
+				var b9_moving: bool = a9_sol._moving
+				a9_sol._moving = false   # (standing on guard: a soldier still finding its way round something would be running)
 				a9_sol._animate(0.016)
 				b9_along = a9_sol._spear.global_transform.basis.y.normalized().dot(a9_sol._right_hand.global_transform.basis.orthonormalized().z)
+				a9_sol._moving = b9_moving
 				a9_sol._engaged = false
 		if main.CombatAnims.spear_shield:
 			b9_thrusts.sort()
