@@ -753,9 +753,9 @@ const GOLDEN := Color(1.0, 0.82, 0.35)
 
 
 ## Phase 14C: the roof's colour by level, so a settlement shows its levels
-## from above: the red clay tiles (1), weathered brown tiles (2), slate (3).
+## from above: bright clay tiles (1), weathered tiles (2), dark old tiles (3).
 func _roof_tint() -> Color:
-	return [ROOF, Color(0.78, 0.62, 0.5), Color(0.5, 0.56, 0.64)][clampi(_level, 1, 3) - 1]
+	return [ROOF, Color(0.74, 0.66, 0.56), Color(0.46, 0.44, 0.48)][clampi(_level, 1, 3) - 1]
 
 
 ## The outside: level 2 a stone plinth round the walls, window boxes with
