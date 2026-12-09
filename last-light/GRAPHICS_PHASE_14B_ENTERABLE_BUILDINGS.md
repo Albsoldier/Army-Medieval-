@@ -77,7 +77,7 @@ Nothing is merged and there's no pull request. The work stops here for review, b
 
 ### 2.1 Walking in and out (`world.gd`, `player.gd`)
 
-- **Every tile of a footprint is built on,** in `world.structures` as before. Wolves, raiders, soldiers, settlers, props, grass and paths treat it as one solid building. **Their movement code is unchanged.**
+- **Every tile of a footprint is built on,** in `world.structures` as before. Wolves, raiders, soldiers, settlers, props, grass and paths treat it as one solid building. Their movement code is unchanged, except that soldiers now find their way round buildings (section 2.6, added after review).
 - **Only the survivor walks in.** `player.gd` asks `world.player_can_be_at(pos, level)`, which on a building's tiles checks the plan: inside the walls, clear of walls and furniture by 0.26 m, with the door gap open. Elsewhere it answers exactly as `is_walkable` did. This is the same per-axis step as before, so you slide along walls. It's the same world and scene, with no teleport or separate indoor mode.
 - **On horseback you can't ride in:** riding still uses `is_walkable`.
 - **Floors:** inside, you stand on the building's floor. Its height is the highest ground under its corners (`world.floor_height`), so the floor is level and a little above the ground. The step at the door is eased over about 0.2 s, not jumped. Building is refused where the ground rises more than 0.9 m across the footprint.
@@ -129,6 +129,15 @@ These keep their behaviour; only the point they aim for moved from the building'
 - **New recruits** appear at the barracks door.
 - **Tent:** pitching one makes its door the place you wake.
 - **Purge raiders** go for the treasury's door, breaking walls in their way as before.
+
+### 2.6 Soldiers find their way round buildings (added after review)
+
+- **The problem:** soldiers steer straight for their place, sidestepping a tile or two when blocked (10A/10F). That worked round one-tile buildings but not round an 8-tile barracks: in the smoke test only 2–3 of 10 caught up with you when it stood between you and them.
+- **The fix** (`soldier.gd`): a soldier with no headway for **0.5 s** plans a way round, tile by tile. It uses A*, eight directions, no squeezing diagonally between two obstacles, within 28 tiles and at most 3,000 tiles searched, using the same walkable tiles as before. It then follows that route for as long as its goal stays within 40 px of where it was. Then it goes straight again, and searches again if blocked.
+- **Cost:** searches happen only when a soldier is blocked, and at most once every 1.5 s per soldier; nothing runs while walking freely.
+- **What stays the same:** formations, guard duty, fighting and their targets. The side lanes are still used when there's no route.
+- **Comparison switch:** `?soldierPaths=0` (natively `--soldierPaths=0`) gives soldiers as before.
+- **Not included:** wolves, raiders and settlers are unchanged. Settlers already search a route home; wolves and raiders have 10B's own unsticking.
 
 ### 2.6 Assets and licences
 
@@ -217,7 +226,7 @@ All were run in this session.
   - it places the barracks, tent, workshop, smithy, smokehouse, treasury, tower, cottage and second barracks where they fit, with open ground at their doors;
   - "the tent is your new home" now expects the tent's door;
   - the purge raider's wall goes across the way to the treasury's door;
-  - before "soldiers gather behind you", you stand outside the barracks door (see section 8: soldiers don't find their way round a building 8 tiles wide).
+  - "soldiers gather behind you" runs as it always did. Before the soldiers' route-finding (section 2.6) it failed with the barracks in the way; now it passes 10/10 (3/10 with `--soldierPaths=0`).
 - **What was kept:** every check and threshold.
 - **Checked as before:** with `--enterable=0` every test runs exactly as before.
 
@@ -338,10 +347,7 @@ All numbers come from **software rendering (Mesa llvmpipe on the CPU), not a GPU
 
 ## 8. Known issues and limitations
 
-- **Soldiers following you don't find their way round a large building.** In the smoke test, with the barracks (8 tiles wide) between them and you, 2 of 10 caught up in 6 s.
-  - Their movement code is unchanged, as the brief required. It steers straight with little route-finding, which one-tile buildings never exposed.
-  - The smoke test now stands you by the barracks door for that check.
-  - Real route-finding for soldiers would be AI work, outside this phase.
+- **Soldiers stuck behind big buildings: fixed after review** (section 2.6). They route round them now. A route is found only within 28 tiles; beyond that they fall back on the old behaviour, and a soldier left more than 400 px behind still jumps to its place as before.
 - **Wolves and raiders can still bite you through a wall** if they stand right outside it and you stand right inside. Their reach is measured in a straight line. While you're inside they can't get in, so a building is now a refuge, except near the walls.
 - **The models are simple:** boxes and cylinders on the village textures. They read clearly from the strategy camera but are plainer than the Quaternius models they replace. The plaster and wood trim textures repeat visibly on long walls.
 - **Furniture taller than 1.3 m** (bunks, racks, shelves, the tower's ladder) shows above the cut walls while a building is cut away. This is usual for cutaways but looks a little odd, especially the ladder standing alone up to the lookout.
