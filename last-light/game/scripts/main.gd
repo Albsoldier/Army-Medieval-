@@ -4398,6 +4398,9 @@ func _enter_test_setup() -> void:
 					zoom = 1.0
 					_enter_test = true
 					print("ENTER_TEST_SETUP house at %s" % str(c))
+					if PerfOverlay.url_value("upgradetest") == "1":
+						for item in ["wood", "stone", "iron"]:   # (Phase 14C's browser test: enough to upgrade it twice)
+							player.add_item(item, 80)
 					return
 	print("ENTER_TEST_SETUP no room")
 
@@ -4461,6 +4464,8 @@ func _try_upgrade(b: Structure) -> bool:
 	var to := b.level + 1
 	player.pay(Upgrades.cost(b.kind, to))
 	b.set_work(to, float(Upgrades.BUILD_TIME[to]))
+	if _enter_test:
+		print("UPGRADE_START %s %d" % [b.kind, to])
 	audio.play("build", b.position)
 	hud.toast("Work begins on the %s: it will be a %s. E there helps it along." % [b.display_name().to_lower(), Upgrades.level_name(b.kind, to).to_lower()])
 	_save_timer = SAVE_INTERVAL - 1.0
@@ -4490,6 +4495,8 @@ func _tick_upgrades(delta: float) -> void:
 			var to: int = b.build_to
 			b.set_work(0, 0.0)
 			b.set_level(to)
+			if _enter_test:
+				print("UPGRADE_DONE %s %d" % [b.kind, to])
 			audio.play("build", b.position)
 			hud.toast("The %s is finished." % b.display_name().to_lower())
 			_save_timer = SAVE_INTERVAL - 1.0
