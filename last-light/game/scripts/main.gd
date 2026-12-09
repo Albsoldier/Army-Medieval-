@@ -33,6 +33,7 @@ const GpuValidation = preload("res://scripts/gpu_validation.gd")
 const BuildPalette = preload("res://scripts/hud_build.gd")
 const Catalog = preload("res://scripts/building_catalog.gd")      # Phase 14A
 const BuildMarkers = preload("res://scripts/build_markers.gd")    # Phase 14A
+const Plans = preload("res://scripts/enterable_plans.gd")          # Phase 14B
 const CombatAnims = preload("res://scripts/combat_anims.gd")  # Phase 9A  # Phase 8D: the build groups
 ## The sun's shadow setups compared in GRAPHICS_SHADOWS.md: cascades (splits)
 ## and shadow-map atlas size. All keep the 70 m shadow distance.
@@ -330,6 +331,15 @@ var _markers: Node3D           # build_markers.gd (made at the first use)
 var _facings_raw: Variant = null
 var _target_far := false       # the mouse is past your reach (the tile in front of you is used)
 var _inspected: Structure      # the building whose card shows in build mode
+## Phase 14B: every tile a building covers -> that building (a building you
+## walk into covers many; `buildings` stays keyed by the tile it was placed on,
+## as saved).
+var _cell_owner: Dictionary = {}
+var _rooms: Array = []           # the buildings you can walk into (Structure)
+var _room_light: OmniLight3D     # lights the room you're in (one, made at first use)
+var _room_in: Structure          # the building you're inside, or null
+var rooms_compact := 0           # buildings from a save that couldn't spread over their tiles
+const ROOM_MAX_SLOPE := 0.9      # metres of rise across a room's tiles, at most
 var _ghost: Structure
 var audio: Audio
 var poi_nodes: Dictionary = {}  # poi id -> Poi node (built when you come near)
@@ -462,6 +472,13 @@ func _ready() -> void:
 			bs_flag = arg.trim_prefix("--buildSystem=")
 	use_build_system = bs_flag != "0"
 	Structure.use_facing = use_build_system
+	# Phase 14B (GRAPHICS_PHASE_14B_ENTERABLE_BUILDINGS.md): buildings you walk
+	# into. ?enterable=0: every building as before (one tile, its old model).
+	var enter_flag := PerfOverlay.url_value("enterable")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--enterable="):
+			enter_flag = arg.trim_prefix("--enterable=")
+	Structure.use_enterable = enter_flag != "0"
 	load("res://scripts/hud_building.gd").with_costs = use_build_system   # (Phase 14A: the card's cost row)
 	Player.use_shields = use_unlockables   # Phase 12D: shields are 12D's (a saved one is kept with it off)
 	Soldier.FORMATIONS = Soldier.FORMATIONS_10A if Soldier.use_formations else ["line", "shield wall", "wedge"]   # Phase 9B: ?spearShieldAnimations=0 is the spear and shield of 9A
@@ -1005,6 +1022,7 @@ func _process(delta: float) -> void:
 	player.combat_near = started and alive and (_nearest(wolves, player.pos, 150.0) != null or Time.get_ticks_msec() - _fought_ms < 2500)
 	player.block_pose = blocking
 	_update_camera(delta)
+	_update_rooms_view(delta)   # Phase 14B
 	if weather:
 		weather.global_position = camera.global_position + Vector3(0, 9, 0)
 	player.place_view_model(camera, delta)
@@ -1624,8 +1642,8 @@ func _tick_wolves(delta: float) -> void:
 				elif victim.hurt(wolf.bite):
 					_on_soldier_fallen(victim)
 		# Only purge raiders break walls: they hack their way to the vault.
-		if raider and wolf.purge and buildings.has(wolf.blocked_cell):
-			var wall: Structure = buildings[wolf.blocked_cell]
+		if raider and wolf.purge and _cell_owner.has(wolf.blocked_cell):
+			var wall: Structure = _cell_owner[wolf.blocked_cell]
 			if wall.kind != "vault" and wall.damage((8.0 if wall.kind == "stone_wall" else 22.0) * w_delta):
 				hud.toast("Raiders broke through your %s!" % wall.display_name().to_lower())
 				_remove_structure(wall.cell)
@@ -1982,7 +2000,7 @@ func _nearest(list: Array, pos: Vector2, radius: float) -> Node3D:
 	var best: Node3D = null
 	var best_dist := radius
 	for node in list:
-		var dist := pos.distance_to(node.pos)
+		var dist: float = (node as Structure).reach_distance(pos) if node is Structure else pos.distance_to(node.pos)   # (Phase 14B: from a room's walls)
 		if dist < best_dist:
 			best_dist = dist
 			best = node
@@ -1999,6 +2017,8 @@ func _interact() -> void:
 		return
 	if sailing != null:
 		_go_ashore()
+		return
+	if _use_ladder():   # Phase 14B: up to a tower's lookout, or down
 		return
 	var dock := _nearest(buildings.values().filter(func(b): return b.kind == "dock"), pos, 24.0)
 	if dock != null:
@@ -3301,6 +3321,9 @@ func _craft(what: String) -> void:
 			if _nearest(campfires, player.pos, 40.0) != null:
 				hud.toast("There's already a fire here.")
 				return
+			if not world.room_at(player.pos).is_empty():
+				hud.toast("Not indoors: build your campfire outside.")   # Phase 14B
+				return
 			var pos := player.pos + player.facing * 14.0
 			if not world.is_walkable(pos):
 				pos = player.pos
@@ -3426,8 +3449,11 @@ func _update_hint() -> void:
 	var horse_near := _nearest(tame_horses, pos, 30.0)
 	if horse_near == null:
 		horse_near = _nearest(_wild_horses.values(), pos, 30.0)
+	var ladder := _ladder_hint()   # Phase 14B
 	if riding_horse != null:
 		hint = "On horseback · E: dismount"
+	elif ladder != "":
+		hint = ladder
 	elif sailing != null:
 		hint = "Sailing the %s · E: go ashore" % sailing.display_name().to_lower()
 	elif horse_near != null:
@@ -3478,10 +3504,10 @@ func _update_hint() -> void:
 	elif is_night() and not _near_lit_fire(pos) and player.torch_time <= 0.0:
 		hint = "It's dark and cold. Build a campfire (C) or light a torch (I)."
 	if use_build_system and _markers:
-		_markers.show_selection(card_of.position if card_of != null and not hud.is_modal() else Vector3.INF)   # Phase 14A
+		_markers.show_selection(card_of.position if card_of != null and not hud.is_modal() else Vector3.INF, _footprint_size(card_of) if card_of != null else Vector2.ONE)   # Phase 14A
 	elif use_build_system and card_of != null:
 		_ensure_markers()
-		_markers.show_selection(card_of.position)
+		_markers.show_selection(card_of.position, _footprint_size(card_of))
 	if not hud.management_classic:
 		if card_of != null and not hud.is_modal():
 			hud.show_building_card(_building_card_model(card_of, hint), _on_building_card.bind(card_of))
@@ -4041,16 +4067,26 @@ func _near_light_post(at: Vector2) -> bool:
 	return false
 
 
-func _add_structure(kind: String, cell: Vector2i, hp: float = -1.0, items: Dictionary = {}, facing := 0) -> Structure:
+func _add_structure(kind: String, cell: Vector2i, hp: float = -1.0, items: Dictionary = {}, facing := 0, as_room := true) -> Structure:
 	var b: Structure = Structure.new()
 	b.setup(world, kind, cell)
 	b.facing = Catalog.turn(facing, 0) if Catalog.can_turn(kind) else 0   # Phase 14A
+	# Phase 14B: a building you walk into spreads over its tiles (the caller
+	# has checked they're free); otherwise it's the one tile, as before.
+	if as_room and Structure.can_enter(kind):
+		b.make_room(Structure.room_for(world, kind, cell, b.facing))
 	if hp > 0.0:
 		b.hp = minf(hp, Structure.max_hp(kind))
 	b.items = items
 	entities.add_child(b)
 	buildings[cell] = b
-	world.add_structure(cell, kind)
+	for c in b.cells():
+		world.add_structure(c, kind)
+		_cell_owner[c] = b
+		if b.enterable:
+			world.rooms[c] = b.room
+	if b.enterable:
+		_rooms.append(b)
 	if kind in DEFENCES:
 		_defences.append(b)
 	elif kind == "field":
@@ -4076,15 +4112,226 @@ func _line_up_around(cell: Vector2i) -> void:
 
 
 func _remove_structure(cell: Vector2i) -> void:
-	if buildings.has(cell):
-		var b: Structure = buildings[cell]
-		_defences.erase(b)
-		_fields.erase(b)
-		b.queue_free()
-		buildings.erase(cell)
-	world.remove_structure(cell)
+	var b: Structure = _building_at(cell)
+	if b == null:
+		world.remove_structure(cell)
+		_village_timer = 0.0
+		_line_up_around(cell)
+		return
+	_defences.erase(b)
+	_fields.erase(b)
+	_rooms.erase(b)
+	if _room_in == b:
+		_room_in = null
+	buildings.erase(b.cell)
+	for c in b.cells():
+		_cell_owner.erase(c)
+		world.rooms.erase(c)
+		world.remove_structure(c)
+	b.queue_free()
 	_village_timer = 0.0
-	_line_up_around(cell)
+	_line_up_around(b.cell)
+
+
+## Phase 14B: the building on a tile (any of a room's tiles), or null.
+func _building_at(cell: Vector2i) -> Structure:
+	return _cell_owner.get(cell, null)
+
+
+## Phase 14B: why a building you walk into can't stand on its tiles round
+## `cell` facing `facing`, or "". `loading`: from a save (only the ground and
+## what's built count, and `reserved` tiles: other saved buildings' own).
+func _room_problem(kind: String, cell: Vector2i, facing: int, loading := false, reserved := {}) -> String:
+	var cells := Plans.cells(kind, cell, facing)
+	for c in cells:
+		if not world.can_build(c) or (c != cell and reserved.has(c)):
+			var info := Structure.info(kind)
+			return "The %s needs %d × %d clear tiles." % [str(info["name"]).to_lower(), Plans.size(kind, facing).x, Plans.size(kind, facing).y]
+	if Structure.room_slope(world, kind, cell, facing) > ROOM_MAX_SLOPE:
+		return "The ground there is too steep."
+	if loading:
+		return ""
+	var room := Structure.room_for(world, kind, cell, facing)
+	var inside := func(p: Vector2) -> bool:
+		var l := Plans.to_local(p / World.TILE, room["centre"], facing)
+		return Plans.distance(kind, l) <= 0.3
+	if inside.call(player.pos):
+		return "You're standing there."
+	for f in campfires:
+		if inside.call(f.pos):
+			return "A campfire is in the way."
+	for group in [soldiers, settlers, tame_horses]:
+		for u in group:
+			if inside.call(u.pos):
+				return "Someone is standing there."
+	return ""
+
+
+## Phase 14B: after a save loads, with the buildings you walk into standing on
+## their tiles: a settler's home is its cottage's door; you stand on the floor
+## you were on (a tower's lookout), and anyone a building now covers (a save
+## from before 14B, or one loaded with ?enterable=0) steps out by its door.
+func _settle_after_load() -> void:
+	var houses := buildings.values().filter(func(b): return b.kind == "house")
+	for st in settlers:
+		var best: Structure = null
+		var best_d := 6.0 * World.TILE
+		for h in houses:
+			var d := minf(st.home.distance_to(h.pos), st.home.distance_to(h.door_pos()))
+			if d < best_d:
+				best_d = d
+				best = h
+		if best != null:
+			st.home = best.door_pos()
+	player.floor_level = 0
+	if _resume_sailing < 0 and not world.player_can_be_at(player.pos, 0):
+		if world.player_can_be_at(player.pos, 1):
+			player.floor_level = 1
+		else:
+			player.pos = _out_of_buildings(player.pos)
+	for group in [soldiers, settlers, tame_horses]:
+		for u in group:
+			if _cell_owner.has(world.cell_of(u.pos)):
+				u.pos = _out_of_buildings(u.pos)
+
+
+## Phase 14B: the nearest place to `p` outside any building: the door of the
+## one it's in (when that's clear), or the nearest clear tile.
+func _out_of_buildings(p: Vector2) -> Vector2:
+	var b := _building_at(world.cell_of(p))
+	if b != null and world.is_walkable(b.door_pos()):
+		return b.door_pos()
+	var c := world.cell_of(p)
+	for r in range(1, 12):
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if maxi(absi(dx), absi(dz)) == r and world.is_walkable(world.cell_center(c + Vector2i(dx, dz))):
+					return world.cell_center(c + Vector2i(dx, dz))
+	return p
+
+
+# ---------- Phase 14B: buildings you walk into ----------
+
+## Each frame: the building you're inside (its roof and upper walls fade, so
+## the camera sees you and the room; a warm light fills the room), and any
+## building standing between the camera and you (faded part way). Only the
+## buildings you can walk into are looked at; nothing is made per frame.
+func _update_rooms_view(delta: float) -> void:
+	if player.floor_level == 1 and world.room_at(player.pos).is_empty():
+		player.floor_level = 0   # (its tower is gone)
+	if _rooms.is_empty():
+		_set_room_in(null)
+		return
+	var in_b: Structure = null
+	if started and alive and riding_horse == null and sailing == null:
+		var b := _building_at(world.cell_of(player.pos))
+		if b != null and b.enterable:
+			in_b = b
+		elif _room_in != null and is_instance_valid(_room_in) and _room_in.reach_distance(player.pos) < 0.45 * World.TILE:
+			in_b = _room_in   # (just over the door's step: still in, no flicker)
+	_set_room_in(in_b)
+	var cam := camera.global_position
+	var head := player.position + Vector3(0, 1.2, 0)
+	var feet := player.position + Vector3(0, 0.35, 0)
+	for b in _rooms:
+		var to := 1.0
+		if not first_person:
+			if b == in_b:
+				to = 0.0 if player.floor_level == 0 else 1.0
+			elif _room_blocks_view(b, cam, head) or _room_blocks_view(b, cam, feet):
+				to = 0.3
+		b.set_fade(to)
+	if _room_light != null and _room_light.visible:
+		_room_light.light_energy = lerpf(0.55, 1.25, night_amount())
+
+
+## Phase 14B: whether `b` stands between the camera at `from` and `to`: the
+## line between them crosses its box (its walls and roof).
+func _room_blocks_view(b: Structure, from: Vector3, to: Vector3) -> bool:
+	var inv := b.global_transform.affine_inverse()
+	var a := inv * from
+	var d := inv * to - a
+	var p: Dictionary = Plans.plan(b.kind)
+	var hw := float(p["size"][0]) * 0.5
+	var hd := float(p["size"][1]) * 0.5
+	var lo := Vector3(-hw, 0.0, -hd)
+	var hi := Vector3(hw, float(p["ridge"]) + 0.3, hd)
+	var t0 := 0.0
+	var t1 := 1.0
+	for axis in 3:
+		if absf(d[axis]) < 0.00001:
+			if a[axis] < lo[axis] or a[axis] > hi[axis]:
+				return false
+			continue
+		var ta := (lo[axis] - a[axis]) / d[axis]
+		var tb := (hi[axis] - a[axis]) / d[axis]
+		t0 = maxf(t0, minf(ta, tb))
+		t1 = minf(t1, maxf(ta, tb))
+		if t0 > t1:
+			return false
+	return true
+
+
+## Phase 14B: you've gone into `b` (or out, null): its room is lit.
+func _set_room_in(b: Structure) -> void:
+	if b == _room_in and (b == null or _room_light != null):
+		return
+	_room_in = b
+	if b == null:
+		if _room_light != null:
+			_room_light.visible = false
+		return
+	if _room_light == null:
+		_room_light = OmniLight3D.new()
+		_room_light.name = "RoomLight"
+		_room_light.light_color = Color(1.0, 0.78, 0.52)
+		_room_light.shadow_enabled = false
+		_room_light.omni_attenuation = 1.2
+		add_child(_room_light)
+	var p: Dictionary = Plans.plan(b.kind)
+	_room_light.omni_range = maxf(float(p["size"][0]), float(p["size"][1])) * 0.85
+	_room_light.global_position = b.global_position + Vector3(0, minf(float(p["height"]), 2.6) - 0.35 if not p.get("canvas", false) else 1.6, 0)
+	_room_light.light_energy = lerpf(0.55, 1.25, night_amount())
+	_room_light.visible = true
+
+
+## Phase 14B: a tower's ladder: where its foot is (in the tower's frame).
+func _ladder_tower() -> Structure:
+	var b := _building_at(world.cell_of(player.pos))
+	if b == null or not b.enterable or not Plans.plan(b.kind).has("ladder") or riding_horse != null:
+		return null
+	var lad: Array = Plans.plan(b.kind)["ladder"]
+	var l := Plans.to_local(player.pos / World.TILE, b.room["centre"], b.facing)
+	var foot := Vector2(float(lad[0]), float(lad[1]) + 0.55)
+	var top := Vector2(float(lad[0]) - 0.3, float(lad[1]) + 0.4)
+	var near := l.distance_to(foot) < 0.85 if player.floor_level == 0 else l.distance_to(top) < 0.9
+	return b if near else null
+
+
+func _ladder_hint() -> String:
+	if _ladder_tower() == null:
+		return ""
+	return "E: climb the ladder to the lookout" if player.floor_level == 0 else "E: climb down the ladder"
+
+
+## E at a tower's ladder: up to the lookout, or down to the guardroom.
+func _use_ladder() -> bool:
+	var b := _ladder_tower()
+	if b == null:
+		return false
+	var lad: Array = Plans.plan(b.kind)["ladder"]
+	var up := player.floor_level == 0
+	var spot := Vector2(float(lad[0]) - 0.3, float(lad[1]) + 0.4) if up else Vector2(float(lad[0]), float(lad[1]) + 0.8)
+	player.floor_level = 1 if up else 0
+	player.pos = Plans.to_world(spot, b.room["centre"], b.facing) * World.TILE
+	audio.play("step", player.position, -10.0, 0.1)
+	action_cooldown = 0.35
+	return true
+
+
+## Phase 14B: the facing a building of `kind` would be built with.
+func _facing_for(kind: String) -> int:
+	return build_facing if use_build_system and Catalog.can_turn(kind) else 0
 
 
 func _set_build_mode(on: bool) -> void:
@@ -4182,6 +4429,10 @@ func _build_problem(kind: String, cell: Vector2i) -> String:
 		return "You're standing there."
 	if not world.can_build(cell):
 		return "You can't build there."
+	if Structure.can_enter(kind):
+		var room_problem := _room_problem(kind, cell, _facing_for(kind))   # Phase 14B: all its tiles
+		if room_problem != "":
+			return room_problem
 	if kind == "dock" and not _next_to_water(cell):
 		return "A dock must be at the water's edge."
 	if kind == "torch_post" and _count("torch_post") >= MAX_TORCH_POSTS:
@@ -4207,21 +4458,22 @@ func _try_build(kind: String, cell: Vector2i) -> bool:
 	if use_build_system:
 		built.play_rise()   # Phase 14A: it rises, and the tile pulses
 		_ensure_markers()
-		_markers.pulse(built.position)
+		_markers.pulse(built.position if built.enterable else world.to_3d(world.cell_center(cell)), _footprint_size(built))
 	_build_pending.append([cell, kind, built.built_ms])   # Phase 12A: paid once it stands (not undone)
-	audio.play("build", world.to_3d(world.cell_center(cell)))
+	audio.play("build", built.position)
 	if kind == "tent":
-		home = world.cell_center(cell)
+		home = built.door_pos()   # (Phase 14B: a tent you walk into: you wake at its door)
 		hud.toast("Tent pitched. You'll wake here if you fall.")
 	_save_timer = SAVE_INTERVAL - 1.0  # save within a second
 	return true
 
 
 func _demolish(cell: Vector2i) -> void:
-	if not buildings.has(cell):
+	var b: Structure = _building_at(cell)   # (Phase 14B: any of its tiles)
+	if b == null:
 		hud.toast("There's nothing you built there.")
 		return
-	var b: Structure = buildings[cell]
+	cell = b.cell
 	if not purge.is_empty() and purge["vault"] == b:
 		hud.toast("Not during the purge! Hold the vault.")
 		return
@@ -4232,9 +4484,10 @@ func _demolish(cell: Vector2i) -> void:
 		player.add_item(item, int(b.items[item]))
 	var back := "" if refund.is_empty() else " You get back %s." % _items_text(refund)
 	hud.toast("You take down the %s.%s" % [b.display_name().to_lower(), back])
-	audio.play("build", world.to_3d(world.cell_center(cell)), -4.0, 0.2)
+	audio.play("build", b.position, -4.0, 0.2)
+	var tent_door := b.door_pos()
 	_remove_structure(cell)
-	if b.kind == "tent" and home == world.cell_center(cell):
+	if b.kind == "tent" and (home == world.cell_center(cell) or home == tent_door):
 		home = Vector2.INF if campfires.is_empty() else campfires[-1].pos
 	_save_timer = SAVE_INTERVAL - 1.0
 
@@ -4254,11 +4507,15 @@ func _update_build_preview() -> void:
 			_ghost.queue_free()
 		var g: Structure = Structure.new()
 		g.setup(world, kind, cell)
+		if Structure.can_enter(kind):
+			g.make_room(Structure.room_for(world, kind, cell, 0))   # Phase 14B: its full size
 		add_child(g)
 		g.make_ghost(problem == "")
 		_ghost = g
 		_ghost_key = key
 	_ghost.position = world.to_3d(world.cell_center(cell))
+	if _ghost.enterable:
+		_place_room_ghost(_ghost, kind, cell, 0)
 	_ghost.cell = cell
 	_ghost.line_up(world.structures)
 	if not hud.management_classic:
@@ -4290,16 +4547,24 @@ func _ensure_markers() -> void:
 ## green or red swaps one of two shared materials.
 func _update_build_preview_14a(kind: String, cell: Vector2i, problem: String) -> void:
 	_ensure_markers()
-	var existing: Structure = buildings.get(cell)
+	var existing: Structure = _building_at(cell)   # (Phase 14B: any of a room's tiles)
 	var at := world.to_3d(world.cell_center(cell))
 	var facing := build_facing if Catalog.can_turn(kind) else 0
 	var key := "%s:%d" % [kind, facing]
+	var size := Vector2.ONE
+	if Structure.can_enter(kind):
+		# Phase 14B: a building you walk into: its frame round all its tiles, at their middle.
+		var c := Plans.centre(kind, cell, facing)
+		at = Vector3(c.x, world.height_at(c * World.TILE), c.y)
+		size = Vector2(Plans.size(kind, facing))
 	if key != _ghost_key:
 		if _ghost:
 			_ghost.queue_free()
 		var g: Structure = Structure.new()
 		g.setup(world, kind, cell)
 		g.facing = facing
+		if Structure.can_enter(kind):
+			g.make_room(Structure.room_for(world, kind, cell, facing))
 		add_child(g)
 		g.make_ghost(problem == "", true)
 		_ghost = g
@@ -4309,13 +4574,18 @@ func _update_build_preview_14a(kind: String, cell: Vector2i, problem: String) ->
 	_ghost.cell = cell
 	if Catalog.can_turn(kind):
 		_ghost.rotation.y = facing * PI / 2.0
+	if _ghost.enterable:
+		_place_room_ghost(_ghost, kind, cell, facing)
 	_ghost.line_up(world.structures)
 	_ghost.visible = existing == null   # (over a building: that building is inspected instead)
 	var cam_dist := camera.global_position.distance_to(at)
 	var state := "existing" if existing != null else ("ok" if problem == "" else "bad")
 	var here := world.to_3d(world.cell_center(world.cell_of(player.pos)))
-	_markers.show_target(at, state, facing, Catalog.can_turn(kind), cam_dist, here if _target_far else Vector3.INF, BUILD_RANGE)
-	_markers.show_selection(existing.position if existing != null else Vector3.INF)
+	if existing != null:
+		at = existing.position if existing.enterable else at
+		size = _footprint_size(existing)
+	_markers.show_target(at, state, facing, Catalog.can_turn(kind), cam_dist, here if _target_far else Vector3.INF, BUILD_RANGE, size)
+	_markers.show_selection(existing.position if existing != null else Vector3.INF, _footprint_size(existing) if existing != null else Vector2.ONE)
 	_inspected = existing
 	if not hud.management_classic:
 		hud.set_hint("")
@@ -4326,6 +4596,20 @@ func _update_build_preview_14a(kind: String, cell: Vector2i, problem: String) ->
 			hud.show_building_card({}, Callable())
 		return
 	hud.set_hint("%s: %s. %s" % [Structure.info(kind)["name"], _items_text(Structure.info(kind)["cost"]), _build_action_text(cell, problem)])
+
+
+## Phase 14B: a preview of a building you walk into, moved to stand on `cell`.
+func _place_room_ghost(g: Structure, kind: String, cell: Vector2i, facing: int) -> void:
+	var r := Structure.room_for(world, kind, cell, facing)
+	g.room = r
+	var c: Vector2 = r["centre"]
+	g.position = Vector3(c.x, float(r["base"]), c.y)
+	g.rotation.y = facing * PI / 2.0
+
+
+## Phase 14B: the tiles a building covers, as a size (x, z) for its markers.
+func _footprint_size(b: Structure) -> Vector2:
+	return Vector2(Plans.size(b.kind, b.facing)) if b.enterable else Vector2.ONE
 
 
 ## Phase 14A: buildings' facings for the save ("x,y": quarter turns), those not facing the default way.
@@ -5078,6 +5362,9 @@ func _building_hint(b: Structure) -> String:
 			return "Wheat: %d%% grown%s" % [int(b.growth * 100.0), " (nothing grows in winter)" if world.season == "winter" else ""]
 		"house":
 			return "E: your village (%d settlers)" % settlers.size()
+		"archer_tower":
+			if b.enterable and _room_in != b:
+				return "The door is by the lantern: walk in, and up the ladder to the lookout"   # Phase 14B
 	if damaged:
 		return "E: repair the %s (%d%%)" % [b.display_name().to_lower(), int(100.0 * b.hp / Structure.max_hp(b.kind))]
 	return ""
@@ -5586,7 +5873,7 @@ func _tick_village(delta: float) -> void:
 		_village_spots = []
 		for b in buildings.values():
 			if b.kind in ["field", "house", "chest", "smokehouse"]:
-				_village_spots.append(b.pos)
+				_village_spots.append(b.door_pos())   # (Phase 14B: a room's door; the others' own tile, as before)
 			if b.kind == "field":
 				_village_spots.append(b.pos)  # fields count twice: that's where the work is
 		if Settler.use_routines:
@@ -5632,9 +5919,9 @@ func _routine_places() -> Dictionary:
 			"field":
 				fields.append(b.pos)
 			"chest", "smokehouse":
-				stores.append(b.pos)
+				stores.append(b.door_pos())   # (Phase 14B: at its door)
 			"house":
-				houses.append(b.pos)
+				houses.append(b.door_pos())
 			_:
 				continue
 		mid += b.pos
@@ -5718,8 +6005,9 @@ func _village_dawn() -> void:
 		if _food_in_store() < SETTLER_FOOD * 2:
 			break
 		var house: Structure = _emptiest_house(houses)
-		var spot := world.random_walkable_near(house.pos, 14.0, 30.0, rng)
-		var st := _spawn_settler(_settler_name(), rng.randi() % 6, spot if spot != Vector2.INF else house.pos, house.pos, Settler.MAX_HP)
+		var door := house.door_pos()   # (Phase 14B: settlers live behind the door: they come and go by it)
+		var spot := world.random_walkable_near(door, 14.0, 30.0, rng)
+		var st := _spawn_settler(_settler_name(), rng.randi() % 6, spot if spot != Vector2.INF else door, door, Settler.MAX_HP)
 		arrived.append(st.settler_name)
 	var news := PackedStringArray()
 	if fed > 0:
@@ -5738,7 +6026,7 @@ func _emptiest_house(houses: Array) -> Structure:
 	var best: Structure = houses[0]
 	var best_n := 999
 	for h in houses:
-		var n := settlers.filter(func(st): return st.home == h.pos).size()
+		var n := settlers.filter(func(st): return st.home == h.door_pos()).size()   # (Phase 14B: a settler's home is its cottage's door)
 		if n < best_n:
 			best_n = n
 			best = h
@@ -7725,13 +8013,31 @@ func _apply_save(save: Dictionary) -> bool:
 	# Phase 14A: facings ("x,y": quarter turns; none in saves from before 14A: as before).
 	_facings_raw = save.get("facings", null)
 	var facings: Dictionary = _facings_raw if typeof(_facings_raw) == TYPE_DICTIONARY else {}
+	# Phase 14B: the save keeps each building's own tile, as always. Those you
+	# walk into spread over the tiles round it once the rest stand (so a wall
+	# saved beside one keeps its place), in the save's order, each where its
+	# tiles are clear (and not over another saved building's own tile);
+	# otherwise it stays one tile with its old model ("compact"). The same save
+	# loads the same way every time; nothing in it changes.
+	var rows: Array = []
+	var reserved := {}
 	for st in save.get("structures", []):
 		if typeof(st) == TYPE_ARRAY and st.size() >= 4 and Structure.TYPES.has(str(st[2])):
+			rows.append(st)
+			reserved[Vector2i(int(st[0]), int(st[1]))] = true
+	rooms_compact = 0
+	for pass_rooms in [false, true]:
+		for st in rows:
+			if Structure.can_enter(str(st[2])) != pass_rooms:
+				continue
 			var cell := Vector2i(int(st[0]), int(st[1]))
 			if world.can_build(cell):
 				var items: Variant = st[4] if st.size() > 4 else {}
 				var turned := int(facings.get("%d,%d" % [cell.x, cell.y], 0)) if use_build_system else 0
-				var built := _add_structure(str(st[2]), cell, float(st[3]), items if typeof(items) == TYPE_DICTIONARY else {}, turned)
+				var as_room: bool = pass_rooms and _room_problem(str(st[2]), cell, Catalog.turn(turned, 0) if Catalog.can_turn(str(st[2])) else 0, true, reserved) == ""
+				if pass_rooms and not as_room:
+					rooms_compact += 1
+				var built := _add_structure(str(st[2]), cell, float(st[3]), items if typeof(items) == TYPE_DICTIONARY else {}, turned, as_room)
 				if st.size() > 5 and built.kind == "field":
 					built.set_growth(float(st[5]))
 	army_mode = "guard" if str(save.get("army_mode", "follow")) == "guard" else "follow"
@@ -7788,6 +8094,7 @@ func _apply_save(save: Dictionary) -> bool:
 	var aboard := int(save.get("sailing", -1))
 	if aboard >= 0 and aboard < boats.size():
 		_resume_sailing = aboard
+	_settle_after_load()   # Phase 14B
 	# Phase 12B: objectives. A save from before 12B has none: the path starts
 	# afresh, and the milestones that can be read from the save (places,
 	# camps, settlers, army, buildings standing, days on the island) start

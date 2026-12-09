@@ -9,8 +9,8 @@
 ##   lower   the floor, the foundation, the walls up to CUT (shoulder height:
 ##           the survivor stays in sight above them), the door posts
 ##   upper   the walls above CUT, the gables, the roof, the chimney, the
-##           window shutters (and, a second surface, their glow): faded out
-##           while you're inside or behind the building
+##           window shutters: faded out while you're inside or behind it
+##   windows the window panes' warm glow (hidden while the roof fades)
 ##   decor   the furniture (hidden beyond DECOR_FAR: only seen up close)
 ##   glow    what glows inside (a fire, coals, candles, a lantern): unshaded
 extends RefCounted
@@ -669,16 +669,18 @@ func _commit_all() -> Dictionary:
 			arr[Mesh.ARRAY_COLOR] = PackedColorArray(a["c"])
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 			m.surface_set_material(m.get_surface_count() - 1, mat)
-		# What glows in this part: a second surface (the upper part's windows) or
-		# the "glow" mesh (decor's and lower's: fires, candles, lanterns).
-		if part == "upper" and not (a["gv"] as Array).is_empty():
-			var g := []
-			g.resize(Mesh.ARRAY_MAX)
-			g[Mesh.ARRAY_VERTEX] = PackedVector3Array(a["gv"])
-			g[Mesh.ARRAY_COLOR] = PackedColorArray(a["gc"])
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, g)
-			m.surface_set_material(m.get_surface_count() - 1, glow_material())
 		out[part] = m
+	# The windows' warm panes (in the upper walls: hidden as the roof fades).
+	var wm := ArrayMesh.new()
+	var up := _arr("upper")
+	if not (up["gv"] as Array).is_empty():
+		var g := []
+		g.resize(Mesh.ARRAY_MAX)
+		g[Mesh.ARRAY_VERTEX] = PackedVector3Array(up["gv"])
+		g[Mesh.ARRAY_COLOR] = PackedColorArray(up["gc"])
+		wm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, g)
+		wm.surface_set_material(0, glow_material())
+	out["windows"] = wm
 	# Fires, candles, lanterns (inside and at the door): one glowing mesh.
 	var gv := PackedVector3Array()
 	var gc := PackedColorArray()

@@ -13,8 +13,8 @@
 ##               "lines_up" (walls and gates follow their neighbours, as they
 ##               always have), "water" (a dock faces the water, as always), or
 ##               "fixed" (round or square from every side: posts, towers)
-##   footprint   the tiles a building covers, from its own tile: one tile
-##               each now; the placement rules already ask for every tile
+##   footprint   the tiles a building covers, from its own tile: one tile,
+##               or (Phase 14B) the tiles a building you walk into stands on
 ##
 ## Ready for what comes next, without building any of it yet:
 ##   14B interior decorations  a category marked "inside" (placed within a
@@ -30,6 +30,8 @@
 ## and, if it has a front, an entry in FREE_FACING; the palette, previews,
 ## markers, card and saves pick it up from these.
 extends RefCounted
+
+const Plans = preload("res://scripts/enterable_plans.gd")
 
 ## The palette's groups, in order, and the page each is on (Tab turns pages).
 const CATEGORIES := [
@@ -55,7 +57,8 @@ const CATEGORY_OF := {
 }
 
 ## Buildings with a front, which R turns (a quarter turn at a time).
-const FREE_FACING := ["chest", "tent", "barracks", "workbench", "forge", "smokehouse", "vault", "house", "field"]
+## (Phase 14B: the archer tower too, now it has a door.)
+const FREE_FACING := ["chest", "tent", "barracks", "workbench", "forge", "smokehouse", "vault", "house", "field", "archer_tower"]
 const LINES_UP := ["wood_wall", "stone_wall", "gate", "oil_gate"]   # (structure.gd LINES_UP)
 const FACING_NAMES := ["south", "east", "north", "west"]   # quarter turns from the way a model faces (+z, south; a turn is +90 degrees about up)
 
@@ -92,8 +95,12 @@ static func turn(facing: int, by: int) -> int:
 	return posmod(facing + by, 4)
 
 
-## The tiles `kind` covers when its own tile is `cell` (one tile each, for now).
-static func footprint(kind: String, cell: Vector2i) -> Array:
+## The tiles `kind` covers when its own tile is `cell`, facing `facing`:
+## one tile, or (Phase 14B) a building you walk into's tiles round it
+## (enterable_plans.gd; `rooms` false: as before, one tile).
+static func footprint(kind: String, cell: Vector2i, facing := 0, rooms := true) -> Array:
+	if rooms and Plans.has(kind):
+		return Plans.cells(kind, cell, facing)
 	return [cell]
 
 

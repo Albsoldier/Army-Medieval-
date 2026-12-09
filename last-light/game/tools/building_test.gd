@@ -220,6 +220,10 @@ func _placement() -> void:
 	_check(not main.buildings.has(cell) and p.count("wood") == int(inv3["wood"]) + 8, "taken_down_refund_as_before", "wood +%d" % (p.count("wood") - int(inv3["wood"])))
 	# Walls still line up with their neighbours.
 	var w0 := _free_cell("wood_wall")
+	for k in 40:   # (Phase 14B: two free tiles, one above the other, now some buildings cover several)
+		if main._build_problem("wood_wall", w0 + Vector2i(0, 1)) == "":
+			break
+		w0 = _free_cell("wood_wall", w0 + Vector2i(3, 0))
 	main._try_build("wood_wall", w0)
 	main._try_build("wood_wall", w0 + Vector2i(0, 1))
 	var lined: bool = main.buildings.has(w0 + Vector2i(0, 1)) and is_equal_approx(main.buildings[w0].rotation.y, PI / 2)
@@ -273,6 +277,7 @@ func _preview_and_turning() -> void:
 	var wall_kept: bool = main.build_facing == back
 	_check(one == 1 and back == 1 and wall_kept, "r_turns_a_building_with_a_front", "R: %d; R, Shift+R: %d; a wall: unchanged %s" % [one, back, str(wall_kept)])
 	main.build_index = Structure.ORDER.find("house")
+	free = _free_cell("house")   # (Phase 14B: turned, a cottage covers other tiles)
 	main._update_build_preview_14a("house", free, main._build_problem("house", free))
 	_check(is_equal_approx(main._ghost.rotation.y, PI / 2) and main._markers._arrow.visible, "preview_shows_facing")
 	main._try_build("house", free)

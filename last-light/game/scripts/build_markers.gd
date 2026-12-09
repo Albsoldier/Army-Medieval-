@@ -36,8 +36,28 @@ var _fill_mat: StandardMaterial3D   # the target's fill (fainter)
 var _sel_mat: StandardMaterial3D    # selection, reach and the pulse
 var _pulse_mat: StandardMaterial3D
 var _pulse_t := -1.0
+var _pulse_size := Vector2.ONE
 var _frames: Array = []             # the frame at three weights: close, middle, far
 var shown := ""                     # what the target shows now ("ok", "bad", "existing" or ""), for the tests
+var _sized := {}                    # Phase 14B: frames for buildings on several tiles, by size and weight (made once each)
+var shown_size := Vector2.ONE       # Phase 14B: the tiles the target frame covers now, for the tests
+
+
+## Phase 14B: the frame `weight` (0 close, 1, 2 far) round `size` tiles.
+func _frame_for(size: Vector2, weight: int) -> ArrayMesh:
+	if size == Vector2.ONE:
+		return _frames[weight]
+	var key := "%d:%d:%d:%d" % [size.x, size.y, weight, 0]
+	if not _sized.has(key):
+		_sized[key] = _ring(0.5, [FRAME_W, FRAME_W * 1.7, FRAME_W * 2.6][weight], size)
+	return _sized[key]
+
+
+func _select_for(size: Vector2) -> ArrayMesh:
+	var key := "sel:%d:%d" % [size.x, size.y]
+	if not _sized.has(key):
+		_sized[key] = _ring(0.56, 0.05, size)
+	return _sized[key]
 
 
 func _ready() -> void:
@@ -52,6 +72,7 @@ func _ready() -> void:
 	_pin = _add(_column(), _mat)
 	_reach = _add(_ring(0.5, 0.012), _sel_mat)
 	_select = _add(_ring(0.56, 0.05), _sel_mat)
+	_sized["sel:1:1"] = _select.mesh
 	_pulse = _add(_ring(0.5, 0.05), _pulse_mat)
 	set_process(false)
 
@@ -78,15 +99,18 @@ func _add(mesh: Mesh, mat: Material) -> MeshInstance3D:
 
 
 ## A square frame round a tile: outer half-size `half`, `w` wide (flat, in XZ).
-static func _ring(half: float, w: float) -> ArrayMesh:
+## (Phase 14B: `size` tiles across, for a building on several.)
+static func _ring(half: float, w: float, size := Vector2.ONE) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var o := half
-	var i := half - w
-	var sides := [[Vector3(-o, 0, -o), Vector3(o, 0, -o), Vector3(i, 0, -i), Vector3(-i, 0, -i)],
-		[Vector3(o, 0, -o), Vector3(o, 0, o), Vector3(i, 0, i), Vector3(i, 0, -i)],
-		[Vector3(o, 0, o), Vector3(-o, 0, o), Vector3(-i, 0, i), Vector3(i, 0, i)],
-		[Vector3(-o, 0, o), Vector3(-o, 0, -o), Vector3(-i, 0, -i), Vector3(-i, 0, i)]]
+	var ox := half + (size.x - 1.0) * 0.5
+	var oz := half + (size.y - 1.0) * 0.5
+	var ix := ox - w
+	var iz := oz - w
+	var sides := [[Vector3(-ox, 0, -oz), Vector3(ox, 0, -oz), Vector3(ix, 0, -iz), Vector3(-ix, 0, -iz)],
+		[Vector3(ox, 0, -oz), Vector3(ox, 0, oz), Vector3(ix, 0, iz), Vector3(ix, 0, -iz)],
+		[Vector3(ox, 0, oz), Vector3(-ox, 0, oz), Vector3(-ix, 0, iz), Vector3(ix, 0, iz)],
+		[Vector3(-ox, 0, oz), Vector3(-ox, 0, -oz), Vector3(-ix, 0, -iz), Vector3(-ix, 0, iz)]]
 	for q in sides:
 		for idx in [0, 1, 2, 0, 2, 3]:
 			st.add_vertex(q[idx])
@@ -128,7 +152,7 @@ static func _column() -> ArrayMesh:
 ## "existing"), its facing (quarter turns) if it turns (`turns`), how far the
 ## camera is (for the pin and the frame's weight), and, when the mouse is past
 ## your reach, `reach_at` (your tile) and `reach_tiles` (how far you can build).
-func show_target(at: Vector3, state: String, facing: int, turns: bool, cam_dist: float, reach_at := Vector3.INF, reach_tiles := 0) -> void:
+func show_target(at: Vector3, state: String, facing: int, turns: bool, cam_dist: float, reach_at := Vector3.INF, reach_tiles := 0, size := Vector2.ONE) -> void:
 	var c: Color = {"ok": OK, "bad": BAD, "existing": EXISTING}.get(state, OK)
 	var far := cam_dist > FAR
 	_mat.albedo_color = Color(c.r, c.g, c.b, 0.95)
@@ -137,10 +161,12 @@ func show_target(at: Vector3, state: String, facing: int, turns: bool, cam_dist:
 	# Bolder from further out (the frame keeps about the same width on screen).
 	var bold := clampf(cam_dist / 12.0, 1.0, 2.6)
 	var w := 0 if cam_dist < 14.0 else (1 if cam_dist < 24.0 else 2)
-	if _frame.mesh != _frames[w]:
-		_frame.mesh = _frames[w]
+	if _frame.mesh != _frame_for(size, w):
+		_frame.mesh = _frame_for(size, w)
+	shown_size = size
 	_frame.position = p
 	_frame.visible = true
+	_fill.scale = Vector3(size.x, 1, size.y)
 	_fill.position = p
 	_fill.visible = true
 	_arrow.visible = turns and state != "existing"
@@ -163,10 +189,13 @@ func hide_target() -> void:
 
 
 ## A gold frame round the building being inspected (Vector3.INF hides it).
-func show_selection(at: Vector3) -> void:
+func show_selection(at: Vector3, size := Vector2.ONE) -> void:
 	_select.visible = at != Vector3.INF
 	if _select.visible:
 		_select.position = at + Vector3(0, LIFT, 0)
+		var m := _select_for(size)
+		if _select.mesh != m:
+			_select.mesh = m
 
 
 func selection_visible() -> bool:
@@ -174,8 +203,9 @@ func selection_visible() -> bool:
 
 
 ## Something was just built at `at`: a frame grows from its tile and fades.
-func pulse(at: Vector3) -> void:
+func pulse(at: Vector3, size := Vector2.ONE) -> void:
 	_pulse.position = at + Vector3(0, LIFT, 0)
+	_pulse_size = size
 	_pulse_t = 0.0
 	_pulse.visible = true
 	set_process(true)
@@ -187,8 +217,8 @@ func _process(delta: float) -> void:
 		return
 	_pulse_t += delta
 	var u := clampf(_pulse_t / PULSE_TIME, 0.0, 1.0)
-	var s := 1.0 + 0.7 * (1.0 - pow(1.0 - u, 3.0))
-	_pulse.scale = Vector3(s, 1, s)
+	var s := 1.0 + 0.7 * (1.0 - pow(1.0 - u, 3.0)) / maxf(_pulse_size.x, 1.0)
+	_pulse.scale = Vector3(s * _pulse_size.x, 1, s * _pulse_size.y)
 	_pulse_mat.albedo_color = Color(OK.r, OK.g, OK.b, 0.9 * (1.0 - u))
 	if u >= 1.0:
 		_pulse.visible = false
