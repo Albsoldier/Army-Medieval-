@@ -600,8 +600,11 @@ func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float, boo
 		return
 	# Phase 14B: on a way round something, toward its next tile instead.
 	var full_goal := goal
+	# (Sent somewhere, it marches toward a point a little ahead of it on the
+	# way: the way round is found to where it was sent, not to that point.)
+	var far_goal := guard_point if mode == "hold" and guard_point != Vector2.INF else goal
 	if not _path.is_empty():
-		if _path_goal.distance_to(goal) > 40.0:
+		if _path_goal.distance_to(far_goal) > 40.0:
 			_path.clear()   # (the goal moved on: straight for it again, searching if blocked)
 		else:
 			while _path.size() > 1 and pos.distance_to(_path[0]) < 6.0:
@@ -629,8 +632,8 @@ func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float, boo
 		if _blocked > PATH_BLOCKED and _path_wait <= 0.0:
 			_blocked = 0.0
 			_path_wait = PATH_RETRY
-			_path = _find_path(full_goal)
-			_path_goal = full_goal
+			_path = _find_path(far_goal)
+			_path_goal = far_goal
 			if not _path.is_empty():
 				_detour_time = 0.0
 				return

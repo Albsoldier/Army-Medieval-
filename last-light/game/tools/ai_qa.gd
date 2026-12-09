@@ -171,6 +171,8 @@ func _far_walk(away: float, check: String) -> void:
 		w.queue_free()
 	main.wolves.clear()
 	var from := _centre + Vector2(0, 200)
+	if main.has_method("_out_of_buildings") and not main.world.is_walkable(from):
+		from = main._out_of_buildings(from)   # (Phase 14B: not inside a building that covers that spot now)
 	var to := from + Vector2(300, 0)
 	main._spawn_soldier(from, -1.0, "hold", from, "legionary")
 	var s = main.soldiers[-1]
@@ -190,7 +192,7 @@ func _far_walk(away: float, check: String) -> void:
 		if arrived[0] < 0.0 and s.pos.distance_to(to) < 12.0:
 			arrived[0] = t[0]
 		if OS.get_cmdline_user_args().has("--debug") and Engine.get_process_frames() % 60 == 0:
-			print("WALK t=%.1f pos=%s to=%s mode=%s gp=%s anchor=%s gap=%.1f moving=%s engaged=%s" % [t[0], s.pos, to, s.mode, s.guard_point, s.march_anchor, s.slot_gap, s._moving, s._engaged])
+			print("WALK t=%.1f pos=%s to=%s mode=%s gp=%s anchor=%s gap=%.1f moving=%s engaged=%s path=%s settled=%s" % [t[0], s.pos, to, s.mode, s.guard_point, s.march_anchor, s.slot_gap, s._moving, s._engaged, str(s._path.size()) if s.get("_path") != null else "-", str(s._settled)])
 	await _play(12.0, each)
 	print("AI_QA ", JSON.stringify({"check": check, "you_away_px": away, "distance_px": 300, "unsticks": main.Soldier.unsticks - unsticks0,
 		"arrived_after_s": snappedf(arrived[0], 0.1) if arrived[0] >= 0.0 else "not in 12 s"}))
