@@ -2,7 +2,7 @@
 ## walk into, drawn round their plans (enterable_plans.gd) at the survivor's
 ## scale. Original work, made here from boxes on the village buildings' own
 ## material (shaders/village.gdshader): the Quaternius kits' wood, plaster,
-## stone, brick, roof-tile, furniture, metal, props and cloth texture layers
+## stone, brick, roof-tile, furniture, metal and props texture layers
 ## (CC0, already in the game), a vertex colour tinting each piece.
 ##
 ## Each kind is four meshes, made once and shared by every building of it:
@@ -27,7 +27,7 @@ const TILES := 5
 const FURNITURE := 6
 const METAL := 7
 const PROPS := 8
-const CLOTH := 9
+const CLOTH := 1    # (cloth, canvas, straw: the plaster layer, dyed: the kit's cloth layer is a trim sheet of checks and stripes)
 const UV := 0.9    # texture repeats per metre
 
 static var _cache := {}    # kind -> {lower, upper, decor, glow}
@@ -169,7 +169,7 @@ const RED := Color(0.75, 0.2, 0.15)
 const WOOL := Color(0.72, 0.6, 0.45)
 const LINEN := Color(0.95, 0.92, 0.85)
 const STONE := Color(0.82, 0.8, 0.76)
-const ROOF := Color(0.92, 0.6, 0.45)
+const ROOF := Color(0.86, 0.8, 0.76)   # (the tiles' own colour, a little weathered)
 const CANVAS := Color(0.9, 0.84, 0.7)
 
 
@@ -252,10 +252,15 @@ func _door_frame(p: Dictionary, hd: float, top: float, stone: bool) -> void:
 		_box(Vector3((float(door[0]) + float(door[1])) * 0.5, (Plans.DOOR_H + 0.16 + top) * 0.5, hd - 0.15), Vector3(float(door[1]) - float(door[0]), top - Plans.DOOR_H - 0.16, 0.3),
 			ROCK if stone else PLASTER, STONE if stone else PALE)
 	_part = keep
-	# The door, opened inward against the wall, and a step and a lantern outside it.
+	# The door, swung in flat against the front wall beside its opening, and a
+	# step and a lantern outside it.
 	_part = "decor"
-	_box(Vector3(float(door[0]) + 0.05, (Plans.FLOOR_Y + Plans.DOOR_H) * 0.5, hd - 0.3 - (float(door[1]) - float(door[0])) * 0.5),
-		Vector3(0.06, Plans.DOOR_H - 0.1, float(door[1]) - float(door[0]) - 0.05), FURNITURE, OAK)
+	var inner := float(p["size"][0]) * 0.5 - Plans.WALL
+	var room_l := float(door[0]) + inner      # wall beside the opening, left and right
+	var room_r := inner - float(door[1])
+	var dw := minf(float(door[1]) - float(door[0]), maxf(room_l, room_r)) - 0.05   # (whichever side has more wall for it)
+	var dx := float(door[0]) - dw * 0.5 - 0.02 if room_l >= room_r else float(door[1]) + dw * 0.5 + 0.02
+	_box(Vector3(dx, (Plans.FLOOR_Y + Plans.DOOR_H) * 0.5, hd - Plans.WALL - 0.05), Vector3(dw, Plans.DOOR_H - 0.1, 0.06), FURNITURE, OAK)
 	_part = "lower"
 	_box(Vector3((float(door[0]) + float(door[1])) * 0.5, 0.06, hd + 0.25), Vector3(float(door[1]) - float(door[0]) + 0.3, 0.12, 0.5), ROCK, STONE)
 	var lx := float(door[1]) + 0.35

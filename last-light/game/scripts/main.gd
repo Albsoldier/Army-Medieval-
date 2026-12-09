@@ -4216,7 +4216,7 @@ func _out_of_buildings(p: Vector2) -> Vector2:
 
 ## Each frame: the building you're inside (its roof and upper walls fade, so
 ## the camera sees you and the room; a warm light fills the room), and any
-## building standing between the camera and you (faded part way). Only the
+## building standing between the camera and you (cut away the same way). Only the
 ## buildings you can walk into are looked at; nothing is made per frame.
 func _update_rooms_view(delta: float) -> void:
 	if player.floor_level == 1 and world.room_at(player.pos).is_empty():
@@ -4241,7 +4241,7 @@ func _update_rooms_view(delta: float) -> void:
 			if b == in_b:
 				to = 0.0 if player.floor_level == 0 else 1.0
 			elif _room_blocks_view(b, cam, head) or _room_blocks_view(b, cam, feet):
-				to = 0.3
+				to = 0.0   # (cut away to its lower walls, as when you're inside: a part-faded roof reads as noise)
 		b.set_fade(to)
 	if _room_light != null and _room_light.visible:
 		_room_light.light_energy = lerpf(0.55, 1.25, night_amount())

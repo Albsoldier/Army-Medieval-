@@ -5,7 +5,7 @@
 ##   <kind>_night      inside at night: the room's light, the fire, the candles
 ##   <kind>_fp         inside, in first person (the ceiling over you)
 ##   walk_in_1..4      walking in through a cottage's door, step by step
-##   behind_wall       standing behind a building from the camera: it fades part way
+##   behind_building   standing behind a building from the camera: it's cut away
 ##   tower_lookout     up the ladder, on the archer tower's lookout
 ##   village_day / village_night   the village from above
 ## With --enterable=0 the same village, as before 14B (one tile each).
@@ -63,6 +63,20 @@ func _run() -> void:
 	main.world.set_season("summer")
 	main._update_weather()
 	main.started = true
+	main.hud._help.visible = false   # (the controls list: out of the way)
+	if Structure.use_enterable and main.buildings.values().filter(func(b): return b.kind == "tent").is_empty():
+		# The village has no tent: one pitched nearby, where it fits.
+		var c0: Vector2i = main.world.cell_of(_spot)
+		for r in range(8, 40):
+			var done := false
+			for dx in range(-r, r + 1):
+				var c := c0 + Vector2i(dx, r)
+				if bench._room_fits("tent", c, {}):
+					main._add_structure("tent", c)
+					done = true
+					break
+			if done:
+				break
 	root.get_window().size = Vector2i(1280, 720)
 	for i in 8:
 		await _frame()
@@ -109,7 +123,7 @@ func _stand(b, local: Vector2, face_local := Vector2(0, -1)) -> void:
 	p.pos = Plans.to_world(local, b.room["centre"], b.facing) * 16.0 if b.enterable else b.door_pos()
 	var a: float = b.facing * PI / 2.0
 	p.facing = Vector2(face_local.x * cos(a) + face_local.y * sin(a), -face_local.x * sin(a) + face_local.y * cos(a))
-	main.cam_yaw = a + 0.35
+	main.cam_yaw = a + 0.45
 	main._update_camera(1.0)
 
 
@@ -122,10 +136,10 @@ func _shots() -> void:
 			print("ENTER_SHOT missing %s" % kind)
 			continue
 		var b = list[0]
-		main.zoom = 1.0
+		main.zoom = 1.25
 		_night = false
 		if b.enterable:
-			_stand(b, Plans.door_point(kind) + Vector2(0.0, 0.9), Vector2(0, -1))
+			_stand(b, Plans.door_point(kind) + Vector2(0.0, 1.6), Vector2(0, -1))
 		else:
 			main.player.pos = b.pos + Vector2(0, 40)
 			main.cam_yaw = 0.35
@@ -169,7 +183,7 @@ func _shots() -> void:
 		main.cam_yaw = h.facing * PI / 2.0
 		main.zoom = 1.0
 		await _frames(30)
-		await _snap("behind_wall")
+		await _snap("behind_building")
 	# The tower's lookout.
 	var towers := _buildings("archer_tower")
 	if not towers.is_empty() and towers[0].enterable:
