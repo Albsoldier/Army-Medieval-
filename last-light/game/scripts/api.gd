@@ -187,7 +187,7 @@ func fetch_leaderboard(seed_value: int, callback: Callable) -> void:
 ## Callback receives (ok, data) with data.ticket.
 func mp_ticket(room: String, callback: Callable) -> void:
 	if mp_dev:
-		var pid := player_id if player_id != "" else "dev-" + str(get_instance_id())
+		var pid := player_id if player_id != "" else _dev_pid()
 		_request(HTTPClient.METHOD_POST, "/api/mp/dev-ticket",
 			{"name": player_name if player_name != "" else "Tester", "room": room, "pid": pid}, callback)
 		return
@@ -199,6 +199,18 @@ func mp_ticket(room: String, callback: Callable) -> void:
 				callback.call(false, {"error": "not_registered"}))
 		return
 	_request(HTTPClient.METHOD_POST, "/api/mp/ticket", {"room": room}, callback)
+
+
+## Local development without an account: a random id kept in this browser's
+## profile, so a refresh is the same player and another browser is another.
+func _dev_pid() -> String:
+	var cfg := _profile()
+	var pid := str(cfg.get_value("dev", "mp_pid", ""))
+	if pid == "":
+		pid = "dev-%08x%08x" % [randi(), randi()]
+		cfg.set_value("dev", "mp_pid", pid)
+		cfg.save(PROFILE_PATH)
+	return pid
 
 
 ## Makes a new room. Callback receives (ok, data) with data.room (the code).

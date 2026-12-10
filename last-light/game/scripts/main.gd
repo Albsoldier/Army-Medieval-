@@ -9377,15 +9377,23 @@ func _setup_multiplayer() -> void:
 	net.joined.connect(_on_net_joined)
 	net.presence.connect(_on_net_presence)
 	net.closed.connect(_on_net_closed)
+	_net_log = PerfOverlay.url_value("nettest") == "1" or "--nettest=1" in OS.get_cmdline_user_args()
 	if NetDebug.enabled():
 		add_child(NetDebug.new(net))
+	if _net_log:
+		print("NET_PANEL %s" % NetDebug.enabled())
 	if room_arg == "" or room_arg.to_lower() == "new":
 		net.host()
 	else:
 		net.join(room_arg)
 
 
+var _net_log := false   # ?nettest=1: lines for the browser test
+
+
 func _on_net_joined(code: String, _you: Dictionary, members: Array) -> void:
+	if _net_log:
+		print("NET_JOINED %s %d %d" % [code, members.size(), int(net.stats["reconnects"])])
 	hud.notify("Room %s: %d of 8 here." % [code, members.size()], "success")
 	if OS.has_feature("web"):
 		# Put the code in the address, so a refresh (or the link, shared) comes back to this room.
@@ -9396,6 +9404,8 @@ func _on_net_presence(event: String, who: Dictionary, members: Array) -> void:
 	if str(who.get("id", "")) == str(net.you.get("id", "")):
 		return
 	var n := str(who.get("name", "Someone"))
+	if _net_log:
+		print("NET_PRESENCE %s %s %d" % [event, n, members.size()])
 	match event:
 		"join":
 			hud.notify("%s joined (%d of 8)." % [n, members.size()], "info")
@@ -9408,6 +9418,8 @@ func _on_net_presence(event: String, who: Dictionary, members: Array) -> void:
 
 
 func _on_net_closed(code: String, text: String) -> void:
+	if _net_log:
+		print("NET_CLOSED %s" % code)
 	if code != "left":
 		hud.notify("Multiplayer: %s" % text, "warning")
 
