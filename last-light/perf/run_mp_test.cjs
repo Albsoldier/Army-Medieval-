@@ -41,7 +41,7 @@ const { chromium } = require('playwright');
     for (let i = 0; i < secs * 4; i++) { if (logs[who].some(l => re.test(l))) return true; await new Promise(r => setTimeout(r, 250)); }
     return logs[who].some(l => re.test(l));
   };
-  const q = `mp=1&mpdev=1&nettest=1&api=${encodeURIComponent(api)}${panel ? '&netdebug=1' : ''}`;
+  const q = `perf=1&mp=1&mpdev=1&nettest=1&api=${encodeURIComponent(api)}${panel ? '&netdebug=1' : ''}`;
   const result = { steps: {} };
   const A = await open('A', `${game}?${q}&room=new`);
   result.steps.a_joined = await waitLog('A', /^NET_JOINED /, 60);

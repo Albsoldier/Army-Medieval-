@@ -103,9 +103,8 @@ func _exit_tree() -> void:
 ## Web only: if no frame has serviced the connection for over a second (a hidden
 ## tab, a stalled page), do it from the browser's timer instead.
 func _on_js_tick(_args: Array) -> void:
-	var gap := (Time.get_ticks_usec() - _last_tick_usec) / 1e6
-	if gap > 1.5:
-		_service(gap)
+	if (Time.get_ticks_usec() - _last_tick_usec) / 1e6 > 1.5:
+		_service()
 
 
 ## Uses the game's Api node for tickets, rooms and the server address.
@@ -207,12 +206,17 @@ func simulate_network_drop() -> void:
 
 # ---------- Loop ----------
 
-func _process(delta: float) -> void:
-	_service(delta)
+func _process(_delta: float) -> void:
+	_service()
 
 
-func _service(delta: float) -> void:
-	_last_tick_usec = Time.get_ticks_usec()
+## Timing here is by the real clock, not the frame's delta: the engine caps a
+## frame's delta, so on a page drawing one frame a second the heartbeat would
+## otherwise run several times too slow and the room would time the player out.
+func _service() -> void:
+	var now := Time.get_ticks_usec()
+	var delta := clampf((now - _last_tick_usec) / 1e6, 0.0, 60.0)
+	_last_tick_usec = now
 	if _retry_in >= 0.0:
 		_retry_in -= delta
 		if _retry_in < 0.0:
