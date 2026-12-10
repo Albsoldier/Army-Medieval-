@@ -201,7 +201,7 @@ All run in this session. Logs are in `perf/main_storyline/logs/` (`all_tests.txt
 
 **Changed to fit the story's cards** (test changes only):
 - **12E's rewards test:** it looked for "the card on screen", which can now be a chapter card first. It now finds the reward card among those queued.
-- **The smoke test's `--rewards=0` check ("no reward cards"):** it now ignores the story's cards, which aren't rewards.
+- **The smoke test's `--rewards=0` check ("no reward cards"):** it now ignores the story's cards, which aren't rewards. It failed in the full run (395/396 in that setting) before this change. That setting and the default were then rerun and pass 396/396 (`logs/tests/smoke/*_rerun.txt`); the other settings are from the full run.
 
 **Can a chapter get stuck?** The stages were checked by hand:
 - **Places:** every target exists, with a fallback.
