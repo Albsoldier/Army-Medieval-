@@ -955,6 +955,8 @@ func _on_name_chosen(choice: int, text: String) -> void:
 
 func _begin_run() -> void:
 	started = true
+	if PerfOverlay.url_value("talktest") == "1" and use_dialogue:
+		_talk_test_setup()   # Phase 16C: the browser test (perf/run_dialogue_test.cjs)
 	if PerfOverlay.url_value("entertest") == "1" and Structure.use_enterable:
 		_enter_test_setup()   # Phase 14B: the browser test (perf/run_enterable_test.cjs)
 	if use_story and not _resumed and not story.seen.has("prologue"):
@@ -1046,6 +1048,8 @@ func _process(delta: float) -> void:
 	player.tick_visuals(delta)
 	if _talk != null:
 		_talk_tick(delta)   # Phase 16C
+	elif _talk_test != null and is_instance_valid(_talk_test):
+		_talk_test.pos = player.pos + Vector2(0, -14)   # (the browser test: held in front of you)
 	if started and alive:
 		_save_timer += delta
 		if _save_timer >= SAVE_INTERVAL:
@@ -2746,7 +2750,7 @@ func _talk_settler(st, first: bool) -> Dictionary:
 			reward += ", " + _items_text(q2["items"])
 		var accept := {"text": "I'll do it.", "to": "accepted", "do": "accept:" + offer, "note": "Accept: " + str(q2["title"])}
 		var decline := {"text": "Not now.", "to": "declined", "do": "decline:" + offer, "note": "Ask again tomorrow"}
-		nodes["offer"] = {"speaker": who, "text": str(dialogue.pick("offer_intro", who, Lines.OFFER_INTRO)[0]) + " " + _offer_text(str(q2["desc"]), place, who),
+		nodes["offer"] = {"speaker": who, "text": str(dialogue.pick("offer_intro", who, Lines.OFFER_INTRO)[0]) + "\n" + _offer_text(str(q2["desc"]), place, who),
 			"choices": [accept, {"text": "What would it take?", "to": "offer_more", "do": "", "note": ""}, decline]}
 		nodes["offer_more"] = {"speaker": who, "text": "; then ".join(steps) + ". I'd give you " + reward + " for it.", "choices": [accept, decline]}
 		nodes["accepted"] = {"speaker": who, "text": str(dialogue.pick("accepted", who, Lines.ACCEPTED)[0]), "to": "hub"}
@@ -2809,6 +2813,8 @@ func _talk_show() -> void:
 		answers.append({"text": str(c["text"]), "note": str(c.get("note", "")), "enabled": c.get("enabled", true)})
 	hud.talk(str(n.get("speaker", "")), str(n.get("role", "")), str(n.get("text", "")), answers,
 		_talk_vp.get_texture() if _talk_vp != null else null, _on_talk_action)
+	if _talk_test != null:
+		print("TALK_%s %s %d" % ["OPEN" if _talk.at == "hub" and _talk.said.size() <= 1 else "AT", _talk.at if _talk.said.size() > 1 else str(n.get("speaker", "")), answers.size()])
 
 
 func _on_talk_action(action: String) -> void:
@@ -2859,7 +2865,25 @@ func _talk_do(act: String, to: String) -> void:
 	_talk.said = keep_said + _talk.said
 
 
+## Phase 16C, the browser test only (?talktest=1): a settler in front of you,
+## held there, so the test can talk (E), answer (keys) and end it (Esc).
+## Says "TALK_OPEN <who> <answers>", "TALK_AT <node>" and "TALK_CLOSED".
+var _talk_test: Settler = null
+
+
+func _talk_test_setup() -> void:
+	var at := player.pos + Vector2(0, -14)
+	_talk_test = _spawn_settler("Wenna", 1, at, at, -1.0)
+	settlers.append(_talk_test)
+	player.facing = Vector2(0, -1)
+	cam_yaw = 0.0
+	zoom = 0.8
+	print("TALK_TEST_SETUP Wenna")
+
+
 func _talk_end() -> void:
+	if _talk_test != null:
+		print("TALK_CLOSED")
 	hud.close_talk()
 	_talk = null
 	_talk_npc = null
@@ -2910,10 +2934,10 @@ func _talk_portrait_aim() -> void:
 	if _talk_vp == null or _talk_npc == null or not is_instance_valid(_talk_npc):
 		return
 	var cam := _talk_vp.get_node("Cam") as Camera3D
-	var head: Vector3 = _talk_npc.global_position + Vector3(0, 1.45 if _talk_npc is Settler else 1.5, 0)
+	var head: Vector3 = _talk_npc.global_position + Vector3(0, 1.55 if _talk_npc is Settler else 1.62, 0)
 	var fwd := Vector3(sin(_talk_npc._model.rotation.y), 0, cos(_talk_npc._model.rotation.y))
-	cam.global_position = head + fwd * 1.15 + Vector3(0, 0.05, 0) + fwd.cross(Vector3.UP) * 0.25
-	cam.look_at(head - Vector3(0, 0.12, 0), Vector3.UP)
+	cam.global_position = head + fwd * 1.3 + Vector3(0, 0.08, 0) + fwd.cross(Vector3.UP) * 0.22
+	cam.look_at(head - Vector3(0, 0.1, 0), Vector3.UP)
 
 
 # ---------- Phase 16A: the main storyline ----------
