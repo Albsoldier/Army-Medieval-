@@ -154,6 +154,13 @@ func _shots() -> void:
 	if "--wallOnly=1" in OS.get_cmdline_user_args():
 		await _wall_shots()
 		return
+	if "--palisadeOnly=1" in OS.get_cmdline_user_args():
+		for lv in [1, 2, 3]:
+			_set_level(lv)
+			_at(Vector2i(3, 5), 0.85, PI + 0.3)
+			await _frames(25)
+			await _snap("palisade_L%d" % lv)
+		return
 	for lv in [1, 2, 3]:
 		_set_level(lv)
 		_at(Vector2i(5, 5), 2.3, 0.5)
@@ -162,7 +169,7 @@ func _shots() -> void:
 		_at(Vector2i(4, 3), 0.9, 2.4)
 		await _frames(25)
 		await _snap("corner_L%d" % lv)
-		_at(Vector2i(3, 10), 0.85, 0.3)
+		_at(Vector2i(3, 5), 0.85, PI + 0.3)   # (from inside the compound: trees outside hid it)
 		await _frames(25)
 		await _snap("palisade_L%d" % lv)
 	_set_level(1)

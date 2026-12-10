@@ -191,7 +191,7 @@ With 14D on, each of these now checks the new representation instead: the run is
 In `perf/defensive_structures/shots/`, 1280×720, software renderer:
 - **`compound_L1/L2/L3_after.jpg`:** a compound from above. It has a stone wall north and east with a corner and a T inward, a palisade west and south, a gate in the south wall, an oil gate in the east wall, and the archer tower inside.
 - **`corner_L1/L2/L3_after.jpg`:** the stone corner and T close up: the courses, then the walkway, then battlements and arrow slits.
-- **`palisade_L1/L2/L3_after.jpg`:** the palisade run: the fighting step, then iron bands.
+- **`palisade_L1/L2/L3_after.jpg`:** the palisade runs from inside the compound, with the stone wall in front: the fighting step, then braces, then iron bands. They were retaken from inside for the taller walls, because trees outside hid them.
 - **`gate_shut_after.jpg` / `gate_open_after.jpg`:** the gate from inside the compound as you walk up to it.
 - **`oil_gate_L3_after.jpg`:** the oil gate at level 3.
 - **`tower_outside_after.jpg`, `tower_lookout_after.jpg`, `tower_guards_after.jpg`:** the tower from outside, its lookout, and soldiers on guard duty. Trees around the compound partly hide the first, and the third shows the guards by the wall rather than clearly at the tower's door; the defence test is what checks the post's position.
@@ -251,5 +251,4 @@ In `perf/defensive_structures/shots/`, 1280×720, software renderer:
 - **Gates open for anyone of yours nearby, and never against enemies.** A gate stays shut to wolves and raiders as it always has; that's how passage works, not the leaves. A raider beside a gate while one of your people is also near sees it open, but still can't pass.
 - **The gate's leaves cast their own shadows,** one more draw call each, as they move and can't join a shadow batch.
 - **Walls meet only walls and gates.** A wall against a building ends with a post, as before.
-- **One retaken screenshot is blocked:** in the retake for the taller walls, `palisade_L1_after.jpg` is hidden behind a tree outside the cleared site. `palisade_L2` and `palisade_L3` show the run.
 - **Not run:** live multiplayer (there's none), a real GPU or phone, and the native benchmarks. The browser benchmarks in section 3 are from before the wall-walk and the taller walls.
