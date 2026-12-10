@@ -226,7 +226,7 @@ func _placement() -> void:
 		w0 = _free_cell("wood_wall", w0 + Vector2i(3, 0))
 	main._try_build("wood_wall", w0)
 	main._try_build("wood_wall", w0 + Vector2i(0, 1))
-	var lined: bool = main.buildings.has(w0 + Vector2i(0, 1)) and is_equal_approx(main.buildings[w0].rotation.y, PI / 2)
+	var lined: bool = main.buildings.has(w0 + Vector2i(0, 1)) and (main.buildings[w0]._mask == 4 if Structure.use_defences else is_equal_approx(main.buildings[w0].rotation.y, PI / 2))   # (Phase 14D: drawn as the piece its neighbours make)
 	_check(lined, "walls_line_up_as_before")
 
 

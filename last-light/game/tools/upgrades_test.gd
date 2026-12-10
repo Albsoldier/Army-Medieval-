@@ -211,6 +211,8 @@ func _one(kind: String) -> void:
 		var looks := true
 		if b.enterable:
 			looks = (b.get_node("Model") as MeshInstance3D).mesh == Models.meshes(kind, to)["lower"] and (b.get_node("Decor") as MeshInstance3D).mesh == Models.meshes(kind, to)["decor"]
+		elif Structure.use_defences and kind in Structure.DEFENCE_KINDS:
+			looks = (b.get_node("Model") as MeshInstance3D).mesh == Models.defence(kind, b._mask, to)["mesh"]   # (Phase 14D: walls and gates draw their levels in their pieces)
 		else:
 			looks = b.get_node_or_null("Trim") != null and (b.get_node("Trim") as MeshInstance3D).mesh == Models.trim(kind, to)
 		var done: bool = b.level == to and b.build_to == 0 and b.get_node_or_null("Scaffold") == null and b.display_name() == Upgrades.level_name(kind, to)
@@ -315,7 +317,7 @@ func _saves() -> void:
 	var h2 = main.buildings.get(h)
 	var w2 = main.buildings.get(w)
 	_check(h2 != null and h2.level == 2 and h2.build_to == 3 and absf(h2.build_left - 33.0) < 1.0 and h2.get_node_or_null("Scaffold") != null
-		and w2 != null and w2.level == 3 and w2.get_node_or_null("Trim") != null, "save_loads_levels_and_work",
+		and w2 != null and w2.level == 3 and (w2.get_node_or_null("Trim") != null or (Structure.use_defences and (w2.get_node("Model") as MeshInstance3D).mesh == Models.defence("wood_wall", w2._mask, 3)["mesh"])), "save_loads_levels_and_work",
 		"house %s, wall %s" % [str([h2.level, h2.build_to, h2.build_left, h2.get_node_or_null("Scaffold") != null]) if h2 else "none", str([w2.level, w2.get_node_or_null("Trim") != null]) if w2 else "none"])
 	# Before 14C: no "upgrades": everything at level 1, nothing under way.
 	var old := saved.duplicate(true)
