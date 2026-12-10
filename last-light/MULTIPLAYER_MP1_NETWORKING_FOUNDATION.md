@@ -290,26 +290,86 @@ confirm them before relying on them:
 
 ### To deploy
 
-1. Set the ticket secret (at least 32 random characters):
-   ```bash
-   cd last-light/server && npx wrangler secret put MP_TICKET_SECRET
-   ```
-2. Deploy (CI does this on `main` when the Cloudflare secrets are set). The
-   `mp1-rooms` migration creates the `GameRoom` class on first deploy:
-   ```bash
-   npx wrangler deploy
-   ```
-3. Run the same tests against the deployment (registers real test players
-   through `/api/players`):
-   ```bash
-   node scripts/mp-load-test.mjs --url https://<your worker host> --deployed --out deployed.json
-   ```
-4. Play: open the game with `?mp=1&room=new`; share the address (it contains
-   `room=CODE`) with up to seven others.
+**What you need:** the Cloudflare account the game already deploys to, and either
+the GitHub repository secrets CI uses (`CLOUDFLARE_API_TOKEN`,
+`CLOUDFLARE_ACCOUNT_ID`) or `wrangler` logged in on your own computer
+(`npx wrangler login`). Nothing new to sign up for: Durable Objects come with
+Workers, and the room class is SQLite-backed, which the Free plan allows.
 
-If step 1 is skipped, the deploy still succeeds and multiplayer answers
-`multiplayer_off`; nothing else changes. `wrangler deploy --dry-run` with the
-new binding passes here (bundle 207.6 KiB, 45.6 KiB gzip).
+**Step 1: give the server its ticket secret (once).** This is the key that
+signs join tickets. Only the server ever has it; it never goes in the game or
+the repository. Make a random one:
+
+```bash
+openssl rand -hex 32
+```
+
+Then store it on the Worker, from `last-light/server` (it asks you to paste the
+value):
+
+```bash
+npx wrangler secret put MP_TICKET_SECRET
+```
+
+Or in the Cloudflare dashboard: Workers & Pages → `last-light-api` → Settings
+→ Variables and Secrets → Add → type *Secret*, name `MP_TICKET_SECRET`.
+Keep a copy somewhere safe; changing it later only cancels tickets less than a
+minute old.
+
+**Step 2: deploy the server.** Either:
+
+- **Merge the branch into `main`.** CI's *Deploy to Cloudflare* job runs
+  `wrangler deploy` when the Cloudflare secrets are set, exactly as for earlier
+  phases. Nothing in the workflow needs changing.
+- **Or deploy by hand**, from `last-light/server`:
+
+  ```bash
+  npx wrangler deploy
+  ```
+
+On this first deploy, Cloudflare creates the `GameRoom` Durable Object class
+(the `mp1-rooms` migration in `wrangler.toml`). The output should list
+`env.ROOMS (GameRoom) Durable Object` among the bindings.
+
+**Order doesn't matter:** deployed without the secret, everything else works as
+before and the multiplayer routes answer `503 multiplayer_off` until it's set.
+Setting the secret takes effect immediately, with no redeploy.
+
+**Step 3: check it's on.** With your Worker's address (the one in the
+`LAST_LIGHT_API_URL` repository variable the game build uses):
+
+```bash
+curl -s -X POST https://<worker host>/api/mp/ticket
+```
+
+`{"error":"unauthorized"}` (401) means multiplayer is on: it wants an account
+token. `{"error":"multiplayer_off"}` (503) means the secret isn't set.
+
+**Step 4: play.** Open the deployed game with `?mp=1&room=new` added to its
+address (for example `https://<your game site>/?mp=1&room=new`). After a moment
+the notice "Room ABC234: 1 of 8 here" appears and the address changes to
+`...&room=ABC234`. Send that address to up to seven others; when they open it
+you each see "... joined". The game must be built with the server address set
+(the `LAST_LIGHT_API_URL` variable), as it is for cloud saves; without it you see
+"Multiplayer needs the island server" and play alone.
+
+**Step 5 (optional): measure the real thing.** From `last-light/server` on any
+computer with Node 22:
+
+```bash
+node scripts/mp-load-test.mjs --url https://<worker host> --deployed --out deployed.json
+```
+
+It runs the same scenarios as the local tests (1/2/4/8 players, refusals, full
+room, reconnects, rates, bandwidth) against Cloudflare, and writes connect times
+and round trips to `deployed.json`. Add `--secret <MP_TICKET_SECRET>` to include
+the expired-ticket check; without it that one check is skipped. Note that it
+registers about 40 test players through `/api/players`, so they appear as rows
+in the `players` table. Run it from where your players are to get realistic
+round trips.
+
+**Undo:** to switch multiplayer off without a redeploy, delete the
+`MP_TICKET_SECRET` secret (`npx wrangler secret delete MP_TICKET_SECRET`).
 
 ---
 

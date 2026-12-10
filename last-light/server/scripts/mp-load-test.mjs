@@ -6,6 +6,9 @@
 // Tickets are signed here with that secret, as the Worker's /api/mp/ticket
 // would sign them after checking an account.
 //   node scripts/mp-load-test.mjs --url http://127.0.0.1:8787 --secret <the dev secret> [--short] [--out results.json]
+//   node scripts/mp-load-test.mjs --url https://<worker host> --deployed [--secret <MP_TICKET_SECRET>] [--out results.json]
+//   (deployed: players are registered through /api/players and tickets come from
+//   /api/mp/ticket; --secret only adds the expired-ticket check)
 // --short: the server was started with short timings (MP_TIMEOUT_MS=4000,
 // MP_AUTH_TIMEOUT_MS=3000, MP_GRACE_MS=4000, MP_EMPTY_ROOM_MS=4000), so the
 // timeout, grace and cleanup scenarios run quickly.
@@ -56,6 +59,13 @@ async function newPlayer(name) {
 }
 
 async function ticketFor(p, room = "*", opts = {}) {
+  // Deliberately bad tickets are made here, not by the server: a wrong secret
+  // needs nothing; an expired one needs the real secret (--secret), else null.
+  if (DEPLOYED && (opts.secret || opts.now)) {
+    const secret = opts.secret ?? SECRET;
+    if (!secret) return null;
+    return signTicket(secret, { pid: p.pid, name: p.name, room, ...opts });
+  }
   if (DEPLOYED) {
     const r = await fetch(`${BASE}/api/mp/ticket`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.token}` }, body: JSON.stringify({ room }) });
     return (await r.json()).ticket;
@@ -332,6 +342,10 @@ async function scenarioSecurity() {
     garbage: "abc.def",
   };
   for (const [name, ticket] of Object.entries(tries)) {
+    if (ticket === null) {
+      console.log(`MP_TEST auth_${name}_refused SKIP needs --secret against a deployed server`);
+      continue;
+    }
     const c = new Client(name);
     await c.open(room);
     c.send({ v: 1, t: "auth", ticket });
