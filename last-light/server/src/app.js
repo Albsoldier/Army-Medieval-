@@ -6,6 +6,7 @@ import { checkQuests } from "./quests.js";
 import { checkUnlocks } from "./unlocks.js";
 import { checkRewards } from "./rewards.js";
 import { checkUpgrades } from "./upgrades.js";
+import { signTicket, ROOM_CODE, TICKET_TTL_MS } from "./mp.js";
 
 export const DAY_SECONDS = 960; // must match DAY_LENGTH in game/scripts/main.gd
 export const WORLD_PX = 1024 * 16; // island size in pixels (World.SIZE * World.TILE)
@@ -118,6 +119,9 @@ export async function handle(request, env, db, now = Date.now()) {
         return json(200, await getSave(ctx));
       case "PUT save":
         return json(200, await putSave(ctx));
+      case "POST mp/:b":   // MP1: a multiplayer join ticket for the signed-in player
+        if (b !== "ticket") throw new HttpError(404, "not_found");
+        return json(200, await mpTicket(ctx, env));
       case "GET islands/:b/leaderboard":
         return json(200, await leaderboard(ctx, b));
       default:
@@ -418,6 +422,20 @@ function sameText(a, b) {
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
+}
+
+// MP1 (MULTIPLAYER_MP1_NETWORKING_FOUNDATION.md): a join ticket for the
+// player this request's token belongs to (checked against Turso, as every
+// account request is). The ticket names them as the server knows them, never
+// as the client says; a room accepts it once, within TICKET_TTL_MS.
+async function mpTicket(ctx, env) {
+  if (!env.MP_TICKET_SECRET) throw new HttpError(503, "multiplayer_off");
+  const me = await auth(ctx);
+  const body = await readBody(ctx);
+  const room = body.room === undefined ? "*" : String(body.room);
+  if (room !== "*" && !ROOM_CODE.test(room)) throw new HttpError(400, "bad_room_code");
+  const ticket = await signTicket(env.MP_TICKET_SECRET, { pid: me.id, name: me.name, room, now: ctx.now });
+  return { ticket, expires_in: TICKET_TTL_MS / 1000 };
 }
 
 // ---------- Helpers ----------

@@ -281,6 +281,13 @@ const Dialogue = preload("res://scripts/dialogue.gd")
 const Lines = preload("res://scripts/dialogue_content.gd")
 static var use_dialogue := true
 var dialogue = Dialogue.new()   # the memory (saved)
+
+## MP1: the multiplayer connection (net_client.gd), only with ?mp=1. Single-player
+## never creates it. MP1 connects to a room and shows who is in it; nothing in the
+## world is shared yet (that is MP2).
+const NetClient = preload("res://scripts/net_client.gd")
+const NetDebug = preload("res://scripts/hud_netdebug.gd")
+var net: Node = null
 var _dialogue_raw: Variant = null
 var _talk = null                # the conversation under way, or null
 var _talk_npc: Node3D = null
@@ -870,6 +877,7 @@ func _ready() -> void:
 		add_child(GpuValidation.new())  # developers: ?gpuval=1, the real-GPU test of the nature models
 	elif PerfBench.requested():
 		add_child(PerfBench.new())
+	_setup_multiplayer()
 
 	if api.player_name == "":
 		_show_welcome()
@@ -9346,6 +9354,76 @@ static func _to_vec(v: Variant) -> Vector2:
 
 
 ## On the web, also save when the tab is hidden, closed or reloaded.
+# ---------- Multiplayer (MP1) ----------
+
+## ?mp=1&room=new makes a room; ?mp=1&room=ABC234 joins one. Native: --mp=1 --room=...
+func _setup_multiplayer() -> void:
+	var mp_flag := PerfOverlay.url_value("mp")
+	var room_arg := PerfOverlay.url_value("room")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--mp="):
+			mp_flag = arg.trim_prefix("--mp=")
+		elif arg.begins_with("--room="):
+			room_arg = arg.trim_prefix("--room=")
+	if mp_flag != "1":
+		return
+	if not api.is_online():
+		hud.notify("Multiplayer needs the island server; playing alone.", "warning")
+		return
+	net = NetClient.new()
+	net.name = "Net"
+	add_child(net)
+	net.attach_api(api)
+	net.joined.connect(_on_net_joined)
+	net.presence.connect(_on_net_presence)
+	net.closed.connect(_on_net_closed)
+	_net_log = PerfOverlay.url_value("nettest") == "1" or "--nettest=1" in OS.get_cmdline_user_args()
+	if NetDebug.enabled():
+		add_child(NetDebug.new(net))
+	if _net_log:
+		print("NET_PANEL %s" % NetDebug.enabled())
+	if room_arg == "" or room_arg.to_lower() == "new":
+		net.host()
+	else:
+		net.join(room_arg)
+
+
+var _net_log := false   # ?nettest=1: lines for the browser test
+
+
+func _on_net_joined(code: String, _you: Dictionary, members: Array) -> void:
+	if _net_log:
+		print("NET_JOINED %s %d %d" % [code, members.size(), int(net.stats["reconnects"])])
+	hud.notify("Room %s: %d of 8 here." % [code, members.size()], "success")
+	if OS.has_feature("web"):
+		# Put the code in the address, so a refresh (or the link, shared) comes back to this room.
+		JavaScriptBridge.eval("(function(){var u=new URL(window.location.href);u.searchParams.set('room','%s');window.history.replaceState(null,'',u.toString());})()" % code, true)
+
+
+func _on_net_presence(event: String, who: Dictionary, members: Array) -> void:
+	if str(who.get("id", "")) == str(net.you.get("id", "")):
+		return
+	var n := str(who.get("name", "Someone"))
+	if _net_log:
+		print("NET_PRESENCE %s %s %d" % [event, n, members.size()])
+	match event:
+		"join":
+			hud.notify("%s joined (%d of 8)." % [n, members.size()], "info")
+		"back":
+			hud.notify("%s is back." % n, "info")
+		"away":
+			hud.notify("%s lost their connection." % n, "warning")
+		"leave":
+			hud.notify("%s left." % n, "info")
+
+
+func _on_net_closed(code: String, text: String) -> void:
+	if _net_log:
+		print("NET_CLOSED %s" % code)
+	if code != "left":
+		hud.notify("Multiplayer: %s" % text, "warning")
+
+
 func _hook_page_unload() -> void:
 	if not OS.has_feature("web"):
 		return

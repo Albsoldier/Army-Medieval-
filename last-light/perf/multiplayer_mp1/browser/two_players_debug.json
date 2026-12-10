@@ -1,0 +1,55 @@
+{
+ "steps": {
+  "a_joined": true,
+  "b_joined": true,
+  "a_sees_b": true,
+  "a_kept_seat_while_hidden": true,
+  "b_refresh_rejoined": true,
+  "a_sees_b_away": true,
+  "b_back_after_outage": true,
+  "a_sees_b_back": true,
+  "a_sees_b_gone": true
+ },
+ "room": "DCA99Q",
+ "a_url_has_room": true,
+ "panel_line_A": "NET_PANEL true",
+ "frames_while_hidden": 1,
+ "refresh_rejoin_ms": 22109,
+ "a_after_refresh": [
+  "NET_PRESENCE away Tester 2",
+  "NET_PRESENCE back Wanderer 2"
+ ],
+ "a_reconnects_so_far": 0,
+ "outage_detected_ms": 20850,
+ "outage_rejoin_ms": 6784,
+ "a_reconnects_total": 0,
+ "load_ms": {
+  "A": 14514,
+  "B": 16651
+ },
+ "timeline": [
+  "9.9s A NET_PANEL true",
+  "30.6s A NET_JOINED DCA99Q 1 0",
+  "42.1s B NET_PANEL true",
+  "56.3s A NET_PRESENCE join Tester 2",
+  "57.0s B NET_JOINED DCA99Q 2 0",
+  "107.9s A NET_PRESENCE away Tester 2",
+  "115.3s B NET_PANEL true",
+  "128.3s A NET_PRESENCE back Wanderer 2",
+  "128.7s B NET_JOINED DCA99Q 2 0",
+  "149.4s A NET_PRESENCE away Wanderer 2",
+  "167.8s B NET_JOINED DCA99Q 2 1",
+  "168.8s A NET_PRESENCE back Wanderer 2",
+  "179.7s A NET_PRESENCE away Wanderer 2"
+ ],
+ "errors": [
+  "A: Failed to load resource: the server responded with a status of 404 (File not found)",
+  "A: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+  "B: Failed to load resource: the server responded with a status of 404 (File not found)",
+  "B: Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+  "B: Failed to load resource: the server responded with a status of 404 (File not found)",
+  "B: Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+  "B: TypeError: Failed to fetch\n    at Object.create (http://127.0.0.1:8859/index.js:9:186044)\n    at _godot_js_fetch_create (http://127.0.0.1:8859/index.js:9:187057)\n    at wasm://wasm/0c6d89be:wasm-function[50214]:0x299df81\n    at wasm://wasm/0c6d89be:wasm-function[22272]:0x1338699\n    at wasm://wasm/0c6d89be:wasm-function[63176]:0x2c3a57a\n    at wasm://wasm/0c6d89be:wasm-function[384]:0x4efd3\n    at wasm://wasm/0c6d89be:wasm-function[22142]:0x1307388\n    at wasm://wasm/0c6d89be:wasm-function[22145]:0x1307d7d\n    at wasm://wasm/0c6d89be:wasm-function[62828]:0x2c16679\n    at wasm://wasm/0c6d89be:wasm-function[18246]:0x10675aa"
+ ],
+ "ok": true
+}

@@ -10,6 +10,10 @@ var player_name := ""
 var player_id := ""
 var token := ""
 var username := ""  # set once the player has an account they can log in with
+## MP1, local development only: ask a local room server (wrangler dev with
+## MP_DEV_TICKETS=1) for tickets without an account. Set by ?mpdev=1 / --mpdev=1,
+## and only honoured when the server address is localhost.
+var mp_dev := false
 
 
 func _ready() -> void:
@@ -17,10 +21,26 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		# Lets you point a web build at another server: index.html?api=https://...
 		var override: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('api') || ''", true)
-		if typeof(override) == TYPE_STRING and str(override).begins_with("https://"):
+		if typeof(override) == TYPE_STRING and (str(override).begins_with("https://") or _is_local_url(str(override))):
 			base_url = str(override)
+		var dev: Variant = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('mpdev') || ''", true)
+		mp_dev = typeof(dev) == TYPE_STRING and str(dev) == "1"
+	for arg in OS.get_cmdline_user_args():   # native test runs: -- --api=http://127.0.0.1:8787
+		if arg.begins_with("--api="):
+			var a := arg.trim_prefix("--api=")
+			if a.begins_with("https://") or _is_local_url(a):
+				base_url = a
+		elif arg == "--mpdev=1":
+			mp_dev = true
 	base_url = base_url.trim_suffix("/")
+	if not _is_local_url(base_url):
+		mp_dev = false   # dev tickets are a localhost-only thing
 	_load_profile()
+
+
+## Plain http is accepted only for a server on this machine (development).
+static func _is_local_url(u: String) -> bool:
+	return u.begins_with("http://127.0.0.1") or u.begins_with("http://localhost")
 
 
 func is_online() -> bool:
@@ -157,6 +177,45 @@ func upload_save(saved_at: float, save: Dictionary, callback: Callable) -> void:
 
 func fetch_leaderboard(seed_value: int, callback: Callable) -> void:
 	_request(HTTPClient.METHOD_GET, "/api/islands/%d/leaderboard" % seed_value, null, callback)
+
+
+# ---------- Multiplayer (MP1) ----------
+
+## A short-lived signed ticket to join `room` (a six-letter code, or "*" to make a
+## room). The server checks this browser's token and puts the account's own id and
+## name in the ticket, so the room never trusts an identity the client claims.
+## Callback receives (ok, data) with data.ticket.
+func mp_ticket(room: String, callback: Callable) -> void:
+	if mp_dev:
+		var pid := player_id if player_id != "" else _dev_pid()
+		_request(HTTPClient.METHOD_POST, "/api/mp/dev-ticket",
+			{"name": player_name if player_name != "" else "Tester", "room": room, "pid": pid}, callback)
+		return
+	if token == "":
+		ensure_registered(func(ok: bool) -> void:
+			if ok:
+				_request(HTTPClient.METHOD_POST, "/api/mp/ticket", {"room": room}, callback)
+			elif callback.is_valid():
+				callback.call(false, {"error": "not_registered"}))
+		return
+	_request(HTTPClient.METHOD_POST, "/api/mp/ticket", {"room": room}, callback)
+
+
+## Local development without an account: a random id kept in this browser's
+## profile, so a refresh is the same player and another browser is another.
+func _dev_pid() -> String:
+	var cfg := _profile()
+	var pid := str(cfg.get_value("dev", "mp_pid", ""))
+	if pid == "":
+		pid = "dev-%08x%08x" % [randi(), randi()]
+		cfg.set_value("dev", "mp_pid", pid)
+		cfg.save(PROFILE_PATH)
+	return pid
+
+
+## Makes a new room. Callback receives (ok, data) with data.room (the code).
+func mp_create_room(ticket: String, callback: Callable) -> void:
+	_request(HTTPClient.METHOD_POST, "/api/mp/rooms", {"ticket": ticket}, callback)
 
 
 # ---------- Internals ----------

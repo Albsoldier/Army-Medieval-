@@ -1,0 +1,77 @@
+// MP1 (MULTIPLAYER_MP1_NETWORKING_FOUNDATION.md): the Worker's multiplayer
+// routes that need no database (the ticket itself is issued in app.js, after
+// checking your account token against Turso):
+//   POST /api/mp/rooms              {ticket}  a new room; its code
+//   GET  /api/mp/rooms/:code/ws     the room's WebSocket (handed to its Durable Object)
+//   POST /api/mp/dev-ticket         {name}    local development only (MP_DEV_TICKETS=1 and a
+//                                             localhost request): a ticket without an account
+// Returns a Response, or null for any other path.
+import { ROOM_CODE, newRoomCode, verifyTicket, signTicket, MAX_PLAYERS } from "./mp.js";
+
+export async function handleMultiplayer(request, env) {
+  const url = new URL(request.url);
+  const parts = url.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
+  if (parts[0] !== "api" || parts[1] !== "mp") return null;
+  if (parts[2] === "ticket") return null;   // (app.js: it needs the account)
+  const cors = {
+    "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  };
+  const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  if (!env.ROOMS || !env.MP_TICKET_SECRET) return json(503, { error: "multiplayer_off" });
+  try {
+    // A new room.
+    if (parts[2] === "rooms" && parts.length === 3 && request.method === "POST") {
+      const body = await readJson(request);
+      let ticket;
+      try {
+        ticket = await verifyTicket(env.MP_TICKET_SECRET, body.ticket);
+      } catch (e) {
+        return json(401, { error: e.message });
+      }
+      for (let tries = 0; tries < 5; tries++) {
+        const code = newRoomCode();
+        const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+        const res = await stub.fetch("https://room/init", { method: "POST", body: JSON.stringify({ code, creator: ticket.pid, now: Date.now() }) });
+        if (res.status === 200) return json(201, { room: code, max: MAX_PLAYERS });
+      }
+      return json(503, { error: "no_free_code" });
+    }
+    // A room's WebSocket.
+    if (parts[2] === "rooms" && parts[4] === "ws" && parts.length === 5 && request.method === "GET") {
+      const code = parts[3];
+      if (!ROOM_CODE.test(code)) return json(400, { error: "bad_room_code" });
+      if (request.headers.get("Upgrade") !== "websocket") return json(426, { error: "expected_websocket" });
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+      return stub.fetch(new Request("https://room/ws", request));
+    }
+    // Local development only.
+    if (parts[2] === "dev-ticket" && request.method === "POST") {
+      const local = ["localhost", "127.0.0.1"].includes(url.hostname);
+      if (env.MP_DEV_TICKETS !== "1" || !local) return json(404, { error: "not_found" });
+      const body = await readJson(request);
+      const name = String(body.name ?? "Tester").replace(/[^\w ]/g, "").slice(0, 20) || "Tester";
+      const pid = typeof body.pid === "string" && /^[\w-]{1,40}$/.test(body.pid) ? body.pid : "dev-" + crypto.randomUUID();
+      return json(201, { ticket: await signTicket(env.MP_TICKET_SECRET, { pid, name, room: body.room ?? "*" }), pid, dev: true });
+    }
+    return json(404, { error: "not_found" });
+  } catch (e) {
+    if (e.message === "too_large" || e.message === "bad_json") return json(400, { error: e.message });
+    console.error(e);
+    return json(500, { error: "server_error" });
+  }
+}
+
+async function readJson(request) {
+  const text = await request.text();
+  if (text.length > 2048) throw new Error("too_large");
+  try {
+    const v = JSON.parse(text || "{}");
+    if (!v || typeof v !== "object") throw new Error();
+    return v;
+  } catch {
+    throw new Error("bad_json");
+  }
+}

@@ -1,0 +1,307 @@
+{
+ "base": "http://127.0.0.1:8787",
+ "deployed": false,
+ "short_timings": false,
+ "started": "2026-12-10T14:31:28.056Z",
+ "scenarios": [
+  {
+   "name": "connections_1",
+   "ok": true,
+   "detail": "welcomed 1/1, members 1, presence heard 1/1, pongs 40/40"
+  },
+  {
+   "name": "connections_2",
+   "ok": true,
+   "detail": "welcomed 2/2, members 2, presence heard 2/2, pongs 80/80"
+  },
+  {
+   "name": "connections_4",
+   "ok": true,
+   "detail": "welcomed 4/4, members 4, presence heard 4/4, pongs 160/160"
+  },
+  {
+   "name": "connections_8",
+   "ok": true,
+   "detail": "welcomed 8/8, members 8, presence heard 8/8, pongs 320/320"
+  },
+  {
+   "name": "auth_forged_signature_refused",
+   "ok": true,
+   "detail": "bad_ticket, close 4401"
+  },
+  {
+   "name": "auth_expired_refused",
+   "ok": true,
+   "detail": "ticket_expired, close 4401"
+  },
+  {
+   "name": "auth_wrong_room_refused",
+   "ok": true,
+   "detail": "wrong_room, close 4401"
+  },
+  {
+   "name": "auth_garbage_refused",
+   "ok": true,
+   "detail": "bad_ticket, close 4401"
+  },
+  {
+   "name": "auth_ticket_replay_refused",
+   "ok": true,
+   "detail": "ticket_used"
+  },
+  {
+   "name": "message_before_auth_refused",
+   "ok": true,
+   "detail": "not_authenticated"
+  },
+  {
+   "name": "unsupported_version_refused",
+   "ok": true,
+   "detail": "unsupported_version"
+  },
+  {
+   "name": "invalid_room_code_refused",
+   "ok": true,
+   "detail": "opened false, http 400"
+  },
+  {
+   "name": "unknown_room_refused",
+   "ok": true,
+   "detail": "no_such_room, close 4404 no_such_room"
+  },
+  {
+   "name": "create_room_needs_a_ticket",
+   "ok": true,
+   "detail": "401"
+  },
+  {
+   "name": "ninth_player_refused_room_full",
+   "ok": true,
+   "detail": "room_full, close 4403"
+  },
+  {
+   "name": "duplicate_join_replaces_old_session",
+   "ok": true,
+   "detail": "welcome welcome, members 8, old closed 4409"
+  },
+  {
+   "name": "simultaneous_joins_never_exceed_8",
+   "ok": true,
+   "detail": "seated 8, refused room_full 4, room has 8"
+  },
+  {
+   "name": "open_socket_cap",
+   "ok": true,
+   "detail": "socket 25 refused (24 open)"
+  },
+  {
+   "name": "disconnect_and_reconnect_keep_the_seat",
+   "ok": true,
+   "detail": "away true, rejoined welcome with 2, back true"
+  },
+  {
+   "name": "browser_refresh_takes_over_the_seat",
+   "ok": true,
+   "detail": "members 2, old closed 4409"
+  },
+  {
+   "name": "network_interruption_then_reconnect",
+   "ok": true,
+   "detail": "away true, rejoined welcome"
+  },
+  {
+   "name": "malformed_messages_refused",
+   "ok": true,
+   "detail": "malformed,unknown_type,bad_field,unknown_field"
+  },
+  {
+   "name": "oversized_message_refused",
+   "ok": true,
+   "detail": "too_large"
+  },
+  {
+   "name": "repeated_bad_messages_close_the_socket",
+   "ok": true,
+   "detail": "4400"
+  },
+  {
+   "name": "excessive_rate_limited_then_closed",
+   "ok": true,
+   "detail": "pongs 39, limited true, close 4429"
+  },
+  {
+   "name": "throughput_8_players_15_per_s",
+   "ok": true,
+   "detail": "1200/1200 answered, 0 limited"
+  }
+ ],
+ "measurements": {
+  "connections_1": {
+   "connect_ms": {
+    "n": 1,
+    "min": 19.39,
+    "p50": 19.39,
+    "p95": 19.39,
+    "max": 19.39,
+    "mean": 19.39
+   },
+   "rtt_ms": {
+    "n": 40,
+    "min": 1.38,
+    "p50": 1.81,
+    "p95": 3.49,
+    "max": 13.23,
+    "mean": 2.34
+   },
+   "server": {
+    "before": {
+     "rss_mb": 217.1,
+     "cpu_ticks": 94,
+     "processes": 3
+    },
+    "during": {
+     "rss_mb": 219.4,
+     "cpu_ticks": 106,
+     "processes": 3
+    }
+   }
+  },
+  "connections_2": {
+   "connect_ms": {
+    "n": 2,
+    "min": 12.21,
+    "p50": 12.21,
+    "p95": 12.21,
+    "max": 25.85,
+    "mean": 19.03
+   },
+   "rtt_ms": {
+    "n": 80,
+    "min": 1.07,
+    "p50": 1.9,
+    "p95": 5.69,
+    "max": 143.88,
+    "mean": 5.75
+   },
+   "server": {
+    "before": {
+     "rss_mb": 220,
+     "cpu_ticks": 107,
+     "processes": 3
+    },
+    "during": {
+     "rss_mb": 223.1,
+     "cpu_ticks": 128,
+     "processes": 3
+    }
+   }
+  },
+  "connections_4": {
+   "connect_ms": {
+    "n": 4,
+    "min": 17.8,
+    "p50": 21.65,
+    "p95": 26.12,
+    "max": 26.33,
+    "mean": 22.97
+   },
+   "rtt_ms": {
+    "n": 160,
+    "min": 0.95,
+    "p50": 2.03,
+    "p95": 6.92,
+    "max": 24.79,
+    "mean": 2.89
+   },
+   "server": {
+    "before": {
+     "rss_mb": 223.9,
+     "cpu_ticks": 131,
+     "processes": 3
+    },
+    "during": {
+     "rss_mb": 230.1,
+     "cpu_ticks": 166,
+     "processes": 3
+    }
+   }
+  },
+  "connections_8": {
+   "connect_ms": {
+    "n": 8,
+    "min": 7.97,
+    "p50": 9.14,
+    "p95": 9.74,
+    "max": 10.95,
+    "mean": 9.14
+   },
+   "rtt_ms": {
+    "n": 320,
+    "min": 0.68,
+    "p50": 1.84,
+    "p95": 6.02,
+    "max": 20.6,
+    "mean": 2.55
+   },
+   "server": {
+    "before": {
+     "rss_mb": 231,
+     "cpu_ticks": 168,
+     "processes": 3
+    },
+    "during": {
+     "rss_mb": 244.5,
+     "cpu_ticks": 217,
+     "processes": 3
+    }
+   }
+  },
+  "bandwidth_idle_8": {
+   "seconds": 30,
+   "per_player_bytes_per_s": {
+    "up": 7.3,
+    "down": 10.5
+   },
+   "server": {
+    "before": {
+     "rss_mb": 288.8,
+     "cpu_ticks": 305,
+     "processes": 3
+    },
+    "after": {
+     "rss_mb": 290,
+     "cpu_ticks": 334,
+     "processes": 3
+    },
+    "cpu_ticks_used": 29
+   }
+  },
+  "throughput_8x15": {
+   "seconds": 10.5,
+   "sent": 1200,
+   "answered": 1200,
+   "rate_limited": 0,
+   "messages_per_s_in": 114.2,
+   "messages_per_s_out": 114.2,
+   "per_player_bytes_per_s": {
+    "up": 697.7,
+    "down": 968.9
+   },
+   "server": {
+    "before": {
+     "rss_mb": 290,
+     "cpu_ticks": 334,
+     "processes": 3
+    },
+    "after": {
+     "rss_mb": 304.3,
+     "cpu_ticks": 432,
+     "processes": 3
+    },
+    "cpu_ticks_used": 98
+   }
+  }
+ },
+ "passed": 26,
+ "failed": 0
+}
