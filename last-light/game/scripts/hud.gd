@@ -564,7 +564,37 @@ func flash() -> void:
 
 
 func is_modal() -> bool:
-	return _dialog_center.visible or _map_center.visible or is_inventory_open() or is_character_open() or is_menu_open()
+	return _dialog_center.visible or _map_center.visible or is_inventory_open() or is_character_open() or is_menu_open() or is_talk_open()
+
+
+# ---------- Phase 16C: conversations ----------
+
+const TalkView = preload("res://scripts/hud_dialogue.gd")
+var _talk_view: Control = null
+
+
+## Shows a line of a conversation (hud_dialogue.gd); `on_action` gets
+## "choose:<i>" and "end". While it's open the game waits, as for any panel.
+func talk(speaker: String, role: String, text: String, answers: Array, portrait: Texture2D, on_action: Callable) -> void:
+	if _talk_view == null:
+		_talk_view = TalkView.new()
+		_talk_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_root.add_child(_talk_view)
+	_talk_view.on_action = on_action
+	_talk_view.portrait = portrait
+	_talk_view.visible = true
+	_talk_view.show_line(speaker, role, text, answers)
+
+
+func close_talk() -> void:
+	if _talk_view != null:
+		_talk_view.visible = false
+		_talk_view.portrait = null
+		_talk_view.set_process(false)
+
+
+func is_talk_open() -> bool:
+	return _talk_view != null and _talk_view.visible
 
 
 # ---------- Phase 8E: menus ----------
@@ -1504,6 +1534,14 @@ func is_character_open() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if is_talk_open() and not _dialog_center.visible:
+		# Phase 16C: a conversation takes its keys (none reach the game).
+		var tk := event as InputEventKey
+		if tk and _talk_view.handle_key(tk):
+			get_viewport().set_input_as_handled()
+		elif tk:
+			get_viewport().set_input_as_handled()
+		return
 	if is_menu_open() and not _dialog_center.visible:
 		# Phase 8E: a menu takes every key (none reach the game behind it).
 		var mk := event as InputEventKey
