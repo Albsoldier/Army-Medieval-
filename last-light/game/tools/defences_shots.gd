@@ -97,7 +97,7 @@ func _build() -> void:
 			for z in range(-1, 11):
 				for x in range(-1, 13):
 					var q: Vector2i = o + Vector2i(x, z)
-					if not w.can_build(q) or w.height_at(w.cell_center(q)) < w.WATER_LEVEL + 0.4:
+					if not w.is_land(q) or w.structures.has(q) or w._poi_cells.has(q) or w.height_at(w.cell_center(q)) < w.WATER_LEVEL + 0.15:
 						ok = false
 						break
 				if not ok:
@@ -109,6 +109,13 @@ func _build() -> void:
 		if found:
 			break
 	print("DEF_SITE ", _o, " found ", found)
+	# (Its trees, rocks and bushes cleared, as felling would: a clear site for the pictures.)
+	for z in range(-5, 15):
+		for x in range(-5, 17):
+			var q: Vector2i = _o + Vector2i(x, z)
+			if w.prop_type(q) != "" and w.prop_type(q) != "cleared":
+				w.prop_changes[q] = {"type": "cleared", "hp": 0, "regrow_day": 0}
+				w._mark_props_dirty(q)
 	var cells := {}
 	for x in 11:
 		cells[Vector2i(x, 0)] = "stone_wall"
@@ -157,11 +164,11 @@ func _shots() -> void:
 		await _snap("palisade_L%d" % lv)
 	_set_level(1)
 	# The gate as you walk up to it.
-	_at(Vector2i(5, 12), 0.75, 0.0)
+	_at(Vector2i(5, 5), 0.75, PI)   # (from inside, looking out through it)
 	await _frames(30)
 	await _snap("gate_shut")
-	_at(Vector2i(5, 9), 0.75, 0.0)
-	main.player.pos += Vector2(0, 6)
+	_at(Vector2i(5, 7), 0.75, PI)
+	main.player.pos += Vector2(0, 2)
 	await _frames(40)
 	await _snap("gate_open")
 	_set_level(3)
@@ -170,9 +177,9 @@ func _shots() -> void:
 	await _snap("oil_gate_L3")
 	_set_level(1)
 	if _tower != null and _tower.get("enterable"):
-		main.player.pos = _tower.door_pos() + Vector2(-30, 40)
-		main.zoom = 1.1
-		main.cam_yaw = -0.6
+		main.player.pos = _tower.door_pos() + Vector2(-20, 24)
+		main.zoom = 1.0
+		main.cam_yaw = -0.4
 		await _frames(30)
 		await _snap("tower_outside")
 		var lad: Array = Plans.plan("archer_tower")["ladder"]
@@ -193,8 +200,8 @@ func _shots() -> void:
 		main._plan_guard_duty()
 		for i in 120:
 			main._tick_army(0.1)
-		main.player.pos = centre + Vector2(40, 70)
-		main.zoom = 1.2
-		main.cam_yaw = 0.2
+		main.player.pos = centre + Vector2(30, 20)
+		main.zoom = 1.0
+		main.cam_yaw = PI + 0.3
 		await _frames(30)
 		await _snap("tower_guards")
