@@ -1,0 +1,2289 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+Combat clips baked: 18 in 277.5 ms
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+UNLOCK_TEST all_locked_at_start PASS 0 of 11
+UNLOCK_TEST forge_shows_new_gear_locked PASS ["station:forge:iron", "station:forge:steel", "station:forge:lantern", "make:gear:shield:1", "make:gear:spear:2", "make:gear:spear:3", "make:gear:spear:4", "make:gear:sword:0", "make:gear:sword:1", "make:gear:sword:2", "make:gear:armour:1", "make:gear:armour:2", "make:gear:armour:3"]
+UNLOCK_TEST locked_gear_refused PASS 
+UNLOCK_TEST locked_recipe_refused PASS 
+UNLOCK_TEST locked_item_refused PASS 
+UNLOCK_TEST locked_building_refused PASS The beacon is locked: Complete the objective Keeper's Light; Reach level 6
+UNLOCK_TEST palette_card_locked PASS Locked: Complete the objective Keeper's Light; Reach level 6
+UNLOCK_TEST unlock_by_exploration PASS looted The Old Watchtower: pitch torch true
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+UNLOCK_TEST pitch_torch_burns_360 PASS 360 s
+UNLOCK_TEST unlock_by_level_and_objective PASS level 6, Keeper's Light true: beacon true
+UNLOCK_TEST beacon_builds_and_lights PASS radius 160 (torch post 80)
+UNLOCK_TEST beacon_lights_farther_than_a_torch_post PASS 1.5 torch-post radii away: lit true
+UNLOCK_TEST beacon_capped PASS 4
+PERF_RESULT {"label":"village_built","rooms":10,"settlers":4,"structures":50}
+UNLOCK_TEST unlock_by_milestone_and_skill PASS Founder tier 1, before Forager false, after true
+UNLOCK_TEST stew_made_and_eaten PASS hunger 75, warmth 65
+UNLOCK_TEST stew_in_inventory_model PASS 
+UNLOCK_TEST unlock_by_quest_and_level PASS quest done at level 6: locked true; at level 8: unlocked true
+UNLOCK_TEST unlock_by_quest PASS 
+UNLOCK_TEST officer_spear_made_and_held PASS damage 14, model res://models/weapons/spear_officer.res
+UNLOCK_TEST armour_made_and_worn PASS stops 80%, cold 30%
+UNLOCK_TEST shield_made PASS tier 0
+UNLOCK_TEST shield_on_arm_with_weapons PASS spear true, sword true, back with hands true, back with a torch true
+UNLOCK_TEST shield_blocks_cheaper_and_wider PASS no shield: 15.0 stamina, 65 degrees false; round shield: 11.2 stamina, 65 degrees true
+UNLOCK_TEST spear_and_shield_clips PASS Combat_ss_guard, Combat_ss_thrust
+UNLOCK_TEST shield_block_pose PASS Combat_ss_wall
+UNLOCK_TEST unlock_by_objective_shield_and_sword PASS chieftain's shield true, war sword true (level 8)
+UNLOCK_TEST forge_lists_next_tiers_and_shields PASS 
+UNLOCK_TEST war_sword_made_and_held PASS damage 18, reach 30
+UNLOCK_TEST chieftain_shield_made PASS tier 2
+UNLOCK_TEST pilum_unlocked_and_made PASS spear tier 6
+UNLOCK_TEST unlock_by_milestones PASS lance true, scutum true
+UNLOCK_TEST lance_reaches_farther_slower PASS reach 44, a strike every 0.60 s (was 0.45)
+UNLOCK_TEST centurion_scutum_covers_the_front PASS 3.75 stamina, 85 degrees true
+UNLOCK_TEST ember_blade_made_and_held PASS damage 21
+UNLOCK_TEST shield_in_inventory PASS 
+UNLOCK_TEST unlock_once PASS 
+UNLOCK_TEST new_until_seen PASS 
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_style_box (scene/main/canvas_item.cpp:875)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_rect (scene/main/canvas_item.cpp:772)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_texture_rect_region (scene/main/canvas_item.cpp:854)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_multiline_string (scene/main/canvas_item.cpp:972)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_multiline_string (scene/main/canvas_item.cpp:972)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_multiline_string (scene/main/canvas_item.cpp:972)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_multiline_string (scene/main/canvas_item.cpp:972)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_multiline_string (scene/main/canvas_item.cpp:972)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Drawing is only allowed inside this node's `_draw()`, functions connected to its `draw` signal, or when it receives NOTIFICATION_DRAW.
+   at: draw_string (scene/main/canvas_item.cpp:964)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+UNLOCK_TEST catalogue_click_marks_seen_and_previews PASS 
+UNLOCK_TEST preview_freed_on_close PASS 
+UNLOCK_TEST save_and_load PASS {"new":["pitch_torch","hearty_stew","emberforged_armour","war_sword","chieftain_shield","pilum","lance","centurion_scutum","ember_blade"],"unlocked":["pitch_torch","beacon","hearty_stew","officer_spear","emberforged_armour","war_sword","chieftain_shield","pilum","lance","centurion_scutum","ember_blade"],"v":1}
+UNLOCK_TEST old_save_gets_what_it_earned PASS 11 unlocked at the first check (not: []); spear tier 7 kept
+UNLOCK_TEST tampered_repaired PASS {"new":["beacon"],"unlocked":["beacon"],"v":1}
+UNLOCK_TEST not_a_dict PASS 
+UNLOCK_TEST death_keeps_unlocks PASS 
+UNLOCK_TEST_DONE 44/44
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Cannot set a buffer on a Multimesh that is a different size from the Multimesh's existing buffer.
+   at: set_buffer (scene/resources/multimesh.cpp:205)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+ERROR: Parameter "material" is null.
+   at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp:265)
+WARNING: 3 RIDs of type "CanvasItem" were leaked.
+     at: _free_rids (servers/rendering/renderer_canvas_cull.cpp:2679)
+ERROR: 14 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+ERROR: 88 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvancedE' were leaked at exit.
+ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2378)
+ERROR: 29 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:614)
+exit 0
