@@ -459,6 +459,12 @@ func _ready() -> void:
 		if arg.begins_with("--baseRoad="):
 			road_flag = arg.trim_prefix("--baseRoad=")
 	Player.use_helm = helm_flag != "0"
+	# Phase 14D (GRAPHICS_PHASE_14D_DEFENSIVE_STRUCTURES.md): walls and gates. ?defences=0: as before.
+	var def_flag := PerfOverlay.url_value("defences")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--defences="):
+			def_flag = arg.trim_prefix("--defences=")
+	Structure.use_defences = def_flag != "0"
 	var up_flag := PerfOverlay.url_value("upgrades")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--upgrades="):
@@ -1044,6 +1050,7 @@ func _process(delta: float) -> void:
 		_tick_defences(delta)
 		_tick_village(delta)
 		_tick_upgrades(delta)   # Phase 14C
+		_tick_gates(delta)      # Phase 14D
 		var ai_t3 := Time.get_ticks_usec()
 		ai_usec["enemies"] = ai_t1 - ai_t0
 		ai_usec["army"] = ai_t2 - ai_t1
@@ -4511,6 +4518,40 @@ func _export_upgrades() -> Dictionary:
 	return out
 
 
+# ---------- Phase 14D: gates ----------
+
+## Gates open when one of your people (you, your soldiers, your settlers,
+## your horses) comes within GATE_NEAR, and shut behind them. Only the look:
+## who may pass a gate is as it always was (people yes, wolves and raiders
+## no). Worked out from where everyone is, five times a second: the same for
+## everyone who sees the same scene, and nothing to save.
+const GATE_NEAR := 30.0
+var _gate_timer := 0.0
+
+
+func _tick_gates(delta: float) -> void:
+	if not Structure.use_defences:
+		return
+	_gate_timer -= delta
+	if _gate_timer > 0.0:
+		return
+	_gate_timer = 0.2
+	var near2 := GATE_NEAR * GATE_NEAR
+	for b in buildings.values():
+		if not b.is_gate():
+			continue
+		var open: bool = not player.on_boat and player.pos.distance_squared_to(b.pos) < near2
+		if not open:
+			for group in [soldiers, settlers, tame_horses]:
+				for u in group:
+					if u.pos.distance_squared_to(b.pos) < near2 and not (u.get("dead") == true) and not (u.get("hidden") == true):
+						open = true
+						break
+				if open:
+					break
+		b.set_gate(open)
+
+
 ## Phase 14B: the facing a building of `kind` would be built with.
 func _facing_for(kind: String) -> int:
 	return build_facing if use_build_system and Catalog.can_turn(kind) else 0
@@ -7202,7 +7243,7 @@ func _plan_guard_duty() -> void:
 		var posts := []
 		for bl in buildings.values():
 			if bl.kind in GUARD_SPOTS and bl.pos.distance_to(centre) < GUARD_AREA:
-				var post := _guard_post_at(bl.pos, centre)
+				var post := _guard_post_at(bl.door_pos() if bl.enterable else bl.pos, centre)   # (Phase 14D: a tower you walk into: at its door, not inside it)
 				if post[0] == Vector2.INF:
 					continue
 				var near := false

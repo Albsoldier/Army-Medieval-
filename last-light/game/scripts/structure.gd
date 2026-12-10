@@ -165,6 +165,21 @@ var level := 1
 var build_to := 0
 var build_left := 0.0
 var _trim: MeshInstance3D       # small buildings: the level's additions to the model
+
+## Phase 14D (GRAPHICS_PHASE_14D_DEFENSIVE_STRUCTURES.md): walls and gates
+## drawn to meet their neighbours (enterable_models.gd defence(): a straight,
+## a corner, a T, a crossing, an end, by which of the four sides have a wall
+## or gate), with walkways and battlements by level; gates' leaves open as
+## your people come near and close behind them (main.gd). Only the look: the
+## tile, its collision and who may pass are as before. Off with ?defences=0.
+static var use_defences := true
+const DEFENCE_KINDS := ["wood_wall", "stone_wall", "gate", "oil_gate"]
+const GATE_SWING := 1.35        # radians a leaf swings open
+const GATE_SPEED := 2.2         # of the way a second
+var _mask := -1                 # its joined sides when it was drawn (1 N, 2 E, 4 S, 8 W)
+var _leaves: Array = []         # the gate's two hinges (Node3D)
+var gate_open := 0.0            # 0 shut, 1 open
+var _gate_to := 0.0
 var _scaffold: Node3D
 var enterable := false
 var room: Dictionary = {}       # (world.gd rooms) kind, centre, facing, base
@@ -283,6 +298,8 @@ func _ready() -> void:
 	_parts = Art.bake(self, _parts, "structure:" + kind) + crops  # every building of a kind is built alike
 	if _model:
 		_parts.append(_model)  # already one mesh and one shared material: nothing to bake
+	for h in _leaves:
+		_parts.append(h.get_child(0))   # Phase 14D: a gate's leaves (a preview's material too)
 	if level > 1:
 		_make_trim()   # Phase 14C (before the batches adopt it)
 	_show_scaffold(build_to > 0)
@@ -450,6 +467,13 @@ func rising() -> bool:
 func line_up(structures: Dictionary) -> void:
 	if not kind in LINES_UP:
 		return
+	if use_defences and kind in DEFENCE_KINDS and _mask >= 0:
+		# Phase 14D: drawn again when its neighbours change (the piece, not a turn).
+		var m := _join_mask(structures)
+		if m != _mask:
+			_mask = m
+			_rebuild_defence()
+		return
 	var east_west := _joins(structures, Vector2i(1, 0)) or _joins(structures, Vector2i(-1, 0))
 	var north_south := _joins(structures, Vector2i(0, 1)) or _joins(structures, Vector2i(0, -1))
 	rotation.y = PI / 2 if north_south and not east_west else 0.0
@@ -463,6 +487,9 @@ func _joins(structures: Dictionary, offset: Vector2i) -> bool:
 func _process(delta: float) -> void:
 	if _upper and _fade != _fade_to:
 		_step_fade(delta)
+	if not _leaves.is_empty() and absf(gate_open - _gate_to) > 0.001:
+		gate_open = move_toward(gate_open, _gate_to, GATE_SPEED * delta)
+		_place_leaves()
 	if _rise >= 0.0:
 		_rise += delta
 		var u := clampf(_rise / RISE_TIME, 0.0, 1.0)
@@ -554,6 +581,10 @@ func _add_smoke(at: Vector3) -> void:
 
 
 func _build_model() -> void:
+	if use_defences and kind in DEFENCE_KINDS:
+		_mask = _join_mask(world.structures)
+		_build_defence()
+		return
 	if use_village and VILLAGE_MODELS.has(kind):
 		var designs: Array = VILLAGE_MODELS[kind]
 		var design: String = designs[posmod(cell.x * 7 + cell.y * 13, designs.size())]
@@ -835,6 +866,9 @@ func _apply_level_look() -> void:
 		_parts = [_model, _upper, _decor] + get_children().filter(func(n): return n is MeshInstance3D and not n in [_model, _upper, _decor] and n.name != "Scaffold")
 		StaticBatcher.adopt(self)
 		return
+	if use_defences and kind in DEFENCE_KINDS and _mask >= 0:
+		_rebuild_defence()   # Phase 14D
+		return
 	if _trim:
 		_parts.erase(_trim)
 		remove_child(_trim)
@@ -846,6 +880,8 @@ func _apply_level_look() -> void:
 
 
 func _make_trim() -> bool:
+	if use_defences and kind in DEFENCE_KINDS:
+		return false   # (Phase 14D: their levels are in the pieces themselves)
 	var mesh: Mesh = Models.trim(kind, level)
 	if mesh == null:
 		return false
@@ -868,3 +904,93 @@ func _show_scaffold(on: bool) -> void:
 		remove_child(_scaffold)
 		_scaffold.queue_free()
 		_scaffold = null
+
+
+# ---------- Phase 14D: walls and gates ----------
+
+## Which sides have a wall or gate: 1 north, 2 east, 4 south, 8 west.
+func _join_mask(structures: Dictionary) -> int:
+	var m := 0
+	if _joins(structures, Vector2i(0, -1)):
+		m |= 1
+	if _joins(structures, Vector2i(1, 0)):
+		m |= 2
+	if _joins(structures, Vector2i(0, 1)):
+		m |= 4
+	if _joins(structures, Vector2i(-1, 0)):
+		m |= 8
+	return m
+
+
+func _build_defence() -> void:
+	var d: Dictionary = Models.defence(kind, _mask, level)
+	_model = MeshInstance3D.new()
+	_model.name = "Model"
+	_model.mesh = d["mesh"]
+	add_child(_model)
+	if d["glow"] != null:
+		var g := MeshInstance3D.new()
+		g.name = "Glow"
+		g.mesh = d["glow"]
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(g)
+	if kind == "oil_gate" and get_node_or_null("OilLight") == null:
+		var glow := Art.omni(Color(1.0, 0.55, 0.2), 2.5, 0.8)
+		glow.name = "OilLight"
+		glow.position = Vector3(0, 3.1, 0)
+		add_child(glow)
+	_leaves.clear()
+	if kind in ["gate", "oil_gate"]:
+		var along_z := (_mask & 2) == 0 and (_mask & 8) == 0 and (_mask & 5) != 0
+		var leaf: Mesh = Models.gate_leaf(kind, level)
+		for s in [-1.0, 1.0]:
+			var hinge := Node3D.new()
+			hinge.name = "Hinge" + ("L" if s < 0.0 else "R")
+			hinge.position = (Basis(Vector3.UP, PI / 2) if along_z else Basis()) * Vector3(s * 0.45, 0.0, 0.0)
+			hinge.set_meta("base", atan2(0.0, 1.0) + (PI / 2 if along_z else 0.0) + (0.0 if s < 0.0 else PI))
+			hinge.set_meta("side", s)
+			add_child(hinge)
+			var mi := MeshInstance3D.new()
+			mi.name = "Leaf"
+			mi.mesh = leaf
+			# (Double-sided shadows: the shadow batches leave it be, as it moves.)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+			hinge.add_child(mi)
+			_leaves.append(hinge)
+		_place_leaves()
+	_update_wear()
+
+
+func _rebuild_defence() -> void:
+	for n in ["Model", "Glow"]:
+		var old := get_node_or_null(n)
+		if old:
+			_parts.erase(old)
+			remove_child(old)
+			old.queue_free()
+	for h in _leaves:
+		remove_child(h)
+		h.queue_free()
+	StaticBatcher.touch(self)
+	_build_defence()
+	_parts.append(_model)
+	for h in _leaves:
+		_parts.append(h.get_child(0))
+	rotation.y = 0.0
+	StaticBatcher.adopt(self)
+
+
+## Its leaves at how open the gate is.
+func _place_leaves() -> void:
+	for h in _leaves:
+		var s: float = h.get_meta("side")
+		(h as Node3D).rotation.y = float(h.get_meta("base")) + s * GATE_SWING * gate_open
+
+
+## Phase 14D: open the gate (people near) or shut it.
+func set_gate(open: bool) -> void:
+	_gate_to = 1.0 if open else 0.0
+
+
+func is_gate() -> bool:
+	return not _leaves.is_empty()

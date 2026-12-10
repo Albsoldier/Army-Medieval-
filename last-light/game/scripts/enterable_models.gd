@@ -64,6 +64,34 @@ static func trim(kind: String, lv: int) -> Mesh:
 	return _cache[key]
 
 
+## Phase 14D (GRAPHICS_PHASE_14D_DEFENSIVE_STRUCTURES.md): a wall or gate
+## tile joined to its neighbours: `mask` says which (1 north, 2 east, 4
+## south, 8 west: walls and gates on those tiles), and the piece is drawn to
+## meet them (a straight run, a corner, a T, a crossing, an end), at `lv`.
+## Returns {"mesh", "glow" (or null)}. One per kind, mask and level, shared.
+static func defence(kind: String, mask: int, lv: int) -> Dictionary:
+	var key := "def:%s:%d:%d" % [kind, mask, lv]
+	if not _cache.has(key):
+		var b = load("res://scripts/enterable_models.gd").new()
+		b._part = "lower"
+		b._level = lv
+		b._defence_build(kind, mask, lv)
+		var m: Dictionary = b._commit_all()
+		_cache[key] = {"mesh": m["lower"], "glow": m["glow"] if (m["glow"] as ArrayMesh).get_surface_count() > 0 else null}
+	return _cache[key]
+
+
+## Phase 14D: one leaf of a gate (its hinge at the origin, the leaf along +x).
+static func gate_leaf(kind: String, lv: int) -> Mesh:
+	var key := "leaf:%s:%d" % [kind, lv]
+	if not _cache.has(key):
+		var b = load("res://scripts/enterable_models.gd").new()
+		b._part = "lower"
+		b._leaf_build(kind, lv)
+		_cache[key] = b._commit_all()["lower"]
+	return _cache[key]
+
+
 ## Phase 14C: scaffolding for the work on an upgrade, round a building you
 ## walk into of `kind` (its plan's walls), or round a one-tile building ("").
 ## Poles, two lifts of planks, braces and a ladder, half a metre outside the
@@ -241,6 +269,7 @@ func _build(kind: String) -> void:
 				_lean_roof(hw, hd, top, float(p["ridge"]))
 			"tower":
 				_tower_top(hw, hd, top, p)
+				_arrow_slits(hw, hd, top, p)   # Phase 14D
 		if p.has("chimney"):
 			var ch: Array = p["chimney"]
 			_part = "upper"
@@ -1092,3 +1121,177 @@ func _scaffold_build(kind: String) -> void:
 	_logs(Vector3(hw + 0.7, 0.0, -hd + 0.3), 5, true)
 	for i in 6:
 		_box(Vector3(-hw - 0.6 + (i % 3) * 0.32, 0.14 + (i / 3) * 0.28, -hd - 0.5), Vector3(0.3, 0.26, 0.3), ROCK, STONE)
+
+
+# ---------- Phase 14D: walls and gates ----------
+
+const DIRS := [[1, Vector3(0, 0, -1)], [2, Vector3(1, 0, 0)], [4, Vector3(0, 0, 1)], [8, Vector3(-1, 0, 0)]]
+const LOG := Color(0.62, 0.45, 0.3)
+const LOG_DARK := Color(0.5, 0.36, 0.24)
+const WALL_STONE := Color(0.78, 0.76, 0.72)
+
+
+## The arms a piece reaches out along: its joined sides, or a straight east-west
+## run when it stands alone (as a lone wall always has), or both ways along a
+## single neighbour (an end continues straight).
+static func _arms(mask: int) -> Array:
+	var out := []
+	for d in DIRS:
+		if mask & int(d[0]):
+			out.append(d[1])
+	if out.is_empty():
+		return [Vector3(1, 0, 0), Vector3(-1, 0, 0)]
+	if out.size() == 1:
+		out.append(-(out[0] as Vector3))
+	return out
+
+
+func _defence_build(kind: String, mask: int, lv: int) -> void:
+	match kind:
+		"wood_wall":
+			_palisade(mask, lv)
+		"stone_wall":
+			_stone_wall(mask, lv)
+		"gate", "oil_gate":
+			_gatehouse(kind, mask, lv)
+
+
+## A palisade of sharpened logs: a post where its arms meet, logs along each
+## arm, a rail behind. Level 2: a fighting step (a plank walkway behind, on
+## brackets) and braces; level 3: iron bands and iron-shod points.
+func _palisade(mask: int, lv: int) -> void:
+	var arms := _arms(mask)
+	_cyl(Vector3(0, 0.98, 0), 0.14, 1.96, WOOD, LOG_DARK, 8)   # the post at the joint
+	_box(Vector3(0, 2.02, 0), Vector3(0.14, 0.16, 0.14), WOOD, LOG_DARK, Basis(Vector3.UP, PI / 4))
+	for a in arms:
+		var d: Vector3 = a
+		var side := Vector3(d.z, 0, -d.x)   # (the same side for opposite arms: one rail line)
+		if side.x < 0.0 or side.z < 0.0:
+			side = -side
+		for i in 2:
+			var t := 0.125 + i * 0.25
+			var h := 1.6 + 0.08 * ((i + int(absf(d.x) > 0.5)) % 2)
+			_cyl(d * t + Vector3(0, h * 0.5, 0), 0.12, h, WOOD, LOG.darkened(0.05 * i), 7)
+			_box(d * t + Vector3(0, h + 0.08, 0), Vector3(0.12, 0.16, 0.12), WOOD if lv < 3 else METAL, LOG if lv < 3 else Color(0.32, 0.32, 0.34), Basis(Vector3.UP, PI / 4))
+		_box(d * 0.25 + side * 0.13 + Vector3(0, 1.0, 0), Vector3(0.5 * absf(d.x) + 0.08, 0.1, 0.5 * absf(d.z) + 0.08), WOOD, LOG_DARK)   # the rail
+		if lv >= 2:
+			# The fighting step behind, and a brace.
+			_box(d * 0.25 + side * 0.4 + Vector3(0, 0.7, 0), Vector3(0.5 * absf(d.x) + 0.3 * absf(d.z), 0.05, 0.5 * absf(d.z) + 0.3 * absf(d.x)), WOOD, OAK)
+			_box(d * 0.3 + side * 0.4 + Vector3(0, 0.34, 0), Vector3(0.06, 0.7, 0.06), WOOD, LOG_DARK)
+			_slab(d * 0.42 + side * 0.45 + Vector3(0, 0.05, 0), d * 0.2 + side * 0.15 + Vector3(0, 1.2, 0), 0.07, 0.07, WOOD, LOG_DARK)
+		if lv >= 3:
+			for y in [0.5, 1.3]:
+				_box(d * 0.25 + Vector3(0, y, 0), Vector3(0.5 * absf(d.x) + 0.27 * absf(d.z), 0.06, 0.5 * absf(d.z) + 0.27 * absf(d.x)), METAL, Color(0.3, 0.3, 0.32))
+
+
+## A stone wall: a run of coursed stone along each arm, a pier where they
+## meet (taller at a corner or junction), a coping on top. Level 2: a timber
+## walkway along the top with a rail; level 3: battlements (merlons on both
+## faces) and arrow slits.
+func _stone_wall(mask: int, lv: int) -> void:
+	var arms := _arms(mask)
+	var straight := arms.size() == 2 and (arms[0] as Vector3).dot(arms[1]) < -0.9
+	var pier_h := 1.75 if straight else 2.15
+	_box(Vector3(0, pier_h * 0.5, 0), Vector3(0.92, pier_h, 0.92), ROCK, WALL_STONE.darkened(0.04))
+	_box(Vector3(0, pier_h + 0.05, 0), Vector3(1.0, 0.1, 1.0), ROCK, Color(0.66, 0.64, 0.6))
+	for a in arms:
+		var d: Vector3 = a
+		var along := Vector3(absf(d.x), 0, absf(d.z))
+		var across := Vector3(absf(d.z), 0, absf(d.x))
+		_box(d * 0.25 + Vector3(0, 0.8, 0), along * 0.5 + across * 0.82 + Vector3(0, 1.6, 0), ROCK, WALL_STONE)
+		for y in [0.55, 1.1]:
+			_box(d * 0.25 + Vector3(0, y, 0), along * 0.5 + across * 0.84 + Vector3(0, 0.04, 0), ROCK, Color(0.6, 0.58, 0.54))   # the courses
+		_box(d * 0.25 + Vector3(0, 1.65, 0), along * 0.5 + across * 0.9 + Vector3(0, 0.1, 0), ROCK, Color(0.66, 0.64, 0.6))   # coping
+		if lv >= 2:
+			_box(d * 0.25 + Vector3(0, 1.73, 0), along * 0.5 + across * 0.6 + Vector3(0, 0.05, 0), WOOD, OAK)   # the walkway
+			for s in [-1.0, 1.0]:
+				_box(d * 0.25 + across * 0.4 * s + Vector3(0, 2.05, 0), along * 0.5 + Vector3(0, 0.05, 0.0) + across * 0.05, WOOD, LOG_DARK)   # its rail
+				_box(d * 0.45 + across * 0.4 * s + Vector3(0, 1.9, 0), Vector3(0.05, 0.32, 0.05), WOOD, LOG_DARK)
+		if lv >= 3:
+			for s in [-1.0, 1.0]:
+				for t in [0.15, 0.4]:
+					_box(d * t + across * 0.38 * s + Vector3(0, 1.92, 0), along * 0.16 + across * 0.14 + Vector3(0, 0.44, 0), ROCK, WALL_STONE)   # merlons
+				_box(d * 0.27 + across * 0.415 * s + Vector3(0, 1.0, 0), along * 0.07 + across * 0.02 + Vector3(0, 0.42, 0), ROCK, Color(0.12, 0.11, 0.1))   # an arrow slit
+	if lv >= 3 and not straight:
+		for x in [-0.36, 0.36]:
+			for z in [-0.36, 0.36]:
+				_box(Vector3(x, pier_h + 0.3, z), Vector3(0.22, 0.42, 0.22), ROCK, WALL_STONE)   # the pier's crown
+
+
+## A gate: posts either side of its opening (along the wall it stands in), a
+## lintel, the leaves hung separately (gate_leaf: they open). The oil gate:
+## stone towers either side, a platform over the gate with the cauldron.
+## Level 2: a heavier lintel and iron hinges; level 3: stone piers, merlons
+## and banners. Its opening is 0.9 m clear, a whole tile's passage.
+func _gatehouse(kind: String, mask: int, lv: int) -> void:
+	var along_z := (mask & 2) == 0 and (mask & 8) == 0 and (mask & 5) != 0   # (a north-south wall: the gate runs along z)
+	var b := Basis(Vector3.UP, PI / 2) if along_z else Basis()
+	var oil := kind == "oil_gate"
+	var post_w := 0.18 if lv < 3 else 0.32
+	for s in [-1.0, 1.0]:
+		var at := b * Vector3(s * (0.45 + post_w * 0.5), 0, 0)
+		if lv < 3 and not oil:
+			_cyl(at + Vector3(0, 1.1, 0), post_w * 0.6, 2.2, WOOD, LOG_DARK, 8)
+		else:
+			_box(at + Vector3(0, 1.3, 0), Vector3(post_w, 2.6, 0.42), ROCK, WALL_STONE, b)
+		# Arms out to the walls beside it.
+		for d in DIRS:
+			if mask & int(d[0]):
+				var dv: Vector3 = d[1]
+				if absf(dv.dot(b * Vector3(1, 0, 0))) > 0.9 and dv.dot(at) > 0.0:
+					_box(at + dv * 0.06 + Vector3(0, 0.75, 0), Vector3(0.12, 1.5, 0.12), WOOD, LOG_DARK)
+	_box(Vector3(0, 2.15 if lv < 2 else 2.2, 0), Vector3(1.2 + post_w, 0.16 if lv < 2 else 0.26, 0.24), WOOD, LOG_DARK, b)   # the lintel
+	if lv >= 2:
+		for s in [-1.0, 1.0]:
+			for y in [0.45, 1.6]:
+				_box(b * Vector3(s * 0.45, y, 0.13), Vector3(0.12, 0.06, 0.03), METAL, Color(0.3, 0.3, 0.32), b)   # hinges
+	if oil:
+		for s in [-1.0, 1.0]:
+			_box(b * Vector3(s * 0.72, 1.4, 0), Vector3(0.36, 2.8, 0.5), ROCK, Color(0.7, 0.68, 0.62), b)   # the towers
+		_box(Vector3(0, 2.6, 0), Vector3(1.8, 0.2, 0.6), ROCK, Color(0.64, 0.62, 0.58), b)
+		_cyl(Vector3(0, 2.85, 0), 0.2, 0.3, METAL, Color(0.2, 0.2, 0.22), 10)   # the cauldron
+		_glow(Vector3(0, 3.0, 0), Vector3(0.3, 0.03, 0.3), Color(1.0, 0.55, 0.15))
+	if lv >= 3:
+		var top := 2.95 if oil else 2.6
+		for s in [-1.0, 1.0]:
+			for k in 2:
+				_box(b * Vector3(s * (0.55 + k * 0.25), top + 0.18, 0), Vector3(0.18, 0.36, 0.3), ROCK, WALL_STONE, b)   # merlons
+			_box(b * Vector3(s * 0.45, 1.6, 0.24), Vector3(0.3, 0.7, 0.02), CLOTH, BANNER, b)   # banners on the posts
+
+
+## One leaf of a gate: planks on ledges with a brace. Level 2: a second brace;
+## level 3: iron straps and studs.
+func _leaf_build(kind: String, lv: int) -> void:
+	var w := 0.46
+	var h := 1.85 if kind == "gate" else 2.0
+	for i in 3:
+		_box(Vector3(0.08 + i * 0.155, h * 0.5 + 0.05, 0), Vector3(0.14, h, 0.05), WOOD, OAK.darkened(0.06 * (i % 2)))
+	for y in [0.35, h - 0.3]:
+		_box(Vector3(w * 0.5, y, 0.04), Vector3(w, 0.1, 0.04), WOOD, LOG_DARK)   # ledges
+	_slab(Vector3(0.05, 0.4, 0.05), Vector3(w - 0.05, h - 0.35, 0.05), 0.07, 0.03, WOOD, LOG_DARK)
+	if lv >= 2:
+		_slab(Vector3(0.05, h * 0.5, 0.06), Vector3(w - 0.05, h - 0.35, 0.06), 0.06, 0.03, WOOD, LOG_DARK)
+	if lv >= 3:
+		for y in [0.6, h * 0.5 + 0.3, h - 0.15]:
+			_box(Vector3(w * 0.5, y, 0.06), Vector3(w, 0.05, 0.02), METAL, Color(0.3, 0.3, 0.32))
+		for i in 3:
+			_box(Vector3(0.1 + i * 0.13, h * 0.5 - 0.1, 0.07), Vector3(0.04, 0.04, 0.02), METAL, IRON)
+
+
+
+## Phase 14D: arrow slits in a tower's walls: in the guardroom (two a side,
+## not the door's) and under the lookout; dark, narrow, splayed in a dressed
+## stone surround.
+func _arrow_slits(hw: float, hd: float, top: float, p: Dictionary) -> void:
+	var keep := _part
+	var look := float(p["lookout"][0]) if p.has("lookout") else top
+	for y in [1.55, (top + look) * 0.5]:
+		_part = "lower" if y < CUT else "upper"
+		for spot in [[Vector3(-hw - 0.01, y, -0.5), Vector3(0.05, 0.6, 0.1)], [Vector3(-hw - 0.01, y, 0.6), Vector3(0.05, 0.6, 0.1)],
+				[Vector3(hw + 0.01, y, -0.5), Vector3(0.05, 0.6, 0.1)], [Vector3(hw + 0.01, y, 0.6), Vector3(0.05, 0.6, 0.1)],
+				[Vector3(-0.6, y, -hd - 0.01), Vector3(0.1, 0.6, 0.05)], [Vector3(0.6, y, -hd - 0.01), Vector3(0.1, 0.6, 0.05)]]:
+			var at: Vector3 = spot[0]
+			var s: Vector3 = spot[1]
+			_box(at, s + Vector3(0.12, 0.16, 0.12) * Vector3(1.0 if s.x > 0.08 else 0.0, 1, 1.0 if s.z > 0.08 else 0.0) + Vector3(0.01, 0, 0.01), ROCK, Color(0.88, 0.86, 0.82))   # the surround
+			_box(at + at.normalized() * 0.0 + Vector3(signf(at.x) * 0.01 if absf(at.x) > hw * 0.9 else 0.0, 0, signf(at.z) * 0.01 if absf(at.z) > hd * 0.9 else 0.0), s, ROCK, Color(0.08, 0.07, 0.06))   # the slit
+	_part = keep
