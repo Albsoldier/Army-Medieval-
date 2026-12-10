@@ -285,6 +285,11 @@ var _dialogue_raw: Variant = null
 var _talk = null                # the conversation under way, or null
 var _talk_npc: Node3D = null
 var _talk_vp: SubViewport = null
+## Voices (voice.gd): what NPCs say is spoken (the device's text-to-speech
+## voices, or a murmur where there are none). ?voice=0: silent, as before.
+const Voice = preload("res://scripts/voice.gd")
+var voice: Node = null
+var _voiced := ""   # the line last voiced (not said again when the panel redraws)
 var _story_raw: Variant = null
 var _quests_raw: Variant = null
 var _quest_reach := {}   # place ids an active quest's current stage asks you to reach (checked as places are)
@@ -818,6 +823,19 @@ func _ready() -> void:
 		if amb_db != "":
 			ambience.volume_db = clampf(amb_db.to_float(), -40.0, 6.0)
 			ambience._apply_volume()
+	# NPC voices (voice.gd). ?voice=0: silent, as before. Settings: kept in settings.cfg.
+	var voice_flag := PerfOverlay.url_value("voice")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--voice="):
+			voice_flag = arg.trim_prefix("--voice=")
+	Voice.use_voice = voice_flag != "0"
+	voice = Voice.new()
+	voice.name = "Voice"
+	add_child(voice)
+	var vcfg := ConfigFile.new()
+	if vcfg.load(SETTINGS_PATH) == OK:
+		voice.enabled = bool(vcfg.get_value("voice", "on", true))
+		voice.spoken = bool(vcfg.get_value("voice", "spoken", true))
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK and bool(cfg.get_value("view", "first_person", false)):
 		set_first_person(true, false)
@@ -2813,8 +2831,16 @@ func _talk_show() -> void:
 		answers.append({"text": str(c["text"]), "note": str(c.get("note", "")), "enabled": c.get("enabled", true)})
 	hud.talk(str(n.get("speaker", "")), str(n.get("role", "")), str(n.get("text", "")), answers,
 		_talk_vp.get_texture() if _talk_vp != null else null, _on_talk_action)
+	# The line spoken (once: the panel shows it again when you hover, resize...).
+	var line_key := "%s|%s" % [_talk.at, str(n.get("text", ""))]
+	if voice != null and line_key != _voiced:
+		_voiced = line_key
+		voice.muted_by_sound = not audio.sound_on
+		voice.say(_talk_key(_talk_npc) if _talk_npc != null and is_instance_valid(_talk_npc) else "", str(n.get("text", "")), _talk_npc is Soldier)
 	if _talk_test != null:
 		print("TALK_%s %s %d" % ["OPEN" if _talk.at == "hub" and _talk.said.size() <= 1 else "AT", _talk.at if _talk.said.size() > 1 else str(n.get("speaker", "")), answers.size()])
+		if voice != null:
+			print("TALK_VOICE %s %d" % [voice.mode if voice.mode != "" else "none", DisplayServer.tts_get_voices().size()])
 
 
 func _on_talk_action(action: String) -> void:
@@ -2883,7 +2909,12 @@ func _talk_test_setup() -> void:
 func _talk_end() -> void:
 	if _talk_test != null:
 		print("TALK_CLOSED")
+		if voice != null:
+			print("TALK_VOICE_SYLLABLES %d" % voice.syllables)
 	hud.close_talk()
+	if voice != null:
+		voice.stop()
+	_voiced = ""
 	_talk = null
 	_talk_npc = null
 	if _talk_vp != null:
@@ -8699,6 +8730,11 @@ func _settings_model() -> Dictionary:
 		{"kind": "toggle", "label": "Sound effects", "about": "Tools, footsteps, fights and fires", "on": audio.sound_on, "action": "set:sound"},
 		{"kind": "toggle", "label": "Music", "about": "The day and night music", "on": audio.music_on, "action": "set:music"},
 	]
+	if voice != null and Voice.use_voice:
+		var can := Voice.can_speak()
+		audio_rows.append({"kind": "toggle", "label": "Voices", "about": "People speak their lines in a conversation (with sound effects on)", "on": voice.enabled, "action": "set:voice"})
+		audio_rows.append({"kind": "toggle", "label": "Voice style", "about": "Spoken: this device's own voices" + ("" if can else " (none found here: a murmur instead)") + ". Murmur: a soft made-up murmur.",
+			"on": voice.spoken, "labels": ["Spoken", "Murmur"], "enabled": voice.enabled, "action": "set:voice_style"})
 	if ambience:
 		audio_rows.append({"kind": "toggle", "label": "Ambience", "about": "Wind, sea, rain and the village", "on": ambience.enabled, "action": "set:ambience"})
 		audio_rows.append({"kind": "slider", "label": "Ambience volume", "about": "Louder or quieter than the rest",
@@ -8888,6 +8924,19 @@ func _on_menu_action(action: String) -> void:
 			_show_screen("settings", true)
 		"set:music":
 			audio.set_music(not audio.music_on)
+			_show_screen("settings", true)
+		"set:voice", "set:voice_style":
+			if voice != null:
+				if a == "set:voice":
+					voice.enabled = not voice.enabled
+				else:
+					voice.spoken = not voice.spoken
+				voice.stop()
+				var vc := ConfigFile.new()
+				vc.load(SETTINGS_PATH)
+				vc.set_value("voice", "on", voice.enabled)
+				vc.set_value("voice", "spoken", voice.spoken)
+				vc.save(SETTINGS_PATH)
 			_show_screen("settings", true)
 		"set:ambience":
 			if ambience:

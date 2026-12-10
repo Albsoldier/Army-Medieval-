@@ -51,9 +51,10 @@ const { chromium } = require('playwright');
   await waitFor(/^TALK_CLOSED/, 30);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${out}-closed.png`, timeout: 120000 });
+  const browserVoices = await page.evaluate(() => (window.speechSynthesis ? speechSynthesis.getVoices().length : -1));
   const said = logs.filter(l => /^TALK_/.test(l));
   const result = { load_ms: loadMs, said, opened: said.some(l => l.startsWith('TALK_OPEN')), village: said.some(l => l.startsWith('TALK_AT village')),
-    back: said.some(l => l.startsWith('TALK_AT hub')), closed: said.includes('TALK_CLOSED'), errors };
+    back: said.some(l => l.startsWith('TALK_AT hub')), closed: said.includes('TALK_CLOSED'), browser_voices: browserVoices, errors };
   require('fs').writeFileSync(`${out}.json`, JSON.stringify(result, null, 1));
   console.log(JSON.stringify({ load_ms: loadMs, said, errors: errors.length }));
   await browser.close();

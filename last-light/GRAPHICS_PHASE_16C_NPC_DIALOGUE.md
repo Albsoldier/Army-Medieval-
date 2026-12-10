@@ -61,6 +61,48 @@ The runner, panel, memory and actions are shared. 16E's faction dialogue is a ne
 
 ---
 
+## 2a. Voices (added after the first review)
+
+Each line an NPC says in a conversation is **spoken** as it appears. The line and the conversation stay on screen, so the voice adds to the text rather than replacing it.
+
+- **Spoken (default):**
+  - **The voices:** the device's own text-to-speech voices, through Godot's `DisplayServer` TTS: in a browser, the Web Speech API's voices (Chrome, Edge, Safari and Firefox each have their own); on a desktop, the system's.
+  - **Turned on:** `audio/general/text_to_speech` in `project.godot`.
+  - **Each NPC keeps one voice:** picked from English voices by their name, with its own pitch (0.73–1.15) and pace (0.95–1.1). Soldiers are a little lower and steadier, so the same person always sounds the same.
+  - **No files:** no recordings, voice files or downloads, so no licences.
+  - **The text read** has its quotation marks and "…" smoothed out.
+- **Murmur:** a soft made-up murmur in the speaker's own pitch, a syllable for about every three letters.
+  - **Made in the game:** a voiced buzz through a vowel's two formants, with an envelope, through one `AudioStreamGenerator`.
+  - **When:** where the device has **no** voices (some browsers, headless ones, Linux without speech-dispatcher), or with the setting "Voice style: Murmur".
+  - **In a browser** its player streams rather than samples: the web build's default sample playback can't play a sound made as it plays.
+- **When:**
+  - each new line once. Redrawing the panel (hovering, resizing) doesn't say it again;
+  - a new line interrupts the last;
+  - it stops when the conversation ends (Goodbye, Esc, ×, the NPC gone).
+- **Settings** (Esc → Settings → Sound): **Voices** (on/off) and **Voice style** (Spoken / Murmur), kept in `settings.cfg`. With **Sound effects** off, voices are off too.
+- **Comparison switch:** `?voice=0` (natively `--voice=0`) means no voices at all, as before.
+- **Files:** `game/scripts/voice.gd` (new); `main.gd` (says each new line, stops at the end, the settings rows); `project.godot` (TTS on).
+
+**Tested:**
+- **Dialogue test, check 13** (`lines_are_voiced_once_and_stop`):
+  - a line voiced when shown, not again when the panel is shown again;
+  - the next line voiced, the voice stopped at the end;
+  - silent with the Voices setting off and with sound effects off.
+- **Dialogue test with `--voice=0`:** silent (`voice_off_switch_silent`).
+- **Results:** dialogue test 13/13 with voices, 13/13 with `--voice=0`, 1/1 with `--dialogue=0`. Smoke test 396/396 with voices and with `--voice=0`.
+- **In the browser** (`perf/npc_dialogue/browser/voice/`):
+  - the conversation test passed, using the murmur (headless Chromium has **0** speech voices);
+  - it generated 26 murmur syllables over its three lines (`TALK_VOICE_SYLLABLES 26`);
+  - no console errors beyond the 404 and the existing settler-model errors;
+  - `?voice=0` loads with only the 404.
+- **Fixed while testing:** I'd first put the voice setup inside the ambience's setup by mistake. On a first visit (no settings file) the ambience then never started. Caught by the browser test, and fixed.
+
+**Not tested here:**
+- **Real speech:** this container and headless Chromium have no speech voices, so the **spoken** voices couldn't be heard or checked. Only that the game falls back to the murmur when there are none.
+- **The real murmur:** the browser can't play audio aloud here. The test shows the murmur's syllables are made, not how it sounds.
+
+Please try both in a desktop browser.
+
 ## 3. NPCs supported
 
 | NPC | Who | What they talk about |
@@ -286,7 +328,10 @@ In `perf/npc_dialogue/shots/`, software renderer:
 
 - **Who you can talk to:** only settlers and soldiers. Raiders, raider chiefs, Varrow (never ashore) and shrines aren't conversations, and 16B's side-quest givers don't exist.
 - **What conversations can do:** quests can be taken, handed in and reported, but **claimed only in the Quest log**, deliberately, to keep one place to claim. Nothing else changes the world, since no reputation or relationship system exists.
-- **No voice or lip movement:** the NPC idles while it speaks.
+- **Voices:**
+  - **No lip movement:** the NPC idles while it speaks.
+  - **Spoken voices are the device's own:** they differ by browser and system, some sound robotic, and a device may have none (then the murmur).
+  - **Real speech is untested:** spoken voices weren't heard in testing here.
 - **The portrait can be blocked:** it's a live camera, so a tree or wall right next to the NPC can come between, and the frame shows the NPC's surroundings.
 - **Text:** English only, and written in the code's tables (no localisation files).
 - **Touch:** answers and the × are tapped like any HUD panel. The browser test used keys, not taps.

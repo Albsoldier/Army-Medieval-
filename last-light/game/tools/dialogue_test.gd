@@ -86,6 +86,7 @@ func _run() -> void:
 		await _quests()
 		await _story()
 		await _interrupt()
+		await _voices()
 		await _saves()
 	else:
 		await _off()
@@ -375,6 +376,59 @@ func _key(code: int) -> InputEventKey:
 	k.physical_keycode = code
 	k.pressed = true
 	return k
+
+
+# ---------- Voices ----------
+
+func _voices() -> void:
+	var v = main.voice
+	var st = _settler()
+	if v == null:
+		_check(false, "lines_are_voiced", "no voice")
+		return
+	if not main.Voice.use_voice:
+		_face(st)
+		main._interact()
+		var silent: bool = v.lines == 0 and v.mode == ""
+		main._on_talk_action("end")
+		_check(silent, "voice_off_switch_silent")
+		return
+	main.audio.sound_on = true
+	v.enabled = true
+	var l0: int = v.lines
+	var s0: int = v.syllables
+	_face(st)
+	main._interact()
+	await _frames(1)
+	var said_once: bool = v.lines == l0 + 1 and v.mode in ["speech", "murmur"]
+	main._talk_show()   # (the panel shown again: the same line isn't said again)
+	var not_twice: bool = v.lines == l0 + 1
+	for i in 40:
+		await process_frame
+	var heard: bool = v.mode == "speech" or v.syllables > s0
+	_pick_text("How is the village")
+	await _frames(1)
+	var next_line: bool = v.lines == l0 + 2
+	main._on_talk_action("end")
+	await _frames(1)
+	var stopped: bool = v._left == 0 and not v.is_processing()
+	# The setting off: silent.
+	v.enabled = false
+	_face(st)
+	main._interact()
+	var off_silent: bool = v.lines == l0 + 2 and v.mode == ""
+	main._on_talk_action("end")
+	v.enabled = true
+	# Sound effects off: silent too.
+	main.audio.sound_on = false
+	_face(st)
+	main._interact()
+	var mute_silent: bool = v.mode == ""
+	main._on_talk_action("end")
+	main.audio.sound_on = true
+	_check(said_once and not_twice and heard and next_line and stopped and off_silent and mute_silent, "lines_are_voiced_once_and_stop",
+		"mode %s (device voices %s), once %s, not twice %s, heard %s (syllables %d), next line %s, stopped %s, setting off silent %s, sound off silent %s" % [
+			v.mode, main.Voice.can_speak(), said_once, not_twice, heard, v.syllables - s0, next_line, stopped, off_silent, mute_silent])
 
 
 # ---------- Saves ----------
