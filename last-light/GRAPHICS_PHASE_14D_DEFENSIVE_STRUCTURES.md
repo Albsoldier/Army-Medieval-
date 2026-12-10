@@ -61,7 +61,44 @@ Nothing is merged and there's no pull request. The work stops here for review.
 **Guard posts:**
 - **10D guard duty is reused unchanged:** at most two guards to a post, on the inner side, looking out, with patrols round the posts.
 - **The one fix:** the post is now worked out from the tower's **door** instead of its middle, so the tower's guards stand outside it again.
-- **No new AI or combat system:** soldiers on the lookout or the wall walkways would need new movement. The tower still shoots from its lookout as before.
+- **No new AI or combat system.** The tower still shoots from its lookout as before. Guards on the walls are in section 1.4.
+
+### 1.4 Wall-walk: on top of the walls (added after the first review)
+
+You and your soldiers can now stand guard on top of the walls and walk along them.
+
+**Where you can stand:**
+- **Stone walls:** on top, along the coping (1.70 m up) or, from level 2, the timber walkway (1.76 m).
+  - The tops are now flush, so you can walk across corners and junctions; the taller corner piers are gone.
+  - The level 3 corner crowns stay.
+- **Palisades:** on their **fighting step**, a plank walkway on posts 0.73 m up behind the logs, so your head and shoulders show over the points.
+  - Every palisade now has one at every level; before, only level 2 and up did. Level 2 adds braces under it.
+- **Which side the step is on:** the game works out the inside of what the wall encloses, by checking which side of the wall is shut in, and puts the step there. On an open wall it goes south or east; at a corner, between its arms.
+- **What you can't walk on:**
+  - **Gates:** the wall-walk stops there, and you climb down and up again.
+  - **Off a wall's sides:** you stay on the top or the step.
+  - **From a palisade's step onto a stone wall:** you can, and step up 1 m.
+
+**You:**
+- **E beside a wall** climbs onto its top ("E: climb onto the wall"). **E on the wall** climbs down beside you, on the side you're facing ("On the wall · E: climb down").
+- **Walking:** the usual keys, at the wall's height, in third and first person. The camera works as on the ground.
+- **Not while** on horseback, at a helm, or inside a building.
+
+**Soldiers on guard duty:**
+- **Wall posts:** walls within 10D's guard area get posts, corners and junctions first, then at least 5 tiles apart along the walls, up to 12. Each looks outward.
+- **Who takes them:** after 10D's posts at towers, gates and the barracks are filled (two guards each, as before), the rest of the guards go to the wall posts, one each, the nearest first. Any left over stand in the ring as before.
+- **Getting up there:** a guard walks to the open ground beside its post's wall, climbs up, and stands on the top at the wall's height, the climb eased rather than a jump.
+- **Patrols** walk along the walls between the wall posts when there are two or more. Where the walls don't join, they climb down and up again by the next post.
+- **Coming down:** guards come down when ordered to follow or hold, when they go after a wolf or raider near their post (fighting as before), or when their wall is taken down.
+- **What's reused:** 10D's guard duty, the soldiers' movement and fighting, and their route-finding on the ground.
+  - The only changes: where a soldier may step (along the walls' tops when on one) and the height it's drawn at.
+  - Archers shoot from wherever they stand, with damage and range unchanged.
+
+**Saves:**
+- **Nothing new is saved.** Who's on a wall follows from where they stand: a soldier or you saved on a wall's tile is back on it after loading.
+- **Old saves** are unaffected.
+
+**Comparison switch:** `?wallWalk=0` (natively `--wallWalk=0`) turns all of this off. `?defences=0` turns it off too.
 
 ---
 
@@ -71,6 +108,7 @@ All tests were run in this session. Logs are in `perf/defensive_structures/logs/
 
 | Test | Result |
 |---|---|
+| **Wall-walk test** (`tools/wallwalk_test.gd`, new) | *(see the wall-walk run below)* |
 | **Defence test** (`tools/defences_test.gd`, new) | **10/10** (1/1 with `--defences=0`) |
 | Smoke test, 10 settings: default, `--defences=0`, `--upgrades=0`, `--enterable=0`, `--buildSystem=0`, `--rewards=0`, `--unlockables=0`, `--quests=0`, `--objectives=0`, `--progression=0` | **396/396 in all 10** |
 | 14C upgrade test | 43/43 (2/2 with `--upgrades=0`) |
@@ -143,6 +181,12 @@ In `perf/defensive_structures/shots/`, 1280×720, software renderer:
 - **`tower_outside_after.jpg`, `tower_lookout_after.jpg`, `tower_guards_after.jpg`:** the tower from outside, its lookout, and soldiers on guard duty. Trees around the compound partly hide the first, and the third shows the guards by the wall rather than clearly at the tower's door; the defence test is what checks the post's position.
 - **Browser:** `perf/defensive_structures/browser/`, from the three browser tests (1280 px JPGs).
 - **Before:** the same pictures with `?defences=0`, named `_before`.
+- **Wall-walk:**
+  - **`wall_guards_L2_after.jpg`, `wall_guards_L3_after.jpg`:** the compound from above with guards on its walls (4 of 10 took wall posts; the rest stand at the tower and gate posts and in the ring).
+  - **`wall_guard_close_after.jpg`:** guards on the stone walkway and on the palisade's fighting step.
+  - **`wall_you_palisade_after.jpg`:** you on the west palisade's step.
+  - **`wall_you_stone_after.jpg`:** you on the north stone wall.
+  - **`wall_you_stone_first_person_after.jpg`:** first person from the stone wall, looking out over it.
 
 ---
 
@@ -150,7 +194,8 @@ In `perf/defensive_structures/shots/`, 1280×720, software renderer:
 
 **New:**
 - **`game/tools/defences_test.gd`:** the defence test.
-- **`game/tools/defences_shots.gd`:** the screenshots.
+- **`game/tools/defences_shots.gd`:** the screenshots (and `--wallOnly=1` for the wall-walk ones).
+- **`game/tools/wallwalk_test.gd`:** the wall-walk test.
 
 **Changed:**
 - **`game/scripts/enterable_models.gd`:**
@@ -158,16 +203,19 @@ In `perf/defensive_structures/shots/`, 1280×720, software renderer:
   - `gate_leaf(kind, level)`;
   - the tower's arrow slits.
 - **`game/scripts/structure.gd`:** walls and gates drawn as their pieces from their joined sides, and redrawn when those change; the level in the piece rather than a trim; the gate's hinged leaves and how open they are; `?defences=0`.
+- **`game/scripts/world.gd`:** wall-walk: the walkable walls, where on their tops you can stand and how high, the way along them, and which side a wall encloses.
+- **`game/scripts/soldier.gd`:** wall-walk: climbing up to a post on a wall and down, stepping along the walls' tops, and the height drawn at.
 - **`game/scripts/main.gd`:**
+  - wall-walk: the palisades' step sides, E to climb up and down, the hints, the wall posts and wall patrols in guard duty, and coming down when a wall goes;
   - `_tick_gates` (gates open for your people);
   - a tower's guard post at its door;
   - the switch.
 - **`game/tools/smoke_test.gd`, `game/tools/building_test.gd`, `game/tools/upgrades_test.gd`:** with 14D on, they check walls and gates as joined pieces (section 2).
 
 **Not changed:**
-- player movement and controls;
+- player movement and controls, apart from where you may stand when on a wall (E to climb, as at the tower's ladder);
 - combat and damage values (tower, trap and oil as 14C left them);
-- AI, apart from where a tower's 10D guard post is worked out;
+- AI, apart from where a tower's 10D guard post is worked out and the wall posts and patrols;
 - world generation;
 - placement, costs, health and the save format;
 - server, networking and Turso.
@@ -177,8 +225,13 @@ In `perf/defensive_structures/shots/`, 1280×720, software renderer:
 ## 6. Known limitations
 
 - **No new defensive building types.** There's no separate watchtower or gatehouse: the archer tower at level 2 is the *Watchtower* and at level 3 the *Bastion tower* (14C), and the gate and oil gate are the gates. New types would change the build menu and the economy.
-- **Wall walkways and battlements are looks only.** You and your soldiers can't walk on a wall: walls are solid one-tile blocks, and walking on them would mean changes to player movement and AI. The tower's lookout is the place to stand up high, as in 14B.
-- **No soldiers on the tower lookout or the walls** for the same reason. Guards stand outside the tower's door (10D, now fixed).
+- **Wall-walk limits:**
+  - **Gates break the wall-walk:** you and patrols climb down and up again there.
+  - **No ladders or stairs are drawn:** you climb with E, and soldiers climb straight up beside the wall.
+  - **Clipping at junctions:** at a palisade T-junction or crossing, the step can pass through a log end. On a stone wall at level 2 and 3, walking at its very edge can pass through the rail or a merlon.
+  - **Enemies:** wolves and raiders can still reach someone on a wall from beside it, as with walls before. A wall-top gives no extra protection or range.
+  - **Who goes up:** only soldiers on guard duty, not settlers, and not soldiers following you (they stay on the ground when you're up).
+- **No soldiers on the tower lookout:** guards stand outside the tower's door (10D, now fixed).
 - **Gates open for anyone of yours nearby, and never against enemies.** A gate stays shut to wolves and raiders as it always has; that's how passage works, not the leaves. A raider beside a gate while one of your people is also near sees it open, but still can't pass.
 - **The gate's leaves cast their own shadows,** one more draw call each, as they move and can't join a shadow batch.
 - **Walls meet only walls and gates.** A wall against a building ends with a post, as before.
