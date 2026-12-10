@@ -1,0 +1,514 @@
+// MP1 (MULTIPLAYER_MP1_NETWORKING_FOUNDATION.md): the room server tested over
+// real WebSockets, and measured.
+//
+// Local (the default): against `wrangler dev --local` (workerd, the runtime
+// Cloudflare runs, with Durable Objects), started with a test ticket secret.
+// Tickets are signed here with that secret, as the Worker's /api/mp/ticket
+// would sign them after checking an account.
+//   node scripts/mp-load-test.mjs --url http://127.0.0.1:8787 --secret <the dev secret> [--short] [--out results.json]
+// --short: the server was started with short timings (MP_TIMEOUT_MS=4000,
+// MP_AUTH_TIMEOUT_MS=3000, MP_GRACE_MS=4000, MP_EMPTY_ROOM_MS=4000), so the
+// timeout, grace and cleanup scenarios run quickly.
+//
+// Deployed: --url https://<your worker> --deployed: each test player is made
+// with POST /api/players and gets its tickets from POST /api/mp/ticket (the
+// real account path). Nothing here can tell a local run from a deployed one
+// but the URL: say which it was when you report the numbers.
+import { signTicket } from "../src/mp.js";
+import { readFileSync, existsSync } from "node:fs";
+import { execSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+
+const arg = (k, d) => {
+  const i = process.argv.indexOf("--" + k);
+  return i < 0 ? d : (process.argv[i + 1] && !process.argv[i + 1].startsWith("--") ? process.argv[i + 1] : true);
+};
+const BASE = String(arg("url", "http://127.0.0.1:8787")).replace(/\/$/, "");
+const WS_BASE = BASE.replace(/^http/, "ws");
+const SECRET = arg("secret", "");
+const DEPLOYED = !!arg("deployed", false);
+const SHORT = !!arg("short", false);
+const OUT = arg("out", "");
+const ONLY = arg("only", "");
+
+const results = { base: BASE, deployed: DEPLOYED, short_timings: SHORT, started: new Date().toISOString(), scenarios: [], measurements: {} };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let pass = 0;
+let fail = 0;
+
+function check(name, ok, detail = "") {
+  if (ok) pass++;
+  else fail++;
+  results.scenarios.push({ name, ok, detail });
+  console.log(`MP_TEST ${name} ${ok ? "PASS" : "FAIL"} ${detail}`);
+}
+
+// ---------- Players and tickets ----------
+
+let playerSeq = 0;
+async function newPlayer(name) {
+  if (DEPLOYED) {
+    const r = await fetch(`${BASE}/api/players`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+    const p = await r.json();
+    return { pid: p.id, name, token: p.token };
+  }
+  return { pid: `test-${process.pid}-${++playerSeq}`, name };
+}
+
+async function ticketFor(p, room = "*", opts = {}) {
+  if (DEPLOYED) {
+    const r = await fetch(`${BASE}/api/mp/ticket`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.token}` }, body: JSON.stringify({ room }) });
+    return (await r.json()).ticket;
+  }
+  return signTicket(opts.secret ?? SECRET, { pid: p.pid, name: p.name, room, ...opts });
+}
+
+async function createRoom(p) {
+  const r = await fetch(`${BASE}/api/mp/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket: await ticketFor(p) }) });
+  const d = await r.json();
+  if (r.status !== 201) throw new Error("create failed " + r.status + " " + JSON.stringify(d));
+  return d.room;
+}
+
+// ---------- A client ----------
+
+class Client {
+  constructor(name) {
+    this.name = name;
+    this.msgs = [];
+    this.sent = 0;
+    this.recv = 0;
+    this.bytesOut = 0;
+    this.bytesIn = 0;
+    this.closed = null;
+    this.waiters = [];
+  }
+
+  open(room) {
+    return new Promise((resolve, reject) => {
+      this.t0 = performance.now();
+      this.ws = new WebSocket(`${WS_BASE}/api/mp/rooms/${room}/ws`);
+      this.ws.onopen = () => {
+        this.opened = performance.now();
+        resolve(this);
+      };
+      this.ws.onerror = (e) => {
+        if (!this.opened) reject(new Error("ws error"));
+      };
+      this.ws.onmessage = (ev) => {
+        this.recv++;
+        this.bytesIn += Buffer.byteLength(String(ev.data));
+        let m;
+        try {
+          m = JSON.parse(ev.data);
+        } catch {
+          m = { t: "?", raw: ev.data };
+        }
+        m._at = performance.now();
+        this.msgs.push(m);
+        this.waiters = this.waiters.filter((w) => !w(m));
+      };
+      this.ws.onclose = (ev) => {
+        this.closed = { code: ev.code, reason: ev.reason };
+        this.waiters = this.waiters.filter((w) => !w({ t: "_closed", code: ev.code }));
+      };
+    });
+  }
+
+  send(obj) {
+    const s = typeof obj === "string" ? obj : JSON.stringify(obj);
+    this.sent++;
+    this.bytesOut += Buffer.byteLength(s);
+    this.ws.send(s);
+  }
+
+  wait(pred, ms = 5000) {
+    const found = this.msgs.find(pred);
+    if (found) return Promise.resolve(found);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(null), ms);
+      this.waiters.push((m) => {
+        if (m.t === "_closed" && !pred(m)) return false;
+        if (pred(m) || m.t === "_closed") {
+          clearTimeout(timer);
+          resolve(pred(m) ? m : null);
+          return true;
+        }
+        return false;
+      });
+    });
+  }
+
+  // The server's close: the close frame, or its "bye" message (sent first). A
+  // client that never sent anything doesn't always get the frame itself
+  // locally (workerd + Node's WebSocket): it takes "bye" as the close, as the
+  // game's client does.
+  async closedOrBye(ms = 6000) {
+    const bye = await this.wait((m) => m.t === "bye" || m.t === "_closed", ms);
+    if (this.closed) return this.closed;
+    if (bye?.t === "bye") {
+      this.close();
+      return { code: bye.code, reason: bye.reason, via: "bye" };
+    }
+    return null;
+  }
+
+  waitClose(ms = 6000) {
+    if (this.closed) return Promise.resolve(this.closed);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(null), ms);
+      const check = () => {
+        if (this.closed) {
+          clearTimeout(timer);
+          resolve(this.closed);
+        } else setTimeout(check, 20);
+      };
+      check();
+    });
+  }
+
+  async join(room, player, ticketOpts) {
+    await this.open(room);
+    this.send({ v: 1, t: "auth", ticket: await ticketFor(player, room, ticketOpts) });
+    const w = await this.wait((m) => m.t === "welcome" || m.t === "error");
+    this.connectMs = performance.now() - this.t0;
+    return w;
+  }
+
+  close() {
+    try {
+      this.ws.close(1000);
+    } catch {}
+  }
+}
+
+async function joinMany(room, n, prefix) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const c = new Client(`${prefix}${i}`);
+    const p = await newPlayer(`${prefix}${i}`);
+    c.player = p;
+    const w = await c.join(room, p);
+    out.push({ c, w });
+  }
+  return out;
+}
+
+const stats = (xs) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const q = (f) => s[Math.min(s.length - 1, Math.floor(f * (s.length - 1)))];
+  return { n: s.length, min: +s[0]?.toFixed(2), p50: +q(0.5)?.toFixed(2), p95: +q(0.95)?.toFixed(2), max: +s[s.length - 1]?.toFixed(2), mean: +(s.reduce((a, b) => a + b, 0) / (s.length || 1)).toFixed(2) };
+};
+
+// ---------- The server process (local only) ----------
+
+function workerdStats() {
+  if (DEPLOYED) return null;
+  try {
+    const pids = execSync("pgrep -f 'workerd serve'").toString().trim().split(/\s+/).filter(Boolean);
+    let rss = 0;
+    let cpu = 0;
+    for (const pid of pids) {
+      if (!existsSync(`/proc/${pid}/status`)) continue;
+      const st = readFileSync(`/proc/${pid}/status`, "utf8");
+      rss += Number(/VmRSS:\s+(\d+)/.exec(st)?.[1] ?? 0);
+      const f = readFileSync(`/proc/${pid}/stat`, "utf8").split(") ")[1].split(" ");
+      cpu += Number(f[11]) + Number(f[12]);   // utime + stime, clock ticks
+    }
+    return { rss_mb: +(rss / 1024).toFixed(1), cpu_ticks: cpu, processes: pids.length };
+  } catch {
+    return null;
+  }
+}
+
+// ---------- Scenarios ----------
+
+async function scenarioConnections(n) {
+  const host = await newPlayer("Host");
+  const room = await createRoom(host);
+  const before = workerdStats();
+  const joined = await joinMany(room, n, `P${n}-`);
+  const welcomes = joined.filter((j) => j.w?.t === "welcome");
+  // Everyone sees everyone: the last welcome lists all n.
+  const last = welcomes[welcomes.length - 1]?.w;
+  await sleep(300);
+  // Every earlier client heard a presence join for each later one.
+  const heard = joined.map(({ c }, i) => c.msgs.filter((m) => m.t === "presence" && m.event === "join").length === n - 1 - i);
+  // Round trips: 40 pings each, 50 ms apart, all clients at once.
+  const rtts = [];
+  await Promise.all(joined.map(async ({ c }) => {
+    for (let s = 0; s < 40; s++) {
+      const ts = performance.now();
+      c.send({ v: 1, t: "ping", seq: s, ts });
+      const pong = await c.wait((m) => m.t === "pong" && m.seq === s);
+      if (pong) rtts.push(pong._at - ts);
+      await sleep(50);
+    }
+  }));
+  const during = workerdStats();
+  const status = joined[0].c;
+  status.send({ v: 1, t: "status", id: 9 });
+  const room_msg = await status.wait((m) => m.t === "room" && m.ref === 9);
+  const ok = welcomes.length === n && last.members.length === n && heard.every(Boolean) && rtts.length === n * 40 && room_msg?.members.length === n;
+  check(`connections_${n}`, ok, `welcomed ${welcomes.length}/${n}, members ${last?.members.length}, presence heard ${heard.filter(Boolean).length}/${n}, pongs ${rtts.length}/${n * 40}`);
+  results.measurements[`connections_${n}`] = {
+    connect_ms: stats(joined.map(({ c }) => c.connectMs)),
+    rtt_ms: stats(rtts),
+    server: { before, during },
+  };
+  for (const { c } of joined) c.close();
+  await sleep(300);
+  return room;
+}
+
+async function scenarioBandwidth(n = 8, seconds = 30) {
+  // Idle play: each client sends the heartbeat (every 5 s), as the game does.
+  const host = await newPlayer("Host");
+  const room = await createRoom(host);
+  const joined = await joinMany(room, n, "BW-");
+  await sleep(500);
+  for (const { c } of joined) {
+    c.bytesOut = 0;
+    c.bytesIn = 0;
+    c.sent = 0;
+    c.recv = 0;
+  }
+  const s0 = workerdStats();
+  const t0 = performance.now();
+  let seq = 0;
+  const timer = setInterval(() => {
+    for (const { c } of joined) c.send({ v: 1, t: "ping", seq: seq, ts: performance.now() });
+    seq++;
+  }, 5000);
+  await sleep(seconds * 1000);
+  clearInterval(timer);
+  const secs = (performance.now() - t0) / 1000;
+  const s1 = workerdStats();
+  const per = joined.map(({ c }) => ({ up: c.bytesOut / secs, down: c.bytesIn / secs }));
+  results.measurements.bandwidth_idle_8 = {
+    seconds: +secs.toFixed(1),
+    per_player_bytes_per_s: { up: +(per.reduce((a, b) => a + b.up, 0) / n).toFixed(1), down: +(per.reduce((a, b) => a + b.down, 0) / n).toFixed(1) },
+    server: { before: s0, after: s1, cpu_ticks_used: s1 && s0 ? s1.cpu_ticks - s0.cpu_ticks : null },
+  };
+  // Throughput: every client at 15 messages a second (under the 20/s limit) for 10 s.
+  for (const { c } of joined) {
+    c.sent = 0;
+    c.recv = 0;
+    c.bytesOut = 0;
+    c.bytesIn = 0;
+  }
+  const t1 = performance.now();
+  const s2 = workerdStats();
+  await Promise.all(joined.map(async ({ c }) => {
+    for (let i = 0; i < 150; i++) {
+      c.send({ v: 1, t: "ping", seq: 100000 + i, ts: performance.now() });
+      await sleep(1000 / 15);
+    }
+  }));
+  await sleep(500);
+  const s3 = workerdStats();
+  const dt = (performance.now() - t1) / 1000;
+  const sent = joined.reduce((a, { c }) => a + c.sent, 0);
+  const got = joined.reduce((a, { c }) => a + c.msgs.filter((m) => m.t === "pong" && m.seq >= 100000).length, 0);
+  const limited = joined.reduce((a, { c }) => a + c.msgs.filter((m) => m.code === "rate_limited").length, 0);
+  results.measurements.throughput_8x15 = {
+    seconds: +dt.toFixed(1), sent, answered: got, rate_limited: limited, messages_per_s_in: +(sent / dt).toFixed(1), messages_per_s_out: +(got / dt).toFixed(1),
+    per_player_bytes_per_s: { up: +(joined.reduce((a, { c }) => a + c.bytesOut, 0) / n / dt).toFixed(1), down: +(joined.reduce((a, { c }) => a + c.bytesIn, 0) / n / dt).toFixed(1) },
+    server: { before: s2, after: s3, cpu_ticks_used: s3 && s2 ? s3.cpu_ticks - s2.cpu_ticks : null },
+  };
+  check("throughput_8_players_15_per_s", got === sent && limited === 0, `${got}/${sent} answered, ${limited} limited`);
+  for (const { c } of joined) c.close();
+  await sleep(300);
+}
+
+async function scenarioSecurity() {
+  const host = await newPlayer("Host");
+  const room = await createRoom(host);
+  const p = await newPlayer("Eve");
+  const tries = {
+    forged_signature: await ticketFor(p, room, { secret: "not-the-server-secret-xxxxxxxx" }),
+    expired: await ticketFor(p, room, { now: Date.now() - 120_000 }),
+    wrong_room: await ticketFor(p, "ZZZZZZ"),
+    garbage: "abc.def",
+  };
+  for (const [name, ticket] of Object.entries(tries)) {
+    const c = new Client(name);
+    await c.open(room);
+    c.send({ v: 1, t: "auth", ticket });
+    const e = await c.wait((m) => m.t === "error");
+    const cl = await c.waitClose();
+    check(`auth_${name}_refused`, e && ["bad_ticket", "ticket_expired", "wrong_room"].includes(e.code) && cl?.code === 4401, `${e?.code}, close ${cl?.code}`);
+  }
+  // A ticket used twice (a replay).
+  const t = await ticketFor(p, room);
+  const a = new Client("a");
+  await a.open(room);
+  a.send({ v: 1, t: "auth", ticket: t });
+  await a.wait((m) => m.t === "welcome");
+  const b = new Client("b");
+  await b.open(room);
+  b.send({ v: 1, t: "auth", ticket: t });
+  const e = await b.wait((m) => m.t === "error");
+  check("auth_ticket_replay_refused", e?.code === "ticket_used" && (await b.waitClose())?.code === 4401, e?.code);
+  a.close();
+  // Anything before auth.
+  const c = new Client("noauth");
+  await c.open(room);
+  c.send({ v: 1, t: "status" });
+  const e2 = await c.wait((m) => m.t === "error");
+  check("message_before_auth_refused", e2?.code === "not_authenticated" && (await c.waitClose())?.code === 4401, e2?.code);
+  // An unsupported protocol version.
+  const d = new Client("v99");
+  await d.open(room);
+  d.send({ v: 99, t: "auth", ticket: await ticketFor(p, room) });
+  const e3 = await d.wait((m) => m.t === "error");
+  check("unsupported_version_refused", e3?.code === "unsupported_version" && (await d.waitClose())?.code === 4400, e3?.code);
+  // Invalid and unknown rooms.
+  // (A WebSocket to a bad code: the Worker answers 400 before any upgrade, so it never opens.)
+  let opened = true;
+  try {
+    await new Client("badcode").open("bad-1");
+  } catch {
+    opened = false;
+  }
+  const plain = await fetch(`${BASE}/api/mp/rooms/bad-1/ws`);
+  check("invalid_room_code_refused", !opened && plain.status === 400, `opened ${opened}, http ${plain.status}`);
+  const nr = new Client("nr");
+  await nr.open("QQQQQQ");
+  const e4 = await nr.wait((m) => m.t === "error");
+  const nc = await nr.closedOrBye();
+  check("unknown_room_refused", e4?.code === "no_such_room" && nc?.code === 4404, `${e4?.code}, close ${nc?.code} ${nc?.reason}`);
+  // Creating a room needs a valid ticket.
+  const cr = await fetch(`${BASE}/api/mp/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket: "x.y" }) });
+  check("create_room_needs_a_ticket", cr.status === 401, `${cr.status}`);
+}
+
+async function scenarioFullAndDuplicate() {
+  const host = await newPlayer("Host");
+  const room = await createRoom(host);
+  const joined = await joinMany(room, 8, "F-");
+  const ninth = new Client("ninth");
+  const w = await ninth.join(room, await newPlayer("Ninth"));
+  check("ninth_player_refused_room_full", w?.code === "room_full" && (await ninth.waitClose())?.code === 4403, `${w?.code}, close ${ninth.closed?.code}`);
+  // The same player again (a second tab, a refresh): the old connection is replaced; the room still has 8.
+  const again = new Client("again");
+  const w2 = await again.join(room, joined[3].c.player);
+  const oldClosed = await joined[3].c.waitClose();
+  const othersSaw = await joined[0].c.wait((m) => m.t === "presence" && m.event === "back" && m.who.id === joined[3].c.player.pid);
+  check("duplicate_join_replaces_old_session", w2?.t === "welcome" && w2.members.length === 8 && oldClosed?.code === 4409 && !!othersSaw, `welcome ${w2?.t}, members ${w2?.members?.length}, old closed ${oldClosed?.code}`);
+  for (const { c } of joined) c.close();
+  again.close();
+  await sleep(300);
+}
+
+async function scenarioReconnect() {
+  const host = await newPlayer("Host");
+  const room = await createRoom(host);
+  const [a, b] = (await joinMany(room, 2, "R-")).map((j) => j.c);
+  // A clean disconnect (the tab closed): others see "away", the seat is kept...
+  a.close();
+  const away = await b.wait((m) => m.t === "presence" && m.event === "away" && m.who.id === a.player.pid);
+  // ... and they come back with a new ticket (a refresh): "back", same seat.
+  const a2 = new Client("a2");
+  const w = await a2.join(room, a.player);
+  const back = await b.wait((m) => m.t === "presence" && m.event === "back" && m.who.id === a.player.pid);
+  check("disconnect_and_reconnect_keep_the_seat", !!away && w?.t === "welcome" && w.members.length === 2 && !!back, `away ${!!away}, rejoined ${w?.t} with ${w?.members?.length}, back ${!!back}`);
+  // A browser refresh: the old socket dropped without a close, a new one opens at once.
+  const a3 = new Client("a3");
+  const w3 = await a3.join(room, a.player);
+  const replaced = await a2.waitClose();
+  check("browser_refresh_takes_over_the_seat", w3?.t === "welcome" && w3.members.length === 2 && replaced?.code === 4409, `members ${w3?.members?.length}, old closed ${replaced?.code}`);
+  // A network interruption: the socket killed abruptly (no close frame from the client).
+  const tcp = a3.ws;
+  const t0 = performance.now();
+  try {
+    tcp._socket?.destroy?.();
+  } catch {}
+  tcp.close(4000, "network");   // (Node's WebSocket can't drop TCP silently; an abnormal close stands in)
+  const away2 = await b.wait((m) => m.t === "presence" && m.event === "away" && m._at > t0);
+  const a4 = new Client("a4");
+  const w4 = await a4.join(room, a.player);
+  check("network_interruption_then_reconnect", !!away2 && w4?.t === "welcome", `away ${!!away2}, rejoined ${w4?.t}`);
+  a4.close();
+  b.close();
+  await sleep(300);
+}
+
+async function scenarioMalformedAndRate() {
+  const host = await newPlayer("Host");
+  const room = await createRoom(host);
+  const [c] = (await joinMany(room, 1, "M-")).map((j) => j.c);
+  for (const raw of ["{nope", JSON.stringify({ v: 1, t: "fly" }), JSON.stringify({ v: 1, t: "ping", seq: "x" }), JSON.stringify({ v: 1, t: "ping", seq: 1, extra: 1 })]) {
+    c.send(raw);
+    await sleep(150);
+  }
+  const got = c.msgs.filter((m) => m.t === "error").map((m) => m.code);
+  check("malformed_messages_refused", JSON.stringify(got) === JSON.stringify(["malformed", "unknown_type", "bad_field", "unknown_field"]), got.join(","));
+  // Too large.
+  c.send(JSON.stringify({ v: 1, t: "ping", seq: 1, pad: "x".repeat(4000) }));
+  const big = await c.wait((m) => m.t === "error" && m.code === "too_large");
+  check("oversized_message_refused", !!big, big?.code);
+  // The fifth bad one closes the connection.
+  const closed = await c.waitClose(3000);
+  check("repeated_bad_messages_close_the_socket", closed?.code === 4400, `${closed?.code}`);
+  // Excessive rate: 200 at once.
+  const [d] = (await joinMany(room, 1, "Flood-")).map((j) => j.c);
+  for (let i = 0; i < 200; i++) d.send({ v: 1, t: "ping", seq: i });
+  const limited = await d.wait((m) => m.t === "error" && m.code === "rate_limited");
+  const shut = await d.waitClose(4000);
+  const answered = d.msgs.filter((m) => m.t === "pong").length;
+  check("excessive_rate_limited_then_closed", !!limited && shut?.code === 4429 && answered <= 45, `pongs ${answered}, limited ${!!limited}, close ${shut?.code}`);
+}
+
+async function scenarioTimings() {
+  // Needs the short timings (--short).
+  const host = await newPlayer("Host");
+  const room = await createRoom(host);
+  // No auth at all: closed.
+  const idle = new Client("idle");
+  await idle.open(room);
+  const ac = await idle.closedOrBye(9000);
+  check("unauthenticated_socket_times_out", ac?.code === 4401, `${ac?.code}`);
+  // Silent after joining: dropped (timeout), then the seat expires (leave).
+  const [a, b] = (await joinMany(room, 2, "T-")).map((j) => j.c);
+  const hb = setInterval(() => b.send({ v: 1, t: "ping", seq: 0 }), 1000);   // (b keeps its heartbeat)
+  const tc = await a.waitClose(9000);
+  const away = await b.wait((m) => m.t === "presence" && m.event === "away" && m.who.id === a.player.pid, 3000);
+  const left = await b.wait((m) => m.t === "presence" && m.event === "leave" && m.who.id === a.player.pid, 9000);
+  check("silent_player_times_out_then_seat_expires", tc?.code === 4408 && !!away && !!left && left.members.length === 1, `close ${tc?.code}, away ${!!away}, leave ${!!left}`);
+  clearInterval(hb);
+  // Leaving on purpose: at once.
+  b.send({ v: 1, t: "leave" });
+  const lc = await b.waitClose();
+  check("leave_closes_cleanly", lc?.code === 1000, `${lc?.code}`);
+  // Empty, then removed: joining afterwards finds no room.
+  await sleep(10_000);
+  const late = new Client("late");
+  const w = await late.join(room, await newPlayer("Late"));
+  check("empty_room_is_removed", w?.code === "no_such_room", w?.code ?? w?.t);
+}
+
+// ---------- Run ----------
+
+const run = async () => {
+  const only = (k) => !ONLY || String(ONLY).split(",").includes(k);
+  if (SHORT) {
+    if (only("timings")) await scenarioTimings();
+  } else {
+    if (only("conn")) for (const n of [1, 2, 4, 8]) await scenarioConnections(n);
+    if (only("security")) await scenarioSecurity();
+    if (only("full")) await scenarioFullAndDuplicate();
+    if (only("reconnect")) await scenarioReconnect();
+    if (only("malformed")) await scenarioMalformedAndRate();
+    if (only("bandwidth")) await scenarioBandwidth(8, 30);
+  }
+  results.passed = pass;
+  results.failed = fail;
+  console.log(`MP_TEST_DONE ${pass}/${pass + fail}`);
+  if (OUT) writeFileSync(OUT, JSON.stringify(results, null, 1));
+  process.exit(fail ? 1 : 0);
+};
+run().catch((e) => {
+  console.error(e);
+  process.exit(2);
+});

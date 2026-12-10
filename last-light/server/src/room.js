@@ -1,0 +1,294 @@
+// MP1 (MULTIPLAYER_MP1_NETWORKING_FOUNDATION.md): a game room, one Durable
+// Object per room code. It holds the room's WebSocket connections (up to
+// MAX_PLAYERS players), checks every join ticket itself, keeps who's in the
+// room and who has dropped out (their seat kept for GRACE_MS), answers
+// heartbeats, and removes itself once it has been empty for EMPTY_ROOM_MS.
+//
+// It uses the WebSocket Hibernation API (state.acceptWebSocket): between
+// messages and alarms the object may be evicted from memory while the
+// connections stay open, so a quiet room isn't billed as running. What must
+// survive that lives in each socket's attachment (who it is, when it was last
+// heard) and in the object's storage (the room, its members, used tickets);
+// the rate buckets are in memory only (after a wake they start full).
+//
+// MP1 holds no game state: no positions, no world. MP2 adds the messages that
+// carry play; this object stays the room's coordinator either way.
+import {
+  CLOSE, MAX_PLAYERS, HEARTBEAT_MS, TIMEOUT_MS, AUTH_TIMEOUT_MS, GRACE_MS, EMPTY_ROOM_MS, MAX_BAD,
+  PROTOCOL_MAX, parseMessage, takeToken, verifyTicket, negotiate,
+} from "./mp.js";
+
+const SWEEP_MS = 2_500;
+
+export class GameRoom {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    this.buckets = new Map();   // ws -> token bucket (memory only)
+    // Timings: the defaults, or shorter ones a local test sets (wrangler dev --var).
+    const n = (k, d) => (Number.isFinite(Number(env?.[k])) && Number(env[k]) > 0 ? Number(env[k]) : d);
+    this.t = {
+      timeout: n("MP_TIMEOUT_MS", TIMEOUT_MS),
+      auth: n("MP_AUTH_TIMEOUT_MS", AUTH_TIMEOUT_MS),
+      grace: n("MP_GRACE_MS", GRACE_MS),
+      empty: n("MP_EMPTY_ROOM_MS", EMPTY_ROOM_MS),
+    };
+  }
+
+  // ---------- Requests from the Worker ----------
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/init") && request.method === "POST") {
+      // A new room (the Worker made the code). Refused if the code is taken.
+      const { code, creator, now } = await request.json();
+      if (await this.state.storage.get("meta")) return Response.json({ error: "taken" }, { status: 409 });
+      await this.state.storage.put({ meta: { code, creator, created: now }, members: {} });
+      await this.state.storage.setAlarm(Date.now() + this.t.empty);   // (removed if nobody ever joins)
+      return Response.json({ room: code });
+    }
+    if (url.pathname.endsWith("/ws")) {
+      if (request.headers.get("Upgrade") !== "websocket") return new Response("expected a WebSocket", { status: 426 });
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      this.state.acceptWebSocket(server);
+      server.serializeAttachment({ stage: "auth", opened: Date.now(), last: Date.now(), bad: 0 });
+      const meta = await this.state.storage.get("meta");
+      if (!meta) {
+        this.send(server, { t: "error", code: "no_such_room" });
+        this.close(server, CLOSE.no_such_room, "no_such_room");
+      } else {
+        await this.ensureAlarm();
+      }
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    return new Response("not found", { status: 404 });
+  }
+
+  // ---------- Messages ----------
+
+  async webSocketMessage(ws, raw) {
+    const att = ws.deserializeAttachment() || { stage: "auth", opened: Date.now(), last: Date.now(), bad: 0 };
+    const now = Date.now();
+    att.last = now;
+    let bucket = this.buckets.get(ws);
+    if (!bucket) this.buckets.set(ws, (bucket = {}));
+    if (!takeToken(bucket, now)) {
+      att.bad += 1;
+      ws.serializeAttachment(att);
+      if (att.bad >= MAX_BAD) return this.close(ws, CLOSE.rate_limited, "rate_limited");
+      return this.send(ws, { t: "error", code: "rate_limited" });
+    }
+    const { msg, error } = parseMessage(typeof raw === "string" ? raw : null);
+    if (error) {
+      att.bad += 1;
+      ws.serializeAttachment(att);
+      this.send(ws, { t: "error", code: error });
+      if (error === "unsupported_version" || att.bad >= MAX_BAD) this.close(ws, CLOSE.bad_message, error);
+      return;
+    }
+    if (att.stage !== "in" && msg.t !== "auth") {
+      this.send(ws, { t: "error", code: "not_authenticated", ref: msg.id });
+      return this.close(ws, CLOSE.unauthenticated, "not_authenticated");
+    }
+    switch (msg.t) {
+      case "auth":
+        return this.onAuth(ws, att, msg);
+      case "ping":
+        ws.serializeAttachment(att);
+        return this.send(ws, { t: "pong", seq: msg.seq, ts: msg.ts, st: now });
+      case "status": {
+        ws.serializeAttachment(att);
+        const meta = await this.state.storage.get("meta");
+        return this.send(ws, { t: "room", room: meta?.code, members: await this.memberList(), max: MAX_PLAYERS, created: meta?.created, uptime: now - (meta?.created ?? now), ref: msg.id });
+      }
+      case "leave": {
+        att.stage = "left";
+        ws.serializeAttachment(att);
+        await this.removeMember(att.pid, "leave");
+        return this.close(ws, CLOSE.normal, "left");
+      }
+    }
+  }
+
+  async onAuth(ws, att, msg) {
+    if (att.stage === "in") return this.send(ws, { t: "error", code: "already_authenticated", ref: msg.id });
+    const v = negotiate(msg.min, msg.max ?? msg.v);
+    if (!v) {
+      this.send(ws, { t: "error", code: "unsupported_version", msg: `server speaks ${PROTOCOL_MAX}` });
+      return this.close(ws, CLOSE.bad_message, "unsupported_version");
+    }
+    const meta = await this.state.storage.get("meta");
+    if (!meta) {
+      this.send(ws, { t: "error", code: "no_such_room" });
+      return this.close(ws, CLOSE.no_such_room, "no_such_room");
+    }
+    let ticket;
+    try {
+      ticket = await verifyTicket(this.env.MP_TICKET_SECRET, msg.ticket, { room: meta.code });
+    } catch (e) {
+      this.send(ws, { t: "error", code: e.message });
+      return this.close(ws, CLOSE.unauthenticated, e.message);
+    }
+    // A ticket is good once (kept until it would have expired anyway).
+    const nkey = "n:" + ticket.n;
+    if (await this.state.storage.get(nkey)) {
+      this.send(ws, { t: "error", code: "ticket_used" });
+      return this.close(ws, CLOSE.unauthenticated, "ticket_used");
+    }
+    await this.state.storage.put(nkey, ticket.exp);
+    const members = (await this.state.storage.get("members")) || {};
+    const known = members[ticket.pid];
+    if (!known && Object.keys(members).length >= MAX_PLAYERS) {
+      this.send(ws, { t: "error", code: "room_full" });
+      return this.close(ws, CLOSE.room_full, "room_full");
+    }
+    // The same player already connected: that older connection is replaced
+    // (a refresh, a second tab): one session per player per room.
+    let replaced = false;
+    for (const other of this.state.getWebSockets()) {
+      if (other === ws) continue;
+      const oa = other.deserializeAttachment();
+      if (oa?.stage === "in" && oa.pid === ticket.pid) {
+        oa.stage = "replaced";
+        other.serializeAttachment(oa);
+        this.send(other, { t: "presence", event: "replaced", who: { id: ticket.pid, name: ticket.name } });
+        this.close(other, CLOSE.replaced, "replaced");
+        replaced = true;
+      }
+    }
+    const event = known ? (known.away ? "back" : (replaced ? "back" : "join")) : "join";
+    members[ticket.pid] = { name: ticket.name, joined: known?.joined ?? Date.now(), away: 0 };
+    await this.state.storage.put("members", members);
+    att.stage = "in";
+    att.pid = ticket.pid;
+    att.name = ticket.name;
+    att.v = v;
+    ws.serializeAttachment(att);
+    const list = this.listOf(members);
+    this.send(ws, { t: "welcome", v, room: meta.code, you: { id: ticket.pid, name: ticket.name }, members: list, max: MAX_PLAYERS,
+      hb: HEARTBEAT_MS, timeout: this.t.timeout, grace: this.t.grace, ref: msg.id });
+    this.broadcast({ t: "presence", event, who: { id: ticket.pid, name: ticket.name }, members: list }, ws);
+    await this.ensureAlarm();
+  }
+
+  // ---------- Disconnects ----------
+
+  async webSocketClose(ws, code, reason) {
+    await this.dropped(ws);
+  }
+
+  async webSocketError(ws) {
+    await this.dropped(ws);
+  }
+
+  // A connection gone: if it was a player's current one, their seat is kept
+  // (away) for the grace period, for a reconnect.
+  async dropped(ws) {
+    this.buckets.delete(ws);
+    const att = ws.deserializeAttachment();
+    if (att?.stage !== "in") return;
+    att.stage = "closed";
+    ws.serializeAttachment(att);
+    const members = (await this.state.storage.get("members")) || {};
+    if (!members[att.pid]) return;
+    members[att.pid].away = Date.now();
+    await this.state.storage.put("members", members);
+    this.broadcast({ t: "presence", event: "away", who: { id: att.pid, name: att.name }, members: this.listOf(members) }, ws);
+    await this.ensureAlarm();
+  }
+
+  async removeMember(pid, event) {
+    const members = (await this.state.storage.get("members")) || {};
+    const m = members[pid];
+    if (!m) return;
+    delete members[pid];
+    await this.state.storage.put("members", members);
+    this.broadcast({ t: "presence", event, who: { id: pid, name: m.name }, members: this.listOf(members) });
+    await this.ensureAlarm();
+  }
+
+  // ---------- The sweep (an alarm, while there's anything to watch) ----------
+
+  async alarm() {
+    const now = Date.now();
+    const meta = await this.state.storage.get("meta");
+    if (!meta) return;
+    // Sockets: not authenticated in time, or silent too long.
+    for (const ws of this.state.getWebSockets()) {
+      const att = ws.deserializeAttachment();
+      if (!att) continue;
+      if (att.stage === "auth" && now - att.opened > this.t.auth) {
+        this.send(ws, { t: "error", code: "auth_timeout" });
+        this.close(ws, CLOSE.unauthenticated, "auth_timeout");
+      } else if (att.stage === "in" && now - att.last > this.t.timeout) {
+        this.send(ws, { t: "error", code: "timeout" });
+        this.close(ws, CLOSE.timeout, "timeout");
+        await this.dropped(ws);
+      }
+    }
+    // Seats kept past their grace: gone.
+    const members = (await this.state.storage.get("members")) || {};
+    for (const [pid, m] of Object.entries(members)) {
+      if (m.away && now - m.away > this.t.grace) await this.removeMember(pid, "leave");
+    }
+    // Used tickets past their expiry: forgotten.
+    const used = await this.state.storage.list({ prefix: "n:" });
+    const old = [...used].filter(([, exp]) => exp < now).map(([k]) => k);
+    if (old.length) await this.state.storage.delete(old);
+    // An empty room (no members, no sockets) for long enough: removed.
+    const left = (await this.state.storage.get("members")) || {};
+    const open = this.state.getWebSockets().filter((w) => w.deserializeAttachment()?.stage !== "closed").length;
+    if (Object.keys(left).length === 0 && open === 0) {
+      if (!meta.emptySince) {
+        meta.emptySince = now;
+        await this.state.storage.put("meta", meta);
+      } else if (now - meta.emptySince > this.t.empty) {
+        await this.state.storage.deleteAll();   // the room is gone; its code is free again
+        return;
+      }
+    } else if (meta.emptySince) {
+      delete meta.emptySince;
+      await this.state.storage.put("meta", meta);
+    }
+    await this.state.storage.setAlarm(now + SWEEP_MS);
+  }
+
+  async ensureAlarm() {
+    if ((await this.state.storage.getAlarm()) == null) await this.state.storage.setAlarm(Date.now() + SWEEP_MS);
+  }
+
+  // ---------- Helpers ----------
+
+  async memberList() {
+    return this.listOf((await this.state.storage.get("members")) || {});
+  }
+
+  listOf(members) {
+    return Object.entries(members).map(([id, m]) => ({ id, name: m.name, away: !!m.away }));
+  }
+
+  send(ws, data) {
+    try {
+      ws.send(JSON.stringify({ v: PROTOCOL_MAX, ...data }));
+    } catch {
+      /* the socket is already gone */
+    }
+  }
+
+  close(ws, code, reason) {
+    this.send(ws, { t: "bye", code, reason });
+    try {
+      ws.close(code, reason);
+    } catch {
+      /* already closed */
+    }
+  }
+
+  broadcast(data, except = null) {
+    for (const ws of this.state.getWebSockets()) {
+      if (ws === except) continue;
+      if (ws.deserializeAttachment()?.stage === "in") this.send(ws, data);
+    }
+  }
+}
