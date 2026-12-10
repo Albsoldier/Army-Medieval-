@@ -1,0 +1,2 @@
+  ok   hood up and hood down are both in the one surface (2344 and 2815 triangles); the F8 hood switch is off unless ?devlook=1
+EXIT 0

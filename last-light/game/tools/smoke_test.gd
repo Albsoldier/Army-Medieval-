@@ -501,7 +501,11 @@ func _run_game() -> void:
 	_check(line.size() == 3, "found room for a north-south wall")
 	for c in line:
 		main._try_build("wood_wall", c)
-	_check(is_equal_approx(main.buildings[line[1]].rotation.y, PI / 2), "walls in a north-south line turn to match")
+	if StructureScript.use_defences:
+		# (Phase 14D: drawn as the piece its neighbours make: a north-south run.)
+		_check(main.buildings[line[1]]._mask == 5, "walls in a north-south line turn to match (drawn as a north-south run)")
+	else:
+		_check(is_equal_approx(main.buildings[line[1]].rotation.y, PI / 2), "walls in a north-south line turn to match")
 	for c in line:
 		main._demolish(c)
 	_check(main.home == main.buildings[tent_cell].door_pos(), "the tent is your new home")   # (Phase 14B: at its door; its tile when it's one tile)
@@ -2011,7 +2015,7 @@ func _run_game() -> void:
 	for b in bp:
 		var village_house: bool = b.kind == "house" and StructureScript.use_village  # its own material (GRAPHICS_VILLAGE_BUILDINGS.md)
 		bp_ok = bp_ok and b._model != null and b._parts == [b._model] and b._model.mesh.get_surface_count() == (2 if b.kind == "house" else 1) \
-			and (village_house or b._model.get_surface_override_material(0) == StructureScript._building_material()) and b.hp == StructureScript.max_hp(b.kind) \
+			and (village_house or b._model.get_surface_override_material(0) == StructureScript._building_material() or (b.kind == "stone_wall" and StructureScript.use_defences)) and b.hp == StructureScript.max_hp(b.kind) \
 			and not world.is_walkable(world.cell_center(b.cell))
 	var bp_house2 = main._add_structure("house", _free_cells(world, bp_cells[0], 1, cells + bp_cells)[0])
 	await process_frame
@@ -2095,10 +2099,24 @@ func _run_game() -> void:
 		ro_poi_parts += (pn as Node).get_children().filter(func(c): return c is MeshInstance3D).size()
 	if world.render_opt:
 		var ro_before: int = ro_batch.multimesh.instance_count if ro_batch else -1
+		var ro_gone = ro_walls[2]._parts[0]   # (Phase 14D's check: its model, before it goes)
 		main._remove_structure(ro_walls[2].cell)
 		await process_frame
 		await process_frame
 		var ro_after: int = ro_batch.multimesh.instance_count if ro_batch and is_instance_valid(ro_batch) else -1
+		if StructureScript.use_defences:
+			# (Phase 14D: each wall is the piece its neighbours make, so they may
+			# be different meshes, each in its own batch: every wall's shadow is
+			# still cast by a batch, and one taken down leaves its batch.)
+			var in_batch := func(mi) -> bool:
+				for g in ro_batcher._groups.values():
+					if (g["items"] as Array).has(mi) and (g["mmi"] as MultiMeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+						return true
+				return false
+			var gone_model = ro_gone
+			var all_batched: bool = ro_walls.slice(0, 2).all(func(b): return in_batch.call(b._parts[0]))
+			ro_before = 3
+			ro_after = 2 if all_batched and not in_batch.call(gone_model) else -1
 		_check(ro_own_shadow == 0 and ro_batch != null and ro_batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			and ro_before >= 3 and ro_after == ro_before - 1 and ro_walls[0]._parts[0].visible,
 			"walls are still drawn one by one, their shadow cast by one batch (%d, then %d once one is taken down)" % [ro_before, ro_after])

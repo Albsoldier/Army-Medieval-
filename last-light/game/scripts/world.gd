@@ -64,6 +64,10 @@ var structures: Dictionary = {}
 ## creatures, props, paths and building treat them as built on, as before;
 ## only the survivor (player_can_be_at) walks in, through the door.
 var rooms: Dictionary = {}
+## Wall-walk (GRAPHICS_PHASE_14D_DEFENSIVE_STRUCTURES.md): the walls you and
+## your soldiers can walk along the top of (a palisade's fighting step, a stone
+## wall's coping or walkway): tile -> its wall (main.gd keeps it).
+var wall_walk: Dictionary = {}
 ## Places to discover: Array of {"id", "type", "cell", "name", "seed"}. Fixed by the seed.
 var pois: Array = []
 ## The explored map: one pixel per MAP_SCALE tiles, dark until explored.
@@ -519,10 +523,161 @@ func is_walkable(pos: Vector2, wolf: bool = false) -> bool:
 ## ground or a floor, 1 a tower's lookout): inside a building you can walk
 ## into, its plan decides (walls, furniture, the door); elsewhere, as before.
 func player_can_be_at(pos: Vector2, level := 0) -> bool:
+	if level == 2:
+		return wall_walk_ok(pos)   # (on top of the walls)
 	var room: Dictionary = rooms.get(cell_of(pos), {})
 	if room.is_empty():
 		return level == 0 and is_walkable(pos)
 	return Plans.can_stand(room["kind"], Plans.to_local(pos / TILE, room["centre"], room["facing"]), level)
+
+
+## Wall-walk: whether `cell` is a wall you can walk along the top of.
+func is_wall_walk(cell: Vector2i) -> bool:
+	return wall_walk.has(cell)
+
+
+## Wall-walk: how high you stand at `pos` on a wall (NAN off one).
+func wall_walk_y(pos: Vector2) -> float:
+	var c := cell_of(pos)
+	var w = wall_walk.get(c, null)
+	if w == null:
+		return NAN
+	return height_at(cell_center(c)) + float(w.wall_height())
+
+
+## Wall-walk: where to stand on a wall's tile: the middle of a stone wall's
+## top; on a palisade, on its fighting step (at the joint's corner where runs meet).
+func wall_waypoint(cell: Vector2i) -> Vector2:
+	var w = wall_walk.get(cell, null)
+	if w == null or w.kind != "wood_wall":
+		return cell_center(cell)
+	var arms := _wall_arms(int(w._mask))
+	var off := Vector2(0, float(w.step_side.y)) if not arms[1] else (Vector2(float(w.step_side.x), 0) if not arms[0] else Vector2(w.step_side))
+	return cell_center(cell) + off * STEP_OFF * TILE
+
+
+const STEP_OFF := 0.38   # (as enterable_models.gd's)
+const WALL_BAND := 0.42  # metres either side of a stone wall's middle you can stand on (its whole top: a palisade's step joins it)
+
+
+## [has east-west arms, has north-south arms] of a wall's joined sides (a lone
+## wall, or a single neighbour, runs on straight, as the pieces are drawn).
+static func _wall_arms(mask: int) -> Array:
+	var x := (mask & 10) != 0
+	var z := (mask & 5) != 0
+	if not x and not z:
+		x = true
+	return [x, z]
+
+
+## Wall-walk: whether you can stand at `pos` on top of a wall: on a stone
+## wall's top (its middle, WALL_BAND either side, along its arms); on a
+## palisade, on its fighting step (the side it's on, along its arms).
+func wall_walk_ok(pos: Vector2) -> bool:
+	var c := cell_of(pos)
+	var w = wall_walk.get(c, null)
+	if w == null:
+		return false
+	var l := (pos - cell_center(c)) / TILE   # metres in the tile, -0.5..0.5
+	var m := int(w._mask)
+	var dirs := []   # the arms: unit steps
+	if m & 1: dirs.append(Vector2(0, -1))
+	if m & 2: dirs.append(Vector2(1, 0))
+	if m & 4: dirs.append(Vector2(0, 1))
+	if m & 8: dirs.append(Vector2(-1, 0))
+	if dirs.is_empty():
+		dirs = [Vector2(1, 0), Vector2(-1, 0)]
+	elif dirs.size() == 1:
+		dirs.append(-(dirs[0] as Vector2))
+	if w.kind != "wood_wall":
+		if absf(l.x) <= WALL_BAND and absf(l.y) <= WALL_BAND:
+			return true
+		for d in dirs:
+			var along: float = l.dot(d)
+			var across: float = absf(l.dot((d as Vector2).orthogonal()))
+			if along >= 0.0 and across <= WALL_BAND:
+				return true
+		return false
+	var q := Vector2(w.step_side)
+	var arms := _wall_arms(m)
+	for d in dirs:
+		var dv: Vector2 = d
+		if absf(dv.x) > 0.5:
+			# Along x: on the step's side (across from 0.15 to the edge), from the joint corner (or the far edge on a straight run) out.
+			var start := q.x * 0.15 if arms[1] else -dv.x * 0.5
+			if l.y * q.y >= 0.15 and minf(start, dv.x * 0.5) <= l.x and l.x <= maxf(start, dv.x * 0.5):
+				return true
+		else:
+			var start_z := q.y * 0.15 if arms[0] else -dv.y * 0.5
+			if l.x * q.x >= 0.15 and minf(start_z, dv.y * 0.5) <= l.y and l.y <= maxf(start_z, dv.y * 0.5):
+				return true
+	return false
+
+
+## Wall-walk: the way along the walls from `from` to `to` (both on walls), as
+## the walls' waypoints, ending at `to`; [] if they aren't joined (within 400 tiles).
+func wall_route(from: Vector2, to: Vector2) -> Array:
+	var a := cell_of(from)
+	var b := cell_of(to)
+	if not wall_walk.has(a) or not wall_walk.has(b):
+		return []
+	if a == b:
+		return [to]
+	var came := {a: a}
+	var queue := [a]
+	var i := 0
+	while i < queue.size() and i < 400:
+		var c: Vector2i = queue[i]
+		i += 1
+		if c == b:
+			break
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if wall_walk.has(n) and not came.has(n):
+				came[n] = c
+				queue.append(n)
+	if not came.has(b):
+		return []
+	var out := [to]
+	var c2: Vector2i = came[b]
+	while c2 != a:
+		out.push_front(wall_waypoint(c2))
+		c2 = came[c2]
+	return out
+
+
+## Wall-walk: whether `start` is shut in by walls and gates (its open ground
+## runs out within `limit` tiles). `memo` (tile -> bool) carries answers
+## between calls (every tile reached shares the answer).
+func enclosed(start: Vector2i, memo: Dictionary, limit := 1500) -> bool:
+	if str(structures.get(start, "")) in ["wood_wall", "stone_wall", "gate", "oil_gate"]:
+		return false
+	if memo.has(start):
+		return memo[start]
+	var seen := {start: true}
+	var queue := [start]
+	var i := 0
+	var shut := true
+	while i < queue.size():
+		if queue.size() > limit:
+			shut = false
+			break
+		var c: Vector2i = queue[i]
+		i += 1
+		if memo.has(c):
+			shut = memo[c]
+			break
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if seen.has(n) or n.x < 0 or n.y < 0 or n.x >= SIZE or n.y >= SIZE:
+				continue
+			if str(structures.get(n, "")) in ["wood_wall", "stone_wall", "gate", "oil_gate"]:
+				continue
+			seen[n] = true
+			queue.append(n)
+	for c in seen:
+		memo[c] = shut
+	return shut
 
 
 ## Phase 14B: the building you can walk into at `pos`, or {}.
@@ -533,6 +688,8 @@ func room_at(pos: Vector2) -> Dictionary:
 ## Phase 14B: the height of the floor you stand on at `pos` (`level` 1: a
 ## lookout), or NAN off any building's floor.
 func floor_height(pos: Vector2, level := 0) -> float:
+	if level == 2:
+		return wall_walk_y(pos)
 	var room: Dictionary = rooms.get(cell_of(pos), {})
 	if room.is_empty():
 		return NAN

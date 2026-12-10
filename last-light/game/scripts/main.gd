@@ -459,6 +459,19 @@ func _ready() -> void:
 		if arg.begins_with("--baseRoad="):
 			road_flag = arg.trim_prefix("--baseRoad=")
 	Player.use_helm = helm_flag != "0"
+	# Phase 14D (GRAPHICS_PHASE_14D_DEFENSIVE_STRUCTURES.md): walls and gates. ?defences=0: as before.
+	var def_flag := PerfOverlay.url_value("defences")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--defences="):
+			def_flag = arg.trim_prefix("--defences=")
+	Structure.use_defences = def_flag != "0"
+	# Wall-walk: you and your soldiers on top of the walls. ?wallWalk=0: as before.
+	var ww_flag := PerfOverlay.url_value("wallWalk")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--wallWalk="):
+			ww_flag = arg.trim_prefix("--wallWalk=")
+	use_wall_walk = ww_flag != "0" and Structure.use_defences
+	Soldier.use_wall_walk = use_wall_walk
 	var up_flag := PerfOverlay.url_value("upgrades")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--upgrades="):
@@ -1044,6 +1057,9 @@ func _process(delta: float) -> void:
 		_tick_defences(delta)
 		_tick_village(delta)
 		_tick_upgrades(delta)   # Phase 14C
+		_tick_gates(delta)      # Phase 14D
+		if _wall_walk_dirty:
+			_refresh_wall_walk()
 		var ai_t3 := Time.get_ticks_usec()
 		ai_usec["enemies"] = ai_t1 - ai_t0
 		ai_usec["army"] = ai_t2 - ai_t1
@@ -2064,6 +2080,8 @@ func _interact() -> void:
 		_go_ashore()
 		return
 	if _use_ladder():   # Phase 14B: up to a tower's lookout, or down
+		return
+	if _use_wall():   # wall-walk: onto the top of a wall, or down
 		return
 	var dock := _nearest(buildings.values().filter(func(b): return b.kind == "dock"), pos, 24.0)
 	if dock != null:
@@ -3495,6 +3513,8 @@ func _update_hint() -> void:
 	if horse_near == null:
 		horse_near = _nearest(_wild_horses.values(), pos, 30.0)
 	var ladder := _ladder_hint()   # Phase 14B
+	if ladder == "":
+		ladder = _wall_hint()   # (wall-walk)
 	if riding_horse != null:
 		hint = "On horseback · E: dismount"
 	elif ladder != "":
@@ -4150,6 +4170,7 @@ func _add_structure(kind: String, cell: Vector2i, hp: float = -1.0, items: Dicti
 
 ## Re-aligns walls and gates on a tile and its four neighbours.
 func _line_up_around(cell: Vector2i) -> void:
+	_wall_walk_dirty = true
 	for offset in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var c: Vector2i = cell + offset
 		if buildings.has(c):
@@ -4173,6 +4194,7 @@ func _remove_structure(cell: Vector2i) -> void:
 		_cell_owner.erase(c)
 		world.rooms.erase(c)
 		world.remove_structure(c)
+		world.wall_walk.erase(c)   # (wall-walk: at once; the rest when next refreshed)
 	b.queue_free()
 	_village_timer = 0.0
 	_line_up_around(b.cell)
@@ -4231,13 +4253,19 @@ func _settle_after_load() -> void:
 		if best != null:
 			st.home = best.door_pos()
 	player.floor_level = 0
+	_refresh_wall_walk()
 	if _resume_sailing < 0 and not world.player_can_be_at(player.pos, 0):
-		if world.player_can_be_at(player.pos, 1):
+		if world.player_can_be_at(player.pos, 2):
+			player.floor_level = 2   # (on top of a wall)
+		elif world.player_can_be_at(player.pos, 1):
 			player.floor_level = 1
 		else:
 			player.pos = _out_of_buildings(player.pos)
 	for group in [soldiers, settlers, tame_horses]:
 		for u in group:
+			if group == soldiers and world.is_wall_walk(world.cell_of(u.pos)):
+				u.on_wall = true   # (on guard on a wall)
+				continue
 			if _cell_owner.has(world.cell_of(u.pos)):
 				u.pos = _out_of_buildings(u.pos)
 
@@ -4342,6 +4370,140 @@ func _set_room_in(b: Structure) -> void:
 	_room_light.global_position = b.global_position + Vector3(0, minf(float(p["height"]), 2.6) - 0.35 if not p.get("canvas", false) else 1.6, 0)
 	_room_light.light_energy = lerpf(0.55, 1.25, night_amount())
 	_room_light.visible = true
+
+
+# ---------- Wall-walk: on top of the walls ----------
+
+## Wall-walk (GRAPHICS_PHASE_14D_DEFENSIVE_STRUCTURES.md): you and your
+## soldiers can stand guard and walk along the tops of palisades (their
+## fighting step) and stone walls (their coping, the walkway from level 2).
+## E beside a wall climbs up, E on it climbs down. Nothing new is saved:
+## who is on a wall follows from where they stand. ?wallWalk=0: as before.
+var use_wall_walk := true
+var _wall_walk_dirty := true
+
+
+## The walls you can walk on (world.wall_walk), and each palisade's fighting
+## step on the inside of what it encloses (or, open on both sides, to the
+## south or east; at a corner, between its arms). Run when walls change.
+func _refresh_wall_walk() -> void:
+	_wall_walk_dirty = false
+	world.wall_walk.clear()
+	if not use_wall_walk:
+		return
+	var memo := {}
+	for b in buildings.values():
+		if not b.kind in ["wood_wall", "stone_wall"] or b._mask < 0:
+			continue
+		if b.kind == "wood_wall":
+			b.set_step_side(_step_side_for(b, memo))
+		world.wall_walk[b.cell] = b
+	# Anyone on a wall that's gone comes down.
+	if player.floor_level == 2 and not world.wall_walk_ok(player.pos):
+		_off_wall_player()
+	for s in soldiers:
+		if s.on_wall and not world.is_wall_walk(world.cell_of(s.pos)):
+			s.on_wall = false
+			if not world.is_walkable(s.pos):
+				s.pos = _out_of_buildings(s.pos)
+
+
+func _step_side_for(b: Structure, memo: Dictionary) -> Vector2i:
+	var q := Vector2i(1, 1)
+	var m: int = b._mask
+	for axis in 2:
+		var plus := Vector2i(1, 0) if axis == 0 else Vector2i(0, 1)
+		var arm_plus := (m & (2 if axis == 0 else 4)) != 0
+		var arm_minus := (m & (8 if axis == 0 else 1)) != 0
+		var v := 1
+		if world.enclosed(b.cell + plus, memo):
+			v = 1
+		elif world.enclosed(b.cell - plus, memo):
+			v = -1
+		elif arm_minus and not arm_plus:
+			v = -1   # (at a corner: between its arms)
+		if axis == 0:
+			q.x = v
+		else:
+			q.y = v
+	return q
+
+
+## The wall beside you to climb onto: the nearest point on a wall's top
+## within a tile and a bit, or Vector2.INF.
+func _wall_climb_spot() -> Vector2:
+	if not use_wall_walk or riding_horse != null or sailing != null or not alive:
+		return Vector2.INF
+	if player.floor_level != 0 or _building_at(world.cell_of(player.pos)) != null and _building_at(world.cell_of(player.pos)).enterable:
+		return Vector2.INF
+	var c := world.cell_of(player.pos)
+	var best := Vector2.INF
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var n := c + Vector2i(dx, dz)
+			if not world.is_wall_walk(n):
+				continue
+			var w := world.wall_waypoint(n)
+			if w.distance_to(player.pos) < 1.35 * World.TILE and (best == Vector2.INF or w.distance_to(player.pos) < best.distance_to(player.pos)):
+				best = w
+	return best
+
+
+## Where to climb down to from the wall: open ground beside you, the side
+## you're facing first.
+func _wall_down_spot() -> Vector2:
+	var c := world.cell_of(player.pos)
+	var best := Vector2.INF
+	var best_d := INF
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var n := c + Vector2i(dx, dz)
+			var p := world.cell_center(n)
+			if n == c or not world.is_walkable(p) or _cell_owner.has(n):
+				continue
+			var d := p.distance_to(player.pos + player.facing.normalized() * 10.0)
+			if d < best_d:
+				best_d = d
+				best = p
+	return best
+
+
+func _wall_hint() -> String:
+	if not use_wall_walk:
+		return ""
+	if player.floor_level == 2:
+		return "On the wall · E: climb down"
+	if _wall_climb_spot() != Vector2.INF:
+		return "E: climb onto the wall"
+	return ""
+
+
+## E beside a wall: up onto its top; on the wall: down beside it.
+func _use_wall() -> bool:
+	if not use_wall_walk:
+		return false
+	if player.floor_level == 2:
+		_off_wall_player()
+		audio.play("step", player.position, -10.0, 0.1)
+		action_cooldown = 0.35
+		return true
+	var spot := _wall_climb_spot()
+	if spot == Vector2.INF:
+		return false
+	player.floor_level = 2
+	player.pos = spot
+	audio.play("step", player.position, -10.0, 0.1)
+	action_cooldown = 0.35
+	return true
+
+
+func _off_wall_player() -> void:
+	var down := _wall_down_spot()
+	player.floor_level = 0
+	if down != Vector2.INF:
+		player.pos = down
+	elif not world.is_walkable(player.pos):
+		player.pos = _out_of_buildings(player.pos)
 
 
 ## Phase 14B: a tower's ladder: where its foot is (in the tower's frame).
@@ -4509,6 +4671,40 @@ func _export_upgrades() -> Dictionary:
 		if b.level > 1 or b.build_to > 0:
 			out["%d,%d" % [b.cell.x, b.cell.y]] = [b.level, b.build_to, snappedf(b.build_left, 0.1)]
 	return out
+
+
+# ---------- Phase 14D: gates ----------
+
+## Gates open when one of your people (you, your soldiers, your settlers,
+## your horses) comes within GATE_NEAR, and shut behind them. Only the look:
+## who may pass a gate is as it always was (people yes, wolves and raiders
+## no). Worked out from where everyone is, five times a second: the same for
+## everyone who sees the same scene, and nothing to save.
+const GATE_NEAR := 30.0
+var _gate_timer := 0.0
+
+
+func _tick_gates(delta: float) -> void:
+	if not Structure.use_defences:
+		return
+	_gate_timer -= delta
+	if _gate_timer > 0.0:
+		return
+	_gate_timer = 0.2
+	var near2 := GATE_NEAR * GATE_NEAR
+	for b in buildings.values():
+		if not b.is_gate():
+			continue
+		var open: bool = not player.on_boat and player.pos.distance_squared_to(b.pos) < near2
+		if not open:
+			for group in [soldiers, settlers, tame_horses]:
+				for u in group:
+					if u.pos.distance_squared_to(b.pos) < near2 and not (u.get("dead") == true) and not (u.get("hidden") == true):
+						open = true
+						break
+				if open:
+					break
+		b.set_gate(open)
 
 
 ## Phase 14B: the facing a building of `kind` would be built with.
@@ -7202,7 +7398,7 @@ func _plan_guard_duty() -> void:
 		var posts := []
 		for bl in buildings.values():
 			if bl.kind in GUARD_SPOTS and bl.pos.distance_to(centre) < GUARD_AREA:
-				var post := _guard_post_at(bl.pos, centre)
+				var post := _guard_post_at(bl.door_pos() if bl.enterable else bl.pos, centre)   # (Phase 14D: a tower you walk into: at its door, not inside it)
 				if post[0] == Vector2.INF:
 					continue
 				var near := false
@@ -7212,9 +7408,12 @@ func _plan_guard_duty() -> void:
 				if not near:
 					posts.append(post)
 		posts.sort_custom(func(x, y): return (x[0] - centre).angle() < (y[0] - centre).angle())
-		# The patrol: round the posts (two or more), or else round the ring.
+		# Wall-walk: posts on the walls near (their corners first, then along them).
+		var wall_posts := _wall_posts(centre)
+		# The patrol: along the walls' tops (two wall posts or more), else round
+		# the posts (two or more), or else round the ring.
 		var route := []
-		for q in posts:
+		for q in (wall_posts if wall_posts.size() >= 2 else posts):
 			route.append(q[0])
 		if route.size() < 2:
 			route = []
@@ -7246,6 +7445,17 @@ func _plan_guard_duty() -> void:
 						taken[spot_key] = so
 						so.guard_face = posts[i][1]
 						free.erase(so)
+		# (Wall-walk: one on a wall's post keeps it too.)
+		var open_wall := wall_posts.duplicate()
+		for so in free.duplicate():
+			if so.guard_post == Vector2.INF:
+				continue
+			for q in open_wall:
+				if (q[0] as Vector2).distance_to(so.guard_post) < 1.0:
+					so.guard_face = q[1]
+					open_wall.erase(q)
+					free.erase(so)
+					break
 		for so in free:
 			so.guard_post = Vector2.INF
 		for round in 2:
@@ -7264,6 +7474,18 @@ func _plan_guard_duty() -> void:
 				best.guard_post = q[0] + ((q[1] as Vector2).orthogonal() * 12.0 if round == 1 else Vector2.ZERO)
 				best.guard_face = q[1]
 				free.erase(best)
+		# Wall-walk: the rest on the walls' posts, one to a post, the nearest
+		# (one already on a post keeps it); any left over stand in the ring.
+		for q in open_wall:
+			if free.is_empty():
+				break
+			var best_w = free[0]
+			for so in free:
+				if so.pos.distance_squared_to(q[0]) < best_w.pos.distance_squared_to(q[0]):
+					best_w = so
+			best_w.guard_post = q[0]
+			best_w.guard_face = q[1]
+			free.erase(best_w)
 		for so in group:
 			if so in patrollers:
 				if so.patrol_route != route:
@@ -7275,6 +7497,36 @@ func _plan_guard_duty() -> void:
 
 ## A post beside a defence: on its inner side (toward the guard point), else
 ## to either side, else its outer side; looking out. [where, facing] or INF.
+## Wall-walk: posts on the walls within GUARD_AREA of `centre`: [where, the
+## way out], corners and junctions first, then along the walls at least five
+## tiles apart (at most 12), in order round the centre.
+func _wall_posts(centre: Vector2) -> Array:
+	if not use_wall_walk or world.wall_walk.is_empty():
+		return []
+	var cands := []
+	for c in world.wall_walk:
+		var p := world.wall_waypoint(c)
+		if p.distance_to(centre) < GUARD_AREA:
+			var m: int = world.wall_walk[c]._mask
+			var straight := m == 5 or m == 10 or m in [1, 2, 4, 8, 0]
+			cands.append([0 if not straight else 1, p.distance_to(centre), c, p])
+	cands.sort_custom(func(a, b): return a[0] < b[0] if a[0] != b[0] else (a[1] < b[1] if a[1] != b[1] else (a[2].x < b[2].x if a[2].x != b[2].x else a[2].y < b[2].y)))
+	var out := []
+	for cd in cands:
+		var ok := true
+		for q in out:
+			if (q[0] as Vector2).distance_to(cd[3]) < 5.0 * World.TILE:
+				ok = false
+				break
+		if ok:
+			var p: Vector2 = cd[3]
+			out.append([p, (p - centre).normalized() if p.distance_to(centre) > 1.0 else Vector2.UP])
+			if out.size() >= 12:
+				break
+	out.sort_custom(func(x, y): return (x[0] - centre).angle() < (y[0] - centre).angle())
+	return out
+
+
 func _guard_post_at(at: Vector2, centre: Vector2) -> Array:
 	var out := (at - centre).normalized() if at.distance_to(centre) > 1.0 else Vector2.UP
 	for c in [at - out * 22.0, at + out.orthogonal() * 22.0, at - out.orthogonal() * 22.0, at + out * 22.0]:
