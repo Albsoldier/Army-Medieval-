@@ -268,6 +268,13 @@ var _poi_types := {}   # place id -> its type (lighthouse, shrine...), for objec
 ## quests are written back exactly as they were.
 static var use_quests := true
 var quests = Quests.new()
+## Phase 16A (GRAPHICS_PHASE_16A_MAIN_STORYLINE.md): the main storyline told
+## round 12C's main quests (story.gd). ?story=0: the quests as 12C had them
+## (no chapter cards, briefings or endings); the chapters stay quests either way.
+const Story = preload("res://scripts/story.gd")
+static var use_story := true
+var story = Story.new()
+var _story_raw: Variant = null
 var _quests_raw: Variant = null
 var _quest_reach := {}   # place ids an active quest's current stage asks you to reach (checked as places are)
 ## Phase 12D (GRAPHICS_PHASE_12D_NEW_CONTENT_UNLOCKABLES.md): new content
@@ -504,6 +511,11 @@ func _ready() -> void:
 			quest_flag = arg.trim_prefix("--quests=")
 	use_quests = quest_flag != "0"
 	quests.state_fn = _obj_state
+	var story_flag := PerfOverlay.url_value("story")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--story="):
+			story_flag = arg.trim_prefix("--story=")
+	use_story = story_flag != "0" and use_quests
 	var unlock_flag := PerfOverlay.url_value("unlockables")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--unlockables="):
@@ -929,7 +941,10 @@ func _begin_run() -> void:
 	started = true
 	if PerfOverlay.url_value("entertest") == "1" and Structure.use_enterable:
 		_enter_test_setup()   # Phase 14B: the browser test (perf/run_enterable_test.cjs)
+	if use_story and not _resumed and not story.seen.has("prologue"):
+		_story_card("prologue", false)   # Phase 16A: the story begins
 	_quest_start_main()   # Phase 12C: the story's chapter (if none is under way)
+	_story_resume()   # Phase 16A: a chapter under way not yet introduced (a save from before 16A)
 	_unlock_check()   # Phase 12D: what's already earned (an older save) unlocks now
 	_rewards_check()   # Phase 12E: likewise, rewards already earned are paid now
 	if _resumed:
@@ -2381,6 +2396,8 @@ func _obj_completed(ids: Array) -> void:
 	var opened := obj.current_main()
 	for id in ids:
 		var o := Objectives.objective(id)
+		if id == "the_long_night":
+			_story_card("prologue", true)   # Phase 16A: the prologue's ending
 		audio.play("discover")
 		hud.toast("Objective complete: %s. Claim your reward in the Journal%s." % [o["title"], "" if hud.character_classic else " (J)"])
 		if o["kind"] == "main" and opened != "":
@@ -2490,6 +2507,8 @@ func _quests_changed(r: Dictionary) -> void:
 	for id in r["done"]:
 		audio.play("discover")
 		hud.toast("Quest complete: %s. Claim your reward in the Quest log%s." % [Quests.quest(id)["title"], "" if hud.character_classic else " (L)"])
+		if Quests.quest(id)["kind"] == "main":
+			_story_card(str(Story.chapter_of_quest(id).get("id", "")), true)   # Phase 16A: the chapter's ending
 	_quest_start_main()
 	_quest_markers_changed()
 	if not r["done"].is_empty():
@@ -2510,30 +2529,161 @@ func _quest_start_main() -> void:
 		return
 	var q := Quests.quest(id)
 	var place := _quest_place(str(q.get("target", "")), home if home != Vector2.INF else player.pos, "")
+	if place == "" and str(q.get("target", "")) != "":
+		# Phase 16A: an island without that kind of place: the nearest place of
+		# any kind (but a raider camp), so the story never waits on one.
+		for kind in ["ruins", "cave", "shipwreck", "lighthouse", "shrine"]:
+			place = _quest_place(kind, home if home != Vector2.INF else player.pos, "")
+			if place != "":
+				break
 	var camp := ""
 	if q.get("camp", false) and place != "":
 		camp = _quest_camp(_place_pos(place))
 	if quests.start(id, place, camp, "", day) == "":
 		hud.toast("New quest: %s. %s" % [q["title"], _quest_text(id, q["stages"][0]["text"])])
 		_quest_markers_changed()
+		_story_started(id)   # Phase 16A
+
+
+# ---------- Phase 16A: the main storyline ----------
+
+## A chapter's text with its place and camp (kept when it began: the quest
+## forgets them once done), the steward and the captain filled in.
+func _story_text(ch: Dictionary, text: String) -> String:
+	var names: Dictionary = story.names.get(str(ch.get("id", "")), {})
+	var q_id := str(ch.get("quest", ""))
+	if quests.active.has(q_id):
+		names = {"place": _quest_text(q_id, "{place}"), "camp": _quest_text(q_id, "{camp}")}
+	return text.replace("{place}", str(names.get("place", "the place"))).replace("{camp}", str(names.get("camp", "their camp"))) \
+		.replace("{steward}", _story_who("steward")).replace("{captain}", _story_who("captain"))
+
+
+## Who plays a story character now (story.gd CHARACTERS' "bound"): the
+## steward is your village's first settler, the captain your best soldier.
+func _story_who(id: String) -> String:
+	match id:
+		"steward":
+			for st in settlers:
+				if not st.dead and str(st.settler_name) != "":
+					return "%s, your steward," % st.settler_name
+			return "the first settler who comes"
+		"captain":
+			var best = null
+			for s in soldiers:
+				if not s.dead and (best == null or s.rank() > best.rank() or (s.rank() == best.rank() and s.soldier_name < best.soldier_name)):
+					best = s
+			return ("%s, your captain," % best.soldier_name) if best != null else "your best soldier"
+	return ""
+
+
+## A chapter has begun: its place and camp kept, and its card shown.
+func _story_started(quest_id: String) -> void:
+	var ch := Story.chapter_of_quest(quest_id)
+	if ch.is_empty():
+		return
+	story.names[ch["id"]] = {"place": _quest_text(quest_id, "{place}"), "camp": _quest_text(quest_id, "{camp}")}
+	if use_story and started:
+		_story_card(str(ch["id"]), false)
+
+
+## After a load: the chapter under way, introduced if it hasn't been.
+func _story_resume() -> void:
+	var cur: String = quests.current_main()
+	if cur == "" or not use_story:
+		return
+	var ch := Story.chapter_of_quest(cur)
+	if not story.names.has(ch["id"]):
+		story.names[ch["id"]] = {"place": _quest_text(cur, "{place}"), "camp": _quest_text(cur, "{camp}")}
+	if not story.seen.has(ch["id"]):
+		_story_card(str(ch["id"]), false)
+
+
+## A chapter card (the reward cards' style, 12E): its number and title, its
+## hook, its first step; or its ending. Each once, ever (story.seen/ended).
+func _story_card(ch_id: String, ending: bool) -> void:
+	if not use_story or ch_id == "":
+		return
+	var ch := Story.chapter(ch_id)
+	if ch.is_empty() or (story.ended if ending else story.seen).has(ch_id):
+		return
+	(story.ended if ending else story.seen)[ch_id] = true
+	var head := "Prologue" if ch_id == "prologue" else "Chapter %s of %s" % [ch["number"], Story.quest_chapters()[-1]["number"]]
+	var lines := []
+	if not ending:
+		var q_id := str(ch["quest"])
+		var first := ""
+		if quests.active.has(q_id):
+			first = _quest_text(q_id, Quests.quest(q_id)["stages"][int(quests.active[q_id]["stage"])]["text"])
+		elif ch_id == "prologue" and obj.current_main() != "":
+			first = Objectives.objective(obj.current_main())["title"]
+		if first != "":
+			lines.append({"icon": "m_scroll", "text": "First: " + first})
+	hud.reward_card({"key": "story:%s:%s" % ["end" if ending else "start", ch_id], "header": (head + ("  ·  complete" if ending else "")).to_upper(),
+		"title": str(ch["title"]), "icon": "m_horn" if not ending else "lantern", "lines": lines,
+		"reason": _story_text(ch, str(ch["ending"] if ending else ch["hook"])),
+		"more": "The full briefing is in the Quest log (L)." if not ending and ch_id != "prologue" else ("Read it again in the Quest log (L)." if ending else "")})
+	_save_timer = SAVE_INTERVAL - 1.0
+
+
+## The Quest log's "Briefing": the chapter's briefing, its ending once done,
+## and the optional objectives that go with it.
+func _story_briefing(quest_id: String) -> void:
+	var ch := Story.chapter_of_quest(quest_id)
+	if ch.is_empty() or not use_story:
+		return
+	var text := _story_text(ch, str(ch["intro"]))
+	if quests.done.has(quest_id):
+		text += "\n\n" + _story_text(ch, str(ch["ending"]))
+	var leads := PackedStringArray()
+	for id in ch["leads"]:
+		var o := Objectives.objective(str(id))
+		if not o.is_empty():
+			leads.append("%s%s" % [o["title"], " (done)" if obj.done.has(str(id)) else ""])
+	if not leads.is_empty():
+		text += "\n\nAlong the way (optional): " + ", ".join(leads) + "."
+	hud.open_dialog("Chapter %s · %s" % [ch["number"], ch["title"]], text, PackedStringArray(["Close"]), Callable())
+
+
+## The island's story so far: the premise, the history, the factions, and
+## the chapters told up to now.
+func _story_book() -> void:
+	if not use_story:
+		return
+	var parts := PackedStringArray([Story.PREMISE, ""])
+	for h in Story.HISTORY:
+		parts.append("%s: %s" % [h[0], h[1]])
+	parts.append("")
+	for f in Story.FACTIONS:
+		parts.append("%s. %s" % [f["name"], f["about"]])
+	parts.append("")
+	var w := Story.where(quests)
+	var told := PackedStringArray()
+	for c in Story.CHAPTERS:
+		if story.ended.has(c["id"]):
+			told.append("%s, %s: done." % [c["number"], c["title"]])
+		elif c["id"] == w["chapter"]:
+			told.append("%s, %s: %s." % [c["number"], c["title"], w["status"]])
+	parts.append("The story so far: " + " ".join(told))
+	hud.open_dialog("The Story of Lantern Skerry", "\n".join(parts), PackedStringArray(["Close"]), Callable())
 
 
 ## The nearest place of `type` to `from` ("" if the island has none);
-## "shrine_other": a shrine other than `not_id`.
+## "shrine_other": a shrine other than `not_id`; "<type>_second" (Phase 16A):
+## the second-nearest of that type (the nearest if there's only one).
 func _quest_place(type: String, from: Vector2, not_id: String) -> String:
 	if type == "":
 		return ""
-	var want := "shrine" if type == "shrine_other" else type
-	var best := ""
-	var best_d := INF
+	var second := type.ends_with("_second")
+	var want := "shrine" if type == "shrine_other" else type.trim_suffix("_second")
+	var ranked := []
 	for d in world.pois:
 		if str(d["type"]) != want or str(d["id"]) == not_id:
 			continue
-		var dist := world.cell_center(d["cell"]).distance_to(from)
-		if dist < best_d:
-			best_d = dist
-			best = str(d["id"])
-	return best
+		ranked.append([world.cell_center(d["cell"]).distance_to(from), str(d["id"])])
+	if ranked.is_empty():
+		return ""
+	ranked.sort_custom(func(a, b): return a[0] < b[0])
+	return str(ranked[1][1]) if second and ranked.size() > 1 else str(ranked[0][1])
 
 
 ## The main island's raider camp nearest `at`, preferring one raiders hold now.
@@ -2772,8 +2922,10 @@ func _quests_model() -> Dictionary:
 			"giver": ("Asked by " + giver) if q["kind"] == "side" and giver != "" and not giver.begins_with("shrine") else ("Asked at a shrine" if giver.begins_with("shrine") else ""),
 			"from": "Your settlers ask for this (E at a cottage)" if q.get("giver", "") == "settler" else ("Ask at a shrine" if q.get("giver", "") == "shrine" else "The island's story"),
 			"stage": stage, "stages": stages, "xp": int(q["xp"]), "items": items, "tracked": id == quests.tracked or id == quests.current_main(),
-			"failed": int(quests.failed.get(id, 0)), "where": where})
-	return {"quests": list, "claimable": quests.claimable(), "xp_on": use_progression, "side_room": Quests.MAX_ACTIVE_SIDE - quests.active_side().size()}
+			"failed": int(quests.failed.get(id, 0)), "where": where,
+			"chapter": str(Story.chapter_of_quest(id).get("number", "")), "chapters": str(Story.quest_chapters()[-1]["number"]),
+			"chapter_title": str(Story.chapter_of_quest(id).get("title", "")), "brief": use_story and q["kind"] == "main" and st != "available"})   # Phase 16A
+	return {"story": use_story, "quests": list, "claimable": quests.claimable(), "xp_on": use_progression, "side_room": Quests.MAX_ACTIVE_SIDE - quests.active_side().size()}
 
 
 # ---------- Phase 12D: unlockable content ----------
@@ -3077,8 +3229,8 @@ func _ach_progress(a: Dictionary) -> Array:
 				if k in kinds:
 					seen[k] = true
 			return [seen.size(), kinds.size()]
-		"quests_all":
-			return [quests.done.size() if use_quests else 0, Quests.QUESTS.size()]
+		"quests_all":   # (Phase 16A: 12C's quests, as when it was earned)
+			return [Quests.TALE_IDS.filter(func(id): return quests.done.has(id)).size() if use_quests else 0, Quests.TALE_IDS.size()]
 		"unlocks_all":
 			return [unlocks.unlocked.size() if use_unlockables else 0, Unlocks.UNLOCKS.size()]
 		"skill_max":
@@ -5736,6 +5888,13 @@ func _on_inventory_action(action: String) -> void:
 		"quest_abandon":   # Phase 12C: from the Quest log
 			if parts.size() > 1:
 				_quest_abandon(parts[1])
+			return
+		"quest_brief":   # Phase 16A: a chapter's briefing, from the Quest log
+			if parts.size() > 1:
+				_story_briefing(parts[1])
+			return
+		"story_book":   # Phase 16A: the island's story so far
+			_story_book()
 			return
 		"quest_track":
 			if parts.size() > 1 and use_quests and quests.active.has(parts[1]) and Quests.quest(parts[1])["kind"] == "side":
@@ -8396,6 +8555,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		"progression": prog.to_dict() if use_progression else _prog_raw,
 		"objectives": obj.to_dict() if use_objectives else _obj_raw,   # Phase 12B (kept through a death too)
 		"quests": quests.to_dict() if use_quests else _quests_raw,   # Phase 12C (likewise)
+		"story": story.to_dict() if use_story else _story_raw,   # Phase 16A (likewise)
 		"unlocks": unlocks.to_dict() if use_unlockables else _unlocks_raw,   # Phase 12D (likewise)
 		"rewards": rewards.to_dict() if use_rewards else _rewards_raw,   # Phase 12E (likewise)
 		"player": {
@@ -8668,6 +8828,18 @@ func _apply_save(save: Dictionary) -> bool:
 	quests = Quests.from_dict(_quests_raw, place_ids, camp_ids)
 	quests.state_fn = _obj_state
 	quests.refresh()
+	# Phase 16A: what of the story was shown. A save from before 16A: the
+	# chapters done count as shown; the one under way is introduced once.
+	_story_raw = save.get("story", null)
+	var done_ch := []
+	for c in Story.CHAPTERS:
+		if c["quest"] != "" and quests.done.has(c["quest"]):
+			done_ch.append(c["id"])
+	if obj.done.has("the_long_night"):
+		done_ch.append("prologue")
+	elif obj.current_main() != "first_light" or day > 1:
+		done_ch.append("prologue")   # (its start: shown once already, or this is an old game)
+	story = Story.from_dict(_story_raw, done_ch)
 	_quest_markers_changed()
 	# Phase 12D: unlocks. A save from before 12D has none: what you've already
 	# earned unlocks at the next check (marked new in the Catalogue).

@@ -26,6 +26,11 @@ extends RefCounted
 const Objectives = preload("res://scripts/objectives.gd")
 
 const VERSION := 1
+## The quests 12C shipped with (the story's first three chapters and the
+## eight side quests): 12E's "Taleteller" achievement asks for these, so it
+## means the same after 16A added chapters (a save that earned it keeps it).
+const TALE_IDS := ["ashes_of_the_watch", "wreckers_tide", "the_last_light", "firewood", "hunters_due", "stone_for_walls",
+	"iron_for_tools", "harvest_share", "lost_cargo", "cave_echoes", "pilgrimage"]
 const MAX_ACTIVE_SIDE := 3
 ## Requirement types quests add to 12B's (counted from events at a place, or
 ## completed at the giver).
@@ -61,6 +66,34 @@ const QUESTS := [
 			{"text": "Drive back the dark", "reqs": [["kill", "grey|timber|dire|raider|raider_chief", 6, "Defeat wolves or raiders"]]},
 			{"text": "Hold until dawn", "reqs": [["dawn", "", 1, "See the next dawn"]]},
 		], "xp": 200, "items": {"gold": 3}},
+	# Phase 16A (GRAPHICS_PHASE_16A_MAIN_STORYLINE.md): the story's chapters IV
+	# to VI (story.gd tells it). The same requirement types as every quest; the
+	# "_second" places are the second-nearest of their kind to home (chapter I
+	# took the nearest ruins).
+	{"id": "keepers_ledger", "kind": "main", "title": "The Keeper's Ledger", "target": "ruins_second",
+		"desc": "The last keeper kept a ledger of every ship, every settler and every false light on the rocks. It was hidden at {place}. Find it, keep it safe, and let the people who see your light come to you.",
+		"stages": [
+			{"text": "Travel to {place}", "reqs": [["reach", "@place", 1, "Reach {place}"]]},
+			{"text": "Find the keeper's ledger", "reqs": [["search", "@place", 1, "Search it (E there)"]]},
+			{"text": "Keep the ledger safe", "reqs": [["building", "vault", 1, "Build a treasure vault"]]},
+			{"text": "Those who answer the light", "reqs": [["settlers", "", 3, "Settlers in your village"]]},
+		], "xp": 220, "items": {"steel": 2, "salve": 2}},
+	{"id": "the_red_sail", "kind": "main", "title": "The Red Sail", "target": "cave", "camp": true,
+		"desc": "The ledger names the wreckers' master: Hask Varrow, who flies a red sail and lights false fires on the rocks. His captains hold {camp}, and his men use {place} as a store.",
+		"stages": [
+			{"text": "Travel to {place}", "reqs": [["reach", "@place", 1, "Reach {place}"]]},
+			{"text": "Search the wreckers' store", "reqs": [["search", "@place", 1, "Search it (E there)"]]},
+			{"text": "Muster a company", "reqs": [["army", "", 8, "Soldiers in your army"]]},
+			{"text": "Break Varrow's captains", "reqs": [["clear", "@camp", 1, "Clear {camp}"], ["kill", "raider_chief", 1, "Defeat a raider chief yourself"]]},
+		], "xp": 300, "items": {"steel": 3, "gold": 4}},
+	{"id": "keepers_of_the_light", "kind": "main", "title": "Keepers of the Light",
+		"desc": "Varrow has lost his captains and his store, and he'll come for the light himself. Raise a fire the whole coast can see, hold your home against the Red Sail, and keep the light burning.",
+		"stages": [
+			{"text": "A fire the coast can see", "reqs": [["building", "beacon|archer_tower", 1, "Raise a beacon or an archer tower"], ["building", "torch_post", 4, "Torch posts standing"]]},
+			{"text": "The Red Sail's last tide", "reqs": [["kill", "raider|raider_chief", 12, "Defeat raiders yourself"]]},
+			{"text": "Hold until dawn", "reqs": [["dawn", "", 1, "See the next dawn"]]},
+			{"text": "Keep the light", "reqs": [["day", "", 20, "Reach day 20"]]},
+		], "xp": 400, "items": {"gold": 10, "steel": 4}},
 	{"id": "firewood", "kind": "side", "giver": "settler", "title": "Firewood for the Hearth",
 		"desc": "{giver} shivers by an empty hearth: \"Wood for the winter, before the frost comes. Forty logs would do.\"",
 		"stages": [

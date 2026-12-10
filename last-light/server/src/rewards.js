@@ -21,7 +21,7 @@
 // reward in the ledger, so the ledger can't be stripped to pay it again.
 // Saves without rewards and without 12E's keys are accepted as before.
 import { MILESTONES } from "./objectives.js";
-import { QUESTS } from "./quests.js";
+import { TALE } from "./quests.js";
 import { UNLOCKS } from "./unlocks.js";
 import { SKILLS } from "./progression.js";
 
@@ -102,7 +102,7 @@ function achievementShown(id, save, rewards) {
       return ["lighthouse", "shipwreck", "ruins", "cave", "camp", "hoard"].every((k) =>
         looted.some((p) => typeof p === "string" && p.startsWith(k + "-")));
     case "taleteller":
-      return Object.keys(QUESTS).every((id2) => list(q.done).includes(id2));
+      return TALE.every((id2) => list(q.done).includes(id2));
     case "collector":
       return Object.keys(UNLOCKS).every((u) => unlocked.includes(u));
     case "master":

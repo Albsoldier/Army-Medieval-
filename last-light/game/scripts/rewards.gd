@@ -59,7 +59,7 @@ const ACHIEVEMENTS := [
 		"cond": ["gear", {"spear": 7, "sword": 4, "armour": 4, "shield": 3}], "xp": 120, "items": {"gold": 6}},
 	{"id": "treasure_seeker", "title": "Treasure Seeker", "desc": "Take the finds from one of every kind of place: a lighthouse, a shipwreck, ruins, a cave, an abandoned camp and a hoard.",
 		"cond": ["looted_kinds", ["lighthouse", "shipwreck", "ruins", "cave", "camp", "hoard"]], "xp": 80, "items": {"gold": 4}},
-	{"id": "taleteller", "title": "Taleteller", "desc": "Finish every quest on the island: the three chapters of the story and all eight side quests.",
+	{"id": "taleteller", "title": "Taleteller", "desc": "Finish the story's first three chapters and all eight side quests.",
 		"cond": ["quests_all"], "xp": 150, "items": {"gold": 8}},
 	{"id": "collector", "title": "Collector", "desc": "Unlock everything in the Catalogue.",
 		"cond": ["unlocks_all"], "xp": 100, "items": {"steel": 4, "gold": 4}},
