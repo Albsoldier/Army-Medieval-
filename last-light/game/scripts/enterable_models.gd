@@ -1134,9 +1134,13 @@ func _scaffold_build(kind: String) -> void:
 var _step_side := Vector2i(1, 1)
 ## The wall-walk's heights (metres above the wall's foot): a palisade's
 ## fighting step, a stone wall's coping and its walkway (level 2 and up).
-const STEP_TOP := 0.73
-const COPING_TOP := 1.7
-const WALKWAY_TOP := 1.76
+## (Taller walls: a palisade's logs PALI_H, a stone wall to COPING_TOP, a
+## gate's posts GATE_H; the fighting step high enough to look over the points.)
+const PALI_H := 2.4
+const STEP_TOP := 1.45
+const COPING_TOP := 2.6
+const WALKWAY_TOP := 2.66
+const GATE_H := 3.1
 ## A palisade's fighting step: how far its middle line is from the logs'.
 const STEP_OFF := 0.38
 
@@ -1177,8 +1181,8 @@ func _defence_build(kind: String, mask: int, lv: int) -> void:
 ## wall encloses). Level 2: braces; level 3: iron bands and iron-shod points.
 func _palisade(mask: int, lv: int) -> void:
 	var arms := _arms(mask)
-	_cyl(Vector3(0, 0.98, 0), 0.14, 1.96, WOOD, LOG_DARK, 8)   # the post at the joint
-	_box(Vector3(0, 2.02, 0), Vector3(0.14, 0.16, 0.14), WOOD, LOG_DARK, Basis(Vector3.UP, PI / 4))
+	_cyl(Vector3(0, (PALI_H + 0.36) * 0.5, 0), 0.14, PALI_H + 0.36, WOOD, LOG_DARK, 8)   # the post at the joint
+	_box(Vector3(0, PALI_H + 0.42, 0), Vector3(0.14, 0.16, 0.14), WOOD, LOG_DARK, Basis(Vector3.UP, PI / 4))
 	for a in arms:
 		var d: Vector3 = a
 		var side := Vector3(d.z, 0, -d.x)   # (the same side for opposite arms: one rail line)
@@ -1186,12 +1190,13 @@ func _palisade(mask: int, lv: int) -> void:
 			side = -side
 		for i in 2:
 			var t := 0.125 + i * 0.25
-			var h := 1.6 + 0.08 * ((i + int(absf(d.x) > 0.5)) % 2)
+			var h := PALI_H + 0.1 * ((i + int(absf(d.x) > 0.5)) % 2)
 			_cyl(d * t + Vector3(0, h * 0.5, 0), 0.12, h, WOOD, LOG.darkened(0.05 * i), 7)
 			_box(d * t + Vector3(0, h + 0.08, 0), Vector3(0.12, 0.16, 0.12), WOOD if lv < 3 else METAL, LOG if lv < 3 else Color(0.32, 0.32, 0.34), Basis(Vector3.UP, PI / 4))
-		_box(d * 0.25 + side * 0.13 + Vector3(0, 1.0, 0), Vector3(0.5 * absf(d.x) + 0.08, 0.1, 0.5 * absf(d.z) + 0.08), WOOD, LOG_DARK)   # the rail
+		for ry in [PALI_H * 0.3, PALI_H * 0.75]:
+			_box(d * 0.25 + side * 0.13 + Vector3(0, ry, 0), Vector3(0.5 * absf(d.x) + 0.08, 0.1, 0.5 * absf(d.z) + 0.08), WOOD, LOG_DARK)   # the rails
 		if lv >= 3:
-			for y in [0.5, 1.3]:
+			for y in [PALI_H * 0.3, PALI_H * 0.8]:
 				_box(d * 0.25 + Vector3(0, y, 0), Vector3(0.5 * absf(d.x) + 0.27 * absf(d.z), 0.06, 0.5 * absf(d.z) + 0.27 * absf(d.x)), METAL, Color(0.3, 0.3, 0.32))
 	_fighting_step(arms, lv)
 
@@ -1227,10 +1232,10 @@ func _fighting_step(arms: Array, lv: int) -> void:
 		if a0.distance_to(a1) < 0.02:
 			continue
 		_box(mid, Vector3(len if along_x else 0.3, 0.05, 0.3 if along_x else len), WOOD, OAK)   # the planks
-		_box(mid + Vector3(0, -0.36, 0), Vector3(0.06, 0.7, 0.06), WOOD, LOG_DARK)   # a post under it
+		_box(mid + Vector3(0, -y * 0.5, 0), Vector3(0.07, y, 0.07), WOOD, LOG_DARK)   # a post under it
 		if lv >= 2:
 			var back := Vector3(-signf(mid.x) if not along_x else 0.0, 0, -signf(mid.z) if along_x else 0.0) * 0.25
-			_slab(mid + Vector3(0, -0.66, 0) - back * 0.2, mid + back + Vector3(0, 0.4, 0), 0.07, 0.07, WOOD, LOG_DARK)   # a brace
+			_slab(mid + Vector3(0, -y + 0.1, 0) - back * 0.2, mid + back + Vector3(0, 0.4, 0), 0.07, 0.07, WOOD, LOG_DARK)   # a brace
 
 
 ## A stone wall: a run of coursed stone along each arm, a pier where they
@@ -1247,20 +1252,20 @@ func _stone_wall(mask: int, lv: int) -> void:
 		var d: Vector3 = a
 		var along := Vector3(absf(d.x), 0, absf(d.z))
 		var across := Vector3(absf(d.z), 0, absf(d.x))
-		_box(d * 0.25 + Vector3(0, 0.8, 0), along * 0.5 + across * 0.82 + Vector3(0, 1.6, 0), ROCK, WALL_STONE)
-		for y in [0.55, 1.1]:
+		_box(d * 0.25 + Vector3(0, (COPING_TOP - 0.1) * 0.5, 0), along * 0.5 + across * 0.82 + Vector3(0, COPING_TOP - 0.1, 0), ROCK, WALL_STONE)
+		for y in [0.6, 1.25, 1.9]:
 			_box(d * 0.25 + Vector3(0, y, 0), along * 0.5 + across * 0.84 + Vector3(0, 0.04, 0), ROCK, Color(0.6, 0.58, 0.54))   # the courses
-		_box(d * 0.25 + Vector3(0, 1.65, 0), along * 0.5 + across * 0.9 + Vector3(0, 0.1, 0), ROCK, Color(0.66, 0.64, 0.6))   # coping
+		_box(d * 0.25 + Vector3(0, COPING_TOP - 0.05, 0), along * 0.5 + across * 0.9 + Vector3(0, 0.1, 0), ROCK, Color(0.66, 0.64, 0.6))   # coping
 		if lv >= 2:
-			_box(d * 0.25 + Vector3(0, 1.73, 0), along * 0.5 + across * 0.6 + Vector3(0, 0.05, 0), WOOD, OAK)   # the walkway
+			_box(d * 0.25 + Vector3(0, WALKWAY_TOP - 0.03, 0), along * 0.5 + across * 0.6 + Vector3(0, 0.05, 0), WOOD, OAK)   # the walkway
 			for s in [-1.0, 1.0]:
-				_box(d * 0.25 + across * 0.4 * s + Vector3(0, 2.05, 0), along * 0.5 + Vector3(0, 0.05, 0.0) + across * 0.05, WOOD, LOG_DARK)   # its rail
-				_box(d * 0.45 + across * 0.4 * s + Vector3(0, 1.9, 0), Vector3(0.05, 0.32, 0.05), WOOD, LOG_DARK)
+				_box(d * 0.25 + across * 0.4 * s + Vector3(0, COPING_TOP + 0.35, 0), along * 0.5 + Vector3(0, 0.05, 0.0) + across * 0.05, WOOD, LOG_DARK)   # its rail
+				_box(d * 0.45 + across * 0.4 * s + Vector3(0, COPING_TOP + 0.2, 0), Vector3(0.05, 0.32, 0.05), WOOD, LOG_DARK)
 		if lv >= 3:
 			for s in [-1.0, 1.0]:
 				for t in [0.15, 0.4]:
-					_box(d * t + across * 0.38 * s + Vector3(0, 1.92, 0), along * 0.16 + across * 0.14 + Vector3(0, 0.44, 0), ROCK, WALL_STONE)   # merlons
-				_box(d * 0.27 + across * 0.415 * s + Vector3(0, 1.0, 0), along * 0.07 + across * 0.02 + Vector3(0, 0.42, 0), ROCK, Color(0.12, 0.11, 0.1))   # an arrow slit
+					_box(d * t + across * 0.38 * s + Vector3(0, COPING_TOP + 0.22, 0), along * 0.16 + across * 0.14 + Vector3(0, 0.44, 0), ROCK, WALL_STONE)   # merlons
+				_box(d * 0.27 + across * 0.415 * s + Vector3(0, COPING_TOP * 0.6, 0), along * 0.07 + across * 0.02 + Vector3(0, 0.6, 0), ROCK, Color(0.12, 0.11, 0.1))   # an arrow slit
 	if lv >= 3 and not straight:
 		for x in [-0.36, 0.36]:
 			for z in [-0.36, 0.36]:
@@ -1280,39 +1285,39 @@ func _gatehouse(kind: String, mask: int, lv: int) -> void:
 	for s in [-1.0, 1.0]:
 		var at := b * Vector3(s * (0.45 + post_w * 0.5), 0, 0)
 		if lv < 3 and not oil:
-			_cyl(at + Vector3(0, 1.1, 0), post_w * 0.6, 2.2, WOOD, LOG_DARK, 8)
+			_cyl(at + Vector3(0, GATE_H * 0.5, 0), post_w * 0.6, GATE_H, WOOD, LOG_DARK, 8)
 		else:
-			_box(at + Vector3(0, 1.3, 0), Vector3(post_w, 2.6, 0.42), ROCK, WALL_STONE, b)
+			_box(at + Vector3(0, (GATE_H + 0.4) * 0.5, 0), Vector3(post_w, GATE_H + 0.4, 0.42), ROCK, WALL_STONE, b)
 		# Arms out to the walls beside it.
 		for d in DIRS:
 			if mask & int(d[0]):
 				var dv: Vector3 = d[1]
 				if absf(dv.dot(b * Vector3(1, 0, 0))) > 0.9 and dv.dot(at) > 0.0:
-					_box(at + dv * 0.06 + Vector3(0, 0.75, 0), Vector3(0.12, 1.5, 0.12), WOOD, LOG_DARK)
-	_box(Vector3(0, 2.15 if lv < 2 else 2.2, 0), Vector3(1.2 + post_w, 0.16 if lv < 2 else 0.26, 0.24), WOOD, LOG_DARK, b)   # the lintel
+					_box(at + dv * 0.06 + Vector3(0, PALI_H * 0.5, 0), Vector3(0.12, PALI_H, 0.12), WOOD, LOG_DARK)
+	_box(Vector3(0, GATE_H - 0.05 if lv < 2 else GATE_H, 0), Vector3(1.2 + post_w, 0.16 if lv < 2 else 0.26, 0.24), WOOD, LOG_DARK, b)   # the lintel
 	if lv >= 2:
 		for s in [-1.0, 1.0]:
-			for y in [0.45, 1.6]:
+			for y in [0.45, 2.3]:
 				_box(b * Vector3(s * 0.45, y, 0.13), Vector3(0.12, 0.06, 0.03), METAL, Color(0.3, 0.3, 0.32), b)   # hinges
 	if oil:
 		for s in [-1.0, 1.0]:
-			_box(b * Vector3(s * 0.72, 1.4, 0), Vector3(0.36, 2.8, 0.5), ROCK, Color(0.7, 0.68, 0.62), b)   # the towers
-		_box(Vector3(0, 2.6, 0), Vector3(1.8, 0.2, 0.6), ROCK, Color(0.64, 0.62, 0.58), b)
-		_cyl(Vector3(0, 2.85, 0), 0.2, 0.3, METAL, Color(0.2, 0.2, 0.22), 10)   # the cauldron
-		_glow(Vector3(0, 3.0, 0), Vector3(0.3, 0.03, 0.3), Color(1.0, 0.55, 0.15))
+			_box(b * Vector3(s * 0.72, (GATE_H + 0.6) * 0.5, 0), Vector3(0.36, GATE_H + 0.6, 0.5), ROCK, Color(0.7, 0.68, 0.62), b)   # the towers
+		_box(Vector3(0, GATE_H + 0.4, 0), Vector3(1.8, 0.2, 0.6), ROCK, Color(0.64, 0.62, 0.58), b)
+		_cyl(Vector3(0, GATE_H + 0.65, 0), 0.2, 0.3, METAL, Color(0.2, 0.2, 0.22), 10)   # the cauldron
+		_glow(Vector3(0, GATE_H + 0.8, 0), Vector3(0.3, 0.03, 0.3), Color(1.0, 0.55, 0.15))
 	if lv >= 3:
-		var top := 2.95 if oil else 2.6
+		var top := GATE_H + 0.75 if oil else GATE_H + 0.4
 		for s in [-1.0, 1.0]:
 			for k in 2:
 				_box(b * Vector3(s * (0.55 + k * 0.25), top + 0.18, 0), Vector3(0.18, 0.36, 0.3), ROCK, WALL_STONE, b)   # merlons
-			_box(b * Vector3(s * 0.45, 1.6, 0.24), Vector3(0.3, 0.7, 0.02), CLOTH, BANNER, b)   # banners on the posts
+			_box(b * Vector3(s * 0.45, GATE_H * 0.7, 0.24), Vector3(0.3, 0.9, 0.02), CLOTH, BANNER, b)   # banners on the posts
 
 
 ## One leaf of a gate: planks on ledges with a brace. Level 2: a second brace;
 ## level 3: iron straps and studs.
 func _leaf_build(kind: String, lv: int) -> void:
 	var w := 0.46
-	var h := 1.85 if kind == "gate" else 2.0
+	var h := GATE_H - 0.35
 	for i in 3:
 		_box(Vector3(0.08 + i * 0.155, h * 0.5 + 0.05, 0), Vector3(0.14, h, 0.05), WOOD, OAK.darkened(0.06 * (i % 2)))
 	for y in [0.35, h - 0.3]:

@@ -189,6 +189,8 @@ func _climb_and_walk() -> void:
 	for i in 90:
 		p.move(Vector2(1, 0), 1.0 / 30.0)
 	await _frames(30)
+	await create_timer(1.0).timeout   # (the step up eased: give it a second)
+	await _frames(5)
 	var cell: Vector2i = main.world.cell_of(p.pos)
 	var stone_y: float = main.world.height_at(main.world.cell_center(cell)) + Models.COPING_TOP
 	_check(cell.y == o.y and cell.x > o.x + 1 and main.buildings[cell].kind == "stone_wall" and absf(p.position.y - stone_y) < 0.12,

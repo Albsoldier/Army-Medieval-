@@ -940,7 +940,7 @@ func _build_defence() -> void:
 	if kind == "oil_gate" and get_node_or_null("OilLight") == null:
 		var glow := Art.omni(Color(1.0, 0.55, 0.2), 2.5, 0.8)
 		glow.name = "OilLight"
-		glow.position = Vector3(0, 3.1, 0)
+		glow.position = Vector3(0, Models.GATE_H + 0.9, 0)
 		add_child(glow)
 	_leaves.clear()
 	if kind in ["gate", "oil_gate"]:
