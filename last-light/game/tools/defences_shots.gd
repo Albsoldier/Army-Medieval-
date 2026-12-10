@@ -88,14 +88,16 @@ func _snap(name: String) -> void:
 ## oil gate in the east wall, an archer tower inside.
 func _build() -> void:
 	var c: Vector2i = main.world.cell_of(main.player.pos)
-	for r in range(2, 60):
-		var found := false
-		for dx in range(-r, r + 1):
-			var o := c + Vector2i(dx, -r)
+	var w = main.world
+	var found := false
+	for r in range(0, 70, 2):
+		for k in 16:
+			var o: Vector2i = c + Vector2i(Vector2.from_angle(k * TAU / 16.0) * r) - Vector2i(5, 4)
 			var ok := true
 			for z in range(-1, 11):
 				for x in range(-1, 13):
-					if not main.world.can_build(o + Vector2i(x, z)):
+					var q: Vector2i = o + Vector2i(x, z)
+					if not w.can_build(q) or w.height_at(w.cell_center(q)) < w.WATER_LEVEL + 0.4:
 						ok = false
 						break
 				if not ok:
@@ -106,6 +108,7 @@ func _build() -> void:
 				break
 		if found:
 			break
+	print("DEF_SITE ", _o, " found ", found)
 	var cells := {}
 	for x in 11:
 		cells[Vector2i(x, 0)] = "stone_wall"
