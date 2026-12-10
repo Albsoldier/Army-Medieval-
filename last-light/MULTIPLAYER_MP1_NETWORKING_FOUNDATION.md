@@ -204,7 +204,7 @@ unsupported_version` and close 4400. Today both sides speak only v1.
 | Bad messages before close | 5 |
 | Authenticate within | 10 s |
 | Silent for | 20 s → closed |
-| Seat kept after a drop | 30 s |
+| Seat kept after a drop | 60 s |
 | Empty room removed after | 120 s |
 | Ticket lifetime | 60 s, single use per room |
 
@@ -324,7 +324,7 @@ new binding passes here (bundle 207.6 KiB, 45.6 KiB gzip).
 - **Recovery:** if a room object restarts or is evicted, its members and their
   away/back state come back from its storage, and each socket's identity from
   its attachment; clients that lost their socket reconnect with a fresh ticket
-  within their 30 s grace. A room is not meant to outlive its players: after
+  within their 60 s grace. A room is not meant to outlive its players: after
   120 s empty it is removed, and its code stops working.
 - **Persistent game data** (saves, progress) stays where it is: each player's own
   cloud save. Shared world persistence is a later phase's decision.
@@ -333,16 +333,209 @@ new binding passes here (bundle 207.6 KiB, 45.6 KiB gzip).
 
 ## 8. Test results
 
-RESULTS_PLACEHOLDER
+**Everything here ran locally**: the room server in Cloudflare's runtime
+(`workerd`, through `wrangler dev --local`) on this machine, clients on the same
+machine. **No deployed Cloudflare test was run** (no credentials here), so no
+result below is a deployed result. Browser runs used a software renderer, not a
+GPU.
+
+### Server unit tests (`npm test`)
+
+49/49 pass: the 42 existing tests and 7 new ones (tickets, validation, rate
+limit, version negotiation, the ticket endpoint, the routes).
+
+### Room server integration (`scripts/mp-load-test.mjs`, Node clients)
+
+**24/24** with normal timings, plus **4/4** with short timings (a second local
+server with 3-4 s timeouts, so the timeout paths can be watched in seconds).
+
+| Area | Scenario | Result |
+|---|---|---|
+| Connections | 1, 2, 4 and **8** players in one room: all welcomed, all hear each other's joins, 40 pings each answered | Pass (8/8 welcomed, 320/320 pongs) |
+| Auth | Forged signature, expired ticket, ticket for another room, garbage ticket | Refused, close 4401 |
+| Auth | The same ticket used twice | Refused (`ticket_used`) |
+| Auth | A message before authenticating; protocol v99 | Refused, socket closed |
+| Rooms | Malformed room code; a well-formed code with no room; making a room without a ticket | 400 / `no_such_room` (4404) / 401 |
+| Full room | A 9th player | Refused (`room_full`, 4403) |
+| Duplicate join | The same player from a second connection | New one seated, old one closed 4409, still 8 members |
+| Reconnect | Disconnect, then rejoin | Seen as `away`, then `back`, same seat |
+| Refresh | The same player reconnects while the old socket is still open | Takes the seat, old socket closed 4409 |
+| Interruption | Abnormal close (no goodbye), then rejoin | `away`, then back in |
+| Malformed | Non-JSON, unknown type, wrong field type, unknown field | Each refused with its own error |
+| Size | A 3 KB message | Refused (`too_large`) |
+| Abuse | 5 bad messages | Socket closed (4400) |
+| Rate | 200 pings at once | 39 answered, the rest `rate_limited`, then closed (4429) |
+| Throughput | 8 players × 15 messages/s for 10 s | 1,200/1,200 answered, none limited |
+| Timeouts (short) | A socket that never authenticates | Closed (4401) |
+| Timeouts (short) | A player who goes silent | Closed (4408), shown `away`, seat removed after the grace (`leave`) |
+| Timeouts (short) | `leave` | Clean close (1000) |
+| Timeouts (short) | The last player leaves | Room removed (its code answers `no_such_room`) |
+
+### Godot client (`tools/net_test.gd`, real `NetClient`s in the engine)
+
+**10/10** with multiplayer on, and **10/10** in a run without `--mp`:
+
+| Check | Result |
+|---|---|
+| Host | Room made and joined in 200-209 ms; valid code; 1 member |
+| Join | Second player joins (code typed in lower case); both see 2; `join` presence |
+| Ping / status | Round trips measured; `status` answered |
+| Drop | Socket dropped without goodbye: other sees `away`; it reconnects with a fresh ticket; other sees `back` |
+| Replace | Same player joins again: new one in, old one closed `replaced`, no reconnect loop |
+| Bad codes | Malformed code refused before any request; unknown room refused by the server, no retries |
+| Eight | 8 players in the room; a 9th refused `room_full` |
+| Leave | Seat given up; others see `leave` |
+| Panel | Every field present; shown only when asked for; allowed only in a debug build |
+| Game | With `--mp=1` the real game joins a room, shows the notice and the panel. **Without it, the game creates no connection (single player)** |
+
+### Two players in real browsers (`perf/run_mp_test.cjs`, Web export, WebGL 2)
+
+Each player in a separate browser, as two people on two computers. Run on both
+the **release** export (what players get) and a **debug** export. **Every step
+passed on both:**
+
+| Step | Release | Debug |
+|---|---|---|
+| A makes a room; the code is written into A's address (`room=CODE`) | Pass | Pass |
+| B joins with the code; A sees B join (2 of 8) | Pass | Pass |
+| **A's frames stopped for 30 s** (as a browser does to a hidden tab): A keeps its seat, nobody sees it leave | Pass | Pass |
+| **B refreshes the page**: B is back in the same room (A sees `away`, then `back`) | Pass (20.1 s, mostly the page loading) | Pass (22.1 s) |
+| **B's connection cut for 30 s**: A sees B `away` | Pass (after 21.4 s) | Pass (20.9 s) |
+| B's connection restored: B rejoins by itself; A sees `back` | Pass (6.5 s) | Pass (6.8 s) |
+| B closes the page: A sees B `away` | Pass | Pass |
+| A never had to reconnect | Pass (0) | Pass (0) |
+| Network panel with `?netdebug=1` | **Not shown** (release build) | Shown |
+
+Console errors in both: the expected 404 for the optional `wasm-gz.js`, and a
+500 from `/api/players` (the local server has no Turso database, so the
+existing registration fails; the game shows "Offline" for that as before and
+multiplayer is unaffected because local runs use dev tickets).
+
+**What this test found and what was fixed:**
+
+1. **A heartbeat that depended on frames.** In the first run player A was
+   dropped and reconnected four times though nothing happened to it: while B
+   loaded, A's frames stalled for over 20 s. A real player would hit the same
+   thing by switching tabs, since browsers stop drawing a hidden tab. Fixed: on
+   the web a one-second browser timer services the connection whenever frames
+   stop.
+2. **A heartbeat that ran slow on slow frames.** At about one frame a second, A
+   still timed out: the engine caps a frame's delta, so the heartbeat, counted
+   from deltas, fell behind. Fixed: the connection is timed by the real clock.
+3. **Refreshes on a slow machine.** A refresh took 72-87 s on this software
+   renderer when two pages shared it, longer than the first 30 s seat grace.
+   The grace is now 60 s. (With a browser each, a refresh takes about 20 s.)
+4. **The test itself:** Playwright's offline mode doesn't cut an already open
+   WebSocket, so the first outage step tested nothing. The test now cuts the
+   page's socket traffic for 30 s.
+
+### Single player and regression
+
+| Test | Result |
+|---|---|
+| Smoke test, default (single player) | 396/396 |
+| Smoke test with `--mp=1` and no server (falls back to single player with a notice) | 396/396 |
+| 16C dialogue test / 16A story test (they start the whole game) | 13/13 / 11/11 |
+| Single-player browser test on the release export (16C's conversation test) | Passed (loaded in 13.2 s) |
+| `wrangler deploy --dry-run` with the new Durable Object | Passes |
+
 
 ---
 
 ## 9. Latency and bandwidth
 
-MEASURE_PLACEHOLDER
+All local (same machine, loopback), so these show the room server's own cost
+and the protocol's size, **not real internet latency**. Server figures are for
+the whole local `workerd` process (with wrangler around it), not a Cloudflare
+per-object figure. CPU ticks are 1/100 s.
+
+### Connection and round trip (Node clients, `connections_N`)
+
+| Players | Connect + join, p50 (max) | Round trip p50 / p95 / max | Server memory before → during |
+|---|---|---|---|
+| 1 | 19.8 ms | 1.75 / 2.52 / 4.90 ms | 273.9 → 274.5 MB |
+| 2 | 8.4 ms (9.1) | 1.70 / 2.64 / 3.91 ms | 274.8 → 276.1 MB |
+| 4 | 9.4 ms (11.7) | 1.91 / 3.24 / 5.54 ms | 276.6 → 280.5 MB |
+| **8** | **9.6 ms (11.4)** | **2.00 / 4.27 / 6.64 ms** | 281.3 → 292.6 MB |
+
+Connect + join covers opening the socket, sending the ticket, its check and the
+`welcome`. The first connection includes the local runtime starting the object.
+
+**In the Godot client** the measured round trip is about 7 ms, because replies
+are only read once per frame (`_process`). In the browser runs it showed about
+1,100 ms, because the software renderer drew about one frame a second: that is
+frame time, not network time. With a GPU at 60 fps the frame adds up to 17 ms.
+
+### Bandwidth and rate
+
+| Load | Per player up / down | Server |
+|---|---|---|
+| **Idle: 8 players, heartbeat only**, 30 s | **7.3 / 10.5 bytes/s** | 11 ticks in 30 s (~0.4 % of a core) |
+| **Busy: 8 players × 15 messages/s**, 10.5 s | **698 / 969 bytes/s** | 114.2 messages/s in and out; 95 ticks (~9 % of a core, ~0.8 ms per message including the runtime) |
+
+One heartbeat is about 36 bytes up and 52 down (ping and pong as JSON). A room of
+8 players idling costs about 140 bytes/s in total.
+
+### Room memory
+
+Measured as the whole local process: about +11 MB from 1 to 8 players, and +17 MB
+under the busy load. In the room object itself the state is small: 8 member
+entries and 8 socket attachments of under 200 bytes each, plus used ticket
+nonces (one per join, dropped after 60 s).
+
+**Not measured:** any of this on Cloudflare's network (real latency by region,
+cold starts, the objects' real CPU and memory accounting, billing). Section 6
+has the command to measure it after deploying.
+
 
 ---
 
 ## 10. Known limitations and next steps
 
-LIMITS_PLACEHOLDER
+### Limitations
+
+- **Not deployed or tested on Cloudflare.** All results are local (section 8).
+  The Durable Object limits in section 6 are unverified.
+- **No shared world yet.** Players in a room see who is there; positions,
+  building, combat and enemies are not shared (MP2 and later). Each player plays
+  their own island and save as before.
+- **Room codes are invitations.** Anyone with an account and the code can join;
+  there are no private rooms, kicking or host controls yet.
+- **No lobby UI.** A room is made or joined through the address
+  (`?mp=1&room=new` or `?mp=1&room=CODE`). There is no in-game menu for it yet.
+- **Rate buckets live in memory.** After the room object is evicted, a
+  socket's bucket starts full again.
+- **The room's alarm runs every 2.5 s while anyone is in it** (to time out silent
+  sockets and seats). That keeps the object awake, so hibernation only saves
+  cost when a room is empty. Cloudflare's automatic ping/pong replies could
+  replace part of this later.
+- **Close frames after a server-side close** weren't always delivered to the
+  client in local `workerd` (seen on sockets that never authenticated). The room
+  sends `bye` before every close and both clients treat `bye` as the close, so
+  nothing depends on the close frame.
+- **Background tabs:** the connection is kept by a once-a-second browser timer.
+  Browsers can slow timers further in tabs hidden for a long time. This was
+  tested by stopping frames for 30 s, not by leaving a real tab hidden for
+  several minutes.
+- **Godot's round trip includes up to a frame** (replies are read once per
+  frame).
+- **Dev tickets** (`?mpdev=1`) exist for local testing only and are refused
+  unless the server is on localhost with `MP_DEV_TICKETS=1`.
+
+### Recommended next steps
+
+1. **Deploy and measure:** set `MP_TICKET_SECRET`, deploy, run
+   `mp-load-test.mjs --deployed` from two or three regions, and confirm the
+   Durable Object limits against the current documentation.
+2. **MP2, player synchronization:** add `move`/`state` message types (rate
+   limited per type), relay them through the room to the other members, and
+   interpolate other players' characters on the client. Use the existing
+   `ack` for messages that need confirming.
+3. **Decide the authority model for the shared world** before shared building
+   or combat: host-authoritative with server checks (no new servers) or a
+   headless Godot simulation server per room (section 2).
+4. **A small lobby:** make/join a room from the title screen, show the code
+   with a copy button, and list who is in the room.
+5. **Cut idle cost:** replace the 2.5 s alarm with Cloudflare's automatic
+   ping/pong replies plus a longer sweep, so idle rooms can hibernate.
+

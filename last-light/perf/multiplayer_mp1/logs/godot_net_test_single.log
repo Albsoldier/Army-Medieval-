@@ -1,0 +1,13 @@
+NET_TEST host PASS room JKT6X8, 1 member(s), joined in 207 ms (state joined)
+NET_TEST join PASS Bram sees 2, Ann sees 2, Ann's events ["join:Bram"]
+NET_TEST ping PASS Ann 6.9 ms (avg 7.2, 2 samples), Bram 7.0 ms; status answered true
+NET_TEST drop PASS away seen true, back true, Bram reconnects 1, members 2
+NET_TEST replace PASS new joined true, old closed (["closed:replaced"]), members 2
+NET_TEST bad codes PASS malformed refused locally true; unknown room true (["closed:bad_room_code", "closed:no_such_room"])
+NET_TEST eight PASS 8 in the room true (Ann sees 8); ninth refused true (["closed:room_full"])
+NET_TEST leave PASS Ann sees 1; ["leave:P4", "leave:P5", "leave:Bram"]
+NET_TEST panel PASS missing []; requested false (flag given false); allowed true (debug build true)
+NET_PANEL_TEXT
+NET_TEST game single player PASS net is <null>
+NET_TEST_RESULTS {"rtt_ms_godot":7.1515}
+NET_TEST_DONE 10/10

@@ -1,0 +1,5 @@
+MP_TEST unauthenticated_socket_times_out PASS 4401
+MP_TEST silent_player_times_out_then_seat_expires PASS close 4408, away true, leave true
+MP_TEST leave_closes_cleanly PASS 1000
+MP_TEST empty_room_is_removed PASS no_such_room
+MP_TEST_DONE 4/4
