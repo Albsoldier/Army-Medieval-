@@ -415,6 +415,51 @@ async function scenarioFullAndDuplicate() {
   await sleep(300);
 }
 
+// Twelve players asking for the room's seats at the same instant: exactly 8 get
+// one (the room seats players one at a time), the rest are refused room_full.
+async function scenarioRace() {
+  const host = await newPlayer("Host");
+  const room = await createRoom(host);
+  const players = [];
+  for (let i = 0; i < 12; i++) players.push(await newPlayer(`R${i}`));
+  const tickets = await Promise.all(players.map((p) => ticketFor(p, room)));
+  const clients = players.map((p, i) => Object.assign(new Client(`r${i}`), { player: p }));
+  await Promise.all(clients.map((c) => c.open(room)));
+  clients.forEach((c, i) => c.send({ v: 1, t: "auth", ticket: tickets[i] }));   // all at once
+  const answers = await Promise.all(clients.map((c) => c.wait((m) => m.t === "welcome" || m.t === "error", 10000)));
+  const seated = answers.filter((m) => m?.t === "welcome").length;
+  const full = answers.filter((m) => m?.code === "room_full").length;
+  await sleep(500);
+  const st = clients.find((c, i) => answers[i]?.t === "welcome");
+  st?.send({ v: 1, t: "status" });
+  const room_msg = await st?.wait((m) => m.t === "room");
+  check("simultaneous_joins_never_exceed_8", seated === 8 && full === 4 && room_msg?.members?.length === 8,
+    `seated ${seated}, refused room_full ${full}, room has ${room_msg?.members?.length}`);
+  for (const c of clients) c.close();
+  await sleep(300);
+}
+
+// Sockets that never authenticate can't pile up: a room accepts 24 open sockets.
+async function scenarioSocketCap() {
+  const host = await newPlayer("Host");
+  const room = await createRoom(host);
+  const socks = [];
+  let refusedAt = -1;
+  for (let i = 0; i < 30; i++) {
+    const c = new Client(`s${i}`);
+    try {
+      await c.open(room);
+      socks.push(c);
+    } catch {
+      refusedAt = i;
+      break;
+    }
+  }
+  check("open_socket_cap", refusedAt === 24, `socket ${refusedAt + 1} refused (${socks.length} open)`);
+  for (const c of socks) c.close();
+  await sleep(500);
+}
+
 async function scenarioReconnect() {
   const host = await newPlayer("Host");
   const room = await createRoom(host);
@@ -512,6 +557,8 @@ const run = async () => {
     if (only("conn")) for (const n of [1, 2, 4, 8]) await scenarioConnections(n);
     if (only("security")) await scenarioSecurity();
     if (only("full")) await scenarioFullAndDuplicate();
+    if (only("race")) await scenarioRace();
+    if (only("cap")) await scenarioSocketCap();
     if (only("reconnect")) await scenarioReconnect();
     if (only("malformed")) await scenarioMalformedAndRate();
     if (only("bandwidth")) await scenarioBandwidth(8, 30);

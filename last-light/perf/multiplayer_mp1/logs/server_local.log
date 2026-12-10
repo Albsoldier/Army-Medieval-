@@ -14,6 +14,8 @@ MP_TEST unknown_room_refused PASS no_such_room, close 4404 no_such_room
 MP_TEST create_room_needs_a_ticket PASS 401
 MP_TEST ninth_player_refused_room_full PASS room_full, close 4403
 MP_TEST duplicate_join_replaces_old_session PASS welcome welcome, members 8, old closed 4409
+MP_TEST simultaneous_joins_never_exceed_8 PASS seated 8, refused room_full 4, room has 8
+MP_TEST open_socket_cap PASS socket 25 refused (24 open)
 MP_TEST disconnect_and_reconnect_keep_the_seat PASS away true, rejoined welcome with 2, back true
 MP_TEST browser_refresh_takes_over_the_seat PASS members 2, old closed 4409
 MP_TEST network_interruption_then_reconnect PASS away true, rejoined welcome
@@ -22,4 +24,4 @@ MP_TEST oversized_message_refused PASS too_large
 MP_TEST repeated_bad_messages_close_the_socket PASS 4400
 MP_TEST excessive_rate_limited_then_closed PASS pongs 39, limited true, close 4429
 MP_TEST throughput_8_players_15_per_s PASS 1200/1200 answered, 0 limited
-MP_TEST_DONE 24/24
+MP_TEST_DONE 26/26

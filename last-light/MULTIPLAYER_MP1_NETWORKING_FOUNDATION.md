@@ -21,6 +21,159 @@ deployed server.
 
 ---
 
+## 0. Infrastructure audit and activation status (review of 2026-12-10)
+
+This section answers the review brief: what of the multiplayer infrastructure
+really exists, whether it works for 4-8 players, what is missing, and what is
+needed to switch it on. It was checked against the code, local runs and the
+live deployment, not assumed.
+
+### 0.1 Existing infrastructure confirmed
+
+| Component | Where it exists | On `main` | Deployed |
+|---|---|---|---|
+| Worker `last-light-api` (`last-light/server`) | `main` and this branch | Yes | **Yes**: CI's last deploy (`55e3c8d`) uploaded it; the existing API answers (e.g. the leaderboard route, 200) |
+| Durable Object class `GameRoom` | `server/src/room.js`, this branch | **No** | **No** |
+| Binding `env.ROOMS` + migration `mp1-rooms` | `server/wrangler.toml`, this branch | **No** | **No** (`wrangler deploy --dry-run` on this branch lists `env.ROOMS (GameRoom) Durable Object`) |
+| Secret `MP_TICKET_SECRET` | Read by `src/app.js`, `src/mp_routes.js`, `src/room.js`, this branch | Not referenced | Unknown (secrets can't be read back; it does nothing until the branch is deployed) |
+| `POST /api/mp/ticket` | `src/app.js`, this branch | **No** | **No**: the live Worker answers `404 {"error":"not_found"}` |
+| `POST /api/mp/rooms`, `GET /api/mp/rooms/CODE/ws` | `src/mp_routes.js`, this branch | **No** | **No**: both 404 live |
+| Godot client (`net_client.gd`, `api.gd` calls, panel, `?mp=1`) | `game/`, this branch | **No** | Not in the deployed game |
+| `LAST_LIGHT_API_URL` → the game's server address | Repository variable, used by CI | Yes | Yes |
+| CI deploy (`wrangler deploy` when the Cloudflare secrets are set) | `.github/workflows/last-light.yml` | Yes | Ran on the last `main` push |
+
+**The multiplayer infrastructure named in the brief is the MP1 work on this
+branch** (`claude/multiplayer-mp1-networking`, 10 commits ahead of `main`). None
+of it is on `main` or deployed yet. The live Worker was checked directly: its
+existing API works, and every multiplayer route (`/api/mp/ticket`,
+`/api/mp/rooms`, a room's `/ws`, `/api/mp/dev-ticket`) answers 404. So **setting
+`MP_TICKET_SECRET` on Cloudflare today would have no effect**: the code that reads
+it isn't deployed. Nothing was merged or deployed for this review, and no secret
+was created, read or printed.
+
+### 0.2 Already implemented (on this branch)
+
+- **Connections:** secure WebSocket per player; ticket auth as the first message
+  (10 s limit); heartbeat (5 s), silence timeout (20 s); `bye` before every
+  server close.
+- **Rooms:** codes made by the server; up to 8 seats; a 9th refused; one seat per
+  account (a second connection replaces the first); a dropped player's seat
+  kept 60 s; empty rooms removed after 120 s; membership and presence
+  (`join`/`away`/`back`/`leave`/`replaced`) broadcast.
+- **Validation:** versioned protocol; message size (2 KB), type, field and rate
+  (20/s, burst 40) checks; repeated offenders closed.
+- **Reconnection (client):** automatic, fresh ticket each try, backoff 1→15 s
+  with jitter, 8 tries; gives up at once on final reasons (room full, replaced,
+  no such room); keeps working when the tab is hidden or frames stall.
+- **Security:** tickets signed by the server only, after `auth()` on the account
+  token; identity never taken from the client; single-use tickets; signing key
+  only in the Worker's secrets.
+- **Single player:** no connection object without `?mp=1`.
+
+### 0.3 Found missing or weak in this review, and changed
+
+| Finding | Risk | Change |
+|---|---|---|
+| Seating read and rewrote the member list after an `await` on the signature check, so two joins could in principle interleave | Two players racing for the last seat could both get in (9 in a room) | Seating, drops, leaves and the sweep now run one at a time (`state.blockConcurrencyWhile`). A new test has 12 players join at the same instant: 8 seated, 4 refused. **The old code also passed that test locally** (the runtime's storage ordering covered it here), so this is a guarantee rather than a fix for an observed failure |
+| No limit on sockets a room accepts before they authenticate | Many unauthenticated sockets could be held open for 10 s each | A room accepts at most 24 open sockets (3 per seat); beyond that `503 room_busy`. Tested: the 25th is refused |
+| The load test's `--deployed` mode asked the server for its "forged" and "expired" tickets, so it would have reported failures against a correct server | False failures on the first deployed run | Bad tickets are now made by the test itself; the expired-ticket check needs `--secret` and is skipped without it |
+
+### 0.4 Still missing (not built in MP1)
+
+- **Deployment.** The branch isn't merged or deployed, so multiplayer has never
+  run on Cloudflare.
+- **The account path end to end.** Locally there is no Turso database, so the
+  Godot and browser tests used dev tickets. `POST /api/mp/ticket` with a real
+  account token is covered by unit tests (in-memory database) but has never run
+  against Turso; the first deployed test is that check.
+- **A lobby.** Rooms are made and joined only through the address.
+- **Shared play.** No positions, world or combat are exchanged (MP2).
+- **Host/private rooms, kicking, per-account limits on making rooms.**
+
+### 0.5 Required Cloudflare setup
+
+1. **Merge this branch into `main`** (after review). Until then nothing below
+   can work, because the deployed Worker doesn't contain the multiplayer code.
+2. **`MP_TICKET_SECRET`** on the `last-light-api` Worker: a random value, e.g.
+   from `openssl rand -hex 32`, stored with `npx wrangler secret put
+   MP_TICKET_SECRET` or in the dashboard. It must never go in Godot, JavaScript,
+   client configuration, the repository or a committed env file. If one was
+   already stored, keep it; nothing here creates or replaces it.
+3. **Deploy** through the existing CI job (on the merge) or `npx wrangler
+   deploy`. The first deploy creates `GameRoom` through the `mp1-rooms`
+   migration; no workflow change is needed.
+4. **Nothing else:** no new database, account system, service or variable. The
+   game reaches the server through the existing `LAST_LIGHT_API_URL`.
+   `MP_DEV_TICKETS` must **not** be set in production (it isn't in
+   `wrangler.toml`).
+
+### 0.6 Deployment and activation verification
+
+After the merge and deploy, in this order (details in section 6):
+
+| Check | Expected | Meaning if not |
+|---|---|---|
+| Deploy output lists `env.ROOMS (GameRoom) Durable Object` | Present | The deploy didn't include this branch |
+| `curl -X POST https://<worker host>/api/mp/ticket` | `401 {"error":"unauthorized"}` | `503 multiplayer_off`: the secret isn't set. `404`: the deployed code is old |
+| `curl -X POST https://<worker host>/api/mp/dev-ticket` | `404` | Anything else: dev tickets are enabled in production; remove `MP_DEV_TICKETS` |
+| `node scripts/mp-load-test.mjs --url https://<worker host> --deployed --only conn` | `connections_2`, `connections_4`, then `connections_8` pass | Read the failing scenario's detail line |
+| Full `--deployed` run (security, full room, race, cap, reconnect, rate) | All pass (expired-ticket check skipped without `--secret`) | — |
+| Two people open `?mp=1&room=new` and the shared address | Both see each other join | — |
+
+**Current state of these checks:** the first two were run against the live
+Worker for this review: `/api/mp/ticket` gives `404`, so it is not activated
+(the code isn't deployed). The rest can only run after the merge.
+
+### 0.7 Security findings
+
+| Area | Finding |
+|---|---|
+| Secret storage | `MP_TICKET_SECRET` is read only from the Worker's environment. Not in `wrangler.toml`, the workflow, the Godot project or any committed file; `server/.dev.vars` is gitignored. The local test secret was passed on the command line and is not committed. The exported web build (`index.pck`) was searched: no secret name or value |
+| Ticket signing | Only server code signs. `POST /api/mp/ticket` needs a valid account token and puts the account's own id and name in the ticket; anything the client sends for identity is ignored (unit-tested) |
+| Dev tickets | `POST /api/mp/dev-ticket` signs without an account, for local testing. It needs **both** `MP_DEV_TICKETS=1` and a request to `localhost`/`127.0.0.1`; neither holds in production, and the live Worker returns 404 for it (as it does for all MP routes today). Recommend keeping `MP_DEV_TICKETS` out of every deployed environment |
+| Ticket validation | Signature, expiry (60 s), room, single use per room: all checked by the room itself. Forged, altered, expired, wrong-room, garbage and replayed tickets refused (tested) |
+| Membership | Only authenticated sockets can do anything; at most 8 seats; one seat per account |
+| Abuse limits | Size 2 KB, 20 msg/s (burst 40), 5 bad messages, 10 s to authenticate, 24 open sockets per room |
+| Origins | Any origin may open a socket (`ALLOWED_ORIGIN = "*"`, as for the existing API). Acceptable because joining needs a ticket, not a cookie |
+| Room codes | Invitations, not secrets: anyone with an account and a code can join. Codes are not guessable in practice (31⁶ ≈ 887 million), but there's no per-account limit on joins or room creation yet |
+| Existing auth | Unchanged: `auth()`, tokens and accounts are used as they were |
+
+### 0.8 2-, 4- and 8-player results (local, after this review's changes)
+
+All local (Cloudflare's runtime on this machine); none on Cloudflare.
+
+| Players | Result | Connect + join p50 | Round trip p50 / p95 |
+|---|---|---|---|
+| 2 | Pass: both welcomed, presence heard, 80/80 pongs | 12.2 ms | 1.9 / 5.7 ms |
+| 4 | Pass: 4/4, 160/160 pongs | 21.7 ms | 2.0 / 6.9 ms |
+| 8 | Pass: 8/8, 320/320 pongs | 9.1 ms | 1.8 / 6.0 ms |
+| 9th player | Refused `room_full` | — | — |
+| 12 at once for 8 seats | 8 seated, 4 refused | — | — |
+| 8 × 15 msg/s for 10 s | 1,200/1,200 answered, none limited | — | — |
+
+The full server suite is **26/26**. The Godot client test is **10/10** (2
+players, then 8 plus a refused 9th, in the engine). Earlier in MP1, two real
+browsers passed every step (section 8). One 2-player round trip spiked to
+144 ms (one of 80); the others were under 6 ms. Local timing noise, not
+investigated further.
+
+### 0.9 Remaining blockers for MP2
+
+1. **Merge and deploy MP1, then run the deployed checks in 0.6.** MP2 should
+   start only once 2, 4 and 8 players pass against the real Worker.
+2. **Run the account path end to end** (a real token → ticket → room) on the
+   deployment.
+3. **Choose the authority model** for the shared world: host-authoritative with
+   room-side checks (recommended first, no new server) or a simulation server
+   (section 2).
+4. **Define MP2's message types and their limits** (movement rates, sizes)
+   before building them; the room's per-socket rate limit (20/s) must fit the
+   chosen update rate (e.g. 10 Hz movement plus events).
+5. **Confirm the Durable Object limits** in section 6 against Cloudflare's
+   current documentation (not reachable from this environment).
+
+---
+
 ## 1. Existing networking audit
 
 | Area | What was there | Used by MP1 |
@@ -207,6 +360,7 @@ unsupported_version` and close 4400. Today both sides speak only v1.
 | Seat kept after a drop | 60 s |
 | Empty room removed after | 120 s |
 | Ticket lifetime | 60 s, single use per room |
+| Open sockets per room | 24 (3 per seat); more: `503 room_busy` |
 
 ### HTTP routes
 
@@ -406,7 +560,7 @@ limit, version negotiation, the ticket endpoint, the routes).
 
 ### Room server integration (`scripts/mp-load-test.mjs`, Node clients)
 
-**24/24** with normal timings, plus **4/4** with short timings (a second local
+**26/26** with normal timings, plus **4/4** with short timings (a second local
 server with 3-4 s timeouts, so the timeout paths can be watched in seconds).
 
 | Area | Scenario | Result |
@@ -418,6 +572,8 @@ server with 3-4 s timeouts, so the timeout paths can be watched in seconds).
 | Rooms | Malformed room code; a well-formed code with no room; making a room without a ticket | 400 / `no_such_room` (4404) / 401 |
 | Full room | A 9th player | Refused (`room_full`, 4403) |
 | Duplicate join | The same player from a second connection | New one seated, old one closed 4409, still 8 members |
+| Race | 12 players authenticate at the same instant for 8 seats | 8 seated, 4 refused, room has 8 |
+| Socket cap | 30 sockets opened without authenticating | The 25th is refused |
 | Reconnect | Disconnect, then rejoin | Seen as `away`, then `back`, same seat |
 | Refresh | The same player reconnects while the old socket is still open | Takes the seat, old socket closed 4409 |
 | Interruption | Abnormal close (no goodbye), then rejoin | `away`, then back in |

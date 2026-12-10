@@ -19,6 +19,10 @@ import {
 } from "./mp.js";
 
 const SWEEP_MS = 2_500;
+// Open sockets a room accepts at once (players plus connections still
+// authenticating or being replaced); beyond it a new socket is refused, so
+// unauthenticated sockets can't pile up while they wait for their timeout.
+const MAX_SOCKETS = MAX_PLAYERS * 3;
 
 export class GameRoom {
   constructor(state, env) {
@@ -49,6 +53,9 @@ export class GameRoom {
     }
     if (url.pathname.endsWith("/ws")) {
       if (request.headers.get("Upgrade") !== "websocket") return new Response("expected a WebSocket", { status: 426 });
+      if (this.state.getWebSockets().length >= MAX_SOCKETS) {
+        return Response.json({ error: "room_busy" }, { status: 503 });
+      }
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
       this.state.acceptWebSocket(server);
@@ -105,7 +112,7 @@ export class GameRoom {
       case "leave": {
         att.stage = "left";
         ws.serializeAttachment(att);
-        await this.removeMember(att.pid, "leave");
+        await this.state.blockConcurrencyWhile(() => this.removeMember(att.pid, "leave"));
         return this.close(ws, CLOSE.normal, "left");
       }
     }
@@ -130,6 +137,15 @@ export class GameRoom {
       this.send(ws, { t: "error", code: e.message });
       return this.close(ws, CLOSE.unauthenticated, e.message);
     }
+    // From here to the welcome runs alone (blockConcurrencyWhile): the seat count,
+    // the ticket's single use and the replacement of an older connection are
+    // read and written with no other join or drop in between, so two players
+    // racing for the last seat can't both get it.
+    return this.state.blockConcurrencyWhile(() => this.seat(ws, att, msg, v, meta, ticket));
+  }
+
+  async seat(ws, att, msg, v, meta, ticket) {
+    if (att.stage === "in") return;
     // A ticket is good once (kept until it would have expired anyway).
     const nkey = "n:" + ticket.n;
     if (await this.state.storage.get(nkey)) {
@@ -175,11 +191,11 @@ export class GameRoom {
   // ---------- Disconnects ----------
 
   async webSocketClose(ws, code, reason) {
-    await this.dropped(ws);
+    await this.state.blockConcurrencyWhile(() => this.dropped(ws));
   }
 
   async webSocketError(ws) {
-    await this.dropped(ws);
+    await this.state.blockConcurrencyWhile(() => this.dropped(ws));
   }
 
   // A connection gone: if it was a player's current one, their seat is kept
@@ -211,6 +227,11 @@ export class GameRoom {
   // ---------- The sweep (an alarm, while there's anything to watch) ----------
 
   async alarm() {
+    // Alone, like seating: it changes the member list too.
+    return this.state.blockConcurrencyWhile(() => this.sweep());
+  }
+
+  async sweep() {
     const now = Date.now();
     const meta = await this.state.storage.get("meta");
     if (!meta) return;
