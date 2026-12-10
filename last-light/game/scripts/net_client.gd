@@ -12,7 +12,10 @@
 ## with a fresh ticket, waiting longer each time (with jitter), up to
 ## MAX_RECONNECTS tries; the room keeps your seat for its grace period.
 ##
-## Everything is polled from _process(): nothing ever blocks the game loop.
+## Everything is polled from _process(): nothing ever blocks the game loop. On
+## the web, a browser timer (once a second) also services the connection when
+## frames stop: browsers stop drawing a hidden tab, and a long stall (loading,
+## a slow machine) would otherwise let the heartbeat lapse and drop the player.
 extends Node
 
 signal state_changed(state: int)
@@ -73,10 +76,36 @@ var _pings: Dictionary = {}     # seq -> Time.get_ticks_usec() at send
 var _open_usec := 0
 var _token := 0                 # invalidates callbacks from older attempts
 var _rng := RandomNumberGenerator.new()
+var _pending_ticket := ""       # sent as "auth" once the socket opens
+var _last_tick_usec := 0        # the last time the connection was serviced
+var _js_tick = null             # web: the JavaScript callback, kept alive here
+var _js_interval := -1
 
 
 func _init() -> void:
 	_rng.randomize()
+
+
+func _ready() -> void:
+	_last_tick_usec = Time.get_ticks_usec()
+	if OS.has_feature("web"):
+		_js_tick = JavaScriptBridge.create_callback(_on_js_tick)
+		var window = JavaScriptBridge.get_interface("window")
+		_js_interval = int(window.setInterval(_js_tick, 1000))
+
+
+func _exit_tree() -> void:
+	if _js_interval >= 0:
+		JavaScriptBridge.get_interface("window").clearInterval(_js_interval)
+		_js_interval = -1
+
+
+## Web only: if no frame has serviced the connection for over a second (a hidden
+## tab, a stalled page), do it from the browser's timer instead.
+func _on_js_tick(_args: Array) -> void:
+	var gap := (Time.get_ticks_usec() - _last_tick_usec) / 1e6
+	if gap > 1.5:
+		_service(gap)
 
 
 ## Uses the game's Api node for tickets, rooms and the server address.
@@ -179,6 +208,11 @@ func simulate_network_drop() -> void:
 # ---------- Loop ----------
 
 func _process(delta: float) -> void:
+	_service(delta)
+
+
+func _service(delta: float) -> void:
+	_last_tick_usec = Time.get_ticks_usec()
 	if _retry_in >= 0.0:
 		_retry_in -= delta
 		if _retry_in < 0.0:
@@ -189,6 +223,13 @@ func _process(delta: float) -> void:
 	_ws.poll()
 	var rs := _ws.get_ready_state()
 	if rs == WebSocketPeer.STATE_OPEN:
+		if _pending_ticket != "":
+			_phase_time = 0.0
+			if state != State.RECONNECTING:
+				_set_state(State.AUTHING)
+			var ticket := _pending_ticket
+			_pending_ticket = ""
+			_send_raw({"t": "auth", "ticket": ticket, "min": PROTOCOL, "max": PROTOCOL})
 		while _ws != null and _ws.get_available_packet_count() > 0:
 			var pkt := _ws.get_packet()
 			_on_packet(pkt)
@@ -257,8 +298,6 @@ func _connect_now() -> void:
 		_open_socket(str(data.get("ticket", ""))))
 
 
-var _pending_ticket := ""
-
 func _open_socket(ticket: String) -> void:
 	_ws = WebSocketPeer.new()
 	_ws.inbound_buffer_size = 65536
@@ -273,21 +312,6 @@ func _open_socket(ticket: String) -> void:
 		return
 	if state != State.RECONNECTING:
 		_set_state(State.CONNECTING)
-	_await_open()
-
-
-## The auth message goes out as soon as the socket opens (checked each frame).
-func _await_open() -> void:
-	var tok := _token
-	while tok == _token and _ws != null and _ws.get_ready_state() == WebSocketPeer.STATE_CONNECTING:
-		await get_tree().process_frame
-	if tok != _token or _ws == null or _ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
-		return
-	_phase_time = 0.0
-	if state != State.RECONNECTING:
-		_set_state(State.AUTHING)
-	_send_raw({"t": "auth", "ticket": _pending_ticket, "min": PROTOCOL, "max": PROTOCOL})
-	_pending_ticket = ""
 
 
 func _send_raw(msg: Dictionary) -> bool:

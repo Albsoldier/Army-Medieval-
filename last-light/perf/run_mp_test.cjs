@@ -12,7 +12,10 @@ const { chromium } = require('playwright');
   const api = process.argv[3];
   const out = process.argv[4];
   const panel = process.argv.includes('--panel');
-  const browser = await chromium.launch({ headless: !process.env.HEADFUL, args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=gl'] });
+  // Each player gets a browser of their own (two people, two computers): with one
+  // browser the two pages share a GPU process, and on a software renderer one
+  // page loading stalls the other's frames.
+  const browsers = [];
   const errors = [];
   const pages = {};
   const logs = { A: [], B: [] };
@@ -20,6 +23,8 @@ const { chromium } = require('playwright');
   const t0 = Date.now();
   const note = (who, l) => { logs[who].push(l); if (/^NET_/.test(l)) timeline.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${who} ${l}`); };
   async function open(who, url) {
+    const browser = await chromium.launch({ headless: !process.env.HEADFUL, args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=gl'] });
+    browsers.push(browser);
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     page.on('console', m => { const t = m.text(); if (m.type() === 'error') errors.push(`${who}: ${t}`); note(who, t); });
@@ -51,6 +56,19 @@ const { chromium } = require('playwright');
   await A.waitForTimeout(3000);
   await A.screenshot({ path: `${out}-A-joined.png`, timeout: 120000 });
   await B.screenshot({ path: `${out}-B-joined.png`, timeout: 120000 });
+  // A's frames stopped for 30 s, as a browser does to a hidden tab: the game draws
+  // nothing, but the connection must stay up (the heartbeat runs off a browser timer).
+  const beforeHide = { A: logs.A.length, B: logs.B.length };
+  await A.evaluate(() => {
+    window.__rafHeld = []; window.__rafOrig = window.requestAnimationFrame;
+    window.requestAnimationFrame = cb => { window.__rafHeld.push(cb); return 0; };
+  });
+  await A.waitForTimeout(30000);
+  result.frames_while_hidden = await A.evaluate(() => window.__rafHeld.length);
+  await A.evaluate(() => { window.requestAnimationFrame = window.__rafOrig; window.__rafHeld.forEach(cb => window.__rafOrig(cb)); });
+  await A.waitForTimeout(3000);
+  result.steps.a_kept_seat_while_hidden = !logs.B.slice(beforeHide.B).some(l => /^NET_PRESENCE away /.test(l))
+    && !logs.A.slice(beforeHide.A).some(l => /^NET_JOINED /.test(l));
   // A refresh of B: the same player (its profile keeps its id) comes back to the room.
   const beforeRefresh = logs.A.length;
   const rs = Date.now();
@@ -63,6 +81,8 @@ const { chromium } = require('playwright');
   result.steps.b_refresh_rejoined = await refreshJoined();
   result.refresh_rejoin_ms = Date.now() - rs;
   result.a_after_refresh = logs.A.slice(beforeRefresh).filter(l => /^NET_/.test(l));
+  // A's own connection through B's load and refresh: reconnects it needed (none expected).
+  result.a_reconnects_so_far = logs.A.filter(l => /^NET_JOINED /.test(l)).length - 1;
   // B loses the network, then gets it back.
   const beforeDrop = logs.B.length;
   await pages.B.ctx.setOffline(true);
@@ -79,12 +99,13 @@ const { chromium } = require('playwright');
   result.steps.a_sees_b_gone = await waitLog('A', /^NET_PRESENCE (away|leave) .* /, 30);
   await A.waitForTimeout(2000);
   await A.screenshot({ path: `${out}-A-end.png`, timeout: 120000 });
+  result.a_reconnects_total = logs.A.filter(l => /^NET_JOINED /.test(l)).length - 1;
   result.load_ms = { A: pages.A.load_ms, B: pages.B.load_ms };
   result.timeline = timeline;
   result.errors = errors;
-  result.ok = Object.values(result.steps).every(Boolean) && result.a_url_has_room;
+  result.ok = Object.values(result.steps).every(Boolean) && result.a_url_has_room && result.a_reconnects_total === 0;
   require('fs').writeFileSync(`${out}.json`, JSON.stringify(result, null, 1));
   console.log(JSON.stringify({ ok: result.ok, steps: result.steps, room: code, errors: errors.length }));
-  await browser.close();
+  for (const b of browsers) await b.close();
   process.exit(result.ok ? 0 : 2);
 })().catch(e => { console.error(e); process.exit(1); });
