@@ -471,6 +471,13 @@ func _ready() -> void:
 		if arg.begins_with("--wallWalk="):
 			ww_flag = arg.trim_prefix("--wallWalk=")
 	use_wall_walk = ww_flag != "0" and Structure.use_defences
+	# Phase 14E (GRAPHICS_PHASE_14E_PRODUCTION_BUILDINGS.md): production buildings. ?production=0: as before.
+	var prod_flag := PerfOverlay.url_value("production")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--production="):
+			prod_flag = arg.trim_prefix("--production=")
+	Structure.use_production = prod_flag != "0"
+	Plans.use_production = Structure.use_production
 	Soldier.use_wall_walk = use_wall_walk
 	var up_flag := PerfOverlay.url_value("upgrades")
 	for arg in OS.get_cmdline_user_args():
@@ -1058,6 +1065,8 @@ func _process(delta: float) -> void:
 		_tick_village(delta)
 		_tick_upgrades(delta)   # Phase 14C
 		_tick_gates(delta)      # Phase 14D
+		if Structure.use_production:
+			_sync_hoards(delta)   # Phase 14E
 		if _wall_walk_dirty:
 			_refresh_wall_walk()
 		var ai_t3 := Time.get_ticks_usec()
@@ -3777,7 +3786,8 @@ func _open_station(kind: String) -> void:
 func _on_station_action(action: String) -> void:
 	var parts := action.split(":")
 	if parts[0] == "make":
-		_make_gear(parts[2], int(parts[3]))
+		if _make_gear(parts[2], int(parts[3])):
+			_station_worked()
 		_open_station(_station_open)
 		return
 	if parts[0] == "station":
@@ -3785,7 +3795,39 @@ func _on_station_action(action: String) -> void:
 			if r["id"] == parts[2] and _make(r):
 				_craft_xp(str(r["id"]))
 				_save_timer = SAVE_INTERVAL - 1.0
+				_station_worked()
 		_open_station(parts[1])
+
+
+## Phase 14E: the station you're using (the building you opened it at).
+var _station_b: Structure = null
+
+
+## Phase 14E: something was made at a station: its building shows the work
+## (and you hear it). Nothing else: what was made, and its cost, as before.
+func _station_worked() -> void:
+	if not Structure.use_production or _station_b == null or not is_instance_valid(_station_b) or _station_b.kind != _station_open:
+		return
+	_station_b.work_pulse()
+	match _station_b.kind:
+		"forge":
+			audio.play("hit", _station_b.global_position, -6.0, 0.15)
+		"workbench":
+			audio.play("chop", _station_b.global_position, -8.0, 0.15)
+
+
+## Phase 14E: the treasuries show the gold they hold: looked at once a second.
+var _hoard_timer := 0.0
+
+
+func _sync_hoards(delta: float) -> void:
+	_hoard_timer -= delta
+	if _hoard_timer > 0.0:
+		return
+	_hoard_timer = 1.0
+	for b in buildings.values():
+		if b.kind == "vault":
+			b.set_hoard(_vault_gold(b))
 
 
 ## Phase 12D: how many tiers of each kind of gear a station lists at once.
@@ -5798,6 +5840,7 @@ func _use_building(b: Structure) -> void:
 			_open_barracks()
 			return
 		"workbench", "forge", "smokehouse":
+			_station_b = b   # (Phase 14E: where the work shows)
 			_open_station(b.kind)
 			return
 	var max_hp := b.full_hp()

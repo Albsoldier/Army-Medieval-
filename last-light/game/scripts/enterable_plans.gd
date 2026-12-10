@@ -81,6 +81,33 @@ const PLANS := {
 }
 
 
+## Phase 14E (GRAPHICS_PHASE_14E_PRODUCTION_BUILDINGS.md): the production
+## buildings' added equipment you can't walk through (with ?production=0,
+## none: the plans as 14B left them).
+static var use_production := true
+const PRODUCTION_SOLIDS := {
+	"forge": [[2.3, -0.95, 2.68, 0.35],      # the weapon rack, right wall
+		[-2.5, 1.25, -1.75, 1.95]],           # the grindstone, front left
+	"workbench": [[1.9, 1.2, 2.5, 1.8],      # the chopping block
+		[2.38, -0.25, 2.68, 0.75],            # cart wheels leaning on the right wall
+		[-0.25, 0.45, 1.25, 0.75]],           # the sawhorse (14B drew it; now you walk round it)
+	"smokehouse": [[-1.65, 1.1, -1.05, 1.65],  # the salt barrel
+		[1.0, 1.15, 1.6, 1.65],               # sacks of salt and sawdust
+		[0.55, -1.65, 1.15, -1.3]],           # firewood by the pit
+	"vault": [[-2.15, 0.95, -1.35, 1.95],    # the counting desk and its stool
+		[1.35, 1.35, 2.15, 1.95]],            # the strongbox
+}
+
+
+## The furniture you can't walk through: the plan's, and 14E's equipment.
+static func solids(kind: String) -> Array:
+	var p: Dictionary = PLANS.get(kind, {})
+	var out: Array = (p.get("solids", []) as Array).duplicate()
+	if use_production:
+		out.append_array(PRODUCTION_SOLIDS.get(kind, []))
+	return out
+
+
 static func has(kind: String) -> bool:
 	return PLANS.has(kind)
 
@@ -164,7 +191,7 @@ static func can_stand(kind: String, local: Vector2, level := 0) -> bool:
 		return absf(local.x) <= inner and absf(local.y) <= inner
 	if absf(local.x) > hw or absf(local.y) > hd:
 		return false
-	for r in walls(kind) + (p["solids"] as Array):
+	for r in walls(kind) + solids(kind):
 		if local.x > float(r[0]) - RADIUS and local.x < float(r[2]) + RADIUS and local.y > float(r[1]) - RADIUS and local.y < float(r[3]) + RADIUS:
 			return false
 	return true

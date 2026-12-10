@@ -40,13 +40,40 @@ var _level := 1   # Phase 14C: the level being drawn
 
 
 static func meshes(kind: String, lv := 1) -> Dictionary:
-	var key := "%s:%d" % [kind, lv]
+	var key := "%s:%d:%s" % [kind, lv, "p" if Plans.use_production else "-"]
 	if not _cache.has(key):
 		var b = load("res://scripts/enterable_models.gd").new()
 		b._level = lv
 		b._build(kind)
 		_cache[key] = b._commit_all()
 	return _cache[key]
+
+
+## Phase 14E: the treasury's gold, as much as there is (tier 0 none, 1 a
+## stack, 2 piles on the plinth, 3 a heap and bags, 4 bars on the strongbox
+## too): one mesh per tier, made once. Null for tier 0.
+static func hoard(tier: int) -> Mesh:
+	if tier <= 0:
+		return null
+	var key := "hoard:%d" % tier
+	if not _cache.has(key):
+		var b = load("res://scripts/enterable_models.gd").new()
+		b._part = "decor"
+		b._hoard_build(tier)
+		_cache[key] = b._commit_all()["decor"]
+	return _cache[key]
+
+
+## The gold tiers: how much gold makes each (the treasury's own count).
+const HOARD_TIERS := [1, 50, 200, 500]
+
+
+static func hoard_tier(gold: int) -> int:
+	var t := 0
+	for i in HOARD_TIERS.size():
+		if gold >= int(HOARD_TIERS[i]):
+			t = i + 1
+	return t
 
 
 ## Phase 14C: a small building's additions at level `lv` (2, 3), on the same
@@ -285,6 +312,8 @@ func _build(kind: String) -> void:
 	if _level >= 2:
 		_upgrade_outside(kind, p, hw, hd)
 		_upgrade_inside(kind, p, hw, hd)
+	if Plans.use_production:
+		_production(kind, p, hw, hd)   # Phase 14E
 
 
 ## Timber framing on a plastered building's outside: corner posts, a sill and a rail.
@@ -698,10 +727,11 @@ func _furnish(kind: String, p: Dictionary, hw: float, hd: float) -> void:
 			_chest(Vector3(0, f + 0.3, -1.7))
 			for x: float in [-1.95, 1.95]:
 				_shelf(Vector3(x, f, -0.55), 3.0, false)
-			for i in 3:
-				_cyl(Vector3(-0.3 + i * 0.3, f + 0.88, -1.6), 0.06, 0.03, METAL, Color(1.0, 0.82, 0.35), 8)
-			_sack(Vector3(1.2, f, 1.6), Color(0.72, 0.62, 0.42))
-			_crate(Vector3(-1.3, f, 1.6), 0.55, 0.3)
+			if not Plans.use_production:   # (Phase 14E: the gold shown is the gold inside: Structure.set_hoard)
+				for i in 3:
+					_cyl(Vector3(-0.3 + i * 0.3, f + 0.88, -1.6), 0.06, 0.03, METAL, Color(1.0, 0.82, 0.35), 8)
+				_sack(Vector3(1.2, f, 1.6), Color(0.72, 0.62, 0.42))
+				_crate(Vector3(-1.3, f, 1.6), 0.55, 0.3)
 			_lantern(Vector3(0, 2.2, 0))
 		"tent":
 			_box(Vector3(-1.18, f + 0.05, -0.62), Vector3(0.9, 0.1, 2.0), CLOTH, WOOL)   # the bedroll
@@ -943,14 +973,14 @@ func _upgrade_inside(kind: String, p: Dictionary, hw: float, hd: float) -> void:
 					_box(Vector3(1.45, f + 1.9, -1.2 + i * 0.4), Vector3(0.05, 0.35, 0.05), PROPS, Color(0.55, 0.22, 0.15))
 				_barrel(Vector3(1.45, f, 0.7), 0.2, 0.55)
 		"vault":
-			for x in [-1.95, 1.95]:
+			for x in ([] if Plans.use_production else [-1.95, 1.95]):   # (Phase 14E: no gold but the gold inside)
 				for i in 3:
 					_cyl(Vector3(x, f + 1.1, -1.6 + i * 0.6), 0.08, 0.05, METAL, GOLDEN, 8)   # gold on the shelves
 			if l3:
 				_banner_wall(Vector3(0, 2.0, b + 0.05), BANNER)
 				_sconce(Vector3(-0.9, f + 1.6, b + 0.1))
 				_sconce(Vector3(0.9, f + 1.6, b + 0.1))
-				for i in 5:
+				for i in (0 if Plans.use_production else 5):
 					_cyl(Vector3(-0.5 + i * 0.25, f + 0.31, -1.35), 0.07, 0.03, METAL, GOLDEN, 8)   # coins on the plinth
 		"tent":
 			_chest(Vector3(1.45, f, 1.2), -PI / 2)
@@ -1349,3 +1379,161 @@ func _arrow_slits(hw: float, hd: float, top: float, p: Dictionary) -> void:
 			_box(at, s + Vector3(0.12, 0.16, 0.12) * Vector3(1.0 if s.x > 0.08 else 0.0, 1, 1.0 if s.z > 0.08 else 0.0) + Vector3(0.01, 0, 0.01), ROCK, Color(0.88, 0.86, 0.82))   # the surround
 			_box(at + at.normalized() * 0.0 + Vector3(signf(at.x) * 0.01 if absf(at.x) > hw * 0.9 else 0.0, 0, signf(at.z) * 0.01 if absf(at.z) > hd * 0.9 else 0.0), s, ROCK, Color(0.08, 0.07, 0.06))   # the slit
 	_part = keep
+
+
+# ---------- Phase 14E: production buildings ----------
+
+const COIN := Color(1.0, 0.8, 0.3)
+const SOOT := Color(0.25, 0.23, 0.22)
+
+
+## The production buildings' equipment and signs (Plans.PRODUCTION_SOLIDS
+## are the parts you can't walk through), more of it at higher levels.
+func _production(kind: String, p: Dictionary, hw: float, hd: float) -> void:
+	var keep := _part
+	var f := Plans.FLOOR_Y
+	var w := hw - Plans.WALL - 0.03
+	var b := -hd + Plans.WALL + 0.03
+	var top := float(p["height"])
+	match kind:
+		"forge":
+			_part = "decor"
+			# The weapon rack on the right wall: finished blades and spears.
+			for z in [-0.9, 0.3]:
+				_box(Vector3(2.5, f + 0.8, z), Vector3(0.08, 1.6, 0.08), WOOD, DARK)
+			for y in [0.35, 1.25]:
+				_box(Vector3(2.5, f + y, -0.3), Vector3(0.12, 0.06, 1.3), WOOD, DARK)
+			var blades := 2 + _level
+			for i in blades:
+				var z := -0.75 + i * (1.05 / maxf(blades - 1, 1))
+				_box(Vector3(2.47, f + 0.9, z), Vector3(0.03, 0.85, 0.06), METAL, Color(0.86, 0.86, 0.9))   # a blade
+				_box(Vector3(2.47, f + 0.42, z), Vector3(0.05, 0.05, 0.16), METAL, IRON)                    # its guard
+				_box(Vector3(2.47, f + 0.3, z), Vector3(0.04, 0.2, 0.04), WOOD, DARK)                       # its grip
+			_wall_shield(Vector3(w, f + 1.95, -0.3), Vector3.LEFT, Color(0.55, 0.5, 0.42))
+			# The grindstone, front left.
+			_box(Vector3(-2.12, f + 0.25, 1.6), Vector3(0.5, 0.5, 0.5), WOOD, DARK)
+			_cyl(Vector3(-2.12, f + 0.72, 1.6), 0.3, 0.09, ROCK, Color(0.6, 0.58, 0.54), 14, true)
+			_box(Vector3(-1.85, f + 0.72, 1.6), Vector3(0.22, 0.04, 0.04), METAL, IRON)   # its crank
+			_box(Vector3(-2.12, f + 0.42, 1.88), Vector3(0.4, 0.08, 0.12), WOOD, OAK)     # the treadle
+			# On the anvil: a bar at red heat and the hammer.
+			_glow(Vector3(0.62, f + 0.82, -0.2), Vector3(0.34, 0.035, 0.05), Color(1.0, 0.42, 0.1))
+			# Charcoal by the hearth, horseshoes and tools on the left wall.
+			_cyl(Vector3(-0.3, f + 0.2, -1.95), 0.2, 0.4, CLOTH, SOOT, 8)
+			for i in (2 + _level):
+				_box(Vector3(-w, f + 1.85, -0.6 + i * 0.22), Vector3(0.03, 0.14, 0.12), METAL, Color(0.4, 0.4, 0.42))
+			# The sign under the front beam: an anvil on a board.
+			_part = "upper"
+			_sign(Vector3(hw - 0.8, top - 0.5, hd - 0.12), Color(0.35, 0.35, 0.38), "anvil")
+		"workbench":
+			_part = "decor"
+			# The chopping block with an axe in it.
+			_cyl(Vector3(2.2, f + 0.25, 1.5), 0.26, 0.5, WOOD, DARK, 10)
+			_box(Vector3(2.2, f + 0.6, 1.5), Vector3(0.05, 0.42, 0.05), WOOD, OAK, Basis(Vector3.FORWARD, 0.5))
+			_box(Vector3(2.12, f + 0.48, 1.5), Vector3(0.14, 0.1, 0.03), METAL, IRON)
+			# Cart wheels leaning on the right wall (finished work).
+			for z in ([0.0, 0.5] if _level >= 2 else [0.25]):
+				_wheel(Vector3(2.55, f + 0.46, z))
+			# A plank on the sawhorse, a saw on it; shavings on the floor.
+			_box(Vector3(0.5, f + 0.52, 0.6), Vector3(1.5, 0.05, 0.25), WOOD, OAK)
+			_box(Vector3(0.9, f + 0.57, 0.62), Vector3(0.5, 0.02, 0.12), METAL, IRON)
+			for i in 5:
+				_box(Vector3(-0.8 + i * 0.37, f + 0.012, -0.95 + (i % 2) * 0.25), Vector3(0.3, 0.015, 0.18), CLOTH, Color(0.95, 0.85, 0.6))
+			# Planks racked on the back wall, above the bench.
+			for i in (2 + _level):
+				_box(Vector3(0, f + 1.05 + i * 0.1, b + 0.08), Vector3(2.6, 0.04, 0.12), WOOD, OAK.darkened(0.05 * (i % 2)))
+			_part = "upper"
+			_sign(Vector3(hw - 0.8, top - 0.5, hd - 0.12), OAK, "saw")
+		"smokehouse":
+			_part = "decor"
+			# Hams on hooks from a beam over the fire.
+			_box(Vector3(0, 2.05, -0.65), Vector3(1.2, 0.08, 0.08), WOOD, DARK)
+			for i in (2 + mini(_level, 2)):
+				var x := -0.42 + i * (0.84 / maxf(1 + mini(_level, 2), 1))
+				_box(Vector3(x, 1.95, -0.65), Vector3(0.02, 0.15, 0.02), METAL, IRON)
+				_cyl(Vector3(x, 1.68, -0.65), 0.1, 0.36, PROPS, Color(0.55, 0.25, 0.17), 8)
+			# Fish on the racks' top rails.
+			for side in [-1.45, 1.45]:
+				for i in 4:
+					_box(Vector3(side, f + 1.55, -1.3 + i * 0.5), Vector3(0.04, 0.32, 0.1), PROPS, Color(0.7, 0.62, 0.45))
+			# The salt barrel's lid and scoop; a second sack; firewood by the pit.
+			_cyl(Vector3(-1.35, f + 0.72, 1.35), 0.27, 0.04, WOOD, DARK, 12)
+			_box(Vector3(-1.3, f + 0.76, 1.3), Vector3(0.16, 0.04, 0.08), WOOD, OAK)
+			_sack(Vector3(1.3, f, 1.4) + Vector3(0.0, 0.0, 0.0), Color(0.88, 0.86, 0.8))
+			for i in 4:   # short split logs
+				_cyl(Vector3(0.85, f + 0.08 + (i / 2) * 0.13, -1.55 + (i % 2) * 0.16), 0.07, 0.55, WOOD, DARK, 6, true)
+			_part = "upper"
+			_sign(Vector3(1.15, 1.75, hd + 0.04), Color(0.55, 0.25, 0.17), "ham", true)
+		"vault":
+			_part = "decor"
+			# The counting desk: a ledger, scales and a stool.
+			_table(Vector3(-1.75, f, 1.65), 0.8, 0.6, 0.8)
+			_box(Vector3(-1.85, f + 0.85, 1.6), Vector3(0.36, 0.05, 0.26), CLOTH, Color(0.45, 0.2, 0.15))   # the ledger
+			_box(Vector3(-1.85, f + 0.875, 1.6), Vector3(0.32, 0.01, 0.22), CLOTH, LINEN)
+			_box(Vector3(-1.5, f + 0.95, 1.7), Vector3(0.03, 0.2, 0.03), METAL, Color(0.7, 0.55, 0.3))       # the scales
+			_box(Vector3(-1.5, f + 1.05, 1.7), Vector3(0.3, 0.02, 0.02), METAL, Color(0.7, 0.55, 0.3))
+			for s in [-1.0, 1.0]:
+				_cyl(Vector3(-1.5 + s * 0.14, f + 0.98, 1.7), 0.06, 0.02, METAL, Color(0.7, 0.55, 0.3), 8)
+			_cyl(Vector3(-1.75, f + 0.22, 1.1), 0.17, 0.44, WOOD, DARK, 8)   # the stool (in front of the desk)
+			# The strongbox, front right.
+			_chest(Vector3(1.75, f, 1.65))
+			_box(Vector3(1.75, f + 0.35, 1.38), Vector3(0.12, 0.14, 0.03), METAL, Color(0.3, 0.3, 0.32))   # its lock
+			_part = "upper"
+			_sign(Vector3(1.15, 1.75, hd + 0.04), COIN, "coin", true)
+	_part = keep
+
+
+## A cart wheel standing in the y-z plane (its axle along x).
+func _wheel(at: Vector3) -> void:
+	_cyl(at, 0.45, 0.06, WOOD, DARK, 14, true)
+	_cyl(at, 0.38, 0.065, WOOD, OAK, 14, true)
+	_cyl(at, 0.08, 0.14, WOOD, DARK, 8, true)
+	for i in 4:
+		_box(at, Vector3(0.07, 0.74, 0.05), WOOD, DARK, Basis(Vector3.RIGHT, i * PI / 4.0))
+
+
+## A trade sign: a board with its trade on it; hung from the beam above
+## (two chains), or flat on the wall (`on_wall`, facing out along +z).
+func _sign(at: Vector3, col: Color, what: String, on_wall := false) -> void:
+	if not on_wall:
+		for s in [-0.2, 0.2]:
+			_box(at + Vector3(s, 0.28, 0), Vector3(0.02, 0.26, 0.02), METAL, IRON)
+	_box(at, Vector3(0.62, 0.42, 0.04), WOOD, DARK)
+	_box(at + Vector3(0, 0, 0.025), Vector3(0.54, 0.34, 0.01), FURNITURE, OAK)
+	var o := at + Vector3(0, 0, 0.035)
+	match what:
+		"anvil":
+			_box(o + Vector3(0, 0.05, 0), Vector3(0.3, 0.07, 0.01), METAL, col)
+			_box(o + Vector3(0, -0.04, 0), Vector3(0.1, 0.12, 0.01), METAL, col)
+			_box(o + Vector3(-0.06, -0.11, 0), Vector3(0.22, 0.04, 0.01), METAL, col)
+		"saw":
+			_box(o, Vector3(0.36, 0.08, 0.01), METAL, IRON)
+			_box(o + Vector3(0.21, 0.02, 0), Vector3(0.08, 0.14, 0.01), WOOD, col.darkened(0.3))
+		"ham":
+			_cyl(o, 0.1, 0.02, PROPS, col, 10, false)
+			_box(o + Vector3(0.12, 0.08, 0), Vector3(0.12, 0.03, 0.01), PROPS, LINEN)
+		"coin":
+			for i in 3:
+				_box(o + Vector3(-0.12 + i * 0.12, -0.03 + (i % 2) * 0.06, 0), Vector3(0.1, 0.1, 0.01), METAL, col)
+
+
+## Phase 14E: the treasury's gold at `tier` (see hoard()).
+func _hoard_build(tier: int) -> void:
+	var f := Plans.FLOOR_Y
+	var plinth := f + 0.3
+	# Tier 1: a stack of coins on the plinth.
+	for i in 4:
+		_cyl(Vector3(0.6, plinth + 0.015 + i * 0.03, -1.4), 0.07, 0.028, METAL, COIN, 10)
+	if tier >= 2:
+		for k in 2:
+			var at := Vector3(-0.6 + k * 1.2, plinth, -1.38) if k == 0 else Vector3(0.45, plinth, -1.42)
+			_cyl(at + Vector3(0, 0.03, 0), 0.16, 0.06, METAL, COIN, 10)
+			_cyl(at + Vector3(0, 0.08, 0), 0.1, 0.05, METAL, COIN, 10)
+	if tier >= 3:
+		_cyl(Vector3(0, plinth + 0.56, -1.7), 0.3, 0.08, METAL, COIN, 12)   # a heap on the chest's lid
+		_cyl(Vector3(0, plinth + 0.63, -1.7), 0.18, 0.07, METAL, COIN, 12)
+		for x in [-1.95, 1.95]:
+			for i in 2:
+				_cyl(Vector3(x, f + 0.68, -1.3 + i * 0.7), 0.12, 0.26, CLOTH, Color(0.6, 0.5, 0.32), 8)   # bags of coin on the shelves
+	if tier >= 4:
+		for i in 6:
+			_box(Vector3(1.5 + (i % 3) * 0.17, f + 0.6 + (i / 3) * 0.06, 1.62), Vector3(0.15, 0.055, 0.08), METAL, COIN)   # bars on the strongbox

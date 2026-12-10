@@ -152,7 +152,7 @@ func _plans() -> void:
 		if canvas and float(p["ridge"]) < PLAYER_H + 0.5:
 			bad.append("%s: tent ridge %.2f m" % [kind, float(p["ridge"])])
 		# Furniture within the walls.
-		for s in p["solids"]:
+		for s in Plans.solids(kind):
 			if float(s[0]) < -hw + 0.1 or float(s[2]) > hw - 0.1 or float(s[1]) < -hd + 0.1 or float(s[3]) > hd - 0.1:
 				bad.append("%s: furniture %s outside the walls" % [kind, str(s)])
 		# Every free spot reachable from the door (flood fill on a 10 cm grid).

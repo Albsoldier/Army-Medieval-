@@ -179,6 +179,8 @@ static func _ember_spec(kind: String) -> Array:
 		"campfire":
 			return [{"name": "Embers", "amount": 36, "life": 2.4, "radius": 0.16, "speed": [0.5, 1.3], "lift": 0.55, "size": 0.13},
 				{"name": "Sparks", "amount": 6, "life": 0.7, "radius": 0.08, "speed": [2.0, 3.6], "lift": 0.0, "size": 0.08, "burst": 0.85}]
+		"forge":   # Phase 14E: off the smithy's coals, up under its hood
+			return [{"name": "Embers", "amount": 12, "life": 1.4, "radius": 0.3, "speed": [0.3, 0.8], "lift": 0.5, "size": 0.07}]
 		"torch_post":
 			return [{"name": "Embers", "amount": 10, "life": 1.5, "radius": 0.06, "speed": [0.3, 0.8], "lift": 0.45, "size": 0.1}]
 		_:

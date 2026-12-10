@@ -173,6 +173,16 @@ var _trim: MeshInstance3D       # small buildings: the level's additions to the 
 ## your people come near and close behind them (main.gd). Only the look: the
 ## tile, its collision and who may pass are as before. Off with ?defences=0.
 static var use_defences := true
+## Phase 14E (GRAPHICS_PHASE_14E_PRODUCTION_BUILDINGS.md): the production
+## buildings' equipment (enterable_models.gd _production), the smithy's embers
+## and firelight, a burst of work when you make something there (work_pulse),
+## and the treasury's gold as much as it holds (set_hoard). ?production=0: as before.
+static var use_production := true
+var _hoard_tier := -1
+var _forge_light: OmniLight3D
+var _flare := 0.0                 # the smithy's fire flaring after a blow
+var pulses := 0                   # (counted for the tests)
+static var _burst_mats := {}
 const DEFENCE_KINDS := ["wood_wall", "stone_wall", "gate", "oil_gate"]
 const GATE_SWING := 1.35        # radians a leaf swings open
 const GATE_SPEED := 2.2         # of the way a second
@@ -488,6 +498,11 @@ func _joins(structures: Dictionary, offset: Vector2i) -> bool:
 
 
 func _process(delta: float) -> void:
+	if _forge_light != null:
+		# Phase 14E: the firelight flickers, and flares after a blow on the anvil.
+		_flare = maxf(_flare - delta * 1.5, 0.0)
+		var tm := Time.get_ticks_msec() * 0.001
+		_forge_light.light_energy = 0.8 + 0.12 * sin(tm * 7.3 + cell.x) + 0.08 * sin(tm * 13.1) + _flare * 1.2
 	if _upper and _fade != _fade_to:
 		_step_fade(delta)
 	if not _leaves.is_empty() and absf(gate_open - _gate_to) > 0.001:
@@ -798,6 +813,8 @@ func _build_room() -> void:
 	if (m["glow"] as ArrayMesh).get_surface_count() > 0:
 		var glow := _room_part("Glow", m["glow"])
 		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if use_production:
+		_production_fx()
 	if get_node_or_null("Smoke") != null:
 		return   # (rebuilt at a new level: the chimney smokes already)
 	if kind == "smokehouse":
@@ -806,6 +823,115 @@ func _build_room() -> void:
 	elif kind == "forge":
 		var fc: Array = Plans.plan(kind)["chimney"]
 		_add_smoke(Vector3(float(fc[0]), float(Plans.plan(kind)["ridge"]) + 1.1, float(fc[1])))
+
+
+## Phase 14E: the smithy's embers off its coals and the firelight flickering
+## on its walls (one small light, faded out with distance); the treasury's gold.
+func _production_fx() -> void:
+	if kind == "forge" and _forge_light == null:
+		var em := Effects.make_embers("forge")
+		if em != null:
+			em.name = "Embers"
+			em.position = Vector3(-1.6, Plans.FLOOR_Y + 1.05, -1.6)
+			add_child(em)
+		_forge_light = OmniLight3D.new()
+		_forge_light.name = "ForgeLight"
+		_forge_light.light_color = Color(1.0, 0.55, 0.25)
+		_forge_light.light_energy = 0.9
+		_forge_light.omni_range = 3.6
+		_forge_light.shadow_enabled = false
+		_forge_light.distance_fade_enabled = true
+		_forge_light.distance_fade_begin = 28.0
+		_forge_light.distance_fade_length = 8.0
+		_forge_light.position = Vector3(-1.4, Plans.FLOOR_Y + 1.3, -1.1)
+		add_child(_forge_light)
+	if kind == "vault":
+		_hoard_tier = -1
+		set_hoard(int(items.get("gold", 0)))
+
+
+## Phase 14E: the treasury shows the gold it holds (Models.hoard tiers), never
+## more or less: called with its count whenever main.gd looks (every second).
+func set_hoard(gold: int) -> void:
+	if not use_production or kind != "vault" or not enterable:
+		return
+	var tier := Models.hoard_tier(gold)
+	if tier == _hoard_tier:
+		return
+	_hoard_tier = tier
+	var old := get_node_or_null("Hoard")
+	if old:
+		remove_child(old)
+		old.queue_free()
+	var mesh: Mesh = Models.hoard(tier)
+	if mesh != null:
+		var mi := MeshInstance3D.new()
+		mi.name = "Hoard"
+		mi.mesh = mesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = DECOR_FAR
+		add_child(mi)
+
+
+func hoard_tier() -> int:
+	return _hoard_tier
+
+
+## Phase 14E: something made here: the work shows (sparks off the anvil and
+## the fire flaring at the smithy, sawdust at the workshop, a puff of smoke
+## at the smokehouse). Only looks: what's made is main.gd's, as before.
+func work_pulse() -> void:
+	if not use_production or not enterable:
+		return
+	pulses += 1
+	var f := Plans.FLOOR_Y
+	match kind:
+		"forge":
+			_burst("Sparks", Vector3(0.62, f + 0.86, -0.2), Color(1.0, 0.7, 0.25), 24, 2.6, -6.0, 0.05)
+			_flare = 1.0
+		"workbench":
+			_burst("Sawdust", Vector3(0.6, f + 1.0, -1.55), Color(0.95, 0.85, 0.6), 18, 0.8, -1.5, 0.06)
+		"smokehouse":
+			_burst("Puff", Vector3(0, f + 0.6, -0.65), Color(0.6, 0.6, 0.6, 0.5), 10, 0.6, 0.4, 0.3)
+
+
+func _burst(burst_name: String, at: Vector3, col: Color, amount: int, speed: float, gravity: float, size: float) -> void:
+	var p := get_node_or_null(burst_name) as GPUParticles3D
+	if p == null:
+		p = GPUParticles3D.new()
+		p.name = burst_name
+		p.one_shot = true
+		p.explosiveness = 0.9
+		p.amount = amount
+		p.lifetime = 0.9
+		p.local_coords = true
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.visibility_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 4, 4))
+		if not _burst_mats.has(burst_name):
+			var m := ParticleProcessMaterial.new()
+			m.direction = Vector3.UP
+			m.spread = 70.0
+			m.initial_velocity_min = speed * 0.5
+			m.initial_velocity_max = speed
+			m.gravity = Vector3(0, gravity, 0)
+			m.damping_min = 0.5
+			m.damping_max = 1.5
+			var q := QuadMesh.new()
+			q.size = Vector2(size, size)
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = col
+			mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			if col.a < 1.0:
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			q.material = mat
+			_burst_mats[burst_name] = [m, q]
+		p.process_material = _burst_mats[burst_name][0]
+		p.draw_pass_1 = _burst_mats[burst_name][1]
+		p.position = at
+		add_child(p)
+	p.restart()
+	p.emitting = true
 
 
 func _room_part(part_name: String, mesh: Mesh) -> MeshInstance3D:
