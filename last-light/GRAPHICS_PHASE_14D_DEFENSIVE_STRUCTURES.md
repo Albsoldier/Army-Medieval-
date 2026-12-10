@@ -106,9 +106,11 @@ You and your soldiers can now stand guard on top of the walls and walk along the
 
 All tests were run in this session. Logs are in `perf/defensive_structures/logs/`.
 
+**The whole suite was rerun after the wall-walk was added.** Every result below is from that run (`logs/all_tests_wallwalk.txt`, logs in `logs/tests_wallwalk/`). The smoke test passed 396/396 in all 11 settings, including `--wallWalk=0`.
+
 | Test | Result |
 |---|---|
-| **Wall-walk test** (`tools/wallwalk_test.gd`, new) | *(see the wall-walk run below)* |
+| **Wall-walk test** (`tools/wallwalk_test.gd`, new) | **12/12** (1/1 with `--wallWalk=0`) |
 | **Defence test** (`tools/defences_test.gd`, new) | **10/10** (1/1 with `--defences=0`) |
 | Smoke test, 10 settings: default, `--defences=0`, `--upgrades=0`, `--enterable=0`, `--buildSystem=0`, `--rewards=0`, `--unlockables=0`, `--quests=0`, `--objectives=0`, `--progression=0` | **396/396 in all 10** |
 | 14C upgrade test | 43/43 (2/2 with `--upgrades=0`) |
