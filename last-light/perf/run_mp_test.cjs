@@ -26,6 +26,21 @@ const { chromium } = require('playwright');
     const browser = await chromium.launch({ headless: !process.env.HEADFUL, args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=gl'] });
     browsers.push(browser);
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    // Network loss for the open socket (Playwright's offline mode leaves open
+    // WebSockets alone): while window.__cut is set, nothing this page's sockets
+    // send or receive gets through, like a dead link.
+    await ctx.addInitScript(() => {
+      const WS = window.WebSocket;
+      window.WebSocket = function (...a) {
+        const ws = new WS(...a);
+        ws.addEventListener('message', e => { if (window.__cut) e.stopImmediatePropagation(); });
+        return ws;
+      };
+      window.WebSocket.prototype = WS.prototype;
+      Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
+      const send = WS.prototype.send;
+      WS.prototype.send = function (d) { if (!window.__cut) return send.call(this, d); };
+    });
     const page = await ctx.newPage();
     page.on('console', m => { const t = m.text(); if (m.type() === 'error') errors.push(`${who}: ${t}`); note(who, t); });
     page.on('pageerror', e => errors.push(`${who}: ${e}`));
@@ -83,15 +98,22 @@ const { chromium } = require('playwright');
   result.a_after_refresh = logs.A.slice(beforeRefresh).filter(l => /^NET_/.test(l));
   // A's own connection through B's load and refresh: reconnects it needed (none expected).
   result.a_reconnects_so_far = logs.A.filter(l => /^NET_JOINED /.test(l)).length - 1;
-  // B loses the network, then gets it back.
-  const beforeDrop = logs.B.length;
+  // B loses the network for 30 s (longer than the 20 s timeout), then gets it back.
+  const beforeDrop = { A: logs.A.length, B: logs.B.length };
+  const since = (who, re) => logs[who].slice(beforeDrop[who]).some(l => re.test(l));
+  const until = async (f, secs) => { for (let i = 0; i < secs * 4 && !f(); i++) await new Promise(r => setTimeout(r, 250)); return f(); };
+  const cutAt = Date.now();
   await pages.B.ctx.setOffline(true);
-  result.steps.a_sees_b_away = await waitLog('A', /^NET_PRESENCE away /, 40);
-  await B.waitForTimeout(4000);
+  await B.evaluate(() => { window.__cut = true; });
+  result.steps.a_sees_b_away = await until(() => since('A', /^NET_PRESENCE away /), 40);
+  result.outage_detected_ms = Date.now() - cutAt;
+  await new Promise(r => setTimeout(r, Math.max(0, 30000 - (Date.now() - cutAt))));
+  await B.evaluate(() => { window.__cut = false; });
   await pages.B.ctx.setOffline(false);
-  for (let i = 0; i < 240 && !logs.B.slice(beforeDrop).some(l => /^NET_JOINED /.test(l)); i++) await new Promise(r => setTimeout(r, 250));
-  result.steps.b_back_after_outage = logs.B.slice(beforeDrop).some(l => /^NET_JOINED /.test(l));
-  result.steps.a_sees_b_back = await waitLog('A', /^NET_PRESENCE back /, 30);
+  const backAt = Date.now();
+  result.steps.b_back_after_outage = await until(() => since('B', /^NET_JOINED /), 60);
+  result.outage_rejoin_ms = Date.now() - backAt;
+  result.steps.a_sees_b_back = await until(() => since('A', /^NET_PRESENCE back /), 30);
   await B.waitForTimeout(3000);
   await B.screenshot({ path: `${out}-B-after-outage.png`, timeout: 120000 });
   // B closes its page: A sees B away (seat kept for the grace period).
