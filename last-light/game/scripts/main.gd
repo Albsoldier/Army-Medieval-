@@ -2644,27 +2644,37 @@ func _story_briefing(quest_id: String) -> void:
 	hud.open_dialog("Chapter %s · %s" % [ch["number"], ch["title"]], text, PackedStringArray(["Close"]), Callable())
 
 
-## The island's story so far: the premise, the history, the factions, and
-## the chapters told up to now.
-func _story_book() -> void:
+## The island's story so far, in three short pages (a dialog each, Next to
+## turn): the premise and the chapters told up to now; the history; the factions.
+func _story_book(page := 0) -> void:
 	if not use_story:
 		return
-	var parts := PackedStringArray([Story.PREMISE, ""])
-	for h in Story.HISTORY:
-		parts.append("%s: %s" % [h[0], h[1]])
-	parts.append("")
-	for f in Story.FACTIONS:
-		parts.append("%s. %s" % [f["name"], f["about"]])
-	parts.append("")
-	var w := Story.where(quests)
-	var told := PackedStringArray()
-	for c in Story.CHAPTERS:
-		if story.ended.has(c["id"]):
-			told.append("%s, %s: done." % [c["number"], c["title"]])
-		elif c["id"] == w["chapter"]:
-			told.append("%s, %s: %s." % [c["number"], c["title"], w["status"]])
-	parts.append("The story so far: " + " ".join(told))
-	hud.open_dialog("The Story of Lantern Skerry", "\n".join(parts), PackedStringArray(["Close"]), Callable())
+	var title := "The Story of Lantern Skerry"
+	var text := ""
+	match page:
+		0:
+			var w := Story.where(quests)
+			var told := PackedStringArray()
+			for c in Story.CHAPTERS:
+				if story.ended.has(c["id"]):
+					told.append("%s. %s: done." % [c["number"], c["title"]])
+				elif c["id"] == w["chapter"]:
+					told.append("%s. %s: %s." % [c["number"], c["title"], w["status"]])
+			text = Story.PREMISE + "\n\n" + "\n".join(told)
+		1:
+			title = "Lantern Skerry: its history"
+			var parts := PackedStringArray()
+			for h in Story.HISTORY:
+				parts.append("%s. %s" % [h[0], h[1]])
+			text = "\n".join(parts)
+		_:
+			title = "Lantern Skerry: who's who"
+			var parts2 := PackedStringArray()
+			for f in Story.FACTIONS:
+				parts2.append("%s (%s). %s" % [f["name"], {"yours": "with you", "against": "against you", "gone": "gone"}[f["side"]], f["about"]])
+			text = "\n".join(parts2)
+	var buttons := PackedStringArray(["Close"]) if page >= 2 else PackedStringArray(["Close", "Next"])
+	hud.open_dialog(title, text, buttons, func(c, _t): if c == 1: _story_book.call_deferred(page + 1))
 
 
 ## The nearest place of `type` to `from` ("" if the island has none);

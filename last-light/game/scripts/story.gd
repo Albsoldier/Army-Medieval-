@@ -19,10 +19,10 @@ const PREMISE := "Lantern Skerry was settled by the Island Company, and its ligh
 ## The island's history, oldest first (what the places' lore already tells,
 ## put in order).
 const HISTORY := [
-	["The Company years", "The Island Company settles Lantern Skerry: a granary, a chapel, watchtowers along the shore and the great light at the point. Rations are kept \"by order of the Keeper\"."],
-	["The ships stop", "The Company's ships stop coming. Nobody on the island ever learns why. The keepers keep the light lit every night for ships that never come."],
-	["The false lights", "Wreckers under a red sail take to the rocks. They light fires where no harbour is, and ships that steer for them break on the reefs. The wreckers strip them, and kill whoever comes ashore."],
-	["The dark", "The watchtowers burn. The last keeper writes her ledger, hides it, and keeps the light until there's no one left to keep it. Wolves come out of the forest at night. The settlers who are left scatter to the caves and camps."],
+	["The Company years", "The Island Company settles Lantern Skerry: a granary, a chapel, watchtowers on the shore, and the great light at the point."],
+	["The ships stop", "The Company's ships stop coming, and nobody learns why. The keepers keep the light lit anyway."],
+	["The false lights", "Wreckers under a red sail light fires where no harbour is. Ships steer for them, break on the reefs, and are stripped."],
+	["The dark", "The watchtowers burn. The last keeper hides her ledger and keeps the light until no one is left. Wolves come out at night; the settlers scatter."],
 	["Now", "Your ship steered for a light in the storm. It was a false one. You wake on the shore with nothing."],
 ]
 

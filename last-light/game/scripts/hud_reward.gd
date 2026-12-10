@@ -81,7 +81,7 @@ func _draw() -> void:
 	var rows := ceili(lines.size() / 2.0)
 	# Phase 16A: a chapter card's text runs over several lines (an ending is a paragraph).
 	var story_lines: Array = _wrap_lines(str(_card.get("reason", "")), W - 40, 12) if _card.has("header") else []
-	var h := 84.0 + rows * 22.0 + (18.0 if str(_card.get("more", "")) != "" else 0.0) + maxf(story_lines.size() - 1, 0) * 16.0 + (6.0 if not story_lines.is_empty() else 0.0)
+	var h := 84.0 + rows * 22.0 + (18.0 if str(_card.get("more", "")) != "" else 0.0) + (story_lines.size() * 16.0 + 6.0 if not story_lines.is_empty() else 0.0)
 	var u := clampf(_t / IN, 0.0, 1.0)
 	var ease_in := 1.0 - pow(1.0 - u, 3.0)
 	var a := ease_in
