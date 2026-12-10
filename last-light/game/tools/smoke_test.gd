@@ -1109,7 +1109,9 @@ func _run_game() -> void:
 			and not (main._character_model().get("rewards", {}) as Dictionary).is_empty(),
 			"rewards: a reward is paid and listed once (a repeat or a negative amount refused); the Rewards page is there")
 	else:
-		_check((main._character_model().get("rewards", {}) as Dictionary).is_empty() and main.hud._rewards_layer == null,
+		# (Phase 16A: the story's chapter cards share the card layer: no reward cards among them.)
+		var no_cards: bool = main.hud._rewards_layer == null or (main.hud._rewards_layer._seen.keys() as Array).all(func(k): return str(k).begins_with("story:"))
+		_check((main._character_model().get("rewards", {}) as Dictionary).is_empty() and no_cards,
 			"--rewards=0: no Rewards page or cards")
 	main.rewards = e12_was
 		# Phase 10A: the army forms up along the path you walked, so turning on the

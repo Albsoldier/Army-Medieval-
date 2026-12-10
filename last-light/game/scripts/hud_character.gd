@@ -917,6 +917,9 @@ func _draw_quest_list(qm: Dictionary) -> void:
 	if not main_next.is_empty():
 		_text(_font, Vector2(x + 4, y + 2), "%d more chapter%s to come" % [main_next.size(), "" if main_next.size() == 1 else "s"], 10, Color(DIM, 0.8))
 		y += 16
+	if qm.get("story", false):
+		_button(Rect2(x, y, 300, 24), "The story so far", "qstory")   # Phase 16A
+		y += 32
 	var side_active := list.filter(func(q): return q["kind"] == "side" and q["status"] in ["active", "done"])
 	y = _quest_group(qm, "Side quests  (%d of 3)" % side_active.filter(func(q): return q["status"] == "active").size(), side_active, y, x,
 		"Ask your settlers (E at a cottage) or a shrine.")
@@ -947,7 +950,7 @@ func _draw_quest_card(qm: Dictionary) -> void:
 	_outline(card, Color(0.42, 0.31, 0.18), 2.0)
 	var x := card.position.x + 20
 	var wdt := card.size.x - 40
-	var kind := ("Main story · chapter %d of 3" % (["ashes_of_the_watch", "wreckers_tide", "the_last_light"].find(q["id"]) + 1)) if q["kind"] == "main" else "Side quest"
+	var kind := ("Main story · chapter %s of %s" % [q.get("chapter", "?"), q.get("chapters", "?")]) if q["kind"] == "main" else "Side quest"   # (Phase 16A: from the story)
 	_text(_font, Vector2(x, 84), kind.to_upper(), 9, INK_DIM)
 	_text(_title, Vector2(x, 108), str(q["title"]), 20, INK)
 	var who: String = str(q["giver"]) if str(q["giver"]) != "" else str(q["from"])
@@ -996,6 +999,9 @@ func _draw_quest_card(qm: Dictionary) -> void:
 	var bw := 180.0
 	var bx := card.end.x - 20 - bw
 	var by := 500.0
+	if q.get("brief", false):
+		# Phase 16A: the chapter's briefing (and its ending, once done).
+		_ink_button(Rect2(bx - (bw + 8 if q["status"] == "done" else 0.0), by, bw, 32), "Briefing", "qbrief", false)
 	match str(q["status"]):
 		"done":
 			if bool(qm["xp_on"]):
@@ -1492,6 +1498,12 @@ func _gui_input(event: InputEvent) -> void:
 		"qtrack":
 			if on_action.is_valid():
 				on_action.call("quest_track:" + qchosen)
+		"qbrief":   # Phase 16A
+			if on_action.is_valid():
+				on_action.call("quest_brief:" + qchosen)
+		"qstory":
+			if on_action.is_valid():
+				on_action.call("story_book")
 		"qask_abandon":
 			qabandoning = true
 			queue_redraw()

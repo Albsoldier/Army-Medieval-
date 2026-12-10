@@ -16,6 +16,9 @@ export const QUESTS = {
   ashes_of_the_watch: ["main", 3],
   wreckers_tide: ["main", 4],
   the_last_light: ["main", 4],
+  keepers_ledger: ["main", 4],
+  the_red_sail: ["main", 4],
+  keepers_of_the_light: ["main", 4],
   firewood: ["side", 2],
   hunters_due: ["side", 2],
   stone_for_walls: ["side", 2],
@@ -25,6 +28,9 @@ export const QUESTS = {
   cave_echoes: ["side", 3],
   pilgrimage: ["side", 2],
 };
+// Phase 12C's quests: 12E's "Taleteller" asks for these (16A's chapters came after).
+export const TALE = ["ashes_of_the_watch", "wreckers_tide", "the_last_light", "firewood", "hunters_due", "stone_for_walls",
+  "iron_for_tools", "harvest_share", "lost_cargo", "cave_echoes", "pilgrimage"];
 export const MAIN = Object.keys(QUESTS).filter((id) => QUESTS[id][0] === "main");
 export const MAX_ACTIVE_SIDE = 3;
 

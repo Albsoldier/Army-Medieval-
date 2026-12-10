@@ -100,7 +100,15 @@ func _run() -> void:
 
 
 func _card() -> Dictionary:
-	return main.hud._rewards_layer.current() if main.hud._rewards_layer else {}
+	if not main.hud._rewards_layer:
+		return {}
+	# (Phase 16A: the story's chapter cards share the layer: the reward card
+	# looked for is the first that isn't one.)
+	var layer = main.hud._rewards_layer
+	for c in [layer.current()] + layer._queue:
+		if not str(c.get("key", "")).begins_with("story:"):
+			return c
+	return {}
 
 
 func _cards_shown() -> int:
