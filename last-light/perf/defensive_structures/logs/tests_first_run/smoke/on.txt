@@ -1,0 +1,6 @@
+  ok   hood up and hood down are both in the one surface (2344 and 2815 triangles); the F8 hood switch is off unless ?devlook=1
+  FAIL walls in a north-south line turn to match
+  FAIL cottages, stone walls and towers are the new models: one shared mesh and material each, same hit points, and they block
+  FAIL walls are still drawn one by one, their shadow cast by one batch (2, then 2 once one is taken down)
+Smoke test FAILED.
+EXIT 1

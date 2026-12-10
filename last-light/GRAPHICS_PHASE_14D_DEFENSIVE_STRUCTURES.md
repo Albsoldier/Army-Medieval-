@@ -72,10 +72,10 @@ All tests were run in this session. Logs are in `perf/defensive_structures/logs/
 | Test | Result |
 |---|---|
 | **Defence test** (`tools/defences_test.gd`, new) | **10/10** (1/1 with `--defences=0`) |
-| Smoke test, 10 settings: default, `--defences=0`, `--upgrades=0`, `--enterable=0`, `--buildSystem=0`, `--rewards=0`, `--unlockables=0`, `--quests=0`, `--objectives=0`, `--progression=0` | *(see the rerun below)* |
-| 14C upgrade test | *(rerun below)* |
+| Smoke test, 10 settings: default, `--defences=0`, `--upgrades=0`, `--enterable=0`, `--buildSystem=0`, `--rewards=0`, `--unlockables=0`, `--quests=0`, `--objectives=0`, `--progression=0` | **396/396 in all 10** |
+| 14C upgrade test | 43/43 (2/2 with `--upgrades=0`) |
 | 14B walk-in test | 103/103 (2/2 with `--enterable=0`) |
-| 14A building test | *(rerun below)* |
+| 14A building test | 21/21, 21/21 with `--enterable=0`, 7/7 with `--buildSystem=0` |
 | Earlier phases: rewards, unlocks, progression, objectives, quests | 29/29, 44/44, 61/61, 38/38, 44/44 |
 | Server (`npm test`) | 42/42 (no server change) |
 | Browser: the 14C upgrade test, the 14B walk-in test, and 14A's build-mode test with `?defences=0` | all passed |
@@ -97,7 +97,7 @@ All tests were run in this session. Logs are in `perf/defensive_structures/logs/
 - **14A building test:** walls lining up.
 - **14C upgrade test:** walls and gates "looking" their level through a trim.
 
-With 14D on, each of these now checks the new representation instead: the run is drawn north–south, the stone wall is on the village material, and every wall's shadow is still cast by a batch, with the one taken down leaving its batch. With `--defences=0` they check exactly as before. The smoke test passed 396/396 with `--defences=0` in the first run, and again with the defaults after the change. The rerun of the whole suite follows.
+With 14D on, each of these now checks the new representation instead: the run is drawn north–south, the stone wall is on the village material, and every wall's shadow is still cast by a batch, with the one taken down leaving its batch. With `--defences=0` they check exactly as before. The smoke test passed 396/396 with `--defences=0` in the first run, and again with the defaults after the change. The whole suite was then rerun on the final code, and those are the results in the table above (`logs/all_tests.txt`, logs in `logs/tests/`; the first run's are in `logs/tests_first_run/`).
 
 ---
 
@@ -140,7 +140,8 @@ In `perf/defensive_structures/shots/`, 1280×720, software renderer:
 - **`palisade_L1/L2/L3_after.jpg`:** the palisade run: the fighting step, then iron bands.
 - **`gate_shut_after.jpg` / `gate_open_after.jpg`:** the gate from inside the compound as you walk up to it.
 - **`oil_gate_L3_after.jpg`:** the oil gate at level 3.
-- **`tower_outside_after.jpg`, `tower_lookout_after.jpg`, `tower_guards_after.jpg`:** the tower's arrow slits, its lookout, and guards at its door.
+- **`tower_outside_after.jpg`, `tower_lookout_after.jpg`, `tower_guards_after.jpg`:** the tower from outside, its lookout, and soldiers on guard duty. Trees around the compound partly hide the first, and the third shows the guards by the wall rather than clearly at the tower's door; the defence test is what checks the post's position.
+- **Browser:** `perf/defensive_structures/browser/`, from the three browser tests (1280 px JPGs).
 - **Before:** the same pictures with `?defences=0`, named `_before`.
 
 ---
