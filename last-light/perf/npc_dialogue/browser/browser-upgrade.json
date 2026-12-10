@@ -1,0 +1,15 @@
+{
+ "load_ms": 14836,
+ "said": [
+  "ENTER_TEST_SETUP house at (509, 509)",
+  "UPGRADE_START house 2",
+  "UPGRADE_DONE house 2",
+  "ROOM_IN house"
+ ],
+ "started": true,
+ "finished": true,
+ "walked_in": true,
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)"
+ ]
+}

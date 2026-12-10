@@ -274,6 +274,22 @@ var quests = Quests.new()
 const Story = preload("res://scripts/story.gd")
 static var use_story := true
 var story = Story.new()
+## Phase 16C (GRAPHICS_PHASE_16C_NPC_DIALOGUE.md): talking to settlers and
+## soldiers (dialogue.gd, dialogue_content.gd, hud_dialogue.gd). ?dialogue=0:
+## nobody to talk to, as before (the village panel and shrines as they are).
+const Dialogue = preload("res://scripts/dialogue.gd")
+const Lines = preload("res://scripts/dialogue_content.gd")
+static var use_dialogue := true
+var dialogue = Dialogue.new()   # the memory (saved)
+var _dialogue_raw: Variant = null
+var _talk = null                # the conversation under way, or null
+var _talk_npc: Node3D = null
+var _talk_vp: SubViewport = null
+## Voices (voice.gd): what NPCs say is spoken (the device's text-to-speech
+## voices, or a murmur where there are none). ?voice=0: silent, as before.
+const Voice = preload("res://scripts/voice.gd")
+var voice: Node = null
+var _voiced := ""   # the line last voiced (not said again when the panel redraws)
 var _story_raw: Variant = null
 var _quests_raw: Variant = null
 var _quest_reach := {}   # place ids an active quest's current stage asks you to reach (checked as places are)
@@ -516,6 +532,11 @@ func _ready() -> void:
 		if arg.begins_with("--story="):
 			story_flag = arg.trim_prefix("--story=")
 	use_story = story_flag != "0" and use_quests
+	var dlg_flag := PerfOverlay.url_value("dialogue")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--dialogue="):
+			dlg_flag = arg.trim_prefix("--dialogue=")
+	use_dialogue = dlg_flag != "0"
 	var unlock_flag := PerfOverlay.url_value("unlockables")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--unlockables="):
@@ -802,6 +823,19 @@ func _ready() -> void:
 		if amb_db != "":
 			ambience.volume_db = clampf(amb_db.to_float(), -40.0, 6.0)
 			ambience._apply_volume()
+	# NPC voices (voice.gd). ?voice=0: silent, as before. Settings: kept in settings.cfg.
+	var voice_flag := PerfOverlay.url_value("voice")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--voice="):
+			voice_flag = arg.trim_prefix("--voice=")
+	Voice.use_voice = voice_flag != "0"
+	voice = Voice.new()
+	voice.name = "Voice"
+	add_child(voice)
+	var vcfg := ConfigFile.new()
+	if vcfg.load(SETTINGS_PATH) == OK:
+		voice.enabled = bool(vcfg.get_value("voice", "on", true))
+		voice.spoken = bool(vcfg.get_value("voice", "spoken", true))
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK and bool(cfg.get_value("view", "first_person", false)):
 		set_first_person(true, false)
@@ -939,6 +973,8 @@ func _on_name_chosen(choice: int, text: String) -> void:
 
 func _begin_run() -> void:
 	started = true
+	if PerfOverlay.url_value("talktest") == "1" and use_dialogue:
+		_talk_test_setup()   # Phase 16C: the browser test (perf/run_dialogue_test.cjs)
 	if PerfOverlay.url_value("entertest") == "1" and Structure.use_enterable:
 		_enter_test_setup()   # Phase 14B: the browser test (perf/run_enterable_test.cjs)
 	if use_story and not _resumed and not story.seen.has("prologue"):
@@ -1028,6 +1064,10 @@ func _process(delta: float) -> void:
 	audio.update_mix(night_amount(), delta)
 	_update_pois(delta)
 	player.tick_visuals(delta)
+	if _talk != null:
+		_talk_tick(delta)   # Phase 16C
+	elif _talk_test != null and is_instance_valid(_talk_test):
+		_talk_test.pos = player.pos + Vector2(0, -14)   # (the browser test: held in front of you)
 	if started and alive:
 		_save_timer += delta
 		if _save_timer >= SAVE_INTERVAL:
@@ -2134,6 +2174,8 @@ func _interact() -> void:
 	if horse != null:
 		_use_horse(horse)
 		return
+	if _try_talk():   # Phase 16C: a settler or soldier in front of you, nearer than any building
+		return
 	var building := _nearest(buildings.values(), pos, 24.0)
 	if building != null:
 		_use_building(building)
@@ -2545,6 +2587,392 @@ func _quest_start_main() -> void:
 		_story_started(id)   # Phase 16A
 
 
+# ---------- Phase 16C: conversations ----------
+
+const TALK_REACH := 20.0   # game pixels: how near an NPC is to talk (a little over a metre)
+
+
+## The settler or soldier you'd talk to with E: the nearest within reach in
+## front of you (not one hiding indoors, fighting or dead), or null.
+func _talk_candidate():
+	if not use_dialogue or not started or not alive or riding_horse != null or sailing != null or player.floor_level != 0:
+		return null
+	var best = null
+	var best_d := TALK_REACH
+	var face: Vector2 = player.facing.normalized() if player.facing.length() > 0.1 else Vector2.DOWN
+	for group in [settlers, soldiers]:
+		for n in group:
+			if n.dead or (n is Settler and n.hidden):
+				continue
+			var d: float = n.pos.distance_to(player.pos)
+			if d < best_d and (d < 6.0 or face.dot((n.pos - player.pos).normalized()) > 0.2):
+				best_d = d
+				best = n
+	return best
+
+
+## E: talks to the candidate, unless a building is nearer (its own E comes first).
+func _try_talk() -> bool:
+	var n = _talk_candidate()
+	if n == null:
+		return false
+	var b := _nearest(buildings.values(), player.pos, 24.0)
+	if b != null and b.reach_distance(player.pos) < n.pos.distance_to(player.pos):
+		return false
+	_talk_start(n)
+	return true
+
+
+func _talk_key(n) -> String:
+	return ("settler:" + n.settler_name) if n is Settler else ("soldier:" + n.soldier_name)
+
+
+func _talk_start(n) -> void:
+	_talk_npc = n
+	var key := _talk_key(n)
+	var first: bool = not dialogue.met.has(key)
+	var nodes: Dictionary = _talk_nodes(n, first)
+	if not dialogue.met.has(key):
+		dialogue.met[key] = day
+	_talk = Dialogue.conversation(nodes, "hub", key)
+	# Face each other (the NPC's model and you), and frame the NPC's face.
+	var to_npc: Vector2 = (n.pos - player.pos)
+	if to_npc.length() > 0.5:
+		player.facing = to_npc.normalized()
+		n.facing = -to_npc.normalized()
+	_talk_portrait_start(n)
+	audio.play("ui", Vector3.INF, -10.0)
+	_talk_show()
+
+
+## The chapter (16A) for what people say: its id, or "done" once the story's over.
+func _talk_chapter() -> String:
+	var w := Story.where(quests)
+	return "done" if w["status"] == "done" else str(w["chapter"])
+
+
+## What's known of `topic` (a faction) by now: the furthest entry whose chapter is over.
+func _faction_line(topic: String, who: String) -> String:
+	var known := []
+	for entry in Lines.FACTION_TALK.get(topic, []):
+		var ch := str(entry[0])
+		var ok: bool = ch == "prologue" or (ch == "done" and story.ended.has("ch6")) or story.ended.has(ch)
+		if ok:
+			known = entry[1]
+	return str(dialogue.pick("faction:%s:%d" % [topic, Lines.FACTION_TALK[topic].size()], who, known)[0])
+
+
+func _steward():
+	for st in settlers:
+		if not st.dead:
+			return st
+	return null
+
+
+func _captain():
+	var best = null
+	for s in soldiers:
+		if not s.dead and (best == null or s.rank() > best.rank() or (s.rank() == best.rank() and s.soldier_name < best.soldier_name)):
+			best = s
+	return best
+
+
+func _talk_fill(text: String) -> String:
+	var stw = _steward()
+	var cap = _captain()
+	return text.replace("{steward}", stw.settler_name if stw != null else "the steward") \
+		.replace("{captain}", cap.soldier_name if cap != null else "your best soldier") \
+		.replace("{settlers}", str(settlers.size())).replace("{soldiers}", str(soldiers.size()))
+
+
+## The village as a settler sees it: one of dialogue_content.gd's VILLAGE keys.
+func _village_mood() -> String:
+	var food := 0
+	for b in buildings.values():
+		if b.kind == "chest":
+			for item in SETTLER_FOODS:
+				food += int(b.items.get(item, 0))
+	if food < settlers.size() * SETTLER_FOOD * 2:
+		return "hungry"
+	if world.season == "winter":
+		return "winter"
+	for f in _fields:
+		if f.is_ripe():
+			return "ripe"
+	if _count("wood_wall") + _count("stone_wall") < 4:
+		return "unwalled"
+	var beds := 0
+	for b in buildings.values():
+		if b.kind == "house":
+			beds += 2
+	if beds > 0 and settlers.size() >= beds:
+		return "crowded"
+	return "well"
+
+
+## The conversation with `n`: its nodes. Built from the game's state now; an
+## answer that changes something (a quest accepted, handed in) builds them again.
+func _talk_nodes(n, first := false) -> Dictionary:
+	return _talk_settler(n, first) if n is Settler else _talk_soldier(n)
+
+
+## The ask-about nodes (the factions, 16A), shared by settlers and soldiers.
+func _talk_ask_nodes(nodes: Dictionary, who: String, speaker: String) -> void:
+	var asks := []
+	for topic in ["keepers", "red_sail", "company", "dark"]:
+		nodes["about_" + topic] = {"speaker": speaker, "text": _talk_fill(_faction_line(topic, who)),
+			"choices": [{"text": "Ask about something else.", "to": "ask", "do": "", "note": ""}, {"text": "That's all.", "to": "hub", "do": "", "note": ""}]}
+		asks.append({"text": "About %s." % Lines.FACTION_NAMES[topic], "to": "about_" + topic, "do": "", "note": ""})
+	asks.append({"text": "Never mind.", "to": "hub", "do": "", "note": ""})
+	nodes["ask"] = {"speaker": speaker, "text": "What do you want to know?", "choices": asks}
+
+
+func _talk_settler(st, first: bool) -> Dictionary:
+	var who: String = st.settler_name
+	var steward: bool = _steward() == st
+	var nodes := {}
+	var greet := ""
+	if first:
+		greet = str(dialogue.pick("settler_first", who, Lines.SETTLER_FIRST)[0]).replace("{name}", who)
+	else:
+		var period: String = st.period if st.period != "" else ("night" if is_night() else "day")
+		greet = str(dialogue.pick("greet_" + period, who, Lines.SETTLER_GREET.get(period, Lines.SETTLER_GREET["day"]))[0])
+	var hub_choices := []
+	# 12C: what this settler asked of you, or could ask.
+	for id in quests.active:
+		if quests.active[id]["giver"] != who:
+			continue
+		var q := Quests.quest(id)
+		var need: Dictionary = quests.turn_in_need(id)
+		if need.is_empty():
+			nodes["waiting"] = {"speaker": who, "text": str(dialogue.pick("waiting", who, Lines.WAITING)[0]) + " (" + _quest_text(id, q["stages"][int(quests.active[id]["stage"])]["text"]) + ".)", "to": "hub"}
+			hub_choices.append({"text": "About %s..." % q["title"], "to": "waiting", "do": "", "note": ""})
+		elif need["type"] == "report":
+			hub_choices.append({"text": "About %s: here's what I found." % q["title"], "to": "reported", "do": "turnin:" + id, "note": "Report back (quest)"})
+			nodes["reported"] = {"speaker": who, "text": str(dialogue.pick("reported", who, Lines.REPORTED)[0]), "to": "hub"}
+		else:
+			var have := player.count(str(need["item"]))
+			var item_name := str(ITEM_NAMES.get(need["item"], need["item"])).to_lower()
+			hub_choices.append({"text": "Here's the %s you asked for (%d)." % [item_name, int(need["n"])], "to": "thanks", "do": "turnin:" + id,
+				"note": "Hand over (quest)" if have >= int(need["n"]) else "You have %d" % have, "enabled": have >= int(need["n"])})
+			nodes["thanks"] = {"speaker": who, "text": str(dialogue.pick("thanks", who, Lines.THANKS)[0]), "to": "hub"}
+	var offer := _settler_offer(who) if use_quests else ""
+	if offer != "" and not dialogue.was_declined_today(offer, day):
+		var q2 := Quests.quest(offer)
+		var place := _offer_place(offer, who)
+		var steps := PackedStringArray()
+		for sg in q2["stages"]:
+			steps.append(_offer_text(str(sg["text"]), place, who))
+		var reward := "%d experience" % int(q2["xp"])
+		if not (q2["items"] as Dictionary).is_empty():
+			reward += ", " + _items_text(q2["items"])
+		var accept := {"text": "I'll do it.", "to": "accepted", "do": "accept:" + offer, "note": "Accept: " + str(q2["title"])}
+		var decline := {"text": "Not now.", "to": "declined", "do": "decline:" + offer, "note": "Ask again tomorrow"}
+		nodes["offer"] = {"speaker": who, "text": str(dialogue.pick("offer_intro", who, Lines.OFFER_INTRO)[0]) + "\n" + _offer_text(str(q2["desc"]), place, who),
+			"choices": [accept, {"text": "What would it take?", "to": "offer_more", "do": "", "note": ""}, decline]}
+		nodes["offer_more"] = {"speaker": who, "text": "; then ".join(steps) + ". I'd give you " + reward + " for it.", "choices": [accept, decline]}
+		nodes["accepted"] = {"speaker": who, "text": str(dialogue.pick("accepted", who, Lines.ACCEPTED)[0]), "to": "hub"}
+		nodes["declined"] = {"speaker": who, "text": str(dialogue.pick("declined", who, Lines.DECLINED)[0]), "to": ""}
+		hub_choices.append({"text": "Is there anything I can do for you?", "to": "offer", "do": "", "note": "A request"})
+	# The village, the story (the steward), the factions.
+	nodes["village"] = {"speaker": who, "text": _talk_fill(str(dialogue.pick("village_" + _village_mood(), who, Lines.VILLAGE[_village_mood()])[0])), "to": "hub"}
+	hub_choices.append({"text": "How is the village?", "to": "village", "do": "", "note": ""})
+	if steward and use_story:
+		var ch := _talk_chapter()
+		nodes["story"] = {"speaker": who, "text": _talk_fill(str(dialogue.pick("steward_" + ch, who, Lines.STEWARD.get(ch, Lines.STEWARD["prologue"]))[0])), "to": "hub"}
+		hub_choices.append({"text": "What's on your mind?", "to": "story", "do": "", "note": ""})
+	_talk_ask_nodes(nodes, who, who)
+	hub_choices.append({"text": "What do you know about...", "to": "ask", "do": "", "note": ""})
+	hub_choices.append({"text": "Goodbye.", "to": "", "do": "", "note": ""})
+	nodes["hub"] = {"speaker": who, "role": "your steward" if steward else "settler", "text": greet, "choices": hub_choices}
+	for k in nodes:
+		if not nodes[k].has("role"):
+			nodes[k]["role"] = nodes["hub"]["role"]
+	return nodes
+
+
+func _talk_soldier(s) -> Dictionary:
+	var who: String = s.soldier_name
+	var tier := clampi(s.rank() - (1 if s.rank() >= 2 else 0), 0, 2)
+	var captain: bool = _captain() == s
+	var nodes := {}
+	var greet := str(dialogue.pick("soldier_greet_%d" % tier, who, Lines.SOLDIER_GREET[tier])[0])
+	if s.hp < s.max_hp() * 0.5:
+		greet += " " + str(dialogue.pick("soldier_hurt", who, Lines.SOLDIER_HURT)[0])
+	elif s.inspired:
+		greet += " " + str(dialogue.pick("soldier_inspired", who, Lines.SOLDIER_INSPIRED)[0])
+	var hub_choices := []
+	var fare: String = str(dialogue.pick("soldier_fare_%d" % tier, who, Lines.SOLDIER_FARE[tier])[0])
+	nodes["fare"] = {"speaker": who, "text": fare % s.kills if fare.contains("%d") else fare, "to": "hub"}
+	hub_choices.append({"text": "How are you holding up?", "to": "fare", "do": "", "note": ""})
+	if captain and use_story:
+		var ch := _talk_chapter()
+		nodes["advice"] = {"speaker": who, "text": _talk_fill(str(dialogue.pick("captain_" + ch, who, Lines.CAPTAIN.get(ch, Lines.CAPTAIN["prologue"]))[0])), "to": "hub"}
+		hub_choices.append({"text": "What's your advice, captain?", "to": "advice", "do": "", "note": ""})
+	_talk_ask_nodes(nodes, who, who)
+	hub_choices.append({"text": "What do you make of...", "to": "ask", "do": "", "note": ""})
+	hub_choices.append({"text": "Carry on.", "to": "", "do": "", "note": ""})
+	var role: String = s.rank_name() + (", your captain" if captain else "")
+	nodes["hub"] = {"speaker": who, "role": role.to_lower(), "text": greet, "choices": hub_choices}
+	for k in nodes:
+		if not nodes[k].has("role"):
+			nodes[k]["role"] = nodes["hub"]["role"]
+	return nodes
+
+
+## Shows where the conversation is (or ends it).
+func _talk_show() -> void:
+	if _talk == null or _talk.is_over():
+		_talk_end()
+		return
+	var n: Dictionary = _talk.node()
+	var answers := []
+	for c in _talk.choices():
+		answers.append({"text": str(c["text"]), "note": str(c.get("note", "")), "enabled": c.get("enabled", true)})
+	hud.talk(str(n.get("speaker", "")), str(n.get("role", "")), str(n.get("text", "")), answers,
+		_talk_vp.get_texture() if _talk_vp != null else null, _on_talk_action)
+	# The line spoken (once: the panel shows it again when you hover, resize...).
+	var line_key := "%s|%s" % [_talk.at, str(n.get("text", ""))]
+	if voice != null and line_key != _voiced:
+		_voiced = line_key
+		voice.muted_by_sound = not audio.sound_on
+		voice.say(_talk_key(_talk_npc) if _talk_npc != null and is_instance_valid(_talk_npc) else "", str(n.get("text", "")), _talk_npc is Soldier)
+	if _talk_test != null:
+		print("TALK_%s %s %d" % ["OPEN" if _talk.at == "hub" and _talk.said.size() <= 1 else "AT", _talk.at if _talk.said.size() > 1 else str(n.get("speaker", "")), answers.size()])
+		if voice != null:
+			print("TALK_VOICE %s %d" % [voice.mode if voice.mode != "" else "none", DisplayServer.tts_get_voices().size()])
+
+
+func _on_talk_action(action: String) -> void:
+	if _talk == null:
+		return
+	if action == "end":
+		_talk.end()
+		_talk_show()
+		return
+	if not action.begins_with("choose:"):
+		return
+	var ch: Array = _talk.choices()
+	var i := int(action.trim_prefix("choose:"))
+	if i < 0 or i >= ch.size() or not ch[i].get("enabled", true):
+		return
+	var c: Dictionary = _talk.choose(i)
+	var act := str(c.get("do", ""))
+	if act != "":
+		_talk_do(act, str(c.get("to", "")))
+	_talk_show()
+
+
+## An answer's action, through the game's own systems; then the conversation
+## is built again (what's left to say has changed) at the node it led to.
+func _talk_do(act: String, to: String) -> void:
+	var parts := act.split(":")
+	var who := _talk_key(_talk_npc).split(":")[1] if _talk_npc != null and is_instance_valid(_talk_npc) else ""
+	var ok := true
+	match parts[0]:
+		"accept":
+			ok = _accept_quest(parts[1], who) == ""
+		"decline":
+			dialogue.declined[parts[1]] = day
+		"turnin":
+			ok = _quest_turn_in(parts[1]) == ""
+	_save_timer = SAVE_INTERVAL - 1.0
+	if _talk_npc == null or not is_instance_valid(_talk_npc):
+		_talk.end()
+		return
+	var nodes: Dictionary = _talk_nodes(_talk_npc)
+	if to != "" and not nodes.has(to) and _talk.nodes.has(to):
+		nodes[to] = _talk.nodes[to]   # (the reply to what was done: "Thank you", "Another time")
+	if not ok:
+		nodes["failed"] = {"speaker": who, "role": nodes["hub"]["role"], "text": "Hm. Not now, then.", "to": "hub"}
+		to = "failed"
+	var keep_said: Array = _talk.said
+	_talk = Dialogue.conversation(nodes, to if nodes.has(to) else ("hub" if to != "" else ""), _talk_key(_talk_npc))
+	_talk.said = keep_said + _talk.said
+
+
+## Phase 16C, the browser test only (?talktest=1): a settler in front of you,
+## held there, so the test can talk (E), answer (keys) and end it (Esc).
+## Says "TALK_OPEN <who> <answers>", "TALK_AT <node>" and "TALK_CLOSED".
+var _talk_test: Settler = null
+
+
+func _talk_test_setup() -> void:
+	var at := player.pos + Vector2(0, -14)
+	_talk_test = _spawn_settler("Wenna", 1, at, at + Vector2(80, 0), Settler.MAX_HP)   # (her home a little way off: at home, a settler is indoors, unseen)
+	player.facing = Vector2(0, -1)
+	cam_yaw = 0.0
+	zoom = 0.8
+	print("TALK_TEST_SETUP Wenna")
+
+
+func _talk_end() -> void:
+	if _talk_test != null:
+		print("TALK_CLOSED")
+		if voice != null:
+			print("TALK_VOICE_SYLLABLES %d" % voice.syllables)
+	hud.close_talk()
+	if voice != null:
+		voice.stop()
+	_voiced = ""
+	_talk = null
+	_talk_npc = null
+	if _talk_vp != null:
+		_talk_vp.queue_free()
+		_talk_vp = null
+
+
+## While talking: the game waits (a panel is open), but the NPC turns to you
+## and keeps its idle breathing; the conversation ends if they're gone.
+func _talk_tick(delta: float) -> void:
+	if _talk == null:
+		return
+	if _talk_npc == null or not is_instance_valid(_talk_npc) or _talk_npc.dead or not alive:
+		_talk.end()
+		_talk_show()
+		return
+	var n = _talk_npc
+	var to_you: Vector2 = player.pos - n.pos
+	if to_you.length() > 0.5:
+		n._model.rotation.y = lerp_angle(n._model.rotation.y, atan2(to_you.x, to_you.y), minf(delta * 8.0, 1.0))
+	n._body.play("idle")
+	n._body.tick(delta)
+	_talk_portrait_aim()
+
+
+## The portrait: a small camera on the NPC's face in the same world (no copy,
+## no camera move for you), 15 frames a second while the conversation lasts.
+func _talk_portrait_start(n) -> void:
+	if _talk_vp != null:
+		_talk_vp.queue_free()
+	_talk_vp = SubViewport.new()
+	_talk_vp.size = Vector2i(232, 264)
+	_talk_vp.world_3d = get_viewport().world_3d
+	_talk_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_talk_vp.positional_shadow_atlas_size = 0
+	var cam := Camera3D.new()
+	cam.name = "Cam"
+	cam.fov = 28.0
+	cam.near = 0.05
+	cam.far = 30.0
+	_talk_vp.add_child(cam)
+	add_child(_talk_vp)
+	_talk_portrait_aim()
+
+
+func _talk_portrait_aim() -> void:
+	if _talk_vp == null or _talk_npc == null or not is_instance_valid(_talk_npc):
+		return
+	var cam := _talk_vp.get_node("Cam") as Camera3D
+	var head: Vector3 = _talk_npc.global_position + Vector3(0, 1.55 if _talk_npc is Settler else 1.62, 0)
+	var fwd := Vector3(sin(_talk_npc._model.rotation.y), 0, cos(_talk_npc._model.rotation.y))
+	# Three-quarters on, to one side: you stand in front of them, and a camera
+	# straight in front would be inside you.
+	var side := fwd.rotated(Vector3.UP, 1.0)
+	cam.global_position = head + side * 1.1 + Vector3(0, 0.08, 0)
+	cam.look_at(head - Vector3(0, 0.1, 0), Vector3.UP)
+
+
 # ---------- Phase 16A: the main storyline ----------
 
 ## A chapter's text with its place and camp (kept when it began: the quest
@@ -2803,16 +3231,36 @@ func _offer_quest(id: String, giver: String) -> void:
 		reward += ", " + _items_text(q["items"])
 	hud.open_dialog(q["title"], _offer_text(str(q["desc"]), place, giver) + "\n\n" + "\n".join(steps) + "\n\nReward: " + reward + ".",
 		PackedStringArray(["Accept", "Not now"]), func(c, _t):
-			if c != 0:
-				return
-			var why: String = quests.start(id, place, "", giver, day)
-			if why != "":
-				hud.toast(why)
-				return
-			audio.play("discover")
-			hud.toast("Quest accepted: %s. It's in your Quest log%s." % [q["title"], "" if hud.character_classic else " (L)"])
-			_quest_markers_changed()
-			_save_timer = SAVE_INTERVAL - 1.0)
+			if c == 0:
+				_accept_quest(id, giver))
+
+
+## The quest's place for `giver` (a settler's name or a shrine's place id).
+func _offer_place(id: String, giver: String) -> String:
+	var q := Quests.quest(id)
+	var from := home if home != Vector2.INF else player.pos
+	if giver.begins_with("shrine"):
+		from = _place_pos(giver)
+	else:
+		for st in settlers:
+			if st.settler_name == giver:
+				from = st.home
+	return _quest_place(str(q.get("target", "")), from, giver)
+
+
+## Accepts side quest `id` from `giver` (the offer dialog's Accept, or a
+## conversation's "I'll do it"). Returns "" or why not (12C's start()).
+func _accept_quest(id: String, giver: String) -> String:
+	var q := Quests.quest(id)
+	var why: String = quests.start(id, _offer_place(id, giver), "", giver, day)
+	if why != "":
+		hud.toast(why)
+		return why
+	audio.play("discover")
+	hud.toast("Quest accepted: %s. It's in your Quest log%s." % [q["title"], "" if hud.character_classic else " (L)"])
+	_quest_markers_changed()
+	_save_timer = SAVE_INTERVAL - 1.0
+	return ""
 
 
 func _offer_text(text: String, place: String, giver: String) -> String:
@@ -3692,6 +4140,10 @@ func _update_hint() -> void:
 		hint = ladder
 	elif sailing != null:
 		hint = ("At the helm of the %s · W/S sail, A/D steer · E: go ashore" if Player.use_helm else "Sailing the %s · E: go ashore") % sailing.display_name().to_lower()
+	elif use_dialogue and _talk_candidate() != null:
+		var tc = _talk_candidate()   # Phase 16C
+		hint = "E: talk to %s" % (tc.settler_name if tc is Settler else tc.soldier_name)
+		hint_at = tc.position + Vector3(0, 2.0, 0)
 	elif horse_near != null:
 		var hn: Horse = horse_near
 		hint = "E: your horse (ride, saddlebags)" if not hn.wild else "E: offer %d berries to the wild horse (trust %d / %d)" % [Horse.BERRIES_PER_FEED, hn.trust, Horse.FEEDS_TO_TAME]
@@ -8278,6 +8730,11 @@ func _settings_model() -> Dictionary:
 		{"kind": "toggle", "label": "Sound effects", "about": "Tools, footsteps, fights and fires", "on": audio.sound_on, "action": "set:sound"},
 		{"kind": "toggle", "label": "Music", "about": "The day and night music", "on": audio.music_on, "action": "set:music"},
 	]
+	if voice != null and Voice.use_voice:
+		var can := Voice.can_speak()
+		audio_rows.append({"kind": "toggle", "label": "Voices", "about": "People speak their lines in a conversation (with sound effects on)", "on": voice.enabled, "action": "set:voice"})
+		audio_rows.append({"kind": "toggle", "label": "Voice style", "about": "Spoken: this device's own voices" + ("" if can else " (none found here: a murmur instead)") + ". Murmur: a soft made-up murmur.",
+			"on": voice.spoken, "labels": ["Spoken", "Murmur"], "enabled": voice.enabled, "action": "set:voice_style"})
 	if ambience:
 		audio_rows.append({"kind": "toggle", "label": "Ambience", "about": "Wind, sea, rain and the village", "on": ambience.enabled, "action": "set:ambience"})
 		audio_rows.append({"kind": "slider", "label": "Ambience volume", "about": "Louder or quieter than the rest",
@@ -8468,6 +8925,19 @@ func _on_menu_action(action: String) -> void:
 		"set:music":
 			audio.set_music(not audio.music_on)
 			_show_screen("settings", true)
+		"set:voice", "set:voice_style":
+			if voice != null:
+				if a == "set:voice":
+					voice.enabled = not voice.enabled
+				else:
+					voice.spoken = not voice.spoken
+				voice.stop()
+				var vc := ConfigFile.new()
+				vc.load(SETTINGS_PATH)
+				vc.set_value("voice", "on", voice.enabled)
+				vc.set_value("voice", "spoken", voice.spoken)
+				vc.save(SETTINGS_PATH)
+			_show_screen("settings", true)
 		"set:ambience":
 			if ambience:
 				ambience.set_enabled(not ambience.enabled)
@@ -8566,6 +9036,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		"objectives": obj.to_dict() if use_objectives else _obj_raw,   # Phase 12B (kept through a death too)
 		"quests": quests.to_dict() if use_quests else _quests_raw,   # Phase 12C (likewise)
 		"story": story.to_dict() if use_story else _story_raw,   # Phase 16A (likewise)
+		"dialogue": dialogue.to_dict() if use_dialogue else _dialogue_raw,   # Phase 16C (likewise)
 		"unlocks": unlocks.to_dict() if use_unlockables else _unlocks_raw,   # Phase 12D (likewise)
 		"rewards": rewards.to_dict() if use_rewards else _rewards_raw,   # Phase 12E (likewise)
 		"player": {
@@ -8850,6 +9321,8 @@ func _apply_save(save: Dictionary) -> bool:
 	elif obj.current_main() != "first_light" or day > 1:
 		done_ch.append("prologue")   # (its start: shown once already, or this is an old game)
 	story = Story.from_dict(_story_raw, done_ch)
+	_dialogue_raw = save.get("dialogue", null)   # Phase 16C: whom you've met, what you've heard
+	dialogue = Dialogue.from_dict(_dialogue_raw)
 	_quest_markers_changed()
 	# Phase 12D: unlocks. A save from before 12D has none: what you've already
 	# earned unlocks at the next check (marked new in the Catalogue).

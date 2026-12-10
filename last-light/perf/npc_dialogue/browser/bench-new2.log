@@ -1,0 +1,110 @@
+WEBGL2 renderer: ANGLE (Mesa, llvmpipe (LLVM 20.1.2 256 bits), OpenGL 4.5) | UA: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36
+PERF_RESULT {"adapter":"WebKit WebGL","api":"OpenGL ES 3.0 (WebGL 2.0 (OpenGL ES 3.0 Chromium))","empty":"(11528.0, 7432.0)","forest":"(7410.524, 5391.034)","label":"environment","renderer":"gl_compatibility","vendor":"WebKit","viewport":"(1280.0, 720.0)","village":"(8200.0, 8200.0)"}
+LOAD_MS 19581
+PERF_RESULT {"ambience_layers":{"forest":0.14,"wind_soft":0.54},"ambience_playing":2,"audio_players_playing":6,"buffer_mem_mb":27.1,"buildings":0,"cpu_process_ms_avg":772.8,"draw_calls_avg":311,"draw_calls_max":348,"effects":{"embers":0,"fires_emitting":0,"leaves":0,"motes":92,"road_dust":0},"fps_1p
+PERF_RESULT {"ambience_layers":{"forest":0.16,"wind_soft":0.53},"ambience_playing":2,"audio_players_playing":6,"buffer_mem_mb":26.7,"buildings":0,"cpu_process_ms_avg":1205.74,"draw_calls_avg":345,"draw_calls_max":366,"effects":{"embers":0,"fires_emitting":0,"leaves":0,"motes":98,"road_dust":0},"fps_
+PERF_RESULT {"ambience_layers":{"forest":0.16,"wind_soft":0.53},"ambience_playing":2,"audio_players_playing":6,"buffer_mem_mb":26.7,"buildings":0,"cpu_process_ms_avg":562.89,"draw_calls_avg":164,"draw_calls_max":164,"effects":{"embers":0,"fires_emitting":0,"leaves":0,"motes":99,"road_dust":0},"fps_1
+PERF_RESULT {"ambience_layers":{"forest":0.16,"wind_soft":0.53},"ambience_playing":2,"audio_players_playing":6,"buffer_mem_mb":26.7,"buildings":0,"cpu_process_ms_avg":310.46,"draw_calls_avg":87,"draw_calls_max":88,"effects":{"embers":0,"fires_emitting":0,"leaves":0,"motes":99,"road_dust":0},"fps_1pc
+PERF_RESULT {"label":"village_built","rooms":10,"settlers":4,"structures":46}
+PERF_RESULT {"ambience_layers":{"forest":0.04,"forge":0.4,"village":1.0,"wind_soft":0.62},"ambience_playing":4,"audio_players_playing":15,"buffer_mem_mb":34.7,"buildings":46,"cpu_process_ms_avg":1265.01,"draw_calls_avg":568,"draw_calls_max":658,"effects":{"embers":114,"fires_emitting":8,"leaves":0,"
+PERF_RESULT {"ambience_layers":{"forest":0.04,"forge":0.4,"village":1.0,"wind_soft":0.62},"ambience_playing":4,"audio_players_playing":15,"buffer_mem_mb":40.4,"buildings":46,"cpu_process_ms_avg":658.63,"draw_calls_avg":584,"draw_calls_max":585,"effects":{"embers":114,"fires_emitting":8,"leaves":0,"m
+PERF_RESULT {"ambience_layers":{"forest":0.04,"forge":0.4,"village":1.0,"wind_soft":0.62},"ambience_playing":4,"audio_players_playing":15,"buffer_mem_mb":45.9,"buildings":46,"cpu_process_ms_avg":769.56,"draw_calls_avg":617,"draw_calls_max":617,"effects":{"embers":114,"fires_emitting":8,"leaves":0,"m
+PERF_RESULT {"ambience_layers":{"forest":0.04,"forge":0.16,"wind_soft":0.44},"ambience_playing":3,"audio_players_playing":14,"buffer_mem_mb":45.9,"buildings":46,"cpu_process_ms_avg":795.26,"draw_calls_avg":694,"draw_calls_max":695,"effects":{"embers":120,"fires_emitting":9,"leaves":0,"motes":5,"road
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+ERROR: Parameter "material" is null.
+PERF_RESULT {"ambience_layers":{"forest":0.16,"wind_soft":0.53},"ambience_playing":2,"audio_players_playing":13,"buffer_mem_mb":35.6,"buildings":46,"chunks_crossed":5,"cpu_process_ms_avg":1005.32,"crossing_frame_ms":[1103.0,1242.8,1072.1,1203.8,964.4],"draw_calls_avg":312,"draw_calls_max":562,"effec
+PERF_DONE
