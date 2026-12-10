@@ -181,6 +181,11 @@ static var unsticks := 0
 ## when blocked, at most once every PATH_RETRY seconds each. Off with
 ## ?soldierPaths=0 (as before: straight on, side lanes, the middle line).
 static var use_paths := true
+## Wall-walk (GRAPHICS_PHASE_14D_DEFENSIVE_STRUCTURES.md): soldiers stand guard
+## and walk on top of the walls; up and down beside the wall they want.
+static var use_wall_walk := true
+var on_wall := false
+var _wall_y := NAN   # the height drawn at, eased up and down the wall
 static var path_searches := 0
 static var path_usec := 0
 const PATH_RADIUS := 28
@@ -587,6 +592,8 @@ static func formation_offset(i: int, n: int, shape: String) -> Vector2:
 
 
 func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float, boost := true) -> void:
+	if use_wall_walk:
+		goal = _wall_leg(goal)
 	var to_goal := goal - pos
 	_moving = to_goal.length() > stop_at
 	_path_wait = maxf(_path_wait - delta, 0.0)
@@ -602,7 +609,7 @@ func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float, boo
 	var full_goal := goal
 	# (Sent somewhere, it marches toward a point a little ahead of it on the
 	# way: the way round is found to where it was sent, not to that point.)
-	var far_goal := guard_point if mode == "hold" and guard_point != Vector2.INF else goal
+	var far_goal := guard_point if mode == "hold" and guard_point != Vector2.INF and not on_wall else goal
 	if not _path.is_empty():
 		if _path_goal.distance_to(far_goal) > 40.0:
 			_path.clear()   # (the goal moved on: straight for it again, searching if blocked)
@@ -618,10 +625,10 @@ func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float, boo
 	var step := facing * minf(pace * delta, to_goal.length())
 	var before := pos
 	var next_x := pos + Vector2(step.x, 0)
-	if world.is_walkable(next_x):
+	if _ok(next_x):
 		pos = next_x
 	var next_y := pos + Vector2(0, step.y)
-	if world.is_walkable(next_y):
+	if _ok(next_y):
 		pos = next_y
 	_progress = pos.distance_to(before) / maxf(step.length(), 0.001)
 	if use_paths:
@@ -629,7 +636,7 @@ func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float, boo
 			_blocked += delta
 		else:
 			_blocked = maxf(_blocked - delta, 0.0)
-		if _blocked > PATH_BLOCKED and _path_wait <= 0.0:
+		if _blocked > PATH_BLOCKED and _path_wait <= 0.0 and not on_wall:
 			_blocked = 0.0
 			_path_wait = PATH_RETRY
 			_path = _find_path(far_goal)
@@ -645,13 +652,13 @@ func _move_toward(goal: Vector2, delta: float, stop_at: float, speed: float, boo
 	if _detour_time > 0.0:
 		_detour_time -= delta
 		var around := pos + facing.orthogonal() * _detour_side * pace * delta
-		if world.is_walkable(around):
+		if _ok(around):
 			pos = around
 		else:
 			_detour_side = -_detour_side
 	# Stuck far behind (behind a wall, across water): catch up with the player,
 	# landing on solid ground near your place in the formation.
-	if mode == "follow" and to_goal.length() > 400.0:
+	if mode == "follow" and to_goal.length() > 400.0 and not on_wall:
 		var landing := goal
 		if not world.is_walkable(landing):
 			var rng := RandomNumberGenerator.new()
@@ -712,6 +719,8 @@ func _walkable_post(p: Vector2, centre: Vector2) -> Vector2:
 	_raw_post = p
 	_adj_post = p
 	place_checks += 1   # (Phase 10F: counted for the benchmarks)
+	if use_wall_walk and mode == "guard" and world.is_wall_walk(world.cell_of(p)):
+		return p   # (a post on a wall: there)
 	if not world.is_walkable(p):
 		for t in [0.66, 0.33, 0.0]:
 			var q := centre.lerp(p, t)
@@ -775,7 +784,7 @@ func _march_to(goal: Vector2, delta: float, speed: float) -> void:
 	if not _path.is_empty():
 		_stuck = 0.0   # (Phase 14B: on a way round: no side lanes)
 		return
-	if stuck_recovery and _stuck > 1.2 and _fall_in <= 0.0:
+	if stuck_recovery and _stuck > 1.2 and _fall_in <= 0.0 and not on_wall:
 		var lane := _side_lane(goal)
 		if lane != Vector2.INF:
 			_stuck = 0.0
@@ -783,10 +792,86 @@ func _march_to(goal: Vector2, delta: float, speed: float) -> void:
 			_fall_in_point = lane
 			unsticks += 1
 			return
-	if _stuck > 1.2 and _fall_in <= 0.0 and _centre.distance_to(pos) > 8.0 and world.is_walkable(_centre):
+	if _stuck > 1.2 and _fall_in <= 0.0 and _centre.distance_to(pos) > 8.0 and world.is_walkable(_centre) and not on_wall:
 		_stuck = 0.0
 		_fall_in = 1.5
 		_fall_in_point = _centre
+
+
+## Wall-walk: where to head for on the way to `goal`. On the ground with a
+## goal on a wall: the ground beside the goal's wall (there, up onto it). On
+## a wall with a goal on the ground: down beside you first. On the walls: along
+## them (world.wall_route), or down and round if they don't join.
+func _wall_leg(goal: Vector2) -> Vector2:
+	var here := world.cell_of(pos)
+	if on_wall and not world.is_wall_walk(here):
+		on_wall = false   # (the wall's gone)
+	elif not on_wall and world.is_wall_walk(here) and not world.is_walkable(pos):
+		on_wall = true    # (put on one: a save, or a wall built round it)
+	var goal_cell := world.cell_of(goal)
+	var goal_up := mode == "guard" and world.is_wall_walk(goal_cell)   # (only guards go up)
+	if goal_up and not on_wall:
+		var foot := _wall_foot(goal_cell)
+		if foot == Vector2.INF:
+			return goal
+		if pos.distance_to(foot) < 12.0:
+			on_wall = true
+			pos = world.wall_waypoint(goal_cell)
+			_path.clear()
+			wall_climbs += 1
+			return goal
+		return foot
+	if on_wall and not goal_up:
+		var down := _wall_down(goal)
+		if down != Vector2.INF:
+			on_wall = false
+			pos = down
+			_path.clear()
+			wall_climbs += 1
+		return goal
+	if on_wall and goal_up and goal_cell != here:
+		if _path.is_empty() or _path_goal.distance_to(goal) > 1.0:
+			_path = world.wall_route(pos, goal)
+			_path_goal = goal
+			if _path.is_empty():
+				# Not joined: down, and up again by the goal's wall.
+				var down2 := _wall_down(goal)
+				if down2 != Vector2.INF:
+					on_wall = false
+					pos = down2
+					wall_climbs += 1
+	return goal
+
+
+static var wall_climbs := 0   # (counted for the tests)
+
+
+## The open ground beside a wall's tile to climb it from: the side nearest you.
+func _wall_foot(cell: Vector2i) -> Vector2:
+	var best := Vector2.INF
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var p := world.cell_center(cell + d)
+		if world.is_walkable(p) and (best == Vector2.INF or p.distance_to(pos) < best.distance_to(pos)):
+			best = p
+	return best
+
+
+## Open ground beside you on a wall, toward `goal`.
+func _wall_down(goal: Vector2) -> Vector2:
+	var c := world.cell_of(pos)
+	var best := Vector2.INF
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+		var p := world.cell_center(c + d)
+		if world.is_walkable(p) and (best == Vector2.INF or p.distance_to(goal) < best.distance_to(goal)):
+			best = p
+	return best
+
+
+## Where a soldier may step: along the walls' tops when on one, else the ground.
+func _ok(p: Vector2) -> bool:
+	if on_wall:
+		return world.is_wall_walk(world.cell_of(p))
+	return world.is_walkable(p)
 
 
 ## Phase 14B: the way to `goal` as tile centres (A* over walkable tiles, eight
@@ -990,6 +1075,12 @@ func _animate(delta: float) -> void:
 	if not _shown:
 		return
 	position = world.to_3d(pos)
+	if use_wall_walk:
+		# On a wall: on its top (up and down eased, a climb, not a jump).
+		var to_y := world.wall_walk_y(pos) if on_wall else NAN
+		var want := position.y if is_nan(to_y) else to_y
+		_wall_y = want if is_nan(_wall_y) else move_toward(_wall_y, want, delta * 4.0)
+		position.y = _wall_y
 	_model.rotation.y = lerp_angle(_model.rotation.y, atan2(facing.x, facing.y), minf(delta * 10.0, 1.0))
 	_body.tick(delta)
 	if kind == "cavalry":

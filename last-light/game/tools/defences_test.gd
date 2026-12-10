@@ -128,7 +128,7 @@ func _joins() -> void:
 	var bad := []
 	for c in want:
 		var b = main.buildings[o + c]
-		if b._mask != want[c] or _mesh_of(b) != Models.defence(b.kind, want[c], 1)["mesh"]:
+		if b._mask != want[c] or _mesh_of(b) != Models.defence(b.kind, want[c], 1, b.step_side)["mesh"]:
 			bad.append("%s: mask %d (want %d)" % [c, b._mask, want[c]])
 	_check(bad.is_empty(), "walls_drawn_as_their_joins_corner_T_cross_end_lone", str(bad))
 	# Collision as before: every wall tile blocks.
@@ -213,7 +213,7 @@ func _levels() -> void:
 			var leaf_ok := true
 			if b.is_gate():
 				leaf_ok = (b._leaves[0].get_child(0) as MeshInstance3D).mesh == Models.gate_leaf(b.kind, lv)
-			if _mesh_of(b) != Models.defence(b.kind, b._mask, lv)["mesh"] or b.get_node_or_null("Trim") != null or not leaf_ok:
+			if _mesh_of(b) != Models.defence(b.kind, b._mask, lv, b.step_side)["mesh"] or b.get_node_or_null("Trim") != null or not leaf_ok:
 				bad.append("%s L%d" % [b.kind, lv])
 	_check(bad.is_empty(), "levels_draw_the_levels_pieces_no_trim", str(bad))
 	for c in main.buildings.keys():

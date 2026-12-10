@@ -69,12 +69,18 @@ static func trim(kind: String, lv: int) -> Mesh:
 ## south, 8 west: walls and gates on those tiles), and the piece is drawn to
 ## meet them (a straight run, a corner, a T, a crossing, an end), at `lv`.
 ## Returns {"mesh", "glow" (or null)}. One per kind, mask and level, shared.
-static func defence(kind: String, mask: int, lv: int) -> Dictionary:
-	var key := "def:%s:%d:%d" % [kind, mask, lv]
+## `side`: a palisade's fighting step: on which side of the wall it runs
+## (x: east +1 or west -1 of a north-south run; y: south +1 or north -1 of an
+## east-west run). The wall-walk: you and your soldiers stand on it.
+static func defence(kind: String, mask: int, lv: int, side := Vector2i(1, 1)) -> Dictionary:
+	if kind != "wood_wall":
+		side = Vector2i(1, 1)
+	var key := "def:%s:%d:%d:%d:%d" % [kind, mask, lv, side.x, side.y]
 	if not _cache.has(key):
 		var b = load("res://scripts/enterable_models.gd").new()
 		b._part = "lower"
 		b._level = lv
+		b._step_side = side
 		b._defence_build(kind, mask, lv)
 		var m: Dictionary = b._commit_all()
 		_cache[key] = {"mesh": m["lower"], "glow": m["glow"] if (m["glow"] as ArrayMesh).get_surface_count() > 0 else null}
@@ -1125,6 +1131,15 @@ func _scaffold_build(kind: String) -> void:
 
 # ---------- Phase 14D: walls and gates ----------
 
+var _step_side := Vector2i(1, 1)
+## The wall-walk's heights (metres above the wall's foot): a palisade's
+## fighting step, a stone wall's coping and its walkway (level 2 and up).
+const STEP_TOP := 0.73
+const COPING_TOP := 1.7
+const WALKWAY_TOP := 1.76
+## A palisade's fighting step: how far its middle line is from the logs'.
+const STEP_OFF := 0.38
+
 const DIRS := [[1, Vector3(0, 0, -1)], [2, Vector3(1, 0, 0)], [4, Vector3(0, 0, 1)], [8, Vector3(-1, 0, 0)]]
 const LOG := Color(0.62, 0.45, 0.3)
 const LOG_DARK := Color(0.5, 0.36, 0.24)
@@ -1157,8 +1172,9 @@ func _defence_build(kind: String, mask: int, lv: int) -> void:
 
 
 ## A palisade of sharpened logs: a post where its arms meet, logs along each
-## arm, a rail behind. Level 2: a fighting step (a plank walkway behind, on
-## brackets) and braces; level 3: iron bands and iron-shod points.
+## arm, a rail behind, and a fighting step (a plank walkway on posts) on one
+## side, the wall-walk (its side chosen by the game: the inside of what the
+## wall encloses). Level 2: braces; level 3: iron bands and iron-shod points.
 func _palisade(mask: int, lv: int) -> void:
 	var arms := _arms(mask)
 	_cyl(Vector3(0, 0.98, 0), 0.14, 1.96, WOOD, LOG_DARK, 8)   # the post at the joint
@@ -1174,14 +1190,47 @@ func _palisade(mask: int, lv: int) -> void:
 			_cyl(d * t + Vector3(0, h * 0.5, 0), 0.12, h, WOOD, LOG.darkened(0.05 * i), 7)
 			_box(d * t + Vector3(0, h + 0.08, 0), Vector3(0.12, 0.16, 0.12), WOOD if lv < 3 else METAL, LOG if lv < 3 else Color(0.32, 0.32, 0.34), Basis(Vector3.UP, PI / 4))
 		_box(d * 0.25 + side * 0.13 + Vector3(0, 1.0, 0), Vector3(0.5 * absf(d.x) + 0.08, 0.1, 0.5 * absf(d.z) + 0.08), WOOD, LOG_DARK)   # the rail
-		if lv >= 2:
-			# The fighting step behind, and a brace.
-			_box(d * 0.25 + side * 0.4 + Vector3(0, 0.7, 0), Vector3(0.5 * absf(d.x) + 0.3 * absf(d.z), 0.05, 0.5 * absf(d.z) + 0.3 * absf(d.x)), WOOD, OAK)
-			_box(d * 0.3 + side * 0.4 + Vector3(0, 0.34, 0), Vector3(0.06, 0.7, 0.06), WOOD, LOG_DARK)
-			_slab(d * 0.42 + side * 0.45 + Vector3(0, 0.05, 0), d * 0.2 + side * 0.15 + Vector3(0, 1.2, 0), 0.07, 0.07, WOOD, LOG_DARK)
 		if lv >= 3:
 			for y in [0.5, 1.3]:
 				_box(d * 0.25 + Vector3(0, y, 0), Vector3(0.5 * absf(d.x) + 0.27 * absf(d.z), 0.06, 0.5 * absf(d.z) + 0.27 * absf(d.x)), METAL, Color(0.3, 0.3, 0.32))
+	_fighting_step(arms, lv)
+
+
+## The fighting step: a plank along each arm on the step's side, meeting at
+## the joint's corner (STEP_OFF from the logs both ways), on posts; level 2
+## and up, braced back to the logs. Its top is STEP_TOP.
+func _fighting_step(arms: Array, lv: int) -> void:
+	var q := Vector2(_step_side)
+	var has_x := false
+	var has_z := false
+	for a in arms:
+		has_x = has_x or absf((a as Vector3).x) > 0.5
+		has_z = has_z or absf((a as Vector3).z) > 0.5
+	var y := STEP_TOP - 0.025
+	var spans := []   # [from, to] in the tile, along the step's middle line
+	if not has_z:
+		spans.append([Vector3(-0.5, y, q.y * STEP_OFF), Vector3(0.5, y, q.y * STEP_OFF)])
+	elif not has_x:
+		spans.append([Vector3(q.x * STEP_OFF, y, -0.5), Vector3(q.x * STEP_OFF, y, 0.5)])
+	else:
+		var joint := Vector3(q.x * STEP_OFF, y, q.y * STEP_OFF)
+		for a in arms:
+			var d: Vector3 = a
+			var end := joint + Vector3(d.x * 0.5 - (joint.x if absf(d.x) > 0.5 else 0.0), 0, d.z * 0.5 - (joint.z if absf(d.z) > 0.5 else 0.0))
+			spans.append([joint, end])
+	for s in spans:
+		var a0: Vector3 = s[0]
+		var a1: Vector3 = s[1]
+		var mid := (a0 + a1) * 0.5
+		var len := a0.distance_to(a1) + 0.3
+		var along_x := absf(a1.x - a0.x) > absf(a1.z - a0.z)
+		if a0.distance_to(a1) < 0.02:
+			continue
+		_box(mid, Vector3(len if along_x else 0.3, 0.05, 0.3 if along_x else len), WOOD, OAK)   # the planks
+		_box(mid + Vector3(0, -0.36, 0), Vector3(0.06, 0.7, 0.06), WOOD, LOG_DARK)   # a post under it
+		if lv >= 2:
+			var back := Vector3(-signf(mid.x) if not along_x else 0.0, 0, -signf(mid.z) if along_x else 0.0) * 0.25
+			_slab(mid + Vector3(0, -0.66, 0) - back * 0.2, mid + back + Vector3(0, 0.4, 0), 0.07, 0.07, WOOD, LOG_DARK)   # a brace
 
 
 ## A stone wall: a run of coursed stone along each arm, a pier where they
@@ -1191,7 +1240,7 @@ func _palisade(mask: int, lv: int) -> void:
 func _stone_wall(mask: int, lv: int) -> void:
 	var arms := _arms(mask)
 	var straight := arms.size() == 2 and (arms[0] as Vector3).dot(arms[1]) < -0.9
-	var pier_h := 1.75 if straight else 2.15
+	var pier_h := COPING_TOP - 0.1   # (Phase 14D wall-walk: flush with the coping, to walk over)
 	_box(Vector3(0, pier_h * 0.5, 0), Vector3(0.92, pier_h, 0.92), ROCK, WALL_STONE.darkened(0.04))
 	_box(Vector3(0, pier_h + 0.05, 0), Vector3(1.0, 0.1, 1.0), ROCK, Color(0.66, 0.64, 0.6))
 	for a in arms:

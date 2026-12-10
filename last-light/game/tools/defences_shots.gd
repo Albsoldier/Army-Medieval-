@@ -151,6 +151,9 @@ func _at(cell: Vector2i, zoom: float, yaw: float) -> void:
 
 
 func _shots() -> void:
+	if "--wallOnly=1" in OS.get_cmdline_user_args():
+		await _wall_shots()
+		return
 	for lv in [1, 2, 3]:
 		_set_level(lv)
 		_at(Vector2i(5, 5), 2.3, 0.5)
@@ -205,3 +208,57 @@ func _shots() -> void:
 		main.cam_yaw = PI + 0.3
 		await _frames(30)
 		await _snap("tower_guards")
+	await _wall_shots()
+
+
+## Wall-walk: guards on the walls (levels 2 and 3), you on a palisade's
+## fighting step and on the stone wall, a patrol along the top.
+func _wall_shots() -> void:
+	if not main.use_wall_walk:
+		return
+	_set_level(2)
+	await _frames(3)
+	var mid: Vector2 = main.world.cell_center(_o + Vector2i(3, 5))
+	var gs := []
+	for i in 10:
+		gs.append(main._spawn_soldier(mid + Vector2(i * 8 - 40, 0), -1.0, "guard", mid, "archer" if i % 3 == 0 else "legionary"))
+	main._plan_guard_duty()
+	for i in 400:
+		main._tick_army(0.1)
+	print("WALL_SHOTS on the walls: ", gs.filter(func(s): return s.on_wall).size(), " of ", gs.size())
+	for lv in [2, 3]:
+		_set_level(lv)
+		main.player.floor_level = 0
+		main.player.pos = mid + Vector2(0, 20)
+		main.zoom = 2.0
+		main.cam_yaw = 0.5
+		await _frames(30)
+		await _snap("wall_guards_L%d" % lv)
+	_set_level(2)
+	var on_wall: Array = gs.filter(func(s): return s.on_wall)
+	if not on_wall.is_empty():
+		var g = on_wall[0]
+		main.player.floor_level = 0
+		main.player.pos = g.pos + Vector2(10, 40)
+		main.zoom = 0.8
+		main.cam_yaw = 0.2
+		await _frames(30)
+		await _snap("wall_guard_close")
+	main.player.floor_level = 2
+	main.player.pos = main.world.wall_waypoint(_o + Vector2i(0, 5))
+	main.player.facing = Vector2(-1, 0)
+	main.zoom = 0.8
+	main.cam_yaw = PI * 0.5 + 0.35
+	await _frames(40)
+	await _snap("wall_you_palisade")
+	main.player.pos = main.world.wall_waypoint(_o + Vector2i(3, 0))
+	main.player.facing = Vector2(0, -1)
+	main.zoom = 0.8
+	main.cam_yaw = 0.35
+	await _frames(40)
+	await _snap("wall_you_stone")
+	main.set_first_person(true)
+	await _frames(30)
+	await _snap("wall_you_stone_first_person")
+	main.set_first_person(false)
+	main.player.floor_level = 0

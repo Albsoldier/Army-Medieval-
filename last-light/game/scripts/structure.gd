@@ -177,6 +177,9 @@ const DEFENCE_KINDS := ["wood_wall", "stone_wall", "gate", "oil_gate"]
 const GATE_SWING := 1.35        # radians a leaf swings open
 const GATE_SPEED := 2.2         # of the way a second
 var _mask := -1                 # its joined sides when it was drawn (1 N, 2 E, 4 S, 8 W)
+## Wall-walk (GRAPHICS_PHASE_14D_DEFENSIVE_STRUCTURES.md): a palisade's
+## fighting step's side (main.gd works it out: the inside of what it encloses).
+var step_side := Vector2i(1, 1)
 var _leaves: Array = []         # the gate's two hinges (Node3D)
 var gate_open := 0.0            # 0 shut, 1 open
 var _gate_to := 0.0
@@ -923,7 +926,7 @@ func _join_mask(structures: Dictionary) -> int:
 
 
 func _build_defence() -> void:
-	var d: Dictionary = Models.defence(kind, _mask, level)
+	var d: Dictionary = Models.defence(kind, _mask, level, step_side)
 	_model = MeshInstance3D.new()
 	_model.name = "Model"
 	_model.mesh = d["mesh"]
@@ -959,6 +962,23 @@ func _build_defence() -> void:
 			_leaves.append(hinge)
 		_place_leaves()
 	_update_wear()
+
+
+## Wall-walk: the palisade's fighting step to `q`'s side (drawn again if it moved).
+func set_step_side(q: Vector2i) -> void:
+	if q == step_side:
+		return
+	step_side = q
+	if kind == "wood_wall" and _mask >= 0:
+		_rebuild_defence()
+
+
+## Wall-walk: how high you stand on it, above its foot: a palisade's fighting
+## step, a stone wall's coping, or its walkway from level 2.
+func wall_height() -> float:
+	if kind == "wood_wall":
+		return Models.STEP_TOP
+	return Models.WALKWAY_TOP if level >= 2 else Models.COPING_TOP
 
 
 func _rebuild_defence() -> void:
