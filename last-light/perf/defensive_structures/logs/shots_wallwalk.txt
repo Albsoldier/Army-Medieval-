@@ -15,7 +15,7 @@ ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
 WARNING: All audio drivers failed, falling back to the dummy driver.
      at: initialize (servers/audio_server.cpp:246)
 
-Combat clips baked: 18 in 268.4 ms
+Combat clips baked: 18 in 234.6 ms
 DEF_SITE (715, 460) found true
 WALL_SHOTS on the walls: 4 of 10
 ERROR: Parameter "material" is null.
@@ -76,6 +76,6 @@ ERROR: 67 RID allocations of type 'PN18TextServerAdvanced22ShapedTextDataAdvance
 ERROR: 1 RID allocations of type 'PN18TextServerAdvanced12FontAdvancedE' were leaked at exit.
 WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
      at: cleanup (core/object/object.cpp:2378)
-ERROR: 9 resources still in use at exit (run with --verbose for details).
+ERROR: 1 resources still in use at exit (run with --verbose for details).
    at: clear (core/io/resource.cpp:614)
 exit 0

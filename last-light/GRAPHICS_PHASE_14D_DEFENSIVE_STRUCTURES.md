@@ -68,10 +68,10 @@ Nothing is merged and there's no pull request. The work stops here for review.
 You and your soldiers can now stand guard on top of the walls and walk along them.
 
 **Where you can stand:**
-- **Stone walls:** on top, along the coping (1.70 m up) or, from level 2, the timber walkway (1.76 m).
+- **Stone walls:** on top, along the coping (2.6 m up) or, from level 2, the timber walkway (2.66 m).
   - The tops are now flush, so you can walk across corners and junctions; the taller corner piers are gone.
   - The level 3 corner crowns stay.
-- **Palisades:** on their **fighting step**, a plank walkway on posts 0.73 m up behind the logs, so your head and shoulders show over the points.
+- **Palisades:** on their **fighting step**, a plank walkway on posts 1.45 m up behind the logs, so your head and shoulders show over the points.
   - Every palisade now has one at every level; before, only level 2 and up did. Level 2 adds braces under it.
 - **Which side the step is on:** the game works out the inside of what the wall encloses, by checking which side of the wall is shut in, and puts the step there. On an open wall it goes south or east; at a corner, between its arms.
 - **What you can't walk on:**
@@ -98,6 +98,20 @@ You and your soldiers can now stand guard on top of the walls and walk along the
 - **Nothing new is saved.** Who's on a wall follows from where they stand: a soldier or you saved on a wall's tile is back on it after loading.
 - **Old saves** are unaffected.
 
+### 1.5 Taller walls (added after the second review)
+
+| | Before | Now |
+|---|---|---|
+| Palisade logs | 1.6 m | 2.4 m, two rails |
+| Palisade fighting step | 0.73 m | 1.45 m (you still look over the points) |
+| Stone wall top | 1.7 m | 2.6 m (walkway 2.66 m), three courses |
+| Gate posts | 2.2 m | 3.1 m |
+| Gate leaves | 1.85–2.0 m | 2.75 m |
+
+The oil gate's towers, platform, cauldron and fire, the battlements, arrow slits, rails and banners all moved up with them. Collision, placement, costs and health are unchanged.
+
+Going from a palisade's step to a stone wall's top is now a step up of 1.2 m, eased over about half a second.
+
 **Comparison switch:** `?wallWalk=0` (natively `--wallWalk=0`) turns all of this off. `?defences=0` turns it off too.
 
 ---
@@ -106,7 +120,7 @@ You and your soldiers can now stand guard on top of the walls and walk along the
 
 All tests were run in this session. Logs are in `perf/defensive_structures/logs/`.
 
-**The whole suite was rerun after the wall-walk was added.** Every result below is from that run (`logs/all_tests_wallwalk.txt`, logs in `logs/tests_wallwalk/`). The smoke test passed 396/396 in all 11 settings, including `--wallWalk=0`.
+**The whole suite was rerun after the wall-walk and the taller walls (section 1.5) were added.** Every result below is from that run (`logs/all_tests_tall_walls.txt`, logs in `logs/tests_tall_walls/`). The smoke test passed 396/396 in all 11 settings, including `--wallWalk=0`.
 
 | Test | Result |
 |---|---|
@@ -237,4 +251,5 @@ In `perf/defensive_structures/shots/`, 1280×720, software renderer:
 - **Gates open for anyone of yours nearby, and never against enemies.** A gate stays shut to wolves and raiders as it always has; that's how passage works, not the leaves. A raider beside a gate while one of your people is also near sees it open, but still can't pass.
 - **The gate's leaves cast their own shadows,** one more draw call each, as they move and can't join a shadow batch.
 - **Walls meet only walls and gates.** A wall against a building ends with a post, as before.
-- **Not run:** live multiplayer (there's none), a real GPU or phone, and the native benchmarks.
+- **One retaken screenshot is blocked:** in the retake for the taller walls, `palisade_L1_after.jpg` is hidden behind a tree outside the cleared site. `palisade_L2` and `palisade_L3` show the run.
+- **Not run:** live multiplayer (there's none), a real GPU or phone, and the native benchmarks. The browser benchmarks in section 3 are from before the wall-walk and the taller walls.
