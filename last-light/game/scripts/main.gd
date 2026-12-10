@@ -2873,8 +2873,7 @@ var _talk_test: Settler = null
 
 func _talk_test_setup() -> void:
 	var at := player.pos + Vector2(0, -14)
-	_talk_test = _spawn_settler("Wenna", 1, at, at, -1.0)
-	settlers.append(_talk_test)
+	_talk_test = _spawn_settler("Wenna", 1, at, at + Vector2(80, 0), Settler.MAX_HP)   # (her home a little way off: at home, a settler is indoors, unseen)
 	player.facing = Vector2(0, -1)
 	cam_yaw = 0.0
 	zoom = 0.8
@@ -2936,7 +2935,10 @@ func _talk_portrait_aim() -> void:
 	var cam := _talk_vp.get_node("Cam") as Camera3D
 	var head: Vector3 = _talk_npc.global_position + Vector3(0, 1.55 if _talk_npc is Settler else 1.62, 0)
 	var fwd := Vector3(sin(_talk_npc._model.rotation.y), 0, cos(_talk_npc._model.rotation.y))
-	cam.global_position = head + fwd * 1.3 + Vector3(0, 0.08, 0) + fwd.cross(Vector3.UP) * 0.22
+	# Three-quarters on, to one side: you stand in front of them, and a camera
+	# straight in front would be inside you.
+	var side := fwd.rotated(Vector3.UP, 1.0)
+	cam.global_position = head + side * 1.1 + Vector3(0, 0.08, 0)
 	cam.look_at(head - Vector3(0, 0.1, 0), Vector3.UP)
 
 

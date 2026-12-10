@@ -1,0 +1,33 @@
+{
+ "load_ms": 11545,
+ "said": [
+  "TALK_TEST_SETUP Wenna",
+  "TALK_OPEN Wenna 5",
+  "TALK_AT village 1",
+  "TALK_AT hub 5",
+  "TALK_CLOSED"
+ ],
+ "opened": true,
+ "village": true,
+ "back": true,
+ "closed": true,
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "ERROR: Parameter \"material\" is null.",
+  "   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)",
+  "ERROR: Parameter \"material\" is null.",
+  "   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)",
+  "ERROR: Parameter \"material\" is null.",
+  "   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)",
+  "ERROR: Parameter \"material\" is null.",
+  "   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)",
+  "ERROR: Parameter \"material\" is null.",
+  "   at: material_casts_shadows (drivers/gles3/storage/material_storage.cpp:2501)",
+  "ERROR: Parameter \"material\" is null.",
+  "   at: material_is_animated (drivers/gles3/storage/material_storage.cpp:2488)",
+  "ERROR: Parameter \"material\" is null.",
+  "   at: material_get_instance_shader_parameters (drivers/gles3/storage/material_storage.cpp:2527)",
+  "ERROR: Parameter \"material\" is null.",
+  "   at: material_update_dependency (drivers/gles3/storage/material_storage.cpp:2539)"
+ ]
+}

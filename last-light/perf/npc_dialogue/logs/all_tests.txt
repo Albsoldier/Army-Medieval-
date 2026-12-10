@@ -1,0 +1,55 @@
+main import 0
+dialogue DLG_TEST_DONE 12/12
+dialogue off DLG_TEST_DONE 1/1
+story STORY_TEST_DONE 11/11
+story off STORY_TEST_DONE 3/3
+production PROD_TEST_DONE 5/5
+production off PROD_TEST_DONE 1/1
+wallwalk WALL_TEST_DONE 12/12
+wallwalk off WALL_TEST_DONE 1/1
+defences DEF_TEST_DONE 10/10
+defences off DEF_TEST_DONE 1/1
+upgrades UP_TEST_DONE 43/43
+upgrades off UP_TEST_DONE 2/2
+enterable ENTER_TEST_DONE 103/103
+enterable off ENTER_TEST_DONE 2/2
+building BUILD_TEST_DONE 21/21
+building enter0 BUILD_TEST_DONE 21/21
+building bs0 BUILD_TEST_DONE 7/7
+reward REWARD_TEST_DONE 29/29
+unlock UNLOCK_TEST_DONE 44/44
+prog PROG_TEST_DONE 61/61
+obj OBJ_TEST_DONE 38/38
+quest QUEST_TEST_DONE 44/44
+smoke on ok=396 FAIL=0 EXIT 0
+smoke dialogue0 ok=396 FAIL=0 EXIT 0
+smoke story0 ok=396 FAIL=0 EXIT 0
+smoke production0 ok=396 FAIL=0 EXIT 0
+smoke wallWalk0 ok=396 FAIL=0 EXIT 0
+smoke defences0 ok=396 FAIL=0 EXIT 0
+smoke upgrades0 ok=396 FAIL=0 EXIT 0
+smoke enterable0 ok=396 FAIL=0 EXIT 0
+smoke buildSystem0 ok=396 FAIL=0 EXIT 0
+smoke rewards0 ok=396 FAIL=0 EXIT 0
+smoke unlockables0 ok=396 FAIL=0 EXIT 0
+smoke quests0 ok=396 FAIL=0 EXIT 0
+smoke objectives0 ok=396 FAIL=0 EXIT 0
+smoke progression0 ok=396 FAIL=0 EXIT 0
+server 0 # pass 42 # fail 0 
+ALL_DONE
+export new 0
+export main 0
+browser upgrade 0
+browser talk 0
+browser enter 0
+browser off 0
+bench new 0
+bench old 0
+bench old2 0
+bench new2 0
+bench old3 0
+bench new3 0
+Terminated
+WEB_DONE
+CHAIN_DONE
+Terminated

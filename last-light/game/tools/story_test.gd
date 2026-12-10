@@ -176,7 +176,7 @@ func _satisfy(id: String) -> void:
 					main._add_structure(kind, cell)
 			"settlers":
 				while main.settlers.size() < need:
-					main.settlers.append(main._spawn_settler("Wenna" if main.settlers.is_empty() else "Bran%d" % main.settlers.size(), 0, main.home, main.home, -1.0))
+					main._spawn_settler("Wenna" if main.settlers.is_empty() else "Bran%d" % main.settlers.size(), 0, main.home, main.home, 100.0)   # (it joins the village itself)
 			"army":
 				while main.soldiers.size() < need:
 					main._spawn_soldier(main.home + Vector2(main.soldiers.size() * 8, 30), -1.0, "follow", main.home, "legionary")
