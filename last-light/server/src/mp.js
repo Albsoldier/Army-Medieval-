@@ -207,6 +207,16 @@ export const CLIENT_TYPES = {
   close: {},
   set: { name: "string?", pv: "int?", min: "int?", jig: "int?" },
   inv: { o: "string" },
+  // MP4: the shared world. Anyone playing: ga (a strike on the prop at cell c,
+  // request r), lt (search place p, request r), dc (found place p). The host
+  // only: pw (its world's starting changes, in chunks, when the room asks: wq),
+  // pk (ground its game cleared since, for buildings and roads), dy (its day and season).
+  ga: { c: "ints", r: "int" },
+  lt: { p: "string", r: "int" },
+  dc: { p: "string" },
+  pw: { s: "int", i: "int", of: "int", d: "text" },
+  pk: { c: "cells" },
+  dy: { d: "int", se: "int" },
 };
 
 // Validates a raw incoming message (a string). Returns {msg} or {error}.
@@ -225,7 +235,7 @@ export function parseMessage(raw) {
   if (msg.v < PROTOCOL_MIN || msg.v > PROTOCOL_MAX) return { error: "unsupported_version" };
   const spec = CLIENT_TYPES[msg.t];
   if (!spec) return { error: "unknown_type" };
-  if (msg.t !== "wd" && size > MAX_MESSAGE) return { error: "too_large" };   // (only world chunks may be larger)
+  if (msg.t !== "wd" && msg.t !== "pw" && size > MAX_MESSAGE) return { error: "too_large" };   // (only world chunks may be larger)
   if (msg.id !== undefined && !(Number.isInteger(msg.id) && msg.id >= 0 && msg.id < 2 ** 31)) return { error: "bad_field" };
   const allowed = new Set(["v", "t", "id", ...Object.keys(spec)]);
   for (const k of Object.keys(msg)) if (!allowed.has(k)) return { error: "unknown_field" };
@@ -242,6 +252,7 @@ export function parseMessage(raw) {
       : base === "num" ? typeof val === "number" && Number.isFinite(val)
       : base === "ints" ? Array.isArray(val) && val.length <= 8 && val.every((x) => Number.isInteger(x) && Math.abs(x) <= 1e6)
       : base === "text" ? typeof val === "string" && val.length <= MAX_WORLD_MESSAGE
+      : base === "cells" ? Array.isArray(val) && val.length <= 200 && val.every((c) => Array.isArray(c) && c.length === 2 && c.every((x) => Number.isInteger(x) && x >= 0 && x < 1e5))
       : base === "vec3" ? Array.isArray(val) && val.length === 3 && val.every((x) => typeof x === "number" && Number.isFinite(x))
       : false;
     if (!good) return { error: "bad_field" };
