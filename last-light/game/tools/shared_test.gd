@@ -141,7 +141,7 @@ func _part_host() -> Array:
 	var ok := await _until(func(): return m.net.is_joined(), 10.0)
 	_check(ok and m.net.is_host() and m.shared_world.is_host(), "game_is_host", "joined %s, host %s" % [ok, m.net.is_host()])
 	var g := _peer("shared-guest", "Gwen")
-	g.join(m.net.room)
+	g.join(m.net.invite_code())   # (MP3: a private room: with its invitation)
 	var got := await _until(func(): return g.is_joined() and not (g.get_meta("worlds") as Array).is_empty(), 10.0)
 	var w: Dictionary = (g.get_meta("worlds") as Array).back() if got else {}
 	_check(got and _has_row(w, cells[0], "wood_wall") and _has_row(w, cells[1], "torch_post") and (w["structures"] as Array).size() == m.buildings.size(),
@@ -174,7 +174,7 @@ func _part_host() -> Array:
 
 func _part_guest(cells: Array) -> void:
 	var h := _peer("shared-host", "Hale")
-	h.create_opts = {"quick": true}
+	h.create_opts = {"quick": true, "public": true}
 	h.host()
 	await _until(func(): return h.is_joined(), 10.0)
 	# The stand-in host's settlement: two walls and a torch post.

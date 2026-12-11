@@ -72,7 +72,9 @@ const fs = require('fs');
   // The others join, one by one (an occupied room).
   for (let i = 1; i < N; i++) {
     const s = Date.now();
-    await open(i, `${game}?${q}&room=${code}`);
+    // (MP3: rooms are private: join with the invitation player 1's address now carries.)
+    const inv = new URL(pages[0].page.url()).searchParams.get('invite');
+    await open(i, `${game}?${q}&${inv ? `invite=${inv}` : `room=${code}`}`);
     const ok = await waitFor(() => logs[i].some((l) => l.text.startsWith('NET_JOINED ')), 90);
     result[`join_ms_p${i + 1}`] = Date.now() - s;
     if (!ok) step(`p${i + 1}_joined`, false);

@@ -296,7 +296,7 @@ func _room(n: int) -> void:
 	var peers: Array = []
 	for i in n:
 		peers.append(_peer(i, "r%d" % n))
-	peers[0].net.create_opts = {"quick": true}
+	peers[0].net.create_opts = {"quick": true, "public": true}
 	peers[0].net.host()
 	var ok := await _until(func(): return peers[0].net.is_joined(), 10.0)
 	for i in range(1, n):
@@ -369,7 +369,7 @@ func _room(n: int) -> void:
 func _events() -> void:
 	var a := _peer(0, "ev")
 	var b := _peer(1, "ev")
-	a.net.create_opts = {"quick": true}
+	a.net.create_opts = {"quick": true, "public": true}
 	a.net.host()
 	await _until(func(): return a.net.is_joined(), 10.0)
 	b.net.join(a.net.room)
