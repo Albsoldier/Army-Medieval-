@@ -235,6 +235,15 @@ func _refuse(r: int, why: String) -> void:
 		print("NET_BUILD guest %s %s: refused (%s)" % [p["o"], p["what"], why])
 
 
+## MP5+: a guest asks the host's game to start the purge at its vault.
+func request_purge(b: Node) -> void:
+	_chest_req += 1
+	if not net.send_message({"t": "cq", "o": "purge", "c": [b.cell.x, b.cell.y], "k": "gold", "a": 1, "r": _chest_req}):
+		main.hud.toast("Not connected to the room.")
+		return
+	_chest_pending[_chest_req] = {"o": "purge", "item": "gold", "a": 0, "at": Time.get_ticks_msec() / 1000.0, "b": b}
+
+
 # ---------- MP4: guests' chests ----------
 
 var _chest_req := 0
@@ -290,6 +299,9 @@ func _on_chest_message(m: Dictionary) -> void:
 
 
 func _chest_refused(p: Dictionary, w: String) -> void:
+	if p["o"] == "purge":
+		main.hud.toast("The host is away: the purge can't be started now." if w == "host_away" else (w if w != "" else "The host's game said no."))
+		return
 	if p["o"] == "put":
 		main.player.add_item(p["item"], int(p["a"]))   # back to your pack
 		var b = p["b"]

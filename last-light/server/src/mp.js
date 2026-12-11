@@ -256,8 +256,13 @@ export const CLIENT_TYPES = {
   es: { e: "rows" },
   ev: { e: "rows" },
   ex: { e: "ids" },
-  bt: { e: "int", n: "int" },
-  ad: { e: "int", d: "int", s: "int", r: "int", f: "ints?" },
+  bt: { e: "int", n: "int", so: "int?" },   // so: one of that player's soldiers (its id)
+  ad: { e: "int", d: "int", s: "int", r: "int", f: "ints?", o: "int?" },   // o: the striking soldier's id
+  // MP5+: every player's soldiers, for everyone to see ([id, kind, x*10, z*10,
+  // facing*100, state, health %]; f: the whole army, else only changes), and the
+  // host's news for the party (k: camp cleared, purge started, a wave, purge over).
+  so: { s: "rows", f: "int?" },
+  nw: { k: "string", d: "string?", a: "int?", b: "int?" },
   at: { r: "int", w: "int", g: "ids" },
   cs: { h: "int", b: "int", d: "int" },
 };
@@ -396,7 +401,7 @@ export function validateLook(msg) {
 // MP2: a guest's request to the host to build (o "b": kind k on tile c, facing f)
 // or take down (o "d": whatever stands on tile c). The host's game decides.
 export function validateChest(msg) {
-  if (!["put", "take"].includes(msg.o) || !/^[a-z_]{1,24}$/.test(msg.k)) return "bad_request";
+  if (!["put", "take", "purge"].includes(msg.o) || !/^[a-z_]{1,24}$/.test(msg.k)) return "bad_request";   // (MP5+: purge: start the host's)
   if (msg.c.length !== 2 || msg.c.some((v) => v < 0 || v > 1023)) return "bad_request";
   if (msg.a < 1 || msg.a > 100000 || msg.r < 0 || msg.r >= 2 ** 31) return "bad_request";
   return "";

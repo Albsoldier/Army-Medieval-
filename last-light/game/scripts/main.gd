@@ -1945,9 +1945,9 @@ func _enemy_target(wolf, delta: float) -> Node:
 	wolf.ai_think = ENEMY_THINK * randf_range(0.8, 1.2)
 	var cands: Array = [player] if alive else []   # (MP5: a fallen host isn't a target; the party may still be)
 	if shared_combat != null:
-		for t in shared_combat.party_targets():
+		for t in shared_combat.party_targets() + shared_combat.soldier_targets():
 			if not t.dead:
-				cands.append(t)   # MP5: the party, for the host's enemies
+				cands.append(t)   # MP5: the party (and their soldiers), for the host's enemies
 	for so in soldiers:
 		if not so.dead:
 			cands.append(so)
@@ -2059,19 +2059,24 @@ func _camp(id: String) -> Dictionary:
 ## Camps come to life as you approach: tents first, then the guards. Guards
 ## only defend their camp, and a camp near your buildings stays empty.
 func _tick_camps() -> void:
-	if not started or not alive:
+	var hosting: bool = shared_combat != null and shared_combat.is_host()
+	if not started or (not alive and not hosting):
 		return
 	for c in camps:
 		var id: String = c["id"]
 		var at: Vector2 = c["pos"]
-		var dist := at.distance_to(player.pos)
+		var own := at.distance_to(player.pos) if alive else INF
+		var dist := own
+		if hosting:
+			for t in shared_combat.party_targets():
+				dist = minf(dist, at.distance_to(t.pos))   # (MP5+: a camp wakes when anyone in the party comes near)
 		var near := dist < 900.0
 		if near and not _camp_nodes.has(id):
 			_camp_nodes[id] = _build_camp(at)
 		elif not near and dist > 1400.0 and _camp_nodes.has(id):
 			_camp_nodes[id].queue_free()
 			_camp_nodes.erase(id)
-		if dist < 380.0 and not camps_found.has(id):
+		if own < 380.0 and not camps_found.has(id):
 			camps_found[id] = true
 			hud.toast("You spot %s. Its raiders defend it, but they never leave it." % c["name"])
 			_xp("exploration", Progression.XP_CAMP_SPOTTED, "spot:" + id)
@@ -2088,6 +2093,8 @@ func _tick_camps() -> void:
 				_xp("combat", Progression.XP_CAMP_CLEARED, "camp:%s:%d" % [id, day])   # (again only once it's been retaken)
 				_obj_refresh()
 				_quest_event("clear", id)   # Phase 12C
+				if hosting:
+					shared_combat.news("camp", "%s|%s" % [id, c["name"]])   # MP5+: the party cleared it together
 			elif not near:
 				# Out of sight: the guards go back to their tents.
 				for r in alive_guards:
@@ -6649,7 +6656,11 @@ func _vault_gold(b: Structure) -> int:
 ## The vault: put gold in or take it out, and start a purge once it holds enough.
 func _open_vault(b: Structure) -> void:
 	if _mp_guest():
-		hud.toast("This vault is the host's.")   # MP2 (its gold starts the host's purges)
+		# MP5+: the host's vault: its gold stays the host's, but anyone in the party can call the raiders on.
+		hud.open_dialog("The host's treasure vault", "Its gold is the host's. Start the purge? Raiders will come for it in waves, and the whole party can hold them off.",
+			PackedStringArray(["Start the purge", "Not now"]), func(choice, _t):
+				if choice == 0 and shared_world != null:
+					shared_world.request_purge(b))
 		return
 	_vault_open = b
 	if not hud.inventory_classic:
@@ -6715,6 +6726,8 @@ func _start_purge(b: Structure) -> bool:
 	purge = {"vault": b, "wave": 0, "waves": _purge_waves(gold), "stake": gold, "stolen": 0, "timer": 8.0,
 		"from": Vector2.from_angle(rng.randf() * TAU)}
 	hud.toast("The purge begins! Raiders are gathering. Defend the vault: %d waves." % purge["waves"])
+	if shared_combat != null and shared_combat.is_host():
+		shared_combat.news("purge", "", int(purge["waves"]))   # MP5+: the whole party hears it
 	audio.play("wolf_howl", world.to_3d(b.pos), 2.0, 0.0)
 	_save_timer = SAVE_INTERVAL - 1.0
 	return true
@@ -6746,6 +6759,8 @@ func _spawn_purge_wave() -> void:
 		r.purge = true
 		made += 1
 	hud.toast("Wave %d of %d: %d raiders from the %s!" % [wave, purge["waves"], made, _purge_side(from)])
+	if shared_combat != null and shared_combat.is_host():
+		shared_combat.news("wave", _purge_side(from), wave, int(purge["waves"]))
 	audio.play("wolf_howl", world.to_3d(muster if muster != Vector2.INF else b.pos), 1.0, 0.0)
 
 
@@ -6799,6 +6814,8 @@ func _purge_steal(r) -> void:
 
 
 func _end_purge(won: bool, why: String = "") -> void:
+	if shared_combat != null and shared_combat.is_host():
+		shared_combat.news("purge_end", "won" if won else (why if why != "" else "The purge is over."))
 	var b = purge.get("vault")
 	var waves: int = purge.get("waves", 3)
 	for r in _purge_raiders():
@@ -8131,7 +8148,9 @@ func _tick_army(delta: float) -> void:
 				if c.pos.distance_to(s.pos) < Soldier.INSPIRE_RADIUS:
 					s.inspired = true
 					break
-		var killed: Wolf = s.tick(s_delta, player.pos, player.facing, wolves)
+		# MP5+: a guest's soldiers fight the host's enemies (their copies here); the room decides each blow.
+		var foes: Array = shared_combat.proxies.values() if shared_combat != null and shared_combat.guest_mode() else wolves
+		var killed: Wolf = s.tick(s_delta, player.pos, player.facing, foes)
 		if killed != null and wolves.has(killed):
 			_kill_wolf(killed, true)
 		if s.worked:
@@ -10078,6 +10097,17 @@ func mp_restore_own_time() -> void:
 ## The host: a guest moves `a` of `item` into ("put") or out of ("take") the
 ## chest at `cell`. Returns [ok, how many moved, why not].
 func mp_guest_chest(o: String, cell: Vector2i, item: String, a: int) -> Array:
+	if o == "purge":
+		var v: Structure = _building_at(cell)
+		if v == null or v.kind != "vault":
+			return [false, 0, "There's no vault there any more."]
+		if not purge.is_empty():
+			return [false, 0, "A purge is already under way."]
+		if _vault_gold(v) < PURGE_MIN_GOLD:
+			return [false, 0, "The vault needs %d gold for a purge." % PURGE_MIN_GOLD]
+		if purged_day == day:
+			return [false, 0, "Once a day: the raiders came today already."]
+		return [_start_purge(v), 0, ""]
 	var b: Structure = _building_at(cell)
 	if b == null or b.kind != "chest":
 		return [false, 0, "There's no chest there any more."]
@@ -10112,8 +10142,8 @@ func mp_chest_done() -> void:
 func _mp_army_blow(w, damage: int, from: Vector2) -> void:
 	var src := Wolf.net_source
 	Wolf.net_source = 0
-	if shared_combat != null and shared_combat.is_host():
-		shared_combat.army_blow(w, damage, from, src)
+	if shared_combat != null and shared_combat.active():
+		shared_combat.army_blow(w, damage, from, src)   # (MP5+: a guest's soldiers too)
 		return
 	w._net_bypass = true
 	w.hurt(damage, from)
@@ -10140,20 +10170,26 @@ func mp_kill_loot(loot: Dictionary) -> void:
 
 ## An enemy fell (the room says so, once): its fall here, and gone. The host's
 ## soldiers' and defences' kills (seat 0) are the host's, with their loot, as alone.
-func mp_enemy_died(e, seat: int, i_am_host: bool) -> void:
+func mp_enemy_died(e, seat: int, i_am_host: bool, by_army := false) -> void:
 	if not is_instance_valid(e) or e.dead:
 		return
-	if seat == 0 and i_am_host and wolves.has(e):
-		_kill_wolf(e, true)
+	var mine: bool = seat == int(net.you.get("n", -1))
+	if (seat == 0 or (by_army and mine)) and i_am_host and wolves.has(e):
+		_kill_wolf(e, true)   # (your soldiers' or defences' kill: its loot to you, as alone)
 		return
+	if by_army and mine:
+		var loot: Dictionary = e.loot()
+		for item in loot:
+			player.add_item(item, int(loot[item]))
+		hud.toast("Your soldiers bring down the %s. +%s" % [e.display_name(), _items_text(loot)])
 	wolves.erase(e)
 	audio.play("hurt" if e.is_raider() else "wolf_yelp", e.position)
 	var fall_time: float = e.die()
 	get_tree().create_timer(fall_time + 1.0).timeout.connect(e.queue_free)
-	if seat != int(net.you.get("n", -1)):
-		var who := "Your party's soldiers" if seat == 0 else _seat_name(seat)
-		if who != "":
-			hud.toast("%s brings down the %s." % [who, e.display_name()])
+	if not mine:
+		var who := "Your party's soldiers" if seat == 0 else (("%s's soldiers" % _seat_name(seat)) if by_army else _seat_name(seat))
+		if who != "" and who != "'s soldiers":
+			hud.toast("%s %s down the %s." % [who, "bring" if by_army or seat == 0 else "brings", e.display_name()])
 
 
 ## A bite the room passed you (an enemy of the host's): your block and armour, as alone.
@@ -10196,3 +10232,37 @@ func _near_party(pos: Vector2, r: float) -> bool:
 		if t.pos.distance_to(pos) <= r:
 			return true
 	return false
+
+
+
+## MP5+: one of your soldiers bitten by an enemy of the host's (the room checked it).
+func mp_soldier_bitten(s, bite: float, e) -> void:
+	if s == null or not is_instance_valid(s) or s.dead:
+		return
+	audio.play("hit" if e != null and e.is_raider() else "wolf_bite", s.position, -2.0)
+	if s.hurt(bite):
+		_on_soldier_fallen(s)
+
+
+
+## MP5+: the host's news for the party: a camp cleared together, a purge.
+func mp_news(k: String, d: String, a: int, b: int) -> void:
+	match k:
+		"camp":
+			var parts := d.split("|")
+			var id := parts[0]
+			hud.toast("%s has been cleared. Well fought!" % (parts[1] if parts.size() > 1 else "The camp"))
+			audio.play("discover")
+			camps_cleared[id] = day
+			_xp("combat", Progression.XP_CAMP_CLEARED, "camp:%s:%d" % [id, day])
+			_obj_refresh()
+			_quest_event("clear", id)
+		"purge":
+			hud.toast("The purge begins at the host's vault! %d waves of raiders: hold them off together." % a)
+			audio.play("wolf_howl", player.position, 0.0, 0.0)
+		"wave":
+			hud.toast("Wave %d of %d: raiders from the %s!" % [a, b, d])
+			hud.set_banner("PURGE  ·  wave %d of %d (the host's vault)" % [a, b])
+		"purge_end":
+			hud.set_banner("")
+			hud.toast("The purge is over: the vault held!" if d == "won" else d)

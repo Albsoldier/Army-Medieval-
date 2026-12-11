@@ -38,6 +38,12 @@ func _initialize() -> void:
 		army_max = maxi(army_max, int(Soldier.KINDS[k]["damage"]) + 3)   # (soldier.gd damage(): +1 inspired, +1 rank 2, +1 rank 3)
 	for v in Upgrades.TRAP_HIT.values() + Upgrades.OIL_HIT.values():
 		army_max = maxi(army_max, int(v))
+	var soldiers := {}
+	var kinds_s := []
+	for k in Soldier.KINDS:
+		var s: Dictionary = Soldier.KINDS[k]
+		soldiers[k] = {"d": int(s["damage"]) + 3, "r": float(s["reach"]), "c": float(s["cooldown"])}   # (d: the most, with inspiration and rank)
+		kinds_s.append(k)
 	var qh := 0.0
 	for s in Progression.SKILLS:
 		if s["id"] == "quick_hands":
@@ -53,7 +59,9 @@ export const ENEMIES = %s;
 export const ENEMY_KINDS = %s;
 export const ARMY_MAX_HIT = %d;
 export const QUICK_HANDS_PER_RANK = %s;
-""" % [JSON.stringify(weapons), JSON.stringify(enemies), JSON.stringify(kinds), army_max, str(qh)]
+export const SOLDIERS = %s;
+export const SOLDIER_KINDS = %s;
+""" % [JSON.stringify(weapons), JSON.stringify(enemies), JSON.stringify(kinds), army_max, str(qh), JSON.stringify(soldiers), JSON.stringify(kinds_s)]
 	var out := ProjectSettings.globalize_path("res://").path_join("../server/src/combat_table.js")
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	f.store_string(js)

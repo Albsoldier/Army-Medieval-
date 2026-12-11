@@ -12,9 +12,17 @@
 //   death is confirmed once, with its loot to whoever struck it;
 // - each player's game applies a bite the room passed it to its own health,
 //   with its own block and armour (no one changes another player's health).
-import { WEAPONS, ENEMIES, ENEMY_KINDS, ARMY_MAX_HIT, QUICK_HANDS_PER_RANK } from "./combat_table.js";
+import { WEAPONS, ENEMIES, ENEMY_KINDS, ARMY_MAX_HIT, QUICK_HANDS_PER_RANK, SOLDIERS, SOLDIER_KINDS } from "./combat_table.js";
 
-export { ENEMY_KINDS };
+export { ENEMY_KINDS, SOLDIER_KINDS };
+export const MAX_SOLDIERS = 60;          // of one player's, shown to the others
+export const SOLDIER_SLACK_M = 2.0;      // a soldier's reported place and the enemy's movement
+export const SOLDIER_GAP = 0.6;          // a soldier strikes no sooner than this much of its time between strikes
+
+// A soldier's numbers (soldier.gd KINDS): its reach, time between strikes, most damage.
+export function soldierInfo(kind) {
+  return SOLDIERS[kind] ?? null;
+}
 export const TILE = 16;                 // game pixels to a metre
 export const REACH_SLACK_M = 1.6;       // a position a few updates old, and the enemy's own movement
 export const COOLDOWN_SLACK = 0.7;      // strikes may come this much sooner than the game allows (network jitter)

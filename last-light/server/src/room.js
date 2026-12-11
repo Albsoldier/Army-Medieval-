@@ -26,6 +26,7 @@ import {
 import { WORLD_SIZE } from "./world_table.js";
 import {
   ENEMY_KINDS, BITE_RANGE_M, BITE_MIN_MS, MAX_ENEMIES, MAX_TARGETS, weaponFor, minGap, reachM, enemyInfo, armyMaxHit, applyBlow,
+  SOLDIER_KINDS, MAX_SOLDIERS, SOLDIER_SLACK_M, SOLDIER_GAP, soldierInfo, TILE,
 } from "./combat.js";
 
 const WORLD_CHUNK_TEXT = 12000;   // MP4: characters of the room's world snapshot per message
@@ -190,6 +191,8 @@ export class GameRoom {
       case "ad":
       case "at":
       case "cs":
+      case "so":
+      case "nw":
         return this.onCombat(ws, att, msg, now);
       case "ca":
         return this.onChestAnswer(ws, att, msg);
@@ -437,7 +440,7 @@ export class GameRoom {
     await this.lobbyChanged(meta, members);
     if (ticket.pid !== hostOf(meta) && meta.phase === "playing") await this.sendWorld(ws);   // MP2: the host's world, as last sent
     if (meta.phase === "playing") await this.sharedOnSeat(ws, meta);   // MP4: the shared trees, rocks and finds
-    if (meta.phase === "playing") await this.combatOnSeat(ws);       // MP5: the enemies there are now
+    if (meta.phase === "playing") await this.combatOnSeat(ws);       // MP5: the enemies (and everyone's soldiers) there are now
     await this.ensureAlarm();
   }
 
@@ -476,6 +479,7 @@ export class GameRoom {
     delete members[pid];
     await this.state.storage.put("members", members);
     this.broadcast({ t: "presence", event, who: { id: pid, name: m.name, n: m.n ?? 0 }, members: this.listOf(members) });
+    if (this.armies?.delete(m.n)) this.broadcast({ t: "sp", n: m.n, f: 1, s: [] });   // (MP5+: their soldiers leave with them)
     // MP3: the host gone for good: the lobby passes to whoever has been in it
     // longest (connected first). Their world becomes the shared one (MP2).
     const meta = await this.state.storage.get("meta");
@@ -901,13 +905,18 @@ export class GameRoom {
   async combatOnSeat(ws) {
     const en = await this.loadEnemies();
     if (en.size) this.send(ws, { t: "es", e: this.enemyRows(), all: 1 });
+    const me = ws.deserializeAttachment()?.n;
+    for (const [n, army] of this.armies ?? new Map()) {
+      if (n === me || !army.size) continue;
+      this.send(ws, { t: "sp", n, f: 1, s: [...army].map(([id, s]) => [id, SOLDIER_KINDS.indexOf(s.k), s.x, s.z, s.y, 0, s.h]) });
+    }
   }
 
   async onCombat(ws, att, msg, now) {
     const meta = await this.state.storage.get("meta");
     if (meta?.phase !== "playing") return this.send(ws, msg.t === "at" ? { t: "ar", r: msg.r, h: [], x: msg.g, w: "not_started" } : { t: "error", code: "not_started" });
     const isHost = att.pid === hostOf(meta);
-    const hostOnly = ["es", "ev", "ex", "bt", "ad"].includes(msg.t);
+    const hostOnly = ["es", "ev", "ex", "bt", "nw"].includes(msg.t);
     if (hostOnly && !isHost) return this.send(ws, { t: "error", code: "not_host" });
     const en = await this.loadEnemies();
     this.combatStats ??= { attacks: 0, blows: 0, refused: 0, deaths: 0, bites: 0, army: 0 };
@@ -952,27 +961,75 @@ export class GameRoom {
         if (!e || e.dead) return this.send(ws, { t: "error", code: "no_such_enemy" });
         const victim = this.socketOfSeat(msg.n);
         const va = victim?.deserializeAttachment();
-        if (!victim || !va?.mv) return;
-        if (Math.hypot(va.mv.x - e.x / 10, va.mv.z - e.z / 10) > BITE_RANGE_M) return this.send(ws, { t: "error", code: "bite_too_far" });
+        if (!victim || !va) return;
+        // The bitten: the player, or one of their soldiers (where their game last said it was).
+        const so = msg.so !== undefined ? this.armies?.get(msg.n)?.get(msg.so) : null;
+        if (msg.so !== undefined && !so) return this.send(ws, { t: "error", code: "no_such_soldier" });
+        const at = so ? { x: so.x / 10, z: so.z / 10 } : va.mv;
+        if (!at) return;
+        if (Math.hypot(at.x - e.x / 10, at.z - e.z / 10) > BITE_RANGE_M) return this.send(ws, { t: "error", code: "bite_too_far" });
         if (now - (e.bitAt ?? 0) < BITE_MIN_MS) return this.send(ws, { t: "error", code: "bite_too_soon" });
         e.bitAt = now;
         this.combatStats.bites++;
-        return this.send(victim, { t: "hb", e: msg.e, d: enemyInfo(e.k).bite, k: e.k });
+        return this.send(victim, { t: "hb", e: msg.e, d: enemyInfo(e.k).bite, k: e.k, ...(so ? { so: msg.so } : {}) });
       }
       case "ad": {
-        // The host's soldiers and defences (its settlement's, as in MP2): capped, numbered.
+        // Soldiers' blows (anyone's: each player's own army) and the host's defences
+        // (its settlement's, as in MP2). A soldier's must come from one the room has
+        // seen (so), within its reach, no sooner than its time between strikes, for
+        // no more than it can do; traps and boiling oil only from the host. Numbered.
         if (msg.d < 1 || msg.d > armyMaxHit() || ![0, 1, 2, 3, 4].includes(msg.s)) return this.send(ws, { t: "error", code: "bad_blow" });
-        if (msg.r <= (this.armyR ?? -1)) return;   // (sent again: applied already)
-        this.armyR = msg.r;
+        this.armyR ??= new Map();
+        if (msg.r <= (this.armyR.get(att.n) ?? -1)) return;   // (sent again: applied already)
         const e = en.get(msg.e);
         if (!e || e.dead) return;
+        let soldier = null;
+        if (msg.s >= 2 || msg.o === undefined) {
+          if (!isHost) return this.send(ws, { t: "error", code: "bad_blow" });   // (defences: the settlement's, the host's)
+        } else {
+          soldier = this.armies?.get(att.n)?.get(msg.o);
+          const info = soldier && soldierInfo(soldier.k);
+          if (!info) return this.send(ws, { t: "error", code: "no_such_soldier" });
+          if (msg.d > info.d) return this.send(ws, { t: "error", code: "bad_blow" });
+          if (Math.hypot(soldier.x / 10 - e.x / 10, soldier.z / 10 - e.z / 10) > info.r / TILE + SOLDIER_SLACK_M) return this.send(ws, { t: "error", code: "out_of_reach" });
+          if (now - (soldier.at ?? 0) < info.c * SOLDIER_GAP * 1000) return this.send(ws, { t: "error", code: "too_soon" });
+          soldier.at = now;
+        }
+        this.armyR.set(att.n, msg.r);
         const res = applyBlow(e, msg.d);
         this.combatStats.army++;
         const from = Array.isArray(msg.f) && msg.f.length === 2 ? msg.f : undefined;
-        this.broadcast({ t: "eh", n: 0, s: msg.s, h: [[msg.e, msg.d, res.hp]], ...(from ? { a: from } : {}) });
-        if (res.died) await this.enemyDied(msg.e, e, 0, null);
-        else await this.saveEnemies();
+        this.broadcast({ t: "eh", n: att.n, a2: 1, s: msg.s, ...(msg.o !== undefined ? { o: msg.o } : {}), h: [[msg.e, msg.d, res.hp]], ...(from ? { a: from } : {}) });
+        if (res.died) {
+          this.enemies.delete(msg.e);
+          this.deadIds.add(msg.e);
+          this.combatStats.deaths++;
+          await this.saveEnemies();
+          this.broadcast({ t: "ed", e: msg.e, n: att.n, a: 1, ...(msg.o !== undefined ? { o: msg.o } : {}), k: e.k });   // (the loot is the army's owner's, as alone)
+        } else await this.saveEnemies();
         return;
+      }
+      case "so": {
+        // A player's own soldiers, for the others to see (their game decides where
+        // they are, as their army is theirs); kept for checking their blows and bites.
+        this.armies ??= new Map();
+        let army = this.armies.get(att.n);
+        if (!army || msg.f) army = new Map();
+        const rows = [];
+        for (const row of msg.s) {
+          if (row.length !== 7 || !SOLDIER_KINDS[row[1]] || Math.abs(row[2]) > 11000 || Math.abs(row[3]) > 11000) continue;
+          if (!army.has(row[0]) && army.size >= MAX_SOLDIERS) continue;
+          const old = army.get(row[0]);
+          army.set(row[0], { k: SOLDIER_KINDS[row[1]], x: row[2], z: row[3], y: row[4], h: Math.max(0, Math.min(100, row[6])), at: old?.at ?? 0 });
+          rows.push(row);
+        }
+        this.armies.set(att.n, army);
+        return this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "sp", n: att.n, ...(msg.f ? { f: 1 } : {}), s: rows }), ws);
+      }
+      case "nw": {
+        // The host's news for the party: a camp cleared, a purge begun, a wave, a purge over.
+        if (!["camp", "purge", "wave", "purge_end"].includes(msg.k) || (msg.d ?? "").length > 120) return this.send(ws, { t: "error", code: "bad_news" });
+        return this.broadcast({ t: "nw", k: msg.k, d: msg.d ?? "", a: msg.a ?? 0, b: msg.b ?? 0 }, ws);
       }
       case "at":
         return this.onAttack(ws, att, msg, now, en);

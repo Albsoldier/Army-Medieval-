@@ -45,6 +45,7 @@ var net_id := -1
 var net_proxy := false
 static var net_hurt: Callable = Callable()
 static var net_source := 0      # who is striking (set by the striker): 0 a soldier, 1 an archer, 2 a trap, 3 boiling oil
+static var net_striker: Node = null   # MP5+: the soldier striking (its id goes to the room)
 var _net_bypass := false
 var _net_routed := false
 ## Who this enemy is after (you, a soldier or a settler), chosen by main.gd

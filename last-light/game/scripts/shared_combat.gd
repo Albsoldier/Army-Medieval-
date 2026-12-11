@@ -18,6 +18,7 @@ extends Node
 
 const Wolf = preload("res://scripts/wolf.gd")
 const Raider = preload("res://scripts/raider.gd")
+const Soldier = preload("res://scripts/soldier.gd")
 const KINDS := ["grey", "timber", "dire", "raider", "raider_chief"]   # (combat_table.js ENEMY_KINDS)
 const SEND_HZ := 10.0
 const ANSWER_WAIT := 3.0
@@ -86,6 +87,8 @@ func _process(delta: float) -> void:
 	else:
 		_guest_tick(delta)
 	_send_combat_state(delta)
+	_send_army(delta)
+	_tick_soldier_copies(delta)
 
 
 # ---------- The host ----------
@@ -171,11 +174,24 @@ func party_targets() -> Array:
 	return targets.values() if is_host() else []
 
 
+## MP5+: news for the party (the host's game: a camp cleared, a purge).
+func news(k: String, d := "", a := 0, b := 0) -> void:
+	net.send_message({"t": "nw", "k": k, "d": d.left(120), "a": a, "b": b})
+
+
+## MP5+: the other players' soldiers, for the host's enemies to go for (main.gd _enemy_target).
+func soldier_targets() -> Array:
+	return soldier_marks.values() if is_host() else []
+
+
 ## An enemy of the host's bites another player: the room checks it and passes it on.
 func send_bite(wolf, t: RemoteTarget) -> void:
 	if wolf.net_id < 0:
 		return
-	net.send_message({"t": "bt", "e": wolf.net_id, "n": t.seat})
+	var msg := {"t": "bt", "e": wolf.net_id, "n": t.seat}
+	if t.has_meta("soldier"):
+		msg["so"] = int(t.get_meta("soldier"))   # (one of that player's soldiers)
+	net.send_message(msg)
 	stats["bites_sent"] += 1
 	if log_lines:
 		print("NET_COMBAT bite %d on seat %d" % [wolf.net_id, t.seat])
@@ -183,9 +199,14 @@ func send_bite(wolf, t: RemoteTarget) -> void:
 
 ## The host's soldiers and defences strike (wolf.gd hurt, routed here): the room applies it.
 func army_blow(wolf, damage: int, from: Vector2, source: int) -> void:
-	_army_r += 1
-	net.send_message({"t": "ad", "e": wolf.net_id, "d": clampi(damage, 1, 99), "s": source, "r": _army_r,
-		"f": [int(round(from.x / 16.0 * 10.0)), int(round(from.y / 16.0 * 10.0))]})
+	_army_r = maxi(_army_r + 1, int(Time.get_unix_time_from_system() * 1000.0))   # (above anything sent before a refresh)
+	var msg := {"t": "ad", "e": wolf.net_id, "d": clampi(damage, 1, 99), "s": source, "r": _army_r,
+		"f": [int(round(from.x / 16.0 * 10.0)), int(round(from.y / 16.0 * 10.0))]}
+	var striker = Wolf.net_striker
+	Wolf.net_striker = null
+	if striker != null and is_instance_valid(striker) and source < 2:
+		msg["o"] = soldier_id(striker)   # (MP5+: which of your soldiers: the room checks its reach and timing)
+	net.send_message(msg)
 	stats["army_blows"] += 1
 
 
@@ -324,16 +345,27 @@ func _on_message(m: Dictionary) -> void:
 					continue
 				var src: Vector2 = from if from != Vector2.INF else _seat_pos(int(m.get("n", 0)), e)
 				e.net_apply(int(h[2]), src)
+				if m.has("o"):
+					var sc = soldier_copies.get("%d:%d" % [int(m.get("n", 0)), int(m["o"])])
+					if sc != null and is_instance_valid(sc):
+						sc.net_strike()   # (another player's soldier strikes: shown here)
 				if int(m.get("s", -1)) == 1 and from != Vector2.INF:
 					main.mp_arrow(from, e)   # (an archer's arrow: from where it was shot)
 		"ed":
-			_on_death(int(m.get("e", -1)), int(m.get("n", 0)))
+			_on_death(int(m.get("e", -1)), int(m.get("n", 0)), int(m.get("a", 0)) == 1, int(m.get("o", -1)))
+		"sp":
+			_on_soldiers(m)
+		"nw":
+			main.mp_news(str(m.get("k", "")), str(m.get("d", "")), int(m.get("a", 0)), int(m.get("b", 0)))
 		"hb":
 			stats["bites_taken"] += 1
 			if log_lines:
 				print("NET_COMBAT bitten %s" % [m.get("d", 0)])
 			var e = _enemy(int(m.get("e", -1)))
-			main.mp_bitten(e.pos if e != null else main.player.pos, float(m.get("d", 0.0)), str(m.get("k", "")).begins_with("raider"))
+			if m.has("so"):
+				main.mp_soldier_bitten(_own_soldier(int(m["so"])), float(m.get("d", 0.0)), e)   # MP5+: one of your soldiers
+			else:
+				main.mp_bitten(e.pos if e != null else main.player.pos, float(m.get("d", 0.0)), str(m.get("k", "")).begins_with("raider"))
 		"ax":
 			var r: Dictionary = main.remote_players.remotes.get(int(m.get("n", 0)), {}) if main.remote_players != null else {}
 			if not r.is_empty() and is_instance_valid(r["node"]):
@@ -353,14 +385,19 @@ func _seat_pos(n: int, e) -> Vector2:
 	return e.pos - e.facing
 
 
-func _on_death(id: int, seat: int) -> void:
+func _on_death(id: int, seat: int, by_army := false, soldier := -1) -> void:
 	stats["deaths_seen"] += 1
 	var e = _enemy(id)
 	if e == null:
 		return
 	proxies.erase(id)
 	_known.erase(id)
-	main.mp_enemy_died(e, seat, net.is_host())
+	var mine := seat == int(net.you.get("n", -1))
+	if by_army and mine and soldier >= 0:
+		var so = _own_soldier(soldier)
+		if so != null:
+			so.count_kill()   # (its rank, as alone)
+	main.mp_enemy_died(e, seat, net.is_host(), by_army)
 	if log_lines:
 		print("NET_COMBAT died %d by seat %d" % [id, seat])
 
@@ -427,6 +464,13 @@ func _on_lobby(_lobby: Dictionary) -> void:
 
 
 func _end() -> void:
+	for key in soldier_copies:
+		if is_instance_valid(soldier_copies[key]):
+			soldier_copies[key].queue_free()
+	soldier_copies.clear()
+	for key in soldier_marks:
+		soldier_marks[key].queue_free()
+	soldier_marks.clear()
 	for id in proxies:
 		if is_instance_valid(proxies[id]):
 			proxies[id].queue_free()
@@ -435,3 +479,120 @@ func _end() -> void:
 	for n in targets:
 		targets[n].queue_free()
 	targets.clear()
+
+
+
+# ---------- MP5+: everyone's soldiers ----------
+
+var soldier_copies := {}   # "seat:id" -> a copy of another player's soldier (no AI)
+var soldier_marks := {}    # host: "seat:id" -> RemoteTarget, for its enemies to go for
+var _army_t := 0.0
+var _army_full_t := 0.0
+var _army_sent := {}       # id -> [x, z, y, st, h] as last sent
+var _next_sid := 0
+const ARMY_HZ := 4.0
+const ARMY_FULL_EVERY := 2.0
+const SOLDIER_KINDS := ["legionary", "archer", "cavalry", "centurion"]   # (combat_table.js SOLDIER_KINDS)
+
+
+func soldier_id(s: Node) -> int:
+	if not s.has_meta("net_sid"):
+		_next_sid += 1
+		s.set_meta("net_sid", _next_sid)
+	return int(s.get_meta("net_sid"))
+
+
+func _own_soldier(id: int):
+	for s in main.soldiers:
+		if is_instance_valid(s) and s.has_meta("net_sid") and int(s.get_meta("net_sid")) == id:
+			return s
+	return null
+
+
+## Your soldiers, for the others to see: those that changed, four times a
+## second, and the whole army every two seconds (so a newcomer gets it all).
+func _send_army(delta: float) -> void:
+	_army_t -= delta
+	_army_full_t -= delta
+	if _army_t > 0.0:
+		return
+	_army_t = 1.0 / ARMY_HZ
+	var full := _army_full_t <= 0.0
+	if full:
+		_army_full_t = ARMY_FULL_EVERY
+	var rows := []
+	var live := {}
+	for s in main.soldiers:
+		if not is_instance_valid(s) or s.dead or rows.size() >= 60:
+			continue
+		var id := soldier_id(s)
+		live[id] = true
+		var st := 2 if s._cooldown > float(s.info(s.kind)["cooldown"]) - 0.3 else (1 if s._moving else 0)
+		var row := [id, maxi(0, SOLDIER_KINDS.find(s.kind)), int(round(s.pos.x / 16.0 * 10.0)), int(round(s.pos.y / 16.0 * 10.0)),
+			int(round(atan2(s.facing.x, s.facing.y) * 100.0)), st, clampi(int(round(s.hp / s.max_hp() * 100.0)), 0, 100)]
+		var was: Array = _army_sent.get(id, [])
+		if full or was.is_empty() or absi(int(was[0]) - row[2]) + absi(int(was[1]) - row[3]) > 2 or int(was[3]) != st or int(was[4]) != row[6]:
+			rows.append(row)
+			_army_sent[id] = [row[2], row[3], row[4], st, row[6]]
+	for id in _army_sent.keys():
+		if not live.has(id):
+			_army_sent.erase(id)
+	if full or not rows.is_empty():
+		var msg := {"t": "so", "s": rows}
+		if full:
+			msg["f"] = 1
+		net.send_message(msg)
+
+
+## Another player's soldiers: copies here (and, for the host, marks its enemies can go for).
+func _on_soldiers(m: Dictionary) -> void:
+	var n := int(m.get("n", 0))
+	var seen := {}
+	for row in m.get("s", []):
+		var key := "%d:%d" % [n, int(row[0])]
+		seen[key] = true
+		var c = soldier_copies.get(key)
+		if c == null or not is_instance_valid(c):
+			c = Soldier.new()
+			c.world = main.world
+			c.kind = SOLDIER_KINDS[clampi(int(row[1]), 0, SOLDIER_KINDS.size() - 1)]
+			c.pos = Vector2(int(row[2]), int(row[3])) / 10.0 * 16.0
+			c.net_proxy = true
+			c.soldier_name = ""
+			main.entities.add_child(c)
+			soldier_copies[key] = c
+		c.set_meta("goal", Vector2(int(row[2]), int(row[3])) / 10.0 * 16.0)
+		var yaw := float(row[4]) / 100.0
+		c.facing = Vector2(sin(yaw), cos(yaw))
+		var hp_pct := int(row[6])
+		if hp_pct < int(c.get_meta("hp_pct", 100)):
+			c._hurt = 0.2
+		c.set_meta("hp_pct", hp_pct)
+		if int(row[5]) == 2:
+			c.net_strike()
+		if is_host():
+			var t: RemoteTarget = soldier_marks.get(key)
+			if t == null:
+				t = RemoteTarget.new()
+				t.seat = n
+				t.set_meta("soldier", int(row[0]))
+				add_child(t)
+				soldier_marks[key] = t
+			t.pos = c.get_meta("goal")
+			t.dead = hp_pct <= 0
+	if int(m.get("f", 0)) == 1:
+		for key in soldier_copies.keys():
+			if key.begins_with("%d:" % n) and not seen.has(key):
+				if is_instance_valid(soldier_copies[key]):
+					soldier_copies[key].queue_free()
+				soldier_copies.erase(key)
+				if soldier_marks.has(key):
+					soldier_marks[key].queue_free()
+					soldier_marks.erase(key)
+
+
+func _tick_soldier_copies(delta: float) -> void:
+	for key in soldier_copies:
+		var c = soldier_copies[key]
+		if is_instance_valid(c):
+			c.net_follow(delta)

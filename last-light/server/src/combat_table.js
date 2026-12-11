@@ -8,3 +8,5 @@ export const ENEMIES = {"dire":{"bite":30.0,"hp":26,"loot":{"hide":3,"raw_meat":
 export const ENEMY_KINDS = ["grey","timber","dire","raider","raider_chief"];
 export const ARMY_MAX_HIT = 7;
 export const QUICK_HANDS_PER_RANK = 0.05;
+export const SOLDIERS = {"archer":{"c":1.3,"d":4,"r":130.0},"cavalry":{"c":0.9,"d":5,"r":30.0},"centurion":{"c":0.8,"d":5,"r":26.0},"legionary":{"c":0.8,"d":4,"r":26.0}};
+export const SOLDIER_KINDS = ["legionary","archer","cavalry","centurion"];
