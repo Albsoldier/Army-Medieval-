@@ -289,6 +289,9 @@ const NetClient = preload("res://scripts/net_client.gd")
 const NetDebug = preload("res://scripts/hud_netdebug.gd")
 const RemotePlayers = preload("res://scripts/remote_players.gd")   # MP2
 const SharedWorld = preload("res://scripts/shared_world.gd")       # MP2
+const LobbyUI = preload("res://scripts/lobby_ui.gd")               # MP3: the multiplayer menus
+var lobby_ui: Node = null
+var _net_panel: Node = null
 var net: Node = null
 var remote_players: Node3D = null   # MP2: the other players in the room
 var shared_world: Node = null       # MP2: the host's world, shared with everyone in the room
@@ -8728,6 +8731,7 @@ func _title_model() -> Dictionary:
 	items.append({"icon": "m_scroll", "label": "Save and load", "detail": "Your save, load it, or start over", "action": "saves"})
 	items.append({"icon": "m_cog", "label": "Settings", "detail": "Sound, graphics, controls", "action": "settings"})
 	if api.is_online():
+		items.append({"icon": "m_horn", "label": "Multiplayer", "detail": "Lobbies and invitations", "action": "mp_open"})   # MP3
 		items.append({"icon": "m_person", "label": "Account", "detail": api.username if api.has_account() else "Play on any device", "action": "account"})
 	return {"ask_name": false, "items": items,
 		"subtitle": "Welcome back, %s.  %s, day %d." % [api.player_name, island_name, day]}
@@ -8759,6 +8763,10 @@ func _pause_model() -> Dictionary:
 	if api.is_online():
 		items.append({"icon": "m_person", "label": "Account", "detail": api.username if api.has_account() else "Play on any device", "action": "account"})
 	items.append({"icon": "m_door", "label": "Main menu", "detail": "Saves first", "action": "main_menu"})
+	if api.is_online():   # MP3
+		var in_room: bool = net != null and net.is_joined()
+		items.insert(1, {"icon": "m_horn", "label": "Party" if in_room else "Multiplayer", "action": "mp_open",
+			"detail": ("%s · %d here" % [str(net.lobby.get("name", net.room)), net.members.size()]) if in_room else "Lobbies and invitations"})
 	return {"items": items, "subtitle": "%s, day %d. This survivor has lived %d full day%s." % [island_name, day, life, "" if life == 1 else "s"]}
 
 
@@ -8863,7 +8871,8 @@ func _show_screen(screen: String, keep_focus := false) -> void:
 			hud.show_menu("settings", _settings_model(), _on_menu_action, keep_focus)
 		"saves":
 			hud.show_menu("saves", _saves_model(), _on_menu_action, keep_focus)
-
+		"lobby", "mp":
+			lobby_ui.open_menu()   # MP3
 
 func _ask_confirm(title: String, body: String, yes: String, on_yes: Callable, danger := true) -> void:
 	_confirm_back = hud.menu_screen()
@@ -8874,6 +8883,13 @@ func _ask_confirm(title: String, body: String, yes: String, on_yes: Callable, da
 ## Every button of the menus. Each calls what the old dialogs called.
 func _on_menu_action(action: String) -> void:
 	var screen := hud.menu_screen()
+	# MP3: the multiplayer screens' buttons (lobby_ui.gd).
+	if lobby_ui != null and (screen in ["mp", "lobby"] or action.begins_with("mp_") or action.begins_with("lb_")):
+		if action == "mp_open" and screen == "title" and not started:
+			hud.hide_menu()
+			_begin_run()   # (into the game behind the menus, as Continue would)
+		lobby_ui.on_action(action)
+		return
 	var a := action.trim_suffix("<").trim_suffix(">")
 	var step := 0
 	if action.ends_with("<"):
@@ -9397,23 +9413,46 @@ static func _to_vec(v: Variant) -> Vector2:
 
 ## ?mp=1&room=new makes a room; ?mp=1&room=ABC234 joins one. Native: --mp=1 --room=...
 func _setup_multiplayer() -> void:
+	lobby_ui = LobbyUI.new()   # MP3 (the multiplayer menus; nothing happens until they're opened)
+	lobby_ui.name = "LobbyUI"
+	add_child(lobby_ui)
+	lobby_ui.attach(self)
 	var mp_flag := PerfOverlay.url_value("mp")
 	var room_arg := PerfOverlay.url_value("room")
+	var invite_arg := PerfOverlay.url_value("invite")   # MP3: ?mp=1&invite=ABC234-K7QX9MPT2W (a shared link)
+	if invite_arg != "":
+		room_arg = invite_arg
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--mp="):
 			mp_flag = arg.trim_prefix("--mp=")
 		elif arg.begins_with("--room="):
 			room_arg = arg.trim_prefix("--room=")
+		elif arg.begins_with("--invite="):
+			room_arg = arg.trim_prefix("--invite=")
 	if mp_flag != "1":
 		return
+	# MP3: ?mp=1&lobby=new makes a lobby straight away (&lobbyname=, &public=1, &min=N).
+	if PerfOverlay.url_value("lobby") == "new" or "--lobby=new" in OS.get_cmdline_user_args():
+		mp_start("lobby", {"name": PerfOverlay.url_value("lobbyname"), "public": PerfOverlay.url_value("public") == "1",
+			"min": maxi(1, PerfOverlay.url_value("min").to_int()) if PerfOverlay.url_value("min") != "" else 1, "join_in_game": true})
+		return
+	if room_arg == "":
+		return   # (?mp=1 alone: the Multiplayer menu is on the title screen and the pause menu)
 	mp_start(room_arg)
 
 
-## Starts multiplayer: "" or "new" makes a room, a code joins one. (Tests call it directly.)
-func mp_start(room_arg: String) -> void:
+## Starts multiplayer. "lobby" makes a lobby with `opts` (MP3: name, public, min,
+## join_in_game); "" or "new" makes one already started (MP2's ?room=new); a code
+## (a public lobby, or one you're in) or an invitation (ABC234-K7QX9MPT2W) joins.
+## (Tests call it directly.)
+func mp_start(room_arg: String, opts: Dictionary = {}) -> void:
 	if not api.is_online():
 		hud.notify("Multiplayer needs the island server; playing alone.", "warning")
+		if lobby_ui != null and hud.menu_screen() == "mp":
+			lobby_ui.open_menu("Multiplayer needs the island server.", false)
 		return
+	if net != null:
+		mp_stop()
 	net = NetClient.new()
 	net.name = "Net"
 	add_child(net)
@@ -9435,15 +9474,48 @@ func mp_start(room_arg: String) -> void:
 	shared_world.attach(net, self)
 	shared_world.log_lines = _net_log
 	if NetDebug.enabled():
-		var panel = NetDebug.new(net)
-		panel.sync = remote_players
-		add_child(panel)
+		_net_panel = NetDebug.new(net)
+		_net_panel.sync = remote_players
+		add_child(_net_panel)
 	if _net_log:
 		print("NET_PANEL %s" % NetDebug.enabled())
-	if room_arg == "" or room_arg.to_lower() == "new":
+	net.lobby_changed.connect(_on_net_lobby)
+	if lobby_ui != null:
+		lobby_ui.wire(net)
+	if room_arg == "lobby":
+		net.create_opts = opts
+		net.host()
+	elif room_arg == "" or room_arg.to_lower() == "new":
+		net.create_opts = {"quick": true}
 		net.host()
 	else:
 		net.join(room_arg)
+
+
+## MP3: leaves the room (if in one) and takes the connection down; your own
+## settlement comes back if you were in a host's.
+func mp_stop() -> void:
+	if net == null:
+		return
+	if net.is_joined() or net.state != NetClient.State.CLOSED:
+		net.leave()
+	if _mp_visiting:
+		mp_restore_own_world()
+	for node in [remote_players, shared_world, _net_panel, net]:
+		if node != null and is_instance_valid(node):
+			node.queue_free()
+	remote_players = null
+	shared_world = null
+	_net_panel = null
+	net = null
+
+
+func _on_net_lobby(lobby: Dictionary) -> void:
+	if _net_log:
+		var ms := PackedStringArray()
+		for m in lobby.get("members", []):
+			ms.append("%d:%s%s%s" % [int(m.get("n", 0)), "H" if m.get("host", false) else "", "R" if m.get("ready", false) else "", "A" if m.get("away", false) else ""])
+		print("NET_LOBBY %s %s %d %s" % [str(lobby.get("room", "")), str(lobby.get("phase", "")), int(lobby.get("min", 1)), " ".join(ms)])
 
 
 var _net_log := false   # ?nettest=1: lines for the browser test
@@ -9454,8 +9526,11 @@ func _on_net_joined(code: String, _you: Dictionary, members: Array) -> void:
 		print("NET_JOINED %s %d %d" % [code, members.size(), int(net.stats["reconnects"])])
 	hud.notify("Room %s: %d of 8 here." % [code, members.size()], "success")
 	if OS.has_feature("web"):
-		# Put the code in the address, so a refresh (or the link, shared) comes back to this room.
-		JavaScriptBridge.eval("(function(){var u=new URL(window.location.href);u.searchParams.set('room','%s');window.history.replaceState(null,'',u.toString());})()" % code, true)
+		# Put the room in the address, so a refresh comes back to it: the invitation
+		# if we have one (MP3: a private lobby, after the seat's grace), else the code.
+		var key := "invite" if net.invite_secret != "" else "room"
+		var val: String = ("%s-%s" % [code, net.invite_secret]) if net.invite_secret != "" else code
+		JavaScriptBridge.eval("(function(){var u=new URL(window.location.href);u.searchParams.delete('room');u.searchParams.delete('invite');u.searchParams.set('mp','1');u.searchParams.set('%s','%s');window.history.replaceState(null,'',u.toString());})()" % [key, val], true)
 
 
 func _on_net_presence(event: String, who: Dictionary, members: Array) -> void:

@@ -96,6 +96,7 @@ func _run() -> void:
 	# --- host
 	var a := _client("net-a", "Ann")
 	var t0 := Time.get_ticks_msec()
+	a.create_opts = {"quick": true}   # (MP3: started at once, no lobby)
 	a.host()
 	var ok := await _until(func(): return a.is_joined(), 10.0)
 	_check(ok and NetClient.valid_room_code(a.room) and a.members.size() == 1, "host",

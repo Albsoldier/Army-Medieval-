@@ -214,8 +214,17 @@ func _dev_pid() -> String:
 
 
 ## Makes a new room. Callback receives (ok, data) with data.room (the code).
-func mp_create_room(ticket: String, callback: Callable) -> void:
-	_request(HTTPClient.METHOD_POST, "/api/mp/rooms", {"ticket": ticket}, callback)
+## MP3: `opts` are the lobby's settings: name, public (bool), min (players to
+## start), join_in_game (bool), quick (started at once, no lobby).
+func mp_create_room(ticket: String, callback: Callable, opts: Dictionary = {}) -> void:
+	var body := opts.duplicate()
+	body["ticket"] = ticket
+	_request(HTTPClient.METHOD_POST, "/api/mp/rooms", body, callback)
+
+
+## MP3: a page of public lobbies (data.lobbies, data.next for the following page).
+func mp_lobbies(after: String, callback: Callable) -> void:
+	_request(HTTPClient.METHOD_GET, "/api/mp/lobbies" + (("?after=" + after.uri_encode()) if after != "" else ""), null, callback)
 
 
 # ---------- Internals ----------

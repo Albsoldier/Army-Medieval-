@@ -23,6 +23,8 @@ var tab := "audio"
 var message := ""
 var message_ok := true
 var name_edit: LineEdit
+## MP3: the text field of the multiplayer screens (a lobby's name, an invitation).
+var field_edit: LineEdit
 
 var _items: Array = []   # focusable, in order: [Rect2, action, kind ("button", "toggle", "slider", "tab"), enabled]
 var _slider: Dictionary = {}   # action -> [Rect2, min, max]
@@ -52,6 +54,11 @@ func _init() -> void:
 	name_edit.add_theme_color_override("font_placeholder_color", DIM)
 	name_edit.text_submitted.connect(func(_t): _send("begin"))
 	add_child(name_edit)
+	field_edit = name_edit.duplicate() as LineEdit
+	field_edit.placeholder_text = ""
+	field_edit.max_length = 40
+	field_edit.text_submitted.connect(func(_t): _send(str(model.get("field", {}).get("submit", "back"))))
+	add_child(field_edit)
 
 
 ## Shows a screen. `keep_focus` keeps the highlighted button (a screen
@@ -71,6 +78,16 @@ func open(p_screen: String, m: Dictionary, action: Callable, keep_focus := false
 		name_edit.grab_focus.call_deferred()
 	elif not name_edit.visible:
 		name_edit.release_focus()
+	# MP3: a field on a multiplayer screen (kept as typed while the screen refreshes).
+	var fd: Dictionary = m.get("field", {}) if screen == "mp" else {}
+	field_edit.visible = not fd.is_empty()
+	if field_edit.visible and not keep_focus:
+		field_edit.placeholder_text = str(fd.get("placeholder", ""))
+		field_edit.max_length = int(fd.get("max", 40))
+		field_edit.text = str(fd.get("text", ""))
+		field_edit.grab_focus.call_deferred()
+	elif not field_edit.visible:
+		field_edit.release_focus()
 	queue_redraw()
 
 
@@ -111,6 +128,10 @@ func _draw() -> void:
 			_saves(vp)
 		"confirm":
 			_confirm(vp)
+		"mp":
+			_mp_screen(vp)
+		"lobby":
+			_lobby(vp)
 	focus = clampi(focus, 0, maxi(_items.size() - 1, 0))
 	if not _items.is_empty():
 		var f: Rect2 = _items[focus][0]
@@ -193,6 +214,109 @@ func _title_screen(vp: Vector2) -> void:
 		y += ROW + 8
 	_message(Vector2(r.position.x, y + 14), r.size.x)
 	_hint(r, "Arrow keys  choose   ·   Enter  select")
+
+
+# ---------- MP3: multiplayer ----------
+
+## The width of a panel: as asked, but never wider than the screen allows (phones).
+func _fit_w(vp: Vector2, want: float) -> float:
+	return minf(want, vp.x - 24.0)
+
+
+## A multiplayer screen: the menu, creating a lobby, joining by invitation, the
+## lobby browser, a lobby's settings. model: title, subtitle, field?, info?
+## (lines), items (buttons, as on the title screen), message.
+func _mp_screen(vp: Vector2) -> void:
+	var rows: Array = model.get("items", [])
+	var info: Array = model.get("info", [])
+	var has_field: bool = field_edit.visible
+	var row_h := ROW if vp.y >= 560.0 else 38.0
+	var h := 96.0 + (58.0 if has_field else 0.0) + info.size() * 22.0 + rows.size() * (row_h + 6) + 56.0
+	var r := _panel(vp, _fit_w(vp, 560), minf(h, vp.y - 16), maxf(8.0, (vp.y - h) * 0.5))
+	var y := _header(r, str(model.get("title", "Multiplayer")), str(model.get("subtitle", "")))
+	if has_field:
+		var fd: Dictionary = model.get("field", {})
+		_text(_font, Vector2(r.position.x + 22, y + 12), str(fd.get("label", "")), 12, DIM)
+		field_edit.position = Vector2(r.position.x + 22, y + 18)
+		field_edit.size = Vector2(r.size.x - 44, 36)
+		y += 58
+	for line in info:
+		_text(_font, Vector2(r.position.x + 22, y + 14), _fit(str(line), r.size.x - 44, 13), 13, TEXT)
+		y += 22
+	for it in rows:
+		_item(Rect2(r.position.x + 18, y, r.size.x - 36, row_h), str(it.get("icon", "")), str(it["label"]), str(it.get("detail", "")),
+			str(it["action"]), bool(it.get("enabled", true)), bool(it.get("danger", false)))
+		y += row_h + 6
+	_message(Vector2(r.position.x, y + 14), r.size.x)
+	_hint(r, str(model.get("hint", "Arrow keys  choose   ·   Enter  select   ·   Esc  back")))
+
+
+## A small button (a player's row: remove, make host). Focusable.
+func _small(r: Rect2, label: String, action: String, danger := false) -> void:
+	var hover: bool = _regions.size() == _hover
+	var i := _items.size()
+	_items.append([r, action, "button", true])
+	_regions.append([r, "do", action, label])
+	_rect(r, Color(0.16, 0.11, 0.06, 0.95) if i == focus or hover else Color(0.09, 0.07, 0.05, 0.9))
+	_outline(r, Color(0.45, 0.35, 0.2), 1.0)
+	_text(_font, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + 4), label, 11, RED if danger else TEXT, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+## The party: who is in the lobby (host, ready, away), its invitation, and what
+## you can do (ready, start, the host's controls). Two columns on a short, wide
+## screen (a phone held sideways), one otherwise.
+func _lobby(vp: Vector2) -> void:
+	var players: Array = model.get("players", [])
+	var wide := vp.x > vp.y * 1.45 and vp.y < 620.0
+	var row_h := 30.0 if vp.y < 620.0 else 36.0
+	var btn_h := 36.0 if vp.y < 620.0 else 42.0
+	var w := _fit_w(vp, 860.0 if wide else 600.0)
+	var buttons: Array = model.get("buttons", [])
+	var list_h := players.size() * (row_h + 4)
+	var controls_h := 64.0 + ceili(buttons.size() / 2.0) * (btn_h + 6)
+	var h := (86.0 + maxf(list_h + 30, controls_h) + 48.0) if wide else (86.0 + list_h + 30 + controls_h + 48.0)
+	h = minf(h, vp.y - 12)
+	var r := _panel(vp, w, h, maxf(6.0, (vp.y - h) * 0.5))
+	var y := _header(r, str(model.get("name", "Lobby")), str(model.get("subtitle", "")))
+	var left := Rect2(r.position.x + 18, y, (r.size.x - 54) * 0.55 if wide else r.size.x - 36, 0)
+	var right_x := left.end.x + 18 if wide else left.position.x
+	var right_w := r.size.x - 36 - left.size.x - 18 if wide else left.size.x
+	# Players.
+	_text(_font, Vector2(left.position.x, y + 12), str(model.get("count_text", "")), 12, DIM)
+	var py := y + 20
+	for p in players:
+		var row := Rect2(left.position.x, py, left.size.x, row_h)
+		_rect(row, Color(0.2, 0.15, 0.08, 0.55) if p.get("you", false) else Color(0.07, 0.055, 0.04, 0.75))
+		_outline(row, LINE, 1.0)
+		var cy := row.position.y + row_h * 0.5 + 5
+		_text(_title, Vector2(row.position.x + 8, cy), str(p.get("n", "")), 14, GOLD)
+		var name := str(p.get("name", "")) + ("  (you)" if p.get("you", false) else "")
+		_text(_title, Vector2(row.position.x + 30, cy), _fit(name, row.size.x * 0.42, 14), 14, TEXT if not p.get("away", false) else DIM)
+		var tags := PackedStringArray()
+		if p.get("host", false):
+			tags.append("Host")
+		tags.append("Away" if p.get("away", false) else ("Ready" if p.get("ready", false) else ("Playing" if model.get("playing", false) else "Not ready")))
+		var tag_col := DIM if p.get("away", false) else (GREEN if p.get("ready", false) or model.get("playing", false) else GOLD)
+		var tx := row.position.x + 30 + row.size.x * 0.42 + 6
+		_text(_font, Vector2(tx, cy - 1), " · ".join(tags), 12, tag_col)
+		_text(_font, Vector2(tx, cy - 1), str(p.get("tag", "")), 10, DIM, HORIZONTAL_ALIGNMENT_RIGHT, row.end.x - tx - (118 if model.get("is_host", false) and not p.get("you", false) else 8))
+		if model.get("is_host", false) and not p.get("you", false):
+			_small(Rect2(row.end.x - 112, row.position.y + 4, 52, row_h - 8), "Remove", "lb_kick:%d" % int(p.get("n", 0)), true)
+			_small(Rect2(row.end.x - 56, row.position.y + 4, 52, row_h - 8), "Host", "lb_host:%d" % int(p.get("n", 0)))
+		py += row_h + 4
+	# The invitation and the buttons.
+	var cy0 := y + 14.0 if wide else py + 10.0
+	var inv := str(model.get("invite", ""))
+	_text(_font, Vector2(right_x, cy0), str(model.get("invite_label", "Invitation")), 12, DIM)
+	_text(_title, Vector2(right_x, cy0 + 24), inv if inv != "" else "No invitation", 18 if right_w > 330 else 15, GOLD if inv != "" else DIM)
+	var by := cy0 + 40.0
+	var bw := (right_w - 6) * 0.5
+	for i in buttons.size():
+		var b: Dictionary = buttons[i]
+		var br := Rect2(right_x + (i % 2) * (bw + 6), by + floori(i / 2.0) * (btn_h + 6), bw, btn_h)
+		_item(br, str(b.get("icon", "")), str(b["label"]), "", str(b["action"]), bool(b.get("enabled", true)), bool(b.get("danger", false)))
+	_message(Vector2(r.position.x, r.end.y - 34), r.size.x)
+	_hint(r, str(model.get("hint", "Arrow keys  choose   ·   Enter  select")))
 
 
 # ---------- The pause menu ----------
@@ -394,11 +518,12 @@ func _focus_action(a: String) -> void:
 func handle_key(ev: InputEventKey) -> bool:
 	if not ev.pressed:
 		return true
-	var editing := name_edit.visible and name_edit.has_focus()
+	var editing := (name_edit.visible and name_edit.has_focus()) or (field_edit.visible and field_edit.has_focus())
 	match ev.keycode:
 		KEY_ESCAPE:
 			if editing:
 				name_edit.release_focus()
+				field_edit.release_focus()
 			_send("back")
 			return true
 		KEY_UP:
@@ -430,8 +555,9 @@ func handle_key(ev: InputEventKey) -> bool:
 func _move(d: int) -> void:
 	if _items.is_empty():
 		return
-	if name_edit.visible and name_edit.has_focus():
+	if (name_edit.visible and name_edit.has_focus()) or (field_edit.visible and field_edit.has_focus()):
 		name_edit.release_focus()
+		field_edit.release_focus()
 		focus = 0 if d > 0 else _items.size() - 1
 	else:
 		focus = wrapi(focus + d, 0, _items.size())

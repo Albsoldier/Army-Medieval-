@@ -174,6 +174,7 @@ func _part_host() -> Array:
 
 func _part_guest(cells: Array) -> void:
 	var h := _peer("shared-host", "Hale")
+	h.create_opts = {"quick": true}
 	h.host()
 	await _until(func(): return h.is_joined(), 10.0)
 	# The stand-in host's settlement: two walls and a torch post.

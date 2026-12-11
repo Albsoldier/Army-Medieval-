@@ -46,6 +46,7 @@ func attach(client: Node, game: Node) -> void:
 	net.build_request.connect(_on_request)
 	net.build_answer.connect(_on_answer)
 	net.closed.connect(_on_closed)
+	net.lobby_changed.connect(_on_lobby)
 
 
 func is_host() -> bool:
@@ -62,6 +63,29 @@ func _on_joined(_room: String, _you: Dictionary, _members: Array) -> void:
 		_check_t = 0.0
 
 
+var _host_id := ""
+var _was_playing := false
+
+## MP3: the host can change (handed over, or the old one left): the shared world
+## becomes the new host's. If that's you and you were in someone else's, your own
+## settlement comes back and is sent; if it's someone else, theirs arrives.
+func _on_lobby(lobby: Dictionary) -> void:
+	var hid := str(lobby.get("host", {}).get("id", ""))
+	var playing := str(lobby.get("phase", "")) == "playing"
+	if hid != _host_id and _host_id != "":
+		_applied_seq = -1
+		_parts.clear()
+		if net.is_host() and main.mp_is_visiting():
+			main.mp_restore_own_world()
+		if log_lines:
+			print("NET_WORLD host changed to %s (me: %s)" % [hid.left(10), net.is_host()])
+	if (hid != _host_id or (playing and not _was_playing)) and net.is_host():
+		_last_sent = ""   # (send yours now)
+		_check_t = 0.0
+	_host_id = hid
+	_was_playing = playing
+
+
 func _on_closed(_code: String, _text: String) -> void:
 	# The room is gone for good: your own settlement back.
 	if main.mp_is_visiting():
@@ -70,7 +94,7 @@ func _on_closed(_code: String, _text: String) -> void:
 
 
 func _process(delta: float) -> void:
-	if net == null or not net.is_joined():
+	if net == null or not net.is_playing():
 		return
 	if net.is_host():
 		_check_t -= delta
