@@ -14,6 +14,13 @@ In a multiplayer session, everyone now gathers in the same world:
 - **What's felled grows back** on the game's existing schedule (stumps 5 days,
   rubble 6, bushes 2), following the host's day; no berries in winter.
 - **Rejoining** (a refresh, a dropped connection) brings the world as it is now.
+- **Yields are the room's**, tool and skills included: it reads each player's
+  tools and gathering skills from their cloud save (signed into their join
+  ticket) and works out the full yield as the game does.
+- **One clock:** everyone's time of day, season and weather follow the host's.
+- **Guests use the host's chests**, through the host's game.
+- **The world carries on when the host changes:** the settlement, felled trees,
+  searched places and finds stay as they are, and the new host takes charge of them.
 
 **The room decides; the player's game never does.** The room knows what grew
 where from the game's own world generation, exported to the server
@@ -65,15 +72,25 @@ starting tree. MP2 already did this for the island's outline (`island_mask.js`).
   delta-coded bytes (156 KB of base64; 1 MB in the room's memory once decoded) and
   the 31 places. The server's unit test checks the count and a checksum.
 - **What changed since:** the host's world, as its game sends it when the room
-  asks (`wq`, at the start of the session and when the host changes), then every
-  change the room makes. Stored in the Durable Object's storage, one key per
+  asks (`wq`, when the session starts), then every change the room makes. Stored in the Durable Object's storage, one key per
   32 × 32 area.
-- **Who is in charge:** the room, for every strike, search and find. The host's
-  game remains in charge of its settlement (MP2): its buildings, the ground under
-  them (`pk`), and its day and season (`dy`), which decide regrowth and berries.
-- **A new host** (MP3 handover, or the host leaving): the room forgets the old
-  host's changes and asks the new host's game for its world. Finds are kept: they
-  are news, not world state.
+- **Who is in charge:** the room, for every strike, search and find, and their
+  yields. The host's game remains in charge of the settlement (MP2): its
+  buildings, its chests (guests' moves are requests to it), the ground under
+  them (`pk`), and its day, season and clock (`dy`), which decide regrowth,
+  berries, and everyone's sky.
+- **A new host** (MP3 handover, or the host leaving): the world carries on. The
+  room keeps the settlement (the last snapshot), the felled trees, searched
+  places and finds; the new host's game already shows that world as a guest, and
+  takes charge of it: it sends the settlement's snapshots, answers building and
+  chest requests, and sends the clock. Its own settlement stays set aside, and is
+  what its save keeps. Nothing visibly changes for anyone.
+- **The kit:** when the Worker issues a join ticket (`POST /api/mp/ticket`, after
+  checking the account in Turso, as in MP1) it also reads the player's cloud save
+  (one read) and signs into the ticket what the room needs: axe and pickaxe owned,
+  Woodcutter, Quarryman and Forager ranks. After the game saves to the cloud (a
+  new axe, a new rank), it sends the room a fresh ticket (`kt`), which the room
+  checks (same player, this room, used once) before reading the kit again.
 
 ## 3. Interaction message protocol
 
@@ -82,8 +99,8 @@ unknown fields) before anything else. Sizes are the bytes on the wire.
 
 | Message | From → to | Fields | Size | Meaning |
 |---|---|---|---|---|
-| `ga` | player → room | `c: [x, z]`, `r` | 48 B | strike the prop at cell c; request number r |
-| `gr` | room → that player | `r, ok, i, a, c` or `r, ok: 0, w` | 72 / 61 B | the answer: item and amount, or why not |
+| `ga` | player → room | `c: [x, z]`, `r`, `h` | 54 B | strike the prop at cell c; request number r; in hand: 0 nothing, 1 axe, 2 pickaxe |
+| `gr` | room → that player | `r, ok, i, a, b, c` (`nt: 1`: the tool in hand isn't in the saved kit) or `r, ok: 0, w` | 78 / 61 B | the answer: item, full amount (a), the strike's base (b), or why not |
 | `pc` | room → everyone | `n`, `c: [[x, z, type, hp, regrow day], ...]` | 44 B (one cell) | cells changed (type −1: grown back) |
 | `lt` | player → room | `p` (place id), `r` | 52 B | search a place |
 | `lr` | room → that player | `r, ok, p, it` or `w` | 100 B | its finds, or why not |
@@ -96,7 +113,12 @@ unknown fields) before anything else. Sizes are the bytes on the wire.
 | `pa` | room → host | `n` | | the room has it (n changes) |
 | `ps` | room → player | `s, i, of, d` | | the room's world (joining, reconnecting, a new host's) |
 | `pk` | host → room | `c: [[x, z], ...]` (≤ 200) | | ground the host's game cleared (buildings, its road) |
-| `dy` | host → room | `d, se` | 30 B | the host's day and season |
+| `dy` | host → room | `d, se, c` | 38 B | the host's day, season and clock (every 15 s, and when the day or season changes) |
+| `tm` | room → guests | `d, se, c` | 38 B | the host's time (also on joining, moved on by the time since) |
+| `kt` | player → room | `ticket` | ~350 B | a fresh ticket: the kit as the latest cloud save has it |
+| `kk` | room → that player | `kit` | | the kit the room now uses |
+| `cq` | guest → room → host | `o` (put/take), `c`, `k` (item), `a`, `r` (+ `n`, the guest's seat, added by the room) | | a chest move, for the host's game to do |
+| `ca` | host → room → that guest | `to`, `r`, `ok`, `a`, `w` | | how many moved, or why not |
 
 `pw` may be larger than other messages, like MP2's `wd`. There is no amount, item
 or result in anything a player sends.
@@ -113,10 +135,23 @@ or result in anything a player sends.
 | Ground under buildings and the host's road | the host's game tells the room; nothing to gather there | |
 | Fields (wheat) | the host's, as its buildings are (MP2): a guest can't harvest them | prevents wheat the host's game never lost |
 
-- **Amounts:** the room decides the strike's yield (1 wood, 3 berries...). The
-  player's own tool and skills multiply it on their side, exactly as alone (an axe
-  gives 20 wood a strike; Woodcutter adds a share). Those belong to each player's
-  own save and progression; the shared tree still loses exactly one strike.
+- **Amounts: the room's, in full.** It works out the yield exactly as the game
+  does (`world.js fullYield`, mirroring `main.gd _tool_bonus` and `_skill_yield`):
+  20 a strike with an axe (wood) or pickaxe (stone, ore, gold) in hand **if the
+  saved kit has it**, plus Woodcutter or Quarryman's 10% a rank (the fraction
+  carried to the next strike) and Forager's extra handful a rank. The player's
+  game adds what the room says, no more. An axe in hand that isn't in the saved
+  kit counts as bare hands, with a note ("Your tool isn't in your saved game
+  yet..."), and the game sends a fresh ticket after its next cloud save.
+- **Chests:** a guest can open the host's chests. Putting in leaves the pack at
+  once and shows in the chest; the host's game adds it, or says no (and it comes
+  back). Taking out arrives when the host's game says how many it moved, so two
+  guests can't take the same wood. The vault stays the host's (its gold starts
+  the host's purges).
+- **Time:** the host's clock, day and season reach everyone (`tm`); a guest's sky,
+  light, season and weather follow them (the weather is picked from the day and
+  time, so it matches too). A guest's own day count (its survival, saves,
+  progression) stays its own; leaving brings its own season back.
 - **Discoveries: shared news, personal records.** The game's design records what
   you found in your own save, with its experience and rewards (12A/12E). MP4 keeps
   that: when a party member finds a place, everyone hears it ("Wren found the
@@ -160,7 +195,10 @@ or result in anything a player sends.
 | Season | no berries in winter (the host's season) | `winter` |
 | Distance | from the player's last position the room accepted (MP2 `mv`): strike 3.5 m, search 5 m, find 14 m | `too_far` |
 | Frequency | a strike at most every 200 ms per player (the game: 300 ms), within MP1's message rate limit | `too_fast` |
-| Quantities | decided by the room; a player can't send one (`unknown_field`) | – |
+| Quantities | decided by the room, tool and skills included, from the kit signed into the ticket; a player can't send one (`unknown_field`) | – |
+| Tools and skills | the kit comes only from a ticket the Worker signed after reading the cloud save; a fresh one must be the same player's, for this room, unused | `not_you`, `ticket_used` |
+| Chest moves | only guests, only while playing, only with the host here; valid item and amount; the host's game checks the chest and its contents | `bad_request`, `host_away`, `you_are_host` |
+| Clock | only from the host; 0–960 s | `not_host`, `bad_day` |
 | Duplicates | request numbers (section 5) | same answer / `old_request` |
 | Host-only messages | `pw`, `pk`, `dy` only from the host; checked entries | `not_host`, `bad_world`, `bad_day` |
 
@@ -170,8 +208,9 @@ or result in anything a player sends.
   searched places, finds, the day and season, and each player's last request.
   It survives the object being evicted and players reconnecting, for as long as
   the room exists (MP1: removed after being empty for 2 minutes).
-- **Turso: no new writes.** Nothing is written per strike, search or find, and no
-  schema changed. The host's game applies every change to its own world, which its
+- **Turso: no new writes, one new read.** Nothing is written per strike, search,
+  find or chest move, and no schema changed. Issuing a ticket now also reads the
+  player's save (one row) for the kit. The host's game applies every change to its own world, which its
   existing save (local, and the cloud save in Turso) keeps, as before.
 - **Guests' saves:** a guest's own felled trees and searched places are set aside
   when the shared world arrives and are what its save keeps (tested). They come
@@ -186,7 +225,8 @@ or result in anything a player sends.
 | A strike in flight | resent with the same number on rejoining; the room answers once |
 | Old events | not replayed: the snapshot is the current state, not a history |
 | The host away | the room keeps deciding strikes (the world stays shared); regrowth waits for the host's day |
-| A new host | its world becomes the shared one; others get it as a snapshot |
+| A new host | the world carries on (settlement, trees, places, finds); the new host's game takes charge |
+| The host away | guests' chest moves and building requests are refused with "the host is away" (and paid back) |
 | An older room (before MP4) | no `pn`/`ps`/`wq` within 5 s, or `unknown_type`: gathering stays local, as in MP3 |
 
 ## Files created and modified
@@ -196,12 +236,18 @@ or result in anything a player sends.
 | `server/src/world.js` | **New.** The shared world's rules: decoding the island table, strikes, regrowth, places, reach |
 | `server/src/world_table.js` | **New, generated.** The island's starting trees, bushes, rocks and places |
 | `server/src/room.js` | The shared world in `GameRoom`: requests, answers, snapshots, storage, the host's world, day and cleared ground |
-| `server/src/mp.js` | The new messages' validation |
+| `server/src/mp.js` | The new messages' validation; the kit (`kitFromSave`, `cleanKit`), signed into tickets; chest moves |
+| `server/src/app.js` | Issuing a ticket also reads the player's cloud save for the kit |
+| `server/src/mp_routes.js` | Local dev tickets can carry a kit (local only, as before) |
 | `server/test/world.test.js` | **New.** Unit tests |
 | `server/scripts/mp-load-test.mjs` | Shared-world scenarios (gather 2/4/8, rules, big world) and measurements |
 | `game/scripts/shared_props.gd` | **New.** The game's side: requests, answers, snapshots, the host's part |
 | `game/scripts/main.gd` | E, searching and finding go through the room in a session; guests' own world set aside and saved; map marks; host's fields; the `?nettest` browser hook |
 | `game/scripts/world.gd` | `set_change()`: a change from the room |
+| `game/scripts/shared_world.gd` | Guests' chest moves (host and guest sides); a new host keeps the world |
+| `game/scripts/weather.gd` | Weather picked from the world's day (the host's, in its world) |
+| `game/scripts/api.gd` | Local dev tickets carry the game's kit |
+| `game/tools/shared_test.gd` | Chest and handover checks (the handover's behaviour changed) |
 | `game/tools/export_world_table.gd` | **New.** Makes `world_table.js` from the game's generation |
 | `game/tools/props_test.gd` | **New.** Godot test |
 | `perf/run_mp_gather_test.cjs` | **New.** Browser test |
@@ -353,21 +399,22 @@ on because the test runs with `?perf=1`):
 - **Not deployed.** Every MP4 result is local; merging deploys it (CI). The
   gathering checks should then be run against the live Worker
   (`--deployed --only gather,rules,bigworld`).
-- **Tools and skills are each player's own.** The room decides a strike happened
-  and its base yield; an axe's 20 wood and skill bonuses are added by the
-  player's game, as alone. A modified game could inflate its own inventory (its
-  own save), but can't take more from the shared world than the strikes the room
-  grants. Checking tools server-side would need inventories on the server.
+- **The kit is as of the last cloud save.** A tool made or a rank learned since
+  counts once the game has saved to the cloud (it sends a fresh ticket then);
+  until then that strike counts as by hand. The inventory itself is still each
+  player's game's: a modified game could add items to its own pack, but not take
+  more from the shared world than the room grants.
 - **Discoveries are shared as news only** (section 4); whether a party should
   share one record is your decision.
-- **Day and season are the host's** for regrowth and berries; the guests' own
-  clocks, skies and seasons aren't synchronized yet.
-- **Not shared yet:** chests and storage (still the host's, as in MP2), the
-  host's fields (guests can't harvest them now), fires, notes and stashes (these
+- **Time is the host's world's;** a guest's own day count stays its own, so the
+  "Day N" it shows is its survival count, not the host's.
+- **Not shared yet:** the vault (the host's: it starts the host's purges), the
+  host's fields (guests can't harvest them), saddlebags (each player's horse), fires, notes and stashes (these
   use MP1's online traces), animals (none), and the hoard's raider guards (each
   game's own; the room doesn't check them).
-- **A new host's world replaces the shared one.** Changes made in the room under
-  the old host stay in the old host's save, not the new one's.
+- **Whose save keeps the settlement:** the original host's. After a handover,
+  changes made under the new host live in the room for as long as it's in use;
+  the original host's save has the settlement as it was when they left.
 - **Rooms last while they're in use.** A room's changes are kept until it has
   been empty for 2 minutes; after that they live only in the host's save.
 - **The browser hook** `window.llTest` exists only with `?nettest=1` (test
@@ -378,11 +425,10 @@ on because the test runs with `?perf=1`):
 
 1. **Deploy and verify:** merge, let CI deploy, run the gathering scenarios
    against the live Worker with real accounts.
-2. **Shared time:** send the host's clock as well as its day, so everyone has
-   the same time of day, season and weather.
-3. **Shared storage:** chests and the host's fields through the room, the same
-   way as strikes (request numbers, one answer).
+2. **Settlement handover in saves:** let the new host's save take the
+   settlement over (or return it to the original host when they rejoin).
+3. **The vault and fields** for guests, through the host's game like chests.
 4. **Co-op combat:** wolves and raiders run by the host's game, damage requests
    checked by the room with the reach and rate checks used here.
 5. **Discovery records:** if wanted, credit the whole party at once.
-6. **Server-side inventories** if tools and skills need checking.
+6. **Server-side inventories**, if packs themselves need checking.
