@@ -30,7 +30,8 @@ const fs = require('fs');
     for (const part of l.text.split(' ')) {
       const [k, v] = part.split('=');
       if (k === 'self' && v !== '-') { const [x, z] = v.split(',').map(Number); o.self = { x, z }; }
-      else if (['me', 'remotes', 'sent', 'recv', 'snaps', 'late'].includes(k)) o[k] = Number(v);
+      else if (k === 'remotes') o.count = Number(v);
+      else if (['me', 'sent', 'recv', 'snaps', 'late'].includes(k)) o[k] = Number(v);
       else if (['delay', 'lag', 'send_hz', 'recv_hz', 'buf'].includes(k)) o[k] = Number(v);
     }
     const at = l.text.split(' at=')[1] || '';
@@ -80,12 +81,15 @@ const fs = require('fs');
   // Everyone runs forward (player 2 sprints), then turns, then stops.
   const keys = async (fn) => Promise.all(pages.map(({ page }, i) => fn(page, i)));
   const moveStart = Date.now() - t0;
-  await keys(async (p, i) => { if (i === 1) await p.keyboard.down('Shift'); await p.keyboard.down('w'); });
+  // Each heads a different way (so they spread out), then all turn to the right.
+  const DIRS = [['w'], ['s'], ['a'], ['d'], ['w', 'a'], ['w', 'd'], ['s', 'a'], ['s', 'd']];
+  const TURN = { w: 'd', s: 'a', a: 'w', d: 's' };
+  await keys(async (p, i) => { if (i === 1) await p.keyboard.down('Shift'); for (const k of DIRS[i % 8]) await p.keyboard.down(k); });
   await sleep(8000);
   await pages[0].page.screenshot({ path: `${out}-moving.png`, timeout: 120000 });
-  await keys(async (p) => { await p.keyboard.down('d'); });
+  await keys(async (p, i) => { const k = TURN[DIRS[i % 8][0]]; if (!DIRS[i % 8].includes(k)) await p.keyboard.down(k); });
   await sleep(5000);
-  await keys(async (p, i) => { await p.keyboard.up('w'); await p.keyboard.up('d'); if (i === 1) await p.keyboard.up('Shift'); });
+  await keys(async (p, i) => { for (const k of ['w', 'a', 's', 'd']) await p.keyboard.up(k); if (i === 1) await p.keyboard.up('Shift'); });
   const moveEnd = Date.now() - t0;
   await sleep(9000);   // (two NET_SYNC lines after stopping, and the interpolation delay)
   await pages[0].page.screenshot({ path: `${out}-stopped.png`, timeout: 120000 });
