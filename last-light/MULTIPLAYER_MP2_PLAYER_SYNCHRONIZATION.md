@@ -433,15 +433,19 @@ machine:
 MP2 server code). **Deployed** means the live Worker, which runs MP1, so only
 MP1 behaviour could be tested there.
 
-### Server unit tests: 51/51
+### Server unit tests: 53/53
 
-The 49 from MP1 plus 2 for MP2: the movement message's shape (including that no
-player id can be sent), and validation (bounds, rotation, state, flags, order,
-rate, speed, teleports).
+The 49 from MP1 plus 4 for MP2:
+- the movement message's shape, including that no player id can be sent;
+- validation of moves: bounds, rotation, state, flags, order, rate, speed and
+  jumps;
+- the island's outline: land, shallows, open sea, and the shore never refused;
+- looks and build requests, and the larger limit for world chunks only.
 
-### Room server, local: 42/42
+### Room server, local: 53/53
 
-The 26 MP1 scenarios again, plus 16 for MP2:
+The 26 MP1 scenarios again, plus 27 for MP2 (the 16 below, the two sea
+checks and 9 for the shared settlement):
 
 | Scenario | Result |
 |---|---|
@@ -455,8 +459,16 @@ The 26 MP1 scenarios again, plus 16 for MP2:
 | `teleport_relayed_with_server_seat` | Relayed; seat set by the room |
 | `move_before_auth_refused` | `not_authenticated` |
 | `move_flood_limited_then_closed` (120 moves at once) | 2 relayed, socket closed 4429 |
+| `open_sea_on_foot_refused` / `open_sea_in_a_boat_relayed` | `in_the_sea` on foot; relayed with the boat and galley flags |
+| `look_relayed`, `bad_look_refused` | Relayed with the sender's seat; out of range refused |
+| `host_world_relayed` (9.6 KB, 2 chunks) | Arrives intact |
+| `guest_cannot_send_world`, `guest_cannot_answer` | `not_host` |
+| `newcomer_gets_host_world` | The host's world, the host's seat and everyone's looks, straight after the welcome |
+| `build_request_reaches_host` | With the guest's seat, set by the room |
+| `build_answer_to_that_guest_only` | Only that guest gets it |
+| `host_away_answered` | The room answers `host_away` |
 
-### Godot client, local: 21/21 (`sync_test.gd`)
+### Godot client, local: 24/24 (`sync_test.gd`)
 
 | Check | Result |
 |---|---|
@@ -464,6 +476,8 @@ The 26 MP1 scenarios again, plus 16 for MP2:
 | Late updates | All 17 out-of-order updates ignored |
 | Teleport of 200 m | A jump, never drawn in between |
 | Stop | Idle, exactly in place |
+| Look, gear and horse | Their tiers (sword 1, armour 1, shield 0), held sword, on their horse |
+| A galley | Under them, with them at its helm (within 5 cm); gone when ashore |
 | Disconnect | Character removed, nothing left over |
 | **2, 4 and 8 players** in a real room, all moving | Everyone sees the other n−1, within 0.03 / 0.10 / 0.19 m (p50), running; after stopping idle within 0.006 m; nothing sent while still |
 | Newcomer joins players standing still | Sees both, exactly in place |
@@ -471,6 +485,24 @@ The 26 MP1 scenarios again, plus 16 for MP2:
 | A jump | Seen at the new place |
 | A move the room refuses | Not shown |
 | Leave | Removed for everyone |
+
+### The shared settlement, local: 14/14 (`shared_test.gd`, the real game)
+
+| Check | Result |
+|---|---|
+| **The game as host:** its buildings reach a guest | 2 of 2 |
+| A guest's build request | Built by the host's game; seen by the guest |
+| On a taken tile | Refused, with why |
+| A guest's take-down request | Done; the guest's view updated |
+| **The game as guest:** the host's settlement shown | Yes; own wall hidden; own settler set aside |
+| Saving while there | The guest's own wall and settler in the save, not the host's |
+| The host's chest | Not opened |
+| Building | Paid at once (wood 40 → 36); the host gets the request with the guest's seat |
+| Refused | Cost back (36 → 40) |
+| Taking down | Refund only once the host says it's done (40 → 42) |
+| The host's next snapshot | The wall gone for the guest too |
+| The host away | Refused by the room, cost back |
+| Leaving the room | The guest's own wall and settler back, the host's gone |
 
 ### Browsers, local: 2, 4 and 8 players, each in their own browser
 
@@ -489,12 +521,27 @@ refreshes and the last player closes their browser.
 | Refresh: back once, no duplicates | Pass | Pass | Pass | **Pass** | Pass |
 | A closed browser is removed for the others | — | — | Pass | **Pass** | Pass |
 
-**The one failure:** in the 8-player screenshot run, all 7 moved as expected
-and ended exactly in place, but no "run" clip was logged inside the test's
-window. With 8 software-rendered browsers on 4 cores, player 1 drew a frame
-every 3 s or more. Its log lines and its view of the others fell behind by
-several seconds, past the window. The identical 8-player run before it passed
-every step.
+**After the review fixes** (shared settlement, looks, mounts, island check), on
+fresh exports:
+
+| Run | Result |
+|---|---|
+| 2 players, debug and release | Every step passed |
+| 4 players | Every step passed |
+| 8 players, first run | Refresh and close passed; player 1's three movement checks failed |
+| 8 players, rerun with player 1's log kept | **Every step passed:** moved 7/7 (14-27 m), run clip 7/7, idle in place (0.00 m), 56/56 views agree, refresh without duplicates, close removed |
+
+**The 8-player failures (twice) are timing in the test machine, not
+synchronization.** In both, player 1's final view of all seven was correct. The
+kept log shows why the checks can fail:
+- **Each page logs every 2 s of its own game time.** With 8 software-rendered
+  browsers on 4 cores, player 1 logged only once every 40-60 s of real time:
+  its game ran about 25 times slower than real time.
+- **The test's move lasts 13 s of real time.** Whether one of player 1's lines
+  lands inside that window is luck.
+- **Both failing runs show the same pattern:** the first, and the screenshot
+  run before the review fixes.
+- **On a real machine,** each player's own computer draws their own frames.
 
 Console errors in every browser run were only the expected ones: the 404 for
 the optional `wasm-gz.js`, and a 500 from `/api/players` (the local server has
@@ -524,7 +571,8 @@ These runs registered about 60 test players in the `players` table.
 | Smoke test, `--mp=1` with no server (falls back to single player) | 396/396 |
 | MP1 network test (Godot) | 10/10 |
 | 16C dialogue test | 13/13 |
-| Server unit tests | 51/51 |
+| Server unit tests | 53/53 |
+| 14A building test (single player building) | 21/21 |
 
 
 ---
