@@ -16,6 +16,12 @@ Players in a room now fight the same enemies:
 - **A death is confirmed once**, and its loot goes to whoever struck it.
 - **Bites** reach only the bitten player's game, which applies its own block and
   armour, as alone.
+- **Everyone's soldiers are shared** (added after the first review): each
+  player sees everyone's armies; a guest's soldiers fight the host's enemies
+  (each blow checked by the room); the host's enemies attack anyone's soldiers.
+- **Camps and purges are the party's** (added after the first review): a raider
+  camp wakes when anyone comes near; clearing it is credited to everyone; any
+  player can start the host's purge, and everyone hears its waves.
 - **Players see each other fight:** swings, blocking, wounds (with health under
   the name) and falls.
 
@@ -118,17 +124,28 @@ own wolves are removed when the session starts.
 block and shield (`_block`, 12D shields included) and reduced by your armour,
 exactly as alone; your block pose shows on your body for everyone (`cs`).
 
+## 3b. Soldiers: everyone's armies, shared
+
+| What | How |
+|---|---|
+| Seeing them | each player's game sends its own soldiers (`so`): those that moved, struck or were hurt, four times a second, and the whole army every two seconds. Each row: id, kind, place, facing, state (standing, moving, striking), health %. The room passes them on (`sp`) and keeps the latest, so a newcomer gets every army on joining; a player who leaves takes theirs with them |
+| Drawn as | the game's own `Soldier` models with the AI off: they walk where their player's game says, strike when it does (the room's `eh` names the soldier), flinch when hurt |
+| Fighting | a guest's soldiers go for the host's enemies (their copies) with the game's own soldier AI; each blow goes to the room (`ad`, naming the soldier), which checks it (6) and applies it once |
+| Being attacked | the host's enemies choose between players and everyone's soldiers (the closest); a bite on a soldier is checked by the room against where that soldier is (`bt` with the soldier) and reaches only its player's game, which hurts it (it can fall, as alone) |
+| Kills | a soldier's kill is its player's: the loot, as alone, and the kill counted for that soldier's rank |
+
 ## 5. Archery synchronization
 
 The only bows are the soldier archers' (the player has none). An archer's hit is
 instant in the game, and the arrow is drawn flying to its target.
 
-- The host's archers' hits go to the room as blows (`ad`, source "archer", with
-  where it was shot from), capped and numbered.
+- Archers' hits (anyone's: 3b) go to the room as blows (`ad`, source "archer",
+  naming the archer and where it was shot from), checked and numbered.
 - The room applies each once. It tells everyone `eh` with the arrow's origin,
   and every game draws the arrow from there to the enemy.
-- A copy (`r`) is applied once; a blow above the largest any soldier or defence
-  can do is refused.
+- A copy (`r`) is applied once; a blow above what that archer can do, from out
+  of its reach, or sooner than it can shoot again is refused (6).
+- Everyone sees the archer itself too (3b), drawing and loosing.
 - There is no flying projectile to track: as in the game, the hit is instant.
 
 ## 6. Damage validation and security
@@ -144,7 +161,10 @@ instant in the game, and the arrow is drawn flying to its target.
 | Enemy health | the room's; a dead enemy takes no more; a death once | – |
 | Duplicate events | request numbers: the same again gets the same answer, an older one `old_request` | – |
 | Bites | only from the host; the enemy alive, within 3 m of the player, at most every 0.9 s; the damage the enemy's own | `bite_too_far`, `bite_too_soon`, `not_host` |
-| Soldiers' and defences' blows | only from the host; at most 7 (the most the game can do); numbered | `bad_blow`, `not_host` |
+| Soldiers' blows (anyone's) | from a soldier the room has seen in that player's army; no more than that kind can do (`soldier.gd`, with inspiration and rank); within its reach of the enemy (from where its player's game last said it was) + 2 m; no sooner than 60% of its time between strikes; numbered per player | `no_such_soldier`, `bad_blow`, `out_of_reach`, `too_soon` |
+| Defences' blows (traps, boiling oil) | only from the host (they're the settlement's); at most 7 | `bad_blow` |
+| Bites on soldiers | only from the host; that soldier within 3 m of the enemy; the enemy's own damage | `no_such_soldier`, `bite_too_far` |
+| Party news | only from the host; known kinds only | `not_host`, `bad_news` |
 | Another player's health | never changed by anyone else: a bite reaches only the bitten game | – |
 | Enemy registry | only the host; at most 64 at once; no reused or dead ids | ignored |
 | Players outside the room | can't send anything before authenticating (MP1) | – |
@@ -158,6 +178,13 @@ instant in the game, and the arrow is drawn flying to its target.
   rule (the closest).
 - **Spawning:** half the night's wolves spawn near another player, so everyone
   meets them.
+- **Camps:** a raider camp wakes (its guards come out) when anyone in the party
+  comes within 56 m of it, not only the host, and goes back to sleep when
+  everyone has gone. Spotting it (and its small experience) happens in the
+  host's game only; the others are credited when it's cleared (8).
+- **Purges:** any player can start one at the host's vault (the host's game
+  checks the vault's gold and the once-a-day rule, as always); its waves come as
+  ever, and everyone hears them (`nw`: begun, each wave and its side, the end).
 - **Thinking near others:** enemies near any player think as often as those near
   the host (10F's far-away slow-down counts the party).
 - **The host down:** its game keeps running the fight while its own survivor is
@@ -172,7 +199,10 @@ instant in the game, and the arrow is drawn flying to its target.
 |---|---|
 | A player's killing blow | that player: the enemy's own loot (from the room), its experience and the kill for objectives (from their game, as alone) |
 | Two players' blows at once | the room applies them in turn; the one that brings it down is the killing blow; the other is told it missed (it was already down) |
-| The host's soldiers or defences | the host, as alone (`_kill_wolf`: loot to the host, no experience) |
+| A player's soldiers | that player, as alone (the loot; no experience), and the kill counted for that soldier's rank |
+| The host's defences | the host, as alone |
+| A camp cleared | the whole party: each player's game credits it (the camp counted as cleared, its experience once a day, the quest's step), as when clearing it alone |
+| A purge held | the host, as alone (the gold and spoils are the vault's); everyone is told |
 | After death | no more blows (`missed`); the death is told once; everyone plays its fall and removes it |
 
 No new loot, experience or reward was added; these are the game's existing ones.
@@ -190,7 +220,8 @@ No new loot, experience or reward was added; these are the game's existing ones.
 | `game/scripts/shared_combat.gd` | **New.** The game's side: the host's enemies registered and sent, guests' copies, strikes, results, bites, deaths, combat states, host changes |
 | `game/scripts/main.gd` | Attacks through the room; the party as the enemies' targets; guests run no enemies; the host keeps running them when down; bites, kills and loot; the dev kit; test hooks |
 | `game/scripts/wolf.gd`, `raider.gd` | The room's id; blows routed to the room and its results applied; a copy mode (no AI) |
-| `game/scripts/soldier.gd` | An archer's blow marked as one (for the arrow) |
+| `game/scripts/soldier.gd` | An archer's blow marked as one (for the arrow); the striking soldier named; a copy mode (no AI) for others' soldiers |
+| `game/scripts/shared_world.gd` | A guest's request to start the purge |
 | `game/scripts/shared_props.gd` | The host's clock sent at once when it jumps |
 | `game/tools/export_combat_table.gd` | **New.** Makes `combat_table.js` from the game |
 | `game/tools/combat_test.gd` | **New.** Godot test |
@@ -335,11 +366,13 @@ on). The fights are at night (wolves hunt only then), so the scenes are dark.
 - **The host's game runs the enemies.** If the host's connection is slow or
   drops, enemies stand still for everyone until it's back (strikes on them still
   work). A real fix is a server that runs the AI (13).
-- **Enemies spawn and act round the party, through the host's game:** raider
-  camps and purges are still the host's (they start near the host).
-- **Soldiers aren't shared.** Guests don't see the host's soldiers (an archer's
-  arrow appears from where it was shot), and a guest's own soldiers don't fight
-  the host's enemies. A soldier's kill isn't counted towards its rank in a session.
+- **Each player's game says where its soldiers are.** The room checks their
+  blows against those places, the soldiers' reach, timing and damage, but a
+  modified game could misreport where its soldiers stand.
+- **The purge's rewards stay the host's** (the vault's gold and spoils), as the
+  vault is the host's settlement's; others are told and can fight.
+- **Soldiers far from everyone** still walk with their player's game; only those
+  in a session's armies (at most 60 per player) are shown.
 - **No player bow:** the only archery is the soldiers'.
 - **Blocking and armour are each player's own game's** (as health is): the room
   checks the bite, not whether a block was held.
@@ -360,9 +393,5 @@ on). The fights are at night (wolves hunt only then), so the scenes are dark.
    gate that checks players and relays, as now. It needs: a server build of the
    world and AI, about 50–100 MB of memory and part of a CPU core per busy
    room, and a way to start one per room.
-3. **Share the armies:** the host's soldiers as copies for everyone (positions
-   like enemies, at a lower rate), and guests' soldiers fighting through the
-   room.
-4. **Camps and purges for the whole party.**
-5. **Show the room's numbers on screen** for everyone, not only the striker:
+3. **Show the room's numbers on screen** for everyone, not only the striker:
    damage on others' blows, enemy health bars.
