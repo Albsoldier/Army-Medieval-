@@ -172,6 +172,32 @@ func _part_host() -> void:
 	m.player.health = 70.0
 	var cp := await _until(func(): return not _got(g, func(x): return x["t"] == "cp" and int(x.get("h", 0)) == 70).is_empty(), 5.0)
 	_check(cp, "host_health_shown_to_guest", "health 70 told %s" % cp)
+	# MP5+: the host's soldiers reach the guest; the guest's soldier is shown in the
+	# host's game, and the host's wolf goes for it (the bite told to the guest).
+	var host_army := await _until(func(): return not _got(g, func(x): return x["t"] == "sp" and (x["s"] as Array).any(func(r): return int(r[1]) == 1)).is_empty(), 6.0)
+	var spot: Vector2 = m.world.random_walkable_near(gpos, 300.0, 360.0, m.rng)   # (20 m from the guest: the wolf by it goes for it)
+	g.send_message({"t": "so", "f": 1, "s": [[7, 0, int(round(spot.x / 16.0 * 10.0)), int(round(spot.y / 16.0 * 10.0)), 0, 0, 100]]})
+	var copy := await _until(func(): return m.shared_combat.soldier_copies.size() >= 1 and m.shared_combat.soldier_targets().size() >= 1, 5.0)
+	var wolf2 = _wolf(m, "grey", spot + Vector2(30, 0))
+	var soldier_bit := await _until(func(): return not _got(g, func(x): return x["t"] == "hb" and int(x.get("so", -1)) == 7).is_empty(), 20.0)
+	_check(host_army and copy and soldier_bit, "soldiers_shared_both_ways",
+		"the host's archer sent %s; the guest's soldier shown in the host's game %s; the host's wolf bit it %s" % [host_army, copy, soldier_bit])
+	# MP5+: a raider camp wakes when the guest comes near it, far from the host.
+	var camp: Dictionary = {}
+	for c in m.camps:
+		if int(c["islet"]) < 0 and (c["pos"] as Vector2).distance_to(m.player.pos) > 1600.0 and m._camp_holds(c["id"]):
+			camp = c
+			break
+	var woke := false
+	if not camp.is_empty():
+		await _until(func(): return false, 2.2)
+		var cp2: Vector2 = camp["pos"]
+		g.send_move(Vector3(cp2.x / 16.0 + 20.0, 2.0, cp2.y / 16.0), 0.0, 0, 8)
+		woke = await _until(func(): return m._camp_guards.has(camp["id"]) and not _got(g, func(x): return x["t"] == "es" and (x["e"] as Array).any(func(r): return int(r[1]) >= 3)).is_empty(), 10.0)
+	_check(woke, "camp_wakes_for_a_guest", "%s, %.0f m from the host: its raiders up and sent to the guest %s" % [camp.get("name", "-"),
+		(camp.get("pos", Vector2.ZERO) as Vector2).distance_to(m.player.pos) / 16.0, woke])
+	if is_instance_valid(wolf2):
+		wolf2.queue_free()
 	archer.queue_free()
 	g.leave()
 	m.mp_stop()
@@ -241,6 +267,19 @@ func _part_guest() -> void:
 	_check(int(m.shared_combat.stats["bites_taken"]) >= 2 and m.player.health >= before - 0.5 and m.player.stamina < 100.0, "guest_blocks_a_bite",
 		"health %.1f before, %.1f after; stamina spent on the block %.0f" % [before, m.player.health, 100.0 - m.player.stamina])
 	m.blocking = false
+	# MP5+: the guest's own soldier fights the host's raider (902): its blow goes
+	# through the room; the kill is the guest's army's, its loot the guest's.
+	var lg = m._spawn_soldier(at + Vector2(-14, 0), -1.0, "guard", at + Vector2(-14, 0), "legionary")
+	var hide0 := int(m.player.count("iron"))
+	var army_kill := await _until(func(): return not m.shared_combat.proxies.has(902) and int(m.player.count("iron")) > hide0, 25.0)
+	var army_hits: Array = _got(h, func(x): return x["t"] == "eh" and x.has("o"))
+	_check(army_kill and not army_hits.is_empty() and lg.kills >= 1, "guest_soldier_fights_host_enemy",
+		"the raider fell to the guest's legionary through the room %s (%d blows told); loot (iron) to the guest %s; the soldier's kill counted %s" % [
+		army_kill, army_hits.size(), int(m.player.count("iron")) > hide0, lg.kills >= 1])
+	# MP5+: the host's news: a camp cleared together, and the guest's credit.
+	h.send_message({"t": "nw", "k": "camp", "d": "camp-0|Mara's Camp", "a": 0, "b": 0})
+	var credited := await _until(func(): return m.camps_cleared.has("camp-0"), 5.0)
+	_check(credited, "camp_cleared_news_credits_guest", "camps cleared now include camp-0 %s" % credited)
 	m.mp_stop()
 	h.leave()
 	m.queue_free()

@@ -9712,6 +9712,10 @@ func _on_js_test(args: Array) -> void:
 				print("NET_TEST dbg wolf %d %s at %.0f,%.0f night %s target %s d %.0f party %s me %.0f,%.0f" % [w.net_id, w.kind, w.pos.x, w.pos.y, is_night(),
 					("seat %d" % tg.seat) if tg is SharedCombat.RemoteTarget else (str(tg.get_class()) if tg != null else "-"),
 					w.pos.distance_to(tg.pos) if tg != null else -1.0, pt, player.pos.x, player.pos.y])
+		"soldier":
+			var k := parts[1] if parts.size() > 1 else "legionary"
+			_spawn_soldier(player.pos + Vector2(24, 0), -1.0, "follow", player.pos, k)
+			print("NET_TEST soldier %s" % k)
 		"away":
 			var to := world.random_walkable_near(player.pos, 260.0, 320.0, rng)
 			if to != Vector2.INF:

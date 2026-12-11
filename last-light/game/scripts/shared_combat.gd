@@ -561,6 +561,8 @@ func _on_soldiers(m: Dictionary) -> void:
 			c.soldier_name = ""
 			main.entities.add_child(c)
 			soldier_copies[key] = c
+			if log_lines:
+				print("NET_COMBAT soldier of seat %d: %s" % [n, c.kind])
 		c.set_meta("goal", Vector2(int(row[2]), int(row[3])) / 10.0 * 16.0)
 		var yaw := float(row[4]) / 100.0
 		c.facing = Vector2(sin(yaw), cos(yaw))

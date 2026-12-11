@@ -114,6 +114,14 @@ const fs = require('fs');
     const deadMeanwhile = lines(0, new RegExp(`^NET_COMBAT died ${grey} `)).length > 0;
     step('refresh_mid_fight', back, deadMeanwhile ? `the wolf fell meanwhile (${grey})` : `back with the grey wolf ${grey} as it is`);
   }
+  // 5. Soldiers: the host and player 2 each recruit one; everyone sees both.
+  if (N >= 2) {
+    const markS = pages.map((_, i) => logs[i].length);
+    await test(0, 'soldier archer');
+    await test(1, 'soldier legionary');
+    const seenS = await waitFor(() => pages.every((_, i) => lines(i, /^NET_COMBAT soldier of seat \d+: (archer|legionary)/, markS[i]).length >= (i <= 1 ? 1 : 2)), 60 * slow);
+    step('soldiers_seen_by_everyone', seenS, pages.map((_, i) => lines(i, /^NET_COMBAT soldier of seat/, markS[i]).length).join(','));
+  }
   result.errors = [...new Set(errors.map((e) => e.replace(/^P\d+: /, '')))].slice(0, 20);
   result.error_count = errors.length;
   result.combat_lines = logs.map((l) => l.filter((x) => /^NET_(COMBAT|TEST)/.test(x.text)).slice(0, 80).map((x) => `${(x.at / 1000).toFixed(0)}s ${x.text}`));
