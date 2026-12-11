@@ -157,8 +157,8 @@ or result in anything a player sends.
   that: when a party member finds a place, everyone hears it ("Wren found the
   Old Watchtower. It's on your map.") and it's marked on their maps, but it is
   still theirs to find, and be rewarded for, when they get there. The room keeps
-  the first finder, so the news comes once. *Unresolved design question for you:
-  whether a party should share one record (everyone credited at once).*
+  the first finder, so the news comes once. *Decided: discoveries stay personal
+  records (each player credited when they get there), shared only as news.*
 - **No false success:** pressing E swings and plays the sound at once; the
   wood and its "+1" appear only with the room's answer (about 3–6 ms locally,
   one round trip online). Refusals say why ("Someone got there first: there's
@@ -420,8 +420,8 @@ on because the test runs with `?perf=1`):
   until then that strike counts as by hand. The inventory itself is still each
   player's game's: a modified game could add items to its own pack, but not take
   more from the shared world than the room grants.
-- **Discoveries are shared as news only** (section 4); whether a party should
-  share one record is your decision.
+- **Discoveries are shared as news only** (section 4), by decision: each
+  player's record and reward stay their own.
 - **Time is the host's world's;** a guest's own day count stays its own, so the
   "Day N" it shows is its survival count, not the host's.
 - **Not shared yet:** the vault (the host's: it starts the host's purges), the
@@ -446,5 +446,4 @@ on because the test runs with `?perf=1`):
 3. **The vault and fields** for guests, through the host's game like chests.
 4. **Co-op combat:** wolves and raiders run by the host's game, damage requests
    checked by the room with the reach and rate checks used here.
-5. **Discovery records:** if wanted, credit the whole party at once.
-6. **Server-side inventories**, if packs themselves need checking.
+5. **Server-side inventories**, if packs themselves need checking.
