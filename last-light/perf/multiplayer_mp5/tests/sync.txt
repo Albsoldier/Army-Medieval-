@@ -11,11 +11,11 @@ SYNC_TEST removed_on_disconnect PASS remotes 0, nodes left 0
 SYNC_TEST room_2_players_see_each_other_moving PASS joined true; each sees 1 others: true; error p50 0.04 m p95 0.04 m; clips ["run"]; 11.1 moves/s sent each, 11.2 received
 SYNC_TEST room_2_stop_idle_in_place PASS worst 0.006 m from where they stopped; all idle true
 SYNC_TEST room_2_quiet_when_still PASS sent while still: 0
-SYNC_TEST room_4_players_see_each_other_moving PASS joined true; each sees 3 others: true; error p50 0.07 m p95 0.07 m; clips ["run"]; 10.9 moves/s sent each, 33.0 received
-SYNC_TEST room_4_stop_idle_in_place PASS worst 0.006 m from where they stopped; all idle true
+SYNC_TEST room_4_players_see_each_other_moving PASS joined true; each sees 3 others: true; error p50 0.06 m p95 0.07 m; clips ["run"]; 10.9 moves/s sent each, 33.0 received
+SYNC_TEST room_4_stop_idle_in_place PASS worst 0.004 m from where they stopped; all idle true
 SYNC_TEST room_4_quiet_when_still PASS sent while still: 0
-SYNC_TEST room_8_players_see_each_other_moving PASS joined true; each sees 7 others: true; error p50 0.12 m p95 0.24 m; clips ["run"]; 11.1 moves/s sent each, 77.2 received
-SYNC_TEST room_8_stop_idle_in_place PASS worst 0.007 m from where they stopped; all idle true
+SYNC_TEST room_8_players_see_each_other_moving PASS joined true; each sees 7 others: true; error p50 0.11 m p95 0.18 m; clips ["run"]; 11.1 moves/s sent each, 78.2 received
+SYNC_TEST room_8_stop_idle_in_place PASS worst 0.005 m from where they stopped; all idle true
 SYNC_TEST room_8_quiet_when_still PASS sent while still: 0
 SYNC_TEST newcomer_sees_players_standing_still PASS sees 2; Ann 0.000 m from where she stands
 SYNC_TEST reconnect_no_duplicates PASS removed true, back true, Ann sees 2 (nodes 2), same seat true

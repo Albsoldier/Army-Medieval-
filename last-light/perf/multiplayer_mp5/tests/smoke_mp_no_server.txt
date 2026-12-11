@@ -175,7 +175,7 @@
   ok   recruited archers
   ok   recruited a horseman
   ok   one centurion per barracks
-  ok   every soldier has a Roman name (Publius Crassus)
+  ok   every soldier has a Roman name (Appius Vettius)
   ok   kills make veterans, elites and heroes
   ok   the soldier who killed the wolf is credited
   ok   an elite has more health and hits harder
@@ -335,7 +335,7 @@
   ok   walls are still drawn one by one, their shadow cast by one batch (3, then 2 once one is taken down)
   ok   tree and bush shadow proxies are one surface each (130), the seabed casts no shadow, the terrain's fast paths are on
   ok   places to discover are baked: 1 places, 6 mesh nodes
-  ok   effects: leaves in autumn only (138), dust in dry daylight only (176), embers on fires (4 fires), nothing piling up
+  ok   effects: leaves in autumn only (144), dust in dry daylight only (176), embers on fires (4 fires), nothing piling up
   ok   ambient sound: 14 players made once, its buses, heavy rain and thunder follow the weather, its switch mutes it
   ok   HUD: a hit takes exactly 10 (80.0 -> 70.0) and lights the edges; the panel follows health, the pack (+3 stone) and a torch; a heal glows; all of it on screen (hit true pack true heal true on screen true [] [P: (0.0, 0.0), S: (1280.0, 1280.0)])
   ok   inventory screen: shows the pack exactly; a click takes the axe in hand; eating takes one; a failed craft changes nothing and says "A torch needs 2 wood."; closing loses nothing (pack true equip true eat true fail true closed true)

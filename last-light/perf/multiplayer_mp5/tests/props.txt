@@ -1,6 +1,6 @@
 PROPS_TEST host_world_sent_when_asked PASS joined true, ready true, sent 1
 PROPS_TEST guest_gets_host_world PASS snapshot true; host's felled tree in it true
-PROPS_TEST host_strike_through_room PASS nothing before the answer true; +20 wood (axe: the room's count); tree hp 2; guest saw it true; answer 7 ms
+PROPS_TEST host_strike_through_room PASS nothing before the answer true; +20 wood (axe: the room's count); tree hp 2; guest saw it true; answer 8 ms
 PROPS_TEST guest_strike_reaches_host PASS answered true; host's world shows it true
 PROPS_TEST guest_find_told_to_host PASS told true; on the host's map true; still the host's to find true
 PROPS_TEST host_cleared_ground_told PASS guest told true

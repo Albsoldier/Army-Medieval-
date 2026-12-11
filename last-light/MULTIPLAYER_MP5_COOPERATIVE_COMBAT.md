@@ -264,7 +264,7 @@ live).
 | Run | Result |
 |---|---|
 | Server unit tests (3 new: weapons from the kit with the game's numbers, blows and deaths once, message validation) | **65/65** |
-| Full suite, MP1–MP5 | **148/148** (127 from MP1–MP4, 21 new) |
+| Full suite, MP1–MP5 | **154/154** (127 from MP1–MP4, 27 new) |
 
 | Brief item | Check | Result |
 |---|---|---|
@@ -280,15 +280,20 @@ live).
 | Combat states | `combat_states_passed_on` | PASS |
 | Reconnection during combat | `reconnect_mid_fight` | PASS: back with the live enemy at its health; the dead and gone not sent |
 | Load | `enemy_stream_24_to_8` | PASS |
+| Everyone's soldiers (added) | `soldiers_seen_by_everyone`, `soldiers_leave_with_their_player` | PASS: a player's army reaches the others and a newcomer; gone with its player |
+| A guest's soldiers' blows (added) | `guest_soldiers_blows_checked` | PASS: a legionary's blow applied; too soon, out of its reach, more than an archer can do, an unknown soldier, a guest's "trap": refused |
+| A soldier's kill (added) | `army_kill_is_its_owners` | PASS: told once to all, as that player's army's, naming the soldier |
+| Bites on soldiers (added) | `host_enemies_bite_guest_soldiers` | PASS: to its player's game; too far refused |
+| Party news and purge requests (added) | `party_news_and_purge_requests` | PASS |
 | Full room, duplicate joins | MP1–MP3's checks in the same suite | PASS |
 
 ### 10.2 The game (Godot, native, against the local server)
 
 | Test | Result |
 |---|---|
-| New combat test (`tools/combat_test.gd`), the real game as host and as guest | **10/10** |
+| New combat test (`tools/combat_test.gd`), the real game as host and as guest | **14/14** |
 | MP4 shared world / MP2 sync / MP2 shared settlement / MP1 network | 15/15, 24/24, 15/15, 10/10 |
-| MP3 lobby | 13/14 in the full run, 14/14 in two reruns (below) |
+| MP3 lobby | 14/14 (13/14 once in an earlier full run: below) |
 | Dialogue / objectives / progression | 13/13, 38/38, 61/61 |
 | Smoke test: single player; `--mp=1` with no server | 396/396 each |
 
@@ -300,13 +305,20 @@ The combat test checks:
   - a wolf beside the guest goes for the guest, and the bite (12) reaches the guest;
   - its archer's arrow is shown with its origin;
   - its health reaches the guest.
+- **Soldiers, camps and purges (added):** the host's archer reaches the guest;
+  the guest's soldier is shown in the host's game and the host's wolf goes for
+  it (the bite reaches the guest); a raider camp 274 m from the host wakes when
+  the guest comes near, its raiders sent to the guest; the guest's own legionary
+  brings down the host's raider through the room (14 blows), with the loot to
+  the guest and the kill counted for the legionary; a camp cleared by the party
+  is credited in the guest's game.
 - **The game as guest:**
   - its own wolves go when the session starts, and the host's enemy is shown and moves;
   - its sword kills it through the room, with loot and experience, and the host is told;
   - a raider's bite (14) hurts it;
   - holding block, a bite does no harm and costs stamina.
 
-The lobby test's one failure was its public lobby missing from the first page of
+In an earlier full run, the lobby test's one failure was its public lobby missing from the first page of
 the public list. The full room suite had just made dozens of public test rooms,
 which stay listed for up to 6 minutes, 20 to a page. Run again on their own, it
 passed both times. MP5 doesn't touch the lobby list.
@@ -323,6 +335,10 @@ host, step up to the nearest enemy, strike with the game's own attack.
 | 2 | PASS | PASS | PASS: 3 blows over 2 rounds; fell once for both; loot to 1 | PASS | PASS |
 | 4 | PASS | PASS | PASS: 3 blows in 1 round; fell once for all 4; loot to 1 | PASS | PASS |
 | 8 | PASS | PASS | PASS: 3 blows in 1 round (the other 5 were too late); fell once for all 8; loot to 1 | PASS | PASS |
+
+Run again after adding shared soldiers, camps and purges: every step passed for
+2, 4 and 8 players, plus a new step: the host and player 2 each recruit a
+soldier, and every player sees both (each sees the other's; everyone else both).
 
 The 4-player run was repeated after the clock fix (below), passing every step.
 MP4's gathering, MP2's sync and MP3's lobby browser tests, on the same build: PASS.

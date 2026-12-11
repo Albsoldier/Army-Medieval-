@@ -1,6 +1,7 @@
-63s everyone_has_a_sword_in_kit PASS true,true
-65s enemy_seen_by_everyone PASS dire wolf 10000001: true,true
-107s struck_together_falls_once PASS 2 round(s): blows that landed 1,2 (3 needed for 26); fell once for each 1,1; loot to 1 player
-117s host_wolf_bites_through_room PASS bites taken by guests: 1 (the host's own bites stay in its game)
-136s refresh_mid_fight PASS back with the grey wolf 10000002 as it is
-{"ok":true,"steps":{"everyone_has_a_sword_in_kit":true,"enemy_seen_by_everyone":true,"struck_together_falls_once":true,"host_wolf_bites_through_room":true,"refresh_mid_fight":true}}
+62s everyone_has_a_sword_in_kit PASS true,true
+64s enemy_seen_by_everyone PASS dire wolf 10000001: true,true
+103s struck_together_falls_once PASS 2 round(s): blows that landed 2,1 (3 needed for 26); fell once for each 1,1; loot to 1 player
+112s host_wolf_bites_through_room PASS bites taken by guests: 1 (the host's own bites stay in its game)
+128s refresh_mid_fight PASS back with the grey wolf 10000002 as it is
+131s soldiers_seen_by_everyone PASS 1,1
+{"ok":true,"steps":{"everyone_has_a_sword_in_kit":true,"enemy_seen_by_everyone":true,"struck_together_falls_once":true,"host_wolf_bites_through_room":true,"refresh_mid_fight":true,"soldiers_seen_by_everyone":true}}
