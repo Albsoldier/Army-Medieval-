@@ -84,12 +84,12 @@ test("MP4: the shared-world messages are validated", () => {
 
 test("MP4: the kit comes from the cloud save and is signed into tickets", async () => {
   const { kitFromSave, cleanKit, signTicket, verifyTicket, validateChest } = await import("../src/mp.js");
-  assert.deepEqual(kitFromSave({ player: { tools: ["axe", "spear"] }, progression: { ranks: { woodcutter: 2, quarryman: 1, forager: 2 } } }), { a: 1, p: 0, w: 2, q: 1, f: 2 });
-  assert.deepEqual(kitFromSave(null), { a: 0, p: 0, w: 0, q: 0, f: 0 });
-  assert.deepEqual(cleanKit({ a: 5, w: -1, q: 9, f: 1.5 }), { a: 0, p: 0, w: 0, q: 0, f: 0 });   // (out of range: nothing)
+  assert.deepEqual(kitFromSave({ player: { tools: ["axe", "spear"] }, progression: { ranks: { woodcutter: 2, quarryman: 1, forager: 2 } } }), { a: 1, p: 0, w: 2, q: 1, f: 2, sp: -1, sw: -1, qh: 0 });
+  assert.deepEqual(kitFromSave(null), { a: 0, p: 0, w: 0, q: 0, f: 0, sp: -1, sw: -1, qh: 0 });
+  assert.deepEqual(cleanKit({ a: 5, w: -1, q: 9, f: 1.5 }), { a: 0, p: 0, w: 0, q: 0, f: 0, sp: -1, sw: -1, qh: 0 });   // (out of range: nothing)
   const secret = "test-secret-0123456789abcdef";
   const t = await signTicket(secret, { pid: "p", name: "n", kit: { a: 1, w: 3 } });
-  assert.deepEqual((await verifyTicket(secret, t)).k, { a: 1, p: 0, w: 3, q: 0, f: 0 });
+  assert.deepEqual((await verifyTicket(secret, t)).k, { a: 1, p: 0, w: 3, q: 0, f: 0, sp: -1, sw: -1, qh: 0 });
   assert.equal((await verifyTicket(secret, await signTicket(secret, { pid: "p", name: "n" }))).k, null);
   assert.equal(validateChest({ o: "put", c: [1, 2], k: "wood", a: 3, r: 1 }), "");
   for (const bad of [{ o: "steal", c: [1, 2], k: "wood", a: 3, r: 1 }, { o: "put", c: [1, 2], k: "Wood!", a: 3, r: 1 }, { o: "take", c: [1, 2], k: "wood", a: 0, r: 1 }, { o: "put", c: [2000, 2], k: "wood", a: 1, r: 1 }]) {

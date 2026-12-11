@@ -24,6 +24,9 @@ import {
   regrown, cleanChange, place, distToCell, fullYield, DAY_LENGTH_S,
 } from "./world.js";
 import { WORLD_SIZE } from "./world_table.js";
+import {
+  ENEMY_KINDS, BITE_RANGE_M, BITE_MIN_MS, MAX_ENEMIES, MAX_TARGETS, weaponFor, minGap, reachM, enemyInfo, armyMaxHit, applyBlow,
+} from "./combat.js";
 
 const WORLD_CHUNK_TEXT = 12000;   // MP4: characters of the room's world snapshot per message
 const MAX_CHANGES = 80000;        // ... and at most this many changed cells in it
@@ -180,6 +183,14 @@ export class GameRoom {
         return this.state.blockConcurrencyWhile(() => this.onKit(ws, att, msg));
       case "cq":
         return this.onChestRequest(ws, att, msg);
+      case "es":
+      case "ev":
+      case "ex":
+      case "bt":
+      case "ad":
+      case "at":
+      case "cs":
+        return this.onCombat(ws, att, msg, now);
       case "ca":
         return this.onChestAnswer(ws, att, msg);
       case "leave": {
@@ -426,6 +437,7 @@ export class GameRoom {
     await this.lobbyChanged(meta, members);
     if (ticket.pid !== hostOf(meta) && meta.phase === "playing") await this.sendWorld(ws);   // MP2: the host's world, as last sent
     if (meta.phase === "playing") await this.sharedOnSeat(ws, meta);   // MP4: the shared trees, rocks and finds
+    if (meta.phase === "playing") await this.combatOnSeat(ws);       // MP5: the enemies there are now
     await this.ensureAlarm();
   }
 
@@ -861,6 +873,184 @@ export class GameRoom {
     att.kit = t.k ?? null;
     ws.serializeAttachment(att);
     this.send(ws, { t: "kk", kit: att.kit });
+  }
+
+  // ---------- MP5: cooperative combat (combat.js says who decides what) ----------
+
+  async loadEnemies() {
+    if (this.enemies) return this.enemies;
+    this.enemies = new Map();
+    const saved = (await this.state.storage.get("en")) ?? {};
+    for (const [id, e] of Object.entries(saved)) this.enemies.set(Number(id), e);
+    this.deadIds ??= new Set();
+    return this.enemies;
+  }
+
+  async saveEnemies() {
+    const out = {};
+    for (const [id, e] of this.enemies) if (!e.dead) out[id] = e;
+    await this.state.storage.put("en", out);
+  }
+
+  enemyRows(withHp = true) {
+    const rows = [];
+    for (const [id, e] of this.enemies) if (!e.dead) rows.push(withHp ? [id, ENEMY_KINDS.indexOf(e.k), e.x, e.z, e.hp] : [id, e.x, e.z, e.y ?? 0, e.s ?? 0]);
+    return rows;
+  }
+
+  async combatOnSeat(ws) {
+    const en = await this.loadEnemies();
+    if (en.size) this.send(ws, { t: "es", e: this.enemyRows(), all: 1 });
+  }
+
+  async onCombat(ws, att, msg, now) {
+    const meta = await this.state.storage.get("meta");
+    if (meta?.phase !== "playing") return this.send(ws, msg.t === "at" ? { t: "ar", r: msg.r, h: [], x: msg.g, w: "not_started" } : { t: "error", code: "not_started" });
+    const isHost = att.pid === hostOf(meta);
+    const hostOnly = ["es", "ev", "ex", "bt", "ad"].includes(msg.t);
+    if (hostOnly && !isHost) return this.send(ws, { t: "error", code: "not_host" });
+    const en = await this.loadEnemies();
+    this.combatStats ??= { attacks: 0, blows: 0, refused: 0, deaths: 0, bites: 0, army: 0 };
+    switch (msg.t) {
+      case "es": {
+        const out = [];
+        for (const row of msg.e) {
+          const [id, k, x, z] = row;
+          const kind = ENEMY_KINDS[k];
+          if (!kind || en.has(id) || this.deadIds.has(id) || en.size >= MAX_ENEMIES) continue;
+          if (Math.abs(x) > 11000 || Math.abs(z) > 11000) continue;
+          const e = { k: kind, hp: enemyInfo(kind).hp, x, z, y: 0, s: 0, dead: false };
+          en.set(id, e);
+          out.push([id, k, x, z, e.hp]);
+        }
+        if (!out.length) return;
+        await this.saveEnemies();
+        return this.broadcast({ t: "es", e: out }, ws);
+      }
+      case "ev": {
+        const out = [];
+        for (const row of msg.e) {
+          const e = en.get(row[0]);
+          if (!e || e.dead || row.length < 5) continue;
+          [, e.x, e.z, e.y, e.s] = row;
+          out.push(row);
+        }
+        if (out.length) this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "ev", e: out }), ws);
+        return;
+      }
+      case "ex": {
+        const gone = msg.e.filter((id) => en.has(id));
+        for (const id of gone) en.delete(id);
+        if (!gone.length) return;
+        await this.saveEnemies();
+        return this.broadcast({ t: "ex", e: gone }, ws);
+      }
+      case "bt": {
+        // An enemy bites a player: it must be alive, near them, and not biting too often;
+        // the damage is the enemy's own. Only that player's game applies it (block, armour).
+        const e = en.get(msg.e);
+        if (!e || e.dead) return this.send(ws, { t: "error", code: "no_such_enemy" });
+        const victim = this.socketOfSeat(msg.n);
+        const va = victim?.deserializeAttachment();
+        if (!victim || !va?.mv) return;
+        if (Math.hypot(va.mv.x - e.x / 10, va.mv.z - e.z / 10) > BITE_RANGE_M) return this.send(ws, { t: "error", code: "bite_too_far" });
+        if (now - (e.bitAt ?? 0) < BITE_MIN_MS) return this.send(ws, { t: "error", code: "bite_too_soon" });
+        e.bitAt = now;
+        this.combatStats.bites++;
+        return this.send(victim, { t: "hb", e: msg.e, d: enemyInfo(e.k).bite, k: e.k });
+      }
+      case "ad": {
+        // The host's soldiers and defences (its settlement's, as in MP2): capped, numbered.
+        if (msg.d < 1 || msg.d > armyMaxHit() || ![0, 1, 2, 3, 4].includes(msg.s)) return this.send(ws, { t: "error", code: "bad_blow" });
+        if (msg.r <= (this.armyR ?? -1)) return;   // (sent again: applied already)
+        this.armyR = msg.r;
+        const e = en.get(msg.e);
+        if (!e || e.dead) return;
+        const res = applyBlow(e, msg.d);
+        this.combatStats.army++;
+        const from = Array.isArray(msg.f) && msg.f.length === 2 ? msg.f : undefined;
+        this.broadcast({ t: "eh", n: 0, s: msg.s, h: [[msg.e, msg.d, res.hp]], ...(from ? { a: from } : {}) });
+        if (res.died) await this.enemyDied(msg.e, e, 0, null);
+        else await this.saveEnemies();
+        return;
+      }
+      case "at":
+        return this.onAttack(ws, att, msg, now, en);
+      case "cs": {
+        if (msg.h < 0 || msg.h > 100 || ![0, 1].includes(msg.b) || ![0, 1].includes(msg.d)) return this.send(ws, { t: "error", code: "bad_state" });
+        att.cs = { h: msg.h, b: msg.b, d: msg.d };
+        ws.serializeAttachment(att);
+        return this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "cp", n: att.n, ...att.cs }), ws);
+      }
+    }
+  }
+
+  // A player's strike: the weapon must be in their saved kit (MP4's kit, now
+  // with the spear's and sword's tiers), not too soon after the last, and each
+  // target alive and within the weapon's reach of where the room last had them.
+  // The damage is the weapon's. Each request number is answered once.
+  async onAttack(ws, att, msg, now, en) {
+    this.lastAttack ??= new Map();
+    const last = this.lastAttack.get(att.pid);
+    if (last && msg.r === last.r) return this.send(ws, { ...last.ans, again: 1 });
+    if (last && msg.r < last.r) return this.send(ws, { t: "ar", r: msg.r, h: [], x: msg.g, w: "old_request" });
+    const refuse = (w) => {
+      this.combatStats.refused++;
+      const ans = { t: "ar", r: msg.r, h: [], x: msg.g.slice(0, MAX_TARGETS), w };
+      this.lastAttack.set(att.pid, { r: msg.r, ans, at: last?.at ?? 0 });
+      return this.send(ws, ans);
+    };
+    const weapon = weaponFor(msg.w, att.kit);
+    if (!weapon) return refuse("no_weapon");
+    if (last && now - last.at < minGap(weapon, att.kit) * 1000) return refuse("too_soon");
+    if (!att.mv) return refuse("no_position");
+    this.combatStats.attacks++;
+    const hits = [];
+    const missed = [];
+    const deaths = [];
+    for (const id of [...new Set(msg.g)].slice(0, MAX_TARGETS)) {
+      const e = en.get(id);
+      if (!e || e.dead) {
+        missed.push(id);
+        continue;
+      }
+      if (Math.hypot(att.mv.x - e.x / 10, att.mv.z - e.z / 10) > reachM(weapon)) {
+        missed.push(id);
+        continue;
+      }
+      const res = applyBlow(e, weapon.d);
+      hits.push([id, weapon.d, res.hp, res.died ? 1 : 0]);
+      this.combatStats.blows++;
+      if (res.died) deaths.push([id, e]);
+    }
+    let loot = null;
+    for (const [id, e] of deaths) loot = await this.enemyDied(id, e, att.n, loot ?? {});
+    if (!deaths.length && hits.length) await this.saveEnemies();
+    const ans = { t: "ar", r: msg.r, h: hits, x: missed, ...(loot && Object.keys(loot).length ? { l: loot } : {}) };
+    this.lastAttack.set(att.pid, { r: msg.r, ans, at: now });
+    this.send(ws, ans);
+    this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "ax", n: att.n, w: msg.w }), ws);   // (the swing, for everyone's view)
+    if (hits.length) this.broadcast({ t: "eh", n: att.n, w: msg.w, h: hits.map((h) => h.slice(0, 3)) }, ws);
+  }
+
+  // A death, once: everyone told (the host's game takes it out of its fight),
+  // its loot to whoever struck it (the host's own, for its soldiers and defences).
+  async enemyDied(id, e, seat, loot) {
+    this.enemies.delete(id);
+    this.deadIds.add(id);
+    this.combatStats.deaths++;
+    await this.saveEnemies();
+    this.broadcast({ t: "ed", e: id, n: seat, k: e.k });
+    if (loot) for (const [item, n] of Object.entries(enemyInfo(e.k).loot)) loot[item] = (loot[item] ?? 0) + n;
+    return loot;
+  }
+
+  socketOfSeat(n) {
+    for (const other of this.state.getWebSockets()) {
+      const a = other.deserializeAttachment();
+      if (a?.stage === "in" && a.n === n) return other;
+    }
+    return null;
   }
 
   // MP4: a guest's chest move, passed to the host's game (whose settlement it is)
