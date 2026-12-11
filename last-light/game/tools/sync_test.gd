@@ -182,6 +182,39 @@ func _offline() -> void:
 		mgr._process(dt / 1000.0)
 	_check(absf(body.remote_point.x - stop_x) < 0.01 and body.remote_anim == "idle", "stops_where_stopped_idle",
 		"%.3f m from the stop, clip %s" % [absf(body.remote_point.x - stop_x), body.remote_anim])
+	# Their look (appearance, gear tiers, horse coat), then on horseback with a sword.
+	net.look_received.emit({"n": 2, "a": [0, 3, 1, 0], "g": [2, 1, 1, 0], "h": 2})
+	var flags := 2 | (4 << 8) | 64   # riding, holding the sword, armour on
+	for k in 3:
+		q += 1
+		net.player_moved.emit({"n": 2, "p": [stop_x + k * 0.5, 3.0, 500.0], "y": 0.0, "s": 2, "f": flags, "q": q, "st": t + 30.0 + k * 80.0})
+	for i in 40:
+		t += dt
+		net.clock_ms = t
+		mgr._process(dt / 1000.0)
+	_check(body.riding and body.get("_mount") != null and body.equipped == "sword" and body.sword_tier == 1 and body.armour_tier == 1 and body.shield_tier == 0,
+		"look_gear_and_horse", "riding %s, held %s, sword tier %d, armour tier %d, shield tier %d" % [body.riding, body.equipped, body.sword_tier, body.armour_tier, body.shield_tier])
+	# Afloat in a galley: the galley under them, with them at its helm; ashore again: gone.
+	q += 1
+	net.player_moved.emit({"n": 2, "p": [500.0, 0.9, 20.0], "y": 0.5, "s": 0, "f": 4 | 2048 | 8, "q": q, "st": t + 20.0})
+	for i in 40:
+		t += dt
+		net.clock_ms = t
+		mgr._process(dt / 1000.0)
+	var boat = mgr.remotes[2].get("boat")
+	var helm_ok := false
+	if boat != null:
+		var at_helm: Vector3 = Vector3(boat.pos.x / 16.0, 0, boat.pos.y / 16.0) + Basis(Vector3.UP, 0.5) * boat.helm_point()
+		helm_ok = Vector2(at_helm.x, at_helm.z).distance_to(Vector2(body.remote_point.x, body.remote_point.z)) < 0.05
+	_check(boat != null and boat.kind == "galley" and body.on_boat and not body.riding and helm_ok, "galley_under_them_at_helm",
+		"boat %s, kind %s, standing at the helm %s" % [boat != null, boat.kind if boat != null else "-", helm_ok])
+	q += 1
+	net.player_moved.emit({"n": 2, "p": [stop_x, 3.0, 500.0], "y": 0.0, "s": 0, "f": 8, "q": q, "st": t + 20.0})
+	for i in 40:
+		t += dt
+		net.clock_ms = t
+		mgr._process(dt / 1000.0)
+	_check(mgr.remotes[2].get("boat") == null and not body.on_boat, "boat_gone_ashore", "boat %s" % mgr.remotes[2].get("boat"))
 	# Lost connection: removed, nothing left over.
 	net.presence.emit("away", {"id": "a", "name": "Wren", "n": 2}, [])
 	await _frames(2)
@@ -358,7 +391,7 @@ func _events() -> void:
 	_check(gone and back and a.mgr.remote_count() == 2 and nodes == 2 and int(b.net.you["n"]) == bseat, "reconnect_no_duplicates",
 		"removed %s, back %s, Ann sees %d (nodes %d), same seat %s" % [gone, back, a.mgr.remote_count(), nodes, int(b.net.you["n"]) == bseat])
 	# A jump (a respawn far away): the others see A there, not walking.
-	a.me.position = Vector3(200, 3, 200)
+	a.me.position = Vector3(300, 3, 310)
 	var jumped := await _until(func(): return b.mgr.remotes[int(a.net.you["n"])]["node"].remote_point.distance_to(a.me.position) < 0.05, 5.0)
 	_check(jumped, "teleport_seen", "B sees A at the new place: %s" % jumped)
 	# A move the room refuses (too far, no jump flag, sent by hand) isn't shown.

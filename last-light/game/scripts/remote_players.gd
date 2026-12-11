@@ -21,6 +21,10 @@
 extends Node3D
 
 const Player = preload("res://scripts/player.gd")
+const Boat = preload("res://scripts/boat.gd")
+const Horse = preload("res://scripts/horse.gd")
+const Appearance = preload("res://scripts/character_appearance.gd")
+const World = preload("res://scripts/world.gd")
 
 const SEND_HZ := 12.0
 const INTERP_DELAY_MS := 150.0     # to start with: a little under two updates behind
@@ -42,12 +46,18 @@ const F_DEAD := 16
 const F_TORCH := 32
 const F_ARMOUR := 64
 const F_INDOORS := 128
+const F_GALLEY := 2048             # on a boat: the galley (else the raft)
 const HELD := ["hands", "spear", "axe", "pickaxe", "sword"]
 const ANIMS := ["idle", "walk", "run"]
 
 var net: Node
 var world: Node
 var local: Node3D            # your own survivor (player.gd), or null
+## Your horse's coat (index into Horse.COATS) while you ride: set by main.gd.
+var coat_fn: Callable
+var looks := {}              # n -> {a, g, h}: how each other player looks (pl messages)
+var _look_sent := []         # the look we last sent, to send again only on change
+var _look_t := 0.0
 var remotes := {}            # n -> {node, label, buf: Array, name, last_t}
 ## How far behind the room's clock others are drawn (ms), adapted to the network.
 var delay_ms := INTERP_DELAY_MS
@@ -81,6 +91,8 @@ func attach(client: Node, w: Node, survivor: Node3D) -> void:
 	net.states_received.connect(_on_states)
 	net.player_moved.connect(_ingest)
 	net.presence.connect(_on_presence)
+	if net.has_signal("look_received"):
+		net.look_received.connect(_on_look)
 	net.closed.connect(func(_c: String, _t: String) -> void: clear())
 
 
@@ -118,12 +130,46 @@ func _on_states(states: Array) -> void:
 		_ingest(s, false)   # (their times are when each last moved: no measure of the network)
 
 
+func _on_look(m: Dictionary) -> void:
+	var n := int(m.get("n", 0))
+	if n <= 0 or n == _me:
+		return
+	looks[n] = {"a": m.get("a", []), "g": m.get("g", []), "h": int(m.get("h", 0))}
+	if remotes.has(n):
+		_apply_look(n)
+
+
+## Their hood, skin, outfit and backpack on the model.
+func _apply_look(n: int) -> void:
+	var body: Player = remotes[n]["node"]
+	remotes[n]["n"] = n
+	var a: Array = looks[n].get("a", [])
+	if body._look_mesh == null or a.size() != 4:
+		return
+	var skins: Array = Appearance.SKIN_TONES.keys()
+	Appearance.apply(body._look_mesh, {"hood": int(a[0]) == 1, "skin": skins[clampi(int(a[1]), 0, skins.size() - 1)],
+		"outfit": Appearance.OUTFITS[clampi(int(a[2]), 0, Appearance.OUTFITS.size() - 1)], "backpack": int(a[3]) == 1})
+
+
+## Your own look, as sent: appearance, gear tiers, your horse's coat.
+func local_look() -> Dictionary:
+	var ap: Dictionary = Player.appearance
+	var skins: Array = Appearance.SKIN_TONES.keys()
+	var a := [1 if ap.get("hood", true) else 0, maxi(skins.find(str(ap.get("skin", "medium"))), 0),
+		maxi(Appearance.OUTFITS.find(str(ap.get("outfit", "ranger"))), 0), 1 if ap.get("backpack", true) else 0]
+	var g := [clampi(local.spear_tier, -1, 9), clampi(local.sword_tier, -1, 9), clampi(local.armour_tier, -1, 9), clampi(local.shield_tier, -1, 9)]
+	var h := clampi(int(coat_fn.call()) if coat_fn.is_valid() else 0, 0, 15)
+	return {"a": a, "g": g, "h": h}
+
+
 func _on_presence(event: String, who: Dictionary, _members: Array) -> void:
 	var n := int(who.get("n", 0))
 	if n == 0 or n == _me:
 		return
 	if event == "away" or event == "leave":
 		_remove(n)   # (a "back" brings them again with their next update)
+		if event == "leave":
+			looks.erase(n)
 	elif remotes.has(n):
 		remotes[n]["name"] = str(who.get("name", ""))
 		_set_label(n)
@@ -192,9 +238,11 @@ func _spawn(n: int, snap: Dictionary) -> Dictionary:
 	label.modulate = Color(1.0, 0.93, 0.75)
 	label.position = Vector3(0, 2.15, 0)
 	body.add_child(label)
-	var r := {"node": body, "label": label, "buf": [], "name": _name_of(n), "shown_jump": 0}
+	var r := {"node": body, "label": label, "buf": [], "name": _name_of(n), "shown_jump": 0, "boat": null, "n": n}
 	remotes[n] = r
 	_set_label(n)
+	if looks.has(n):
+		_apply_look(n)
 	stats["spawned"] += 1
 	return r
 
@@ -220,6 +268,8 @@ func _remove(n: int) -> void:
 		return
 	var r: Dictionary = remotes[n]
 	(r["node"] as Node).queue_free()
+	if r.get("boat") != null:
+		(r["boat"] as Node).queue_free()
 	remotes.erase(n)
 	stats["removed"] += 1
 
@@ -296,7 +346,9 @@ func _process(delta: float) -> void:
 		var f := int(cur["f"])
 		body.dead = (f & F_DEAD) != 0
 		body.remote_anim = ANIMS[int(cur["s"])]
-		_dress(body, f)
+		_dress(body, f, looks.get(n, {}))
+		_mount_and_boat(r, body, f, yaw)
+		body.set("_moving", int(cur["s"]) != 0)   # (the horse's gait)
 		body.tick_visuals(delta)
 	stats["buffer_avg"] = float(depth) / maxf(remotes.size(), 1.0)
 	stats["extrapolating"] = extrap
@@ -322,17 +374,49 @@ func _process(delta: float) -> void:
 		_rate_recv = 0
 
 
-## What the other player holds and wears, from their flags.
-func _dress(body: Player, f: int) -> void:
+## What the other player holds and wears: what's in hand from their flags;
+## which spear, sword, armour and shield (the tiers) from their look.
+func _dress(body: Player, f: int, look: Dictionary) -> void:
+	var g: Array = look.get("g", [0, 0, 0, -1])
 	var held := (f >> 8) & 7
 	body.equipped = HELD[held] if held < HELD.size() else "hands"
-	body.spear_tier = 0 if body.equipped == "spear" else -1
-	body.sword_tier = 0 if body.equipped == "sword" else -1
+	body.spear_tier = maxi(int(g[0]), 0) if body.equipped == "spear" else int(g[0])
+	body.sword_tier = maxi(int(g[1]), 0) if body.equipped == "sword" else int(g[1])
 	body.has_axe = body.equipped == "axe"
 	body.has_pickaxe = body.equipped == "pickaxe"
 	body.torch_time = 1.0 if (f & F_TORCH) != 0 else 0.0
-	body.armour_tier = 0 if (f & F_ARMOUR) != 0 else -1
+	body.armour_tier = maxi(int(g[2]), 0) if (f & F_ARMOUR) != 0 else -1
 	body.armour_on = true
+	body.shield_tier = int(g[3])
+
+
+## On horseback: the horse (their coat) under them. Afloat: their boat (raft or
+## galley) under them, placed so they stand at its helm, as they do.
+func _mount_and_boat(r: Dictionary, body: Player, f: int, yaw: float) -> void:
+	var riding := (f & F_RIDING) != 0
+	if riding != body.riding:
+		var coats: Array = Horse.COATS
+		body.mount(riding, coats[int(looks.get(r.get("n", 0), {}).get("h", 0)) % coats.size()] if riding else Color.BLACK)
+	var afloat := (f & F_BOAT) != 0
+	var kind := "galley" if (f & F_GALLEY) != 0 else "raft"
+	var boat: Node = r.get("boat")
+	if boat != null and (not afloat or boat.kind != kind):
+		boat.queue_free()
+		r["boat"] = null
+		boat = null
+	body.on_boat = afloat
+	if afloat:
+		if boat == null:
+			boat = Boat.new()
+			boat.kind = kind
+			boat.world = world
+			boat.crewed = true
+			add_child(boat)
+			r["boat"] = boat
+		var face := Vector2(sin(yaw), cos(yaw))
+		var helm: Vector3 = Basis(Vector3.UP, yaw) * boat.helm_point()
+		boat.facing = face
+		boat.pos = Vector2(body.remote_point.x - helm.x, body.remote_point.z - helm.z) * World.TILE
 
 
 # ---------- Sending ----------
@@ -340,6 +424,15 @@ func _dress(body: Player, f: int) -> void:
 func _send_tick(delta: float) -> void:
 	if local == null or not net.is_joined() or not net.movement_supported:
 		return
+	# How you look: on joining, then whenever it changes (checked once a second).
+	_look_t -= delta
+	if _need_full or _look_t <= 0.0:
+		_look_t = 1.0
+		var lk := local_look()
+		var sig := [lk["a"], lk["g"], lk["h"]]
+		if _need_full or sig != _look_sent:
+			if net.send_message({"t": "lk", "a": lk["a"], "g": lk["g"], "h": lk["h"]}):
+				_look_sent = sig
 	_send_acc += delta
 	if _send_acc < 1.0 / SEND_HZ and not _need_full:
 		return
@@ -384,6 +477,8 @@ func local_flags() -> int:
 		f |= F_RIDING
 	if local.on_boat:
 		f |= F_BOAT
+		if local.boat_deep:
+			f |= F_GALLEY
 	if local.dead:
 		f |= F_DEAD
 	if local.torch_time > 0.0:

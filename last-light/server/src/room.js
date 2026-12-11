@@ -15,7 +15,8 @@
 // carry play; this object stays the room's coordinator either way.
 import {
   CLOSE, MAX_PLAYERS, HEARTBEAT_MS, TIMEOUT_MS, AUTH_TIMEOUT_MS, GRACE_MS, EMPTY_ROOM_MS, MAX_BAD,
-  PROTOCOL_MAX, parseMessage, takeToken, verifyTicket, negotiate, validateMove,
+  PROTOCOL_MAX, parseMessage, takeToken, verifyTicket, negotiate, validateMove, validateLook, validateBuild,
+  MAX_WORLD_CHUNKS,
 } from "./mp.js";
 
 const SWEEP_MS = 2_500;
@@ -111,6 +112,14 @@ export class GameRoom {
       }
       case "mv":
         return this.onMove(ws, att, msg, now);
+      case "lk":
+        return this.onLook(ws, att, msg);
+      case "wd":
+        return this.onWorld(ws, att, msg);
+      case "bq":
+        return this.onBuildRequest(ws, att, msg);
+      case "ba":
+        return this.onBuildAnswer(ws, att, msg);
       case "leave": {
         att.stage = "left";
         ws.serializeAttachment(att);
@@ -141,6 +150,93 @@ export class GameRoom {
     ws.serializeAttachment(att);
     const s = v.state;
     this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "pm", n: att.n, p: [s.x, s.y, s.z], y: s.r, s: s.s, f: s.f, q: s.q, st: now }), ws);
+  }
+
+  // MP2: how a player looks (appearance, gear, horse), kept and passed on.
+  onLook(ws, att, msg) {
+    const why = validateLook(msg);
+    if (why) return this.send(ws, { t: "error", code: why });
+    att.lk = { a: msg.a, g: msg.g, h: msg.h };
+    ws.serializeAttachment(att);
+    this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "pl", n: att.n, ...att.lk }), ws);
+  }
+
+  looksExcept(ws) {
+    const out = [];
+    for (const other of this.state.getWebSockets()) {
+      if (other === ws) continue;
+      const a = other.deserializeAttachment();
+      if (a?.stage === "in" && a.lk) out.push({ n: a.n, ...a.lk });
+    }
+    return out;
+  }
+
+  // MP2: the shared world is the host's (the player who made the room). Only the
+  // host sends it, in chunks; each is passed on to the others at once, and the
+  // latest complete snapshot is kept (in the object's storage) for anyone who
+  // joins later, even while the host is away. Nothing goes to the database.
+  async onWorld(ws, att, msg) {
+    const meta = await this.state.storage.get("meta");
+    if (!meta || att.pid !== meta.creator) return this.send(ws, { t: "error", code: "not_host" });
+    if (msg.of < 1 || msg.of > MAX_WORLD_CHUNKS || msg.i < 0 || msg.i >= msg.of || msg.s < 0) {
+      return this.send(ws, { t: "error", code: "bad_world" });
+    }
+    await this.state.storage.put(`wd:${msg.i}`, { s: msg.s, of: msg.of, d: msg.d });
+    if (msg.i === msg.of - 1) {
+      await this.state.storage.put("wd_meta", { s: msg.s, of: msg.of });
+      const stale = [];
+      for (let i = msg.of; i < MAX_WORLD_CHUNKS; i++) stale.push(`wd:${i}`);
+      await this.state.storage.delete(stale);
+    }
+    this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "wd", n: att.n, s: msg.s, i: msg.i, of: msg.of, d: msg.d }), ws);
+  }
+
+  // The latest complete snapshot of the host's world, to one socket.
+  async sendWorld(ws) {
+    const wm = await this.state.storage.get("wd_meta");
+    if (!wm) return;
+    const keys = [];
+    for (let i = 0; i < wm.of; i++) keys.push(`wd:${i}`);
+    const chunks = await this.state.storage.get(keys);
+    for (let i = 0; i < wm.of; i++) {
+      const c = chunks.get(`wd:${i}`);
+      if (!c || c.s !== wm.s) return;   // (mid-way through a newer one: it will reach them as it's sent)
+    }
+    for (let i = 0; i < wm.of; i++) {
+      const c = chunks.get(`wd:${i}`);
+      this.send(ws, { t: "wd", s: c.s, i, of: c.of, d: c.d, cached: 1 });
+    }
+  }
+
+  hostSocket(meta) {
+    for (const other of this.state.getWebSockets()) {
+      const a = other.deserializeAttachment();
+      if (a?.stage === "in" && a.pid === meta?.creator) return other;
+    }
+    return null;
+  }
+
+  // MP2: a guest asks the host's game to build or take down. Passed to the host
+  // with the guest's seat (set here, not by the guest); the host's game decides.
+  async onBuildRequest(ws, att, msg) {
+    const why = validateBuild(msg);
+    if (why) return this.send(ws, { t: "error", code: why });
+    const meta = await this.state.storage.get("meta");
+    if (att.pid === meta?.creator) return this.send(ws, { t: "ba", r: msg.r, ok: 0, w: "you_are_host" });
+    const host = this.hostSocket(meta);
+    if (!host) return this.send(ws, { t: "ba", r: msg.r, ok: 0, w: "host_away" });
+    this.send(host, { t: "bq", n: att.n, o: msg.o, k: msg.k, c: msg.c, f: msg.f, r: msg.r });
+  }
+
+  async onBuildAnswer(ws, att, msg) {
+    const meta = await this.state.storage.get("meta");
+    if (att.pid !== meta?.creator) return this.send(ws, { t: "error", code: "not_host" });
+    for (const other of this.state.getWebSockets()) {
+      const a = other.deserializeAttachment();
+      if (a?.stage === "in" && a.n === msg.to) {
+        return this.send(other, { t: "ba", r: msg.r, ok: msg.ok ? 1 : 0, w: (msg.w ?? "").slice(0, 120) });
+      }
+    }
   }
 
   // Where everyone else last was, for the welcome.
@@ -229,8 +325,10 @@ export class GameRoom {
     ws.serializeAttachment(att);
     const list = this.listOf(members);
     this.send(ws, { t: "welcome", v, room: meta.code, you: { id: ticket.pid, name: ticket.name, n }, members: list, max: MAX_PLAYERS,
-      hb: HEARTBEAT_MS, timeout: this.t.timeout, grace: this.t.grace, ref: msg.id, states: this.statesExcept(ws), st: Date.now() });
+      hb: HEARTBEAT_MS, timeout: this.t.timeout, grace: this.t.grace, ref: msg.id, states: this.statesExcept(ws), st: Date.now(),
+      looks: this.looksExcept(ws), host: { id: meta.creator, n: members[meta.creator]?.n ?? 0 } });
     this.broadcast({ t: "presence", event, who: { id: ticket.pid, name: ticket.name, n }, members: list }, ws);
+    if (ticket.pid !== meta.creator) await this.sendWorld(ws);   // MP2: the host's world, as last sent
     await this.ensureAlarm();
   }
 

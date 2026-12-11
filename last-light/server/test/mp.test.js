@@ -9,7 +9,7 @@ import { handle } from "../src/app.js";
 import { handleMultiplayer } from "../src/mp_routes.js";
 import {
   signTicket, verifyTicket, parseMessage, takeToken, negotiate, newRoomCode, ROOM_CODE,
-  MAX_MESSAGE, RATE_BURST, RATE_PER_S, PROTOCOL_MAX, validateMove, F,
+  MAX_MESSAGE, RATE_BURST, RATE_PER_S, PROTOCOL_MAX, validateMove, F, validateLook, validateBuild, islandAt, inOpenSea,
 } from "../src/mp.js";
 
 const SECRET = "test-secret-0123456789abcdef";
@@ -103,14 +103,51 @@ test("MP2 movement: bounds, rotation, state, order, rate and speed", () => {
   // 100 ms later: 2 m is a sprint on horseback; 6 m is too far; a jump needs the teleport flag.
   assert.ok(validateMove(prev, m([502, 2, 500], { q: 2 }), 1100).ok);
   assert.equal(validateMove(prev, m([506, 2, 500], { q: 2 }), 1100).why, "too_fast");
-  const jumped = validateMove(prev, m([100, 2, 100], { q: 2, f: F.teleport }), 1100);
+  const jumped = validateMove(prev, m([300, 2, 310], { q: 2, f: F.teleport }), 1100);
   assert.ok(jumped.ok);
-  assert.equal(validateMove(jumped.state, m([900, 2, 900], { q: 3, f: F.teleport }), 1500).why, "teleport_too_often");
-  assert.ok(validateMove(jumped.state, m([900, 2, 900], { q: 3, f: F.teleport }), 3200).ok);
+  assert.equal(validateMove(jumped.state, m([700, 2, 600], { q: 3, f: F.teleport }), 1500).why, "teleport_too_often");
+  assert.ok(validateMove(jumped.state, m([700, 2, 600], { q: 3, f: F.teleport }), 3200).ok);
   // Kept rounded (cm), rotation normalised.
-  const r = validateMove(null, m([1.23456, 0, 2], { y: 6.5 }), 0).state;
-  assert.equal(r.x, 1.23);
+  const r = validateMove(null, m([512.23456, 0, 512], { y: 6.5 }), 0).state;
+  assert.equal(r.x, 512.23);
   assert.ok(Math.abs(r.r - Math.atan2(Math.sin(6.5), Math.cos(6.5))) < 0.001);
+});
+
+test("MP2 island outline: land, shallows and open sea; on foot only off the open sea", () => {
+  assert.equal(islandAt(512, 512), 2);           // the middle of the island
+  assert.equal(islandAt(5, 5), 0);               // the corner: open sea
+  assert.equal(islandAt(-50, 5), 0);             // off the map
+  assert.ok(inOpenSea(500, 20));
+  assert.ok(!inOpenSea(512, 512));
+  const ok = { y: 0, s: 2, q: 1 };
+  assert.equal(validateMove(null, { ...ok, p: [500, 0, 20], f: 0 }, 0).why, "in_the_sea");
+  assert.ok(validateMove(null, { ...ok, p: [500, 0, 20], f: F.boat | F.galley }, 0).ok);   // sailing
+  assert.ok(validateMove(null, { ...ok, p: [512, 3, 512], f: 0 }, 0).ok);
+  // The shore (land within one square) is never refused.
+  let shore = null;
+  for (let x = 0; x < 1024 && !shore; x += 4) if (!inOpenSea(x, 512) && inOpenSea(x - 4, 512)) shore = x;
+  assert.ok(shore !== null && validateMove(null, { ...ok, p: [shore, 0, 512], f: 0 }, 0).ok);
+});
+
+test("MP2 looks and build requests: shape and ranges", () => {
+  const lk = { v: 1, t: "lk", a: [1, 2, 0, 1], g: [0, -1, 2, 1], h: 3 };
+  assert.ok(parseMessage(JSON.stringify(lk)).msg);
+  assert.equal(validateLook(lk), "");
+  for (const bad of [{ a: [1, 2, 0] }, { a: [2, 0, 0, 0] }, { g: [0, 0, 0, 10] }, { h: 16 }]) {
+    assert.equal(validateLook({ ...lk, ...bad }), "bad_look", JSON.stringify(bad));
+  }
+  const bq = { v: 1, t: "bq", o: "b", k: "cottage", c: [500, 480], f: 1, r: 7 };
+  assert.ok(parseMessage(JSON.stringify(bq)).msg);
+  assert.equal(validateBuild(bq), "");
+  for (const bad of [{ o: "x" }, { k: "Cottage!" }, { c: [5000, 1] }, { c: [1] }, { f: 4 }]) {
+    assert.equal(validateBuild({ ...bq, ...bad }), "bad_request", JSON.stringify(bad));
+  }
+  assert.equal(parseMessage(JSON.stringify({ ...bq, n: 2 })).error, "unknown_field");   // no speaking for another
+  // World chunks may be larger than other messages; nothing else may.
+  const big = "x".repeat(9000);
+  assert.ok(parseMessage(JSON.stringify({ v: 1, t: "wd", s: 1, i: 0, of: 1, d: big })).msg);
+  assert.equal(parseMessage(JSON.stringify({ v: 1, t: "bq", o: "b", k: big, c: [1, 1], f: 0, r: 1 })).error, "too_large");
+  assert.equal(parseMessage(JSON.stringify({ v: 1, t: "wd", s: 1, i: 0, of: 1, d: "y".repeat(17000) })).error, "too_large");
 });
 
 test("rate limit: a burst, then the sustained rate", () => {

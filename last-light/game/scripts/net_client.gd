@@ -29,12 +29,20 @@ signal closed(code: String, text: String)  # final: no more reconnecting
 signal states_received(states: Array)
 ## MP2: another player's movement {n, p, y, s, f, q, st}.
 signal player_moved(msg: Dictionary)
+## MP2: another player's look {n, a, g, h} (also each one in the welcome).
+signal look_received(msg: Dictionary)
+## MP2, the shared world: a chunk of the host's world {s, i, of, d}; a guest's
+## request to the host {n, o, k, c, f, r}; the host's answer to us {r, ok, w}.
+signal world_chunk(msg: Dictionary)
+signal build_request(msg: Dictionary)
+signal build_answer(msg: Dictionary)
 
 enum State { IDLE, TICKET, CONNECTING, AUTHING, JOINED, RECONNECTING, CLOSED }
 const STATE_NAMES := ["idle", "getting ticket", "connecting", "authenticating", "joined", "reconnecting", "closed"]
 
 const PROTOCOL := 1
 const MAX_MESSAGE := 2048
+const MAX_WORLD_MESSAGE := 16384   # MP2: a chunk of the host's world
 const CONNECT_TIMEOUT := 10.0      # seconds to open the socket and be welcomed
 const MAX_RECONNECTS := 8
 const BACKOFF_BASE := 1.0          # 1, 2, 4, 8 ... seconds, capped, +/- 25 % jitter
@@ -54,6 +62,8 @@ var base_url := ""
 var state: int = State.IDLE
 var room := ""
 var you: Dictionary = {}
+## MP2: the room's host (the player who made it): {id, n}. Their world is the shared one.
+var room_host: Dictionary = {}
 var members: Array = []
 var heartbeat := 5.0
 var server_timeout := 20.0
@@ -224,6 +234,11 @@ func send_move(p: Vector3, yaw: float, s: int, f: int) -> bool:
 	return ok
 
 
+## MP2: whether you are the room's host (whose world everyone shares).
+func is_host() -> bool:
+	return not room_host.is_empty() and str(room_host.get("id", "")) == str(you.get("id", "-"))
+
+
 ## MP2: the server's clock now (ms), as well as it can be told from here.
 func server_now_ms() -> float:
 	return Time.get_ticks_usec() / 1000.0 + _clock_offset
@@ -356,7 +371,7 @@ func _send_raw(msg: Dictionary) -> bool:
 	msg["v"] = PROTOCOL   # (callers pass a fresh Dictionary)
 	var text := JSON.stringify(msg)
 	var size := text.to_utf8_buffer().size()
-	if size > MAX_MESSAGE:
+	if size > (MAX_WORLD_MESSAGE if str(msg.get("t", "")) == "wd" else MAX_MESSAGE):
 		_note_error("too_large", "A message was too large to send.")
 		return false
 	if _ws.send_text(text) != OK:
@@ -402,8 +417,11 @@ func _on_packet(pkt: PackedByteArray) -> void:
 			stats["attempt"] = 0
 			_since_ping = heartbeat   # measure the round trip straight away
 			_set_state(State.JOINED)
+			room_host = msg.get("host", {})
 			joined.emit(room, you, members)
 			states_received.emit(msg.get("states", []))
+			for lk in msg.get("looks", []):
+				look_received.emit(lk)
 		"pong":
 			var seq := int(msg.get("seq", -1))
 			if _pings.has(seq):
@@ -437,6 +455,14 @@ func _on_packet(pkt: PackedByteArray) -> void:
 		"pm":
 			stats["pm_received"] += 1
 			player_moved.emit(msg)
+		"pl":
+			look_received.emit(msg)
+		"wd":
+			world_chunk.emit(msg)
+		"bq":
+			build_request.emit(msg)
+		"ba":
+			build_answer.emit(msg)
 		"error":
 			var code := str(msg.get("code", "error"))
 			if code == "bad_move":
