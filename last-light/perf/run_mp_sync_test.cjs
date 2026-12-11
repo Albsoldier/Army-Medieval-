@@ -168,6 +168,9 @@ const fs = require('fs');
   }
   await pages[0].page.screenshot({ path: `${out}-end.png`, timeout: 120000 });
   result.p1_sync_last = lastSync(0);
+  // Player 1's log lines (when each came, how many it saw, the first one's place), and the move's window.
+  result.p1_syncs = syncs(0).map((l) => { const o = parse(l); return [+(o.at / 1000).toFixed(1), o.count, o.remotes[0] ? `${o.remotes[0].x},${o.remotes[0].z},${o.remotes[0].anim}` : '-', o.lag]; });
+  result.move_window_s = [+(moveStart / 1000).toFixed(1), +(moveEnd / 1000).toFixed(1)];
   result.rates = pages.map((_, i) => { const s = lastSync(i); return s ? { send_hz: s.send_hz, recv_hz: s.recv_hz, delay: s.delay, lag: s.lag } : null; });
   result.net_lines = logs.map((l) => l.filter((x) => /^NET_(JOINED|PRESENCE|CLOSED|PANEL)/.test(x.text)).map((x) => `${(x.at / 1000).toFixed(0)}s ${x.text}`));
   result.errors = [...new Set(errors.map((e) => e.replace(/^P\d+: /, '')))].slice(0, 20);
