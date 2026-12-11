@@ -16,6 +16,8 @@ const fs = require('fs');
   const N = Number(nArg || 2);
   const panel = process.argv.includes('--panel');
   const dev = process.argv.includes('--dev');
+  const spreadArg = process.argv.find((a) => a.startsWith('--spread='));
+  const spreadMs = spreadArg ? Number(spreadArg.split('=')[1]) : 0;   // screenshots: a short walk apart first
   const browsers = [];
   const pages = [];
   const logs = [];
@@ -78,12 +80,23 @@ const fs = require('fs');
   const everyoneSeesAll = () => pages.every((_, i) => (lastSync(i)?.remotes.length ?? -1) === N - 1);
   step('everyone_sees_everyone', await waitFor(everyoneSeesAll, 120), pages.map((_, i) => lastSync(i)?.remotes.length).join(','));
   await pages[0].page.screenshot({ path: `${out}-together.png`, timeout: 120000 });
-  // Everyone runs forward (player 2 sprints), then turns, then stops.
   const keys = async (fn) => Promise.all(pages.map(({ page }, i) => fn(page, i)));
+  const DIRS = [['w'], ['s'], ['a'], ['d'], ['w', 'a'], ['w', 'd'], ['s', 'a'], ['s', 'd']];
+  if (spreadMs > 0) {
+    // For the screenshots: everyone but player 1 takes a few steps their own way, so
+    // the group stands around player 1 rather than on one spot; the help hidden.
+    await pages[0].page.keyboard.press('h');
+    await keys(async (p, i) => { if (i > 0) for (const k of DIRS[i % 8]) await p.keyboard.down(k); });
+    await sleep(spreadMs);
+    await keys(async (p, i) => { if (i > 0) for (const k of ['w', 'a', 's', 'd']) await p.keyboard.up(k); });
+    await sleep(6000 + 1500 * N);
+    await pages[0].page.screenshot({ path: `${out}-spread.png`, timeout: 120000 });
+    await pages[0].page.keyboard.press('h');
+  }
+  // Everyone runs forward (player 2 sprints), then turns, then stops.
   const moveStart = Date.now() - t0;
   const beforeMove = lastSync(0);
   // Each heads a different way (so they spread out), then all turn to the right.
-  const DIRS = [['w'], ['s'], ['a'], ['d'], ['w', 'a'], ['w', 'd'], ['s', 'a'], ['s', 'd']];
   const TURN = { w: 'd', s: 'a', a: 'w', d: 's' };
   await keys(async (p, i) => { if (i === 1) await p.keyboard.down('Shift'); for (const k of DIRS[i % 8]) await p.keyboard.down(k); });
   await sleep(8000);
