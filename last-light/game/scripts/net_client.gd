@@ -36,6 +36,8 @@ signal look_received(msg: Dictionary)
 signal world_chunk(msg: Dictionary)
 signal build_request(msg: Dictionary)
 signal build_answer(msg: Dictionary)
+## MP3: the lobby changed (players, ready, host, settings, invitation, phase).
+signal lobby_changed(lobby: Dictionary)
 
 enum State { IDLE, TICKET, CONNECTING, AUTHING, JOINED, RECONNECTING, CLOSED }
 const STATE_NAMES := ["idle", "getting ticket", "connecting", "authenticating", "joined", "reconnecting", "closed"]
@@ -50,7 +52,8 @@ const BACKOFF_CAP := 15.0
 const ROOM_CODE_CHARS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 ## Close reasons after which reconnecting cannot help.
 const FINAL_CODES := ["room_full", "no_such_room", "replaced", "unsupported_version", "bad_ticket",
-	"wrong_room", "multiplayer_off", "left", "kicked", "room_closed"]
+	"wrong_room", "multiplayer_off", "left", "kicked", "room_closed",
+	"bad_invite", "invite_expired", "invite_revoked", "too_many_attempts", "in_game"]   # (MP3)
 
 ## Supplies join tickets: func(room: String, cb: Callable(ok: bool, data: Dictionary)).
 ## data has "ticket" on success. Default: Api.mp_ticket (set by attach_api).
@@ -64,6 +67,12 @@ var room := ""
 var you: Dictionary = {}
 ## MP2: the room's host (the player who made it): {id, n}. Their world is the shared one.
 var room_host: Dictionary = {}
+## MP3: the lobby as the room last told it (see server/src/room.js lobbyState).
+var lobby: Dictionary = {}
+## MP3: the invitation's secret we joined (or made the room) with; kept for reconnects.
+var invite_secret := ""
+## MP3: the settings a new lobby is made with (host()).
+var create_opts: Dictionary = {}
 var members: Array = []
 var heartbeat := 5.0
 var server_timeout := 20.0
@@ -134,7 +143,7 @@ func _on_js_tick(_args: Array) -> void:
 func attach_api(api: Node) -> void:
 	base_url = str(api.base_url)
 	ticket_source = func(r: String, cb: Callable) -> void: api.mp_ticket(r, cb)
-	room_creator = func(t: String, cb: Callable) -> void: api.mp_create_room(t, cb)
+	room_creator = func(t: String, cb: Callable) -> void: api.mp_create_room(t, cb, create_opts)
 
 
 static func valid_room_code(code: String) -> bool:
@@ -177,13 +186,20 @@ func host() -> void:
 				_fail(str(d2.get("error", "no_room")), "Could not make a room.")
 				return
 			room = str(d2["room"])
+			var inv := str(d2.get("invite", ""))
+			invite_secret = inv.get_slice("-", 1) if "-" in inv else ""
 			_connect_now()))
 
 
-## Joins an existing room by its six-letter code.
+## Joins an existing room by its six-letter code (a public lobby, or one you
+## have a seat in), or by an invitation "ABC234-K7QX9MPT2W" (MP3).
 func join(code: String) -> void:
 	_reset_for_new_session()
 	code = code.strip_edges().to_upper()
+	invite_secret = ""
+	if code.length() == 17 and code[6] == "-":
+		invite_secret = code.substr(7)
+		code = code.left(6)
 	if not valid_room_code(code):
 		_fail("bad_room_code", "That isn't a room code.")
 		return
@@ -234,6 +250,53 @@ func send_move(p: Vector3, yaw: float, s: int, f: int) -> bool:
 	return ok
 
 
+## MP3: the lobby's phase: "lobby" (gathering), "playing" (started), or "" (not told yet).
+func phase() -> String:
+	return str(lobby.get("phase", ""))
+
+
+## MP3: started (movement and the shared settlement are on only then).
+func is_playing() -> bool:
+	return is_joined() and phase() == "playing"
+
+
+## MP3: the lobby's actions. The room decides: only the host's are carried out.
+func set_ready(on: bool) -> bool:
+	return send_message({"t": "rd", "r": 1 if on else 0})
+
+
+func start_game() -> bool:
+	return send_message({"t": "go"})
+
+
+func kick(n: int) -> bool:
+	return send_message({"t": "kick", "n": n})
+
+
+func hand_over(n: int) -> bool:
+	return send_message({"t": "host", "n": n})
+
+
+func close_lobby() -> bool:
+	return send_message({"t": "close"})
+
+
+func change_settings(settings: Dictionary) -> bool:
+	var m := settings.duplicate()
+	m["t"] = "set"
+	return send_message(m)
+
+
+func invitation(op: String) -> bool:
+	return send_message({"t": "inv", "o": op})
+
+
+## The invitation to share ("ABC234-K7QX9MPT2W"), or "".
+func invite_code() -> String:
+	var inv: Variant = lobby.get("invite", null)
+	return str(inv) if inv != null else ""
+
+
 ## MP2: whether you are the room's host (whose world everyone shares).
 func is_host() -> bool:
 	return not room_host.is_empty() and str(room_host.get("id", "")) == str(you.get("id", "-"))
@@ -280,7 +343,10 @@ func _service() -> void:
 				_set_state(State.AUTHING)
 			var ticket := _pending_ticket
 			_pending_ticket = ""
-			_send_raw({"t": "auth", "ticket": ticket, "min": PROTOCOL, "max": PROTOCOL})
+			var auth := {"t": "auth", "ticket": ticket, "min": PROTOCOL, "max": PROTOCOL}
+			if invite_secret != "":
+				auth["inv"] = invite_secret
+			_send_raw(auth)
 		while _ws != null and _ws.get_available_packet_count() > 0:
 			var pkt := _ws.get_packet()
 			_on_packet(pkt)
@@ -319,6 +385,8 @@ func _reset_for_new_session() -> void:
 	members = []
 	you = {}
 	room = ""
+	lobby = {}
+	room_host = {}
 
 
 func _ws_url() -> String:
@@ -459,6 +527,10 @@ func _on_packet(pkt: PackedByteArray) -> void:
 			look_received.emit(msg)
 		"wd":
 			world_chunk.emit(msg)
+		"lobby":
+			lobby = msg
+			room_host = msg.get("host", room_host)
+			lobby_changed.emit(lobby)
 		"bq":
 			build_request.emit(msg)
 		"ba":

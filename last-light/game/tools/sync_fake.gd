@@ -40,6 +40,10 @@ func is_joined() -> bool:
 	return true
 
 
+func is_playing() -> bool:
+	return true
+
+
 func server_now_ms() -> float:
 	return clock_ms
 

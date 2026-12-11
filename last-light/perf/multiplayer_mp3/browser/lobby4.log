@@ -1,0 +1,6 @@
+30s p1_lobby_made PASS BEYVH3-6…
+96s everyone_in_lobby PASS 4,4,4,4
+127s guests_ready PASS 1:H 2:R 3:R 4:R
+146s host_starts_everyone_playing PASS 6.4 s to reach all 4
+166s everyone_sees_everyone_in_game PASS 3,3,3,3
+193s refresh_returns_once PASS back true; host sees 4 (H,,R,R)

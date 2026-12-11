@@ -16,10 +16,23 @@
 import {
   CLOSE, MAX_PLAYERS, HEARTBEAT_MS, TIMEOUT_MS, AUTH_TIMEOUT_MS, GRACE_MS, EMPTY_ROOM_MS, MAX_BAD,
   PROTOCOL_MAX, parseMessage, takeToken, verifyTicket, negotiate, validateMove, validateLook, validateBuild,
-  MAX_WORLD_CHUNKS,
+  MAX_WORLD_CHUNKS, INVITE_TTL_MS, INVITE_SECRET, FAIL_WINDOW_MS, FAIL_PID_MAX, FAIL_ROOM_MAX, DIRECTORY,
+  DIRECTORY_PAGE, DIRECTORY_STALE_MS, newInviteSecret, cleanLobbyName, validateSettings,
 } from "./mp.js";
 
 const SWEEP_MS = 2_500;
+const ROOM_CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
+
+// MP3: who the host is now (rooms from before MP3 had only a creator).
+function hostOf(meta) {
+  return meta?.host ?? meta?.creator ?? null;
+}
+
+// The next host: whoever has been in the lobby longest, connected before away.
+function nextHost(members) {
+  const all = Object.entries(members).sort(([, a], [, b]) => (a.away ? 1 : 0) - (b.away ? 1 : 0) || a.joined - b.joined);
+  return all.length ? all[0][0] : null;
+}
 // Open sockets a room accepts at once (players plus connections still
 // authenticating or being replaced); beyond it a new socket is refused, so
 // unauthenticated sockets can't pile up while they wait for their timeout.
@@ -37,6 +50,7 @@ export class GameRoom {
       auth: n("MP_AUTH_TIMEOUT_MS", AUTH_TIMEOUT_MS),
       grace: n("MP_GRACE_MS", GRACE_MS),
       empty: n("MP_EMPTY_ROOM_MS", EMPTY_ROOM_MS),
+      invite: n("MP_INVITE_TTL_MS", INVITE_TTL_MS),   // MP3 (a local test sets it short)
     };
   }
 
@@ -46,12 +60,22 @@ export class GameRoom {
     const url = new URL(request.url);
     if (url.pathname.endsWith("/init") && request.method === "POST") {
       // A new room (the Worker made the code). Refused if the code is taken.
-      const { code, creator, now } = await request.json();
+      const { code, creator, creatorName, now, name, pv, min, jig, quick } = await request.json();
       if (await this.state.storage.get("meta")) return Response.json({ error: "taken" }, { status: 409 });
-      await this.state.storage.put({ meta: { code, creator, created: now }, members: {} });
+      // MP3: a lobby: its settings, its host (the creator to begin with), its
+      // invitation (made here), and its phase ("lobby" until the host starts it).
+      const meta = {
+        code, creator, created: now, host: creator, hostName: creatorName ?? "",
+        name: cleanLobbyName(name, `${creatorName || "A survivor"}'s lobby`),
+        pv: pv ? 1 : 0, min: Math.min(Math.max(Number(min) || 1, 1), MAX_PLAYERS), jig: jig === 0 ? 0 : 1,
+        phase: quick ? "playing" : "lobby", invite: newInviteSecret(), inviteExp: now + this.t.invite, banned: [],
+      };
+      await this.state.storage.put({ meta, members: {} });
       await this.state.storage.setAlarm(Date.now() + this.t.empty);   // (removed if nobody ever joins)
-      return Response.json({ room: code });
+      await this.publish(meta, {});
+      return Response.json({ room: code, invite: `${code}-${meta.invite}`, invite_exp: meta.inviteExp });
     }
+    if (url.pathname.startsWith("/dir/")) return this.directory(url, request);
     if (url.pathname.endsWith("/ws")) {
       if (request.headers.get("Upgrade") !== "websocket") return new Response("expected a WebSocket", { status: 426 });
       if (this.state.getWebSockets().length >= MAX_SOCKETS) {
@@ -111,7 +135,24 @@ export class GameRoom {
         return this.send(ws, { t: "room", room: meta?.code, members: await this.memberList(), max: MAX_PLAYERS, created: meta?.created, uptime: now - (meta?.created ?? now), ref: msg.id });
       }
       case "mv":
+        if (!att.play) {
+          if (!att.mvErrAt || now - att.mvErrAt > 1000) {
+            att.mvErrAt = now;
+            ws.serializeAttachment(att);
+            this.send(ws, { t: "error", code: "not_started" });
+          }
+          return;
+        }
         return this.onMove(ws, att, msg, now);
+      case "rd":
+      case "go":
+      case "kick":
+      case "host":
+      case "close":
+      case "set":
+      case "inv":
+        ws.serializeAttachment(att);
+        return this.state.blockConcurrencyWhile(() => this.onLobby(ws, att, msg, now));
       case "lk":
         return this.onLook(ws, att, msg);
       case "wd":
@@ -177,7 +218,8 @@ export class GameRoom {
   // joins later, even while the host is away. Nothing goes to the database.
   async onWorld(ws, att, msg) {
     const meta = await this.state.storage.get("meta");
-    if (!meta || att.pid !== meta.creator) return this.send(ws, { t: "error", code: "not_host" });
+    if (!meta || att.pid !== hostOf(meta)) return this.send(ws, { t: "error", code: "not_host" });
+    if (meta.phase !== "playing") return this.send(ws, { t: "error", code: "not_started" });
     if (msg.of < 1 || msg.of > MAX_WORLD_CHUNKS || msg.i < 0 || msg.i >= msg.of || msg.s < 0) {
       return this.send(ws, { t: "error", code: "bad_world" });
     }
@@ -211,7 +253,7 @@ export class GameRoom {
   hostSocket(meta) {
     for (const other of this.state.getWebSockets()) {
       const a = other.deserializeAttachment();
-      if (a?.stage === "in" && a.pid === meta?.creator) return other;
+      if (a?.stage === "in" && a.pid === hostOf(meta)) return other;
     }
     return null;
   }
@@ -222,7 +264,8 @@ export class GameRoom {
     const why = validateBuild(msg);
     if (why) return this.send(ws, { t: "error", code: why });
     const meta = await this.state.storage.get("meta");
-    if (att.pid === meta?.creator) return this.send(ws, { t: "ba", r: msg.r, ok: 0, w: "you_are_host" });
+    if (meta?.phase !== "playing") return this.send(ws, { t: "ba", r: msg.r, ok: 0, w: "not_started" });
+    if (att.pid === hostOf(meta)) return this.send(ws, { t: "ba", r: msg.r, ok: 0, w: "you_are_host" });
     const host = this.hostSocket(meta);
     if (!host) return this.send(ws, { t: "ba", r: msg.r, ok: 0, w: "host_away" });
     this.send(host, { t: "bq", n: att.n, o: msg.o, k: msg.k, c: msg.c, f: msg.f, r: msg.r });
@@ -230,7 +273,7 @@ export class GameRoom {
 
   async onBuildAnswer(ws, att, msg) {
     const meta = await this.state.storage.get("meta");
-    if (att.pid !== meta?.creator) return this.send(ws, { t: "error", code: "not_host" });
+    if (att.pid !== hostOf(meta)) return this.send(ws, { t: "error", code: "not_host" });
     for (const other of this.state.getWebSockets()) {
       const a = other.deserializeAttachment();
       if (a?.stage === "in" && a.n === msg.to) {
@@ -287,6 +330,35 @@ export class GameRoom {
     await this.state.storage.put(nkey, ticket.exp);
     const members = (await this.state.storage.get("members")) || {};
     const known = members[ticket.pid];
+    // MP3: who may come in. Removed by the host: never. A player with a seat (back
+    // after a refresh or a dropped connection) and the host: always. Anyone else:
+    // not once it has started if the host said so, and into a private lobby only
+    // with its current invitation (wrong ones counted: too many, and it's shut).
+    const now = Date.now();
+    if ((meta.banned ?? []).includes(ticket.pid)) {
+      this.send(ws, { t: "error", code: "kicked" });
+      return this.close(ws, CLOSE.kicked, "kicked");
+    }
+    if (!known && ticket.pid !== hostOf(meta)) {
+      if (meta.phase === "playing" && !meta.jig) {
+        this.send(ws, { t: "error", code: "in_game" });
+        return this.close(ws, CLOSE.in_game, "in_game");
+      }
+      if (!meta.pv) {
+        if (await this.inviteLocked(ticket.pid, now)) {
+          this.send(ws, { t: "error", code: "too_many_attempts" });
+          return this.close(ws, CLOSE.rate_limited, "too_many_attempts");
+        }
+        const inv = typeof msg.inv === "string" ? msg.inv.trim().toUpperCase() : "";
+        const why = !meta.invite ? "invite_revoked" : !INVITE_SECRET.test(inv) || inv !== meta.invite ? "bad_invite"
+          : now > meta.inviteExp ? "invite_expired" : "";
+        if (why) {
+          await this.inviteFailed(ticket.pid, now);
+          this.send(ws, { t: "error", code: why });
+          return this.close(ws, CLOSE.unauthenticated, why);
+        }
+      }
+    }
     if (!known && Object.keys(members).length >= MAX_PLAYERS) {
       this.send(ws, { t: "error", code: "room_full" });
       return this.close(ws, CLOSE.room_full, "room_full");
@@ -314,21 +386,23 @@ export class GameRoom {
       n = 1;
       while (taken.has(n)) n++;
     }
-    members[ticket.pid] = { name: ticket.name, joined: known?.joined ?? Date.now(), away: 0, n };
+    members[ticket.pid] = { name: ticket.name, joined: known?.joined ?? Date.now(), away: 0, n, ready: 0 };
     await this.state.storage.put("members", members);
     att.stage = "in";
     att.pid = ticket.pid;
     att.name = ticket.name;
     att.v = v;
     att.n = n;
+    att.play = meta.phase === "playing";
     delete att.mv;
     ws.serializeAttachment(att);
     const list = this.listOf(members);
     this.send(ws, { t: "welcome", v, room: meta.code, you: { id: ticket.pid, name: ticket.name, n }, members: list, max: MAX_PLAYERS,
       hb: HEARTBEAT_MS, timeout: this.t.timeout, grace: this.t.grace, ref: msg.id, states: this.statesExcept(ws), st: Date.now(),
-      looks: this.looksExcept(ws), host: { id: meta.creator, n: members[meta.creator]?.n ?? 0 } });
+      looks: this.looksExcept(ws), host: { id: hostOf(meta), n: members[hostOf(meta)]?.n ?? 0 } });
     this.broadcast({ t: "presence", event, who: { id: ticket.pid, name: ticket.name, n }, members: list }, ws);
-    if (ticket.pid !== meta.creator) await this.sendWorld(ws);   // MP2: the host's world, as last sent
+    await this.lobbyChanged(meta, members);
+    if (ticket.pid !== hostOf(meta) && meta.phase === "playing") await this.sendWorld(ws);   // MP2: the host's world, as last sent
     await this.ensureAlarm();
   }
 
@@ -353,8 +427,10 @@ export class GameRoom {
     const members = (await this.state.storage.get("members")) || {};
     if (!members[att.pid]) return;
     members[att.pid].away = Date.now();
+    members[att.pid].ready = 0;   // MP3: gone (for now): not counted as ready
     await this.state.storage.put("members", members);
     this.broadcast({ t: "presence", event: "away", who: { id: att.pid, name: att.name, n: att.n ?? 0 }, members: this.listOf(members) }, ws);
+    await this.lobbyChanged(await this.state.storage.get("meta"), members);
     await this.ensureAlarm();
   }
 
@@ -365,6 +441,11 @@ export class GameRoom {
     delete members[pid];
     await this.state.storage.put("members", members);
     this.broadcast({ t: "presence", event, who: { id: pid, name: m.name, n: m.n ?? 0 }, members: this.listOf(members) });
+    // MP3: the host gone for good: the lobby passes to whoever has been in it
+    // longest (connected first). Their world becomes the shared one (MP2).
+    const meta = await this.state.storage.get("meta");
+    if (meta && pid === hostOf(meta)) await this.setHost(meta, members, nextHost(members));
+    await this.lobbyChanged(meta, members);
     await this.ensureAlarm();
   }
 
@@ -409,6 +490,7 @@ export class GameRoom {
         meta.emptySince = now;
         await this.state.storage.put("meta", meta);
       } else if (now - meta.emptySince > this.t.empty) {
+        await this.unpublish(meta);
         await this.state.storage.deleteAll();   // the room is gone; its code is free again
         return;
       }
@@ -416,7 +498,227 @@ export class GameRoom {
       delete meta.emptySince;
       await this.state.storage.put("meta", meta);
     }
+    // MP3: a public lobby's listing refreshed now and then (dropped by the directory if not).
+    if (meta.pv && now - (this.dirAt ?? 0) > DIRECTORY_STALE_MS / 3) {
+      await this.publish(meta, (await this.state.storage.get("members")) || {}, true);
+    }
     await this.state.storage.setAlarm(now + SWEEP_MS);
+  }
+
+  // ---------- MP3: the lobby ----------
+
+  // Ready, start, kick, hand over, close, settings, invitation. All but "ready"
+  // are the host's alone: checked here against the room's own record of who the
+  // host is (meta.host), never against anything a client says.
+  async onLobby(ws, att, msg, now) {
+    const meta = await this.state.storage.get("meta");
+    const members = (await this.state.storage.get("members")) || {};
+    if (!meta || !members[att.pid]) return;
+    const refuse = (code, text) => this.send(ws, { t: "error", code, msg: text, ref: msg.id });
+    if (msg.t === "rd") {
+      members[att.pid].ready = msg.r ? 1 : 0;
+      await this.state.storage.put("members", members);
+      return this.lobbyChanged(meta, members);
+    }
+    if (att.pid !== hostOf(meta)) return refuse("not_host", "Only the host can do that.");
+    const target = (n) => Object.entries(members).find(([, m]) => m.n === n);
+    switch (msg.t) {
+      case "go": {
+        if (meta.phase !== "lobby") return refuse("already_started");
+        const here = Object.entries(members).filter(([, m]) => !m.away);
+        if (here.length < meta.min) return refuse("not_enough_players", `${meta.min} needed, ${here.length} here.`);
+        const waiting = here.filter(([pid, m]) => pid !== att.pid && !m.ready).map(([, m]) => m.name);
+        if (waiting.length) return refuse("not_ready", `Waiting for ${waiting.join(", ")}.`);
+        meta.phase = "playing";
+        meta.started = now;
+        await this.state.storage.put("meta", meta);
+        for (const other of this.state.getWebSockets()) {
+          const a = other.deserializeAttachment();
+          if (a?.stage === "in") {
+            a.play = true;
+            other.serializeAttachment(a);
+          }
+        }
+        return this.lobbyChanged(meta, members);
+      }
+      case "kick": {
+        const hit = target(msg.n);
+        if (!hit) return refuse("no_such_player");
+        if (hit[0] === att.pid) return refuse("bad_target", "You can't remove yourself; close the lobby or hand it over.");
+        meta.banned = [...new Set([...(meta.banned ?? []), hit[0]])].slice(-64);
+        await this.state.storage.put("meta", meta);
+        for (const other of this.state.getWebSockets()) {
+          const a = other.deserializeAttachment();
+          if (a?.pid === hit[0] && a.stage === "in") {
+            a.stage = "kicked";
+            other.serializeAttachment(a);
+            this.send(other, { t: "error", code: "kicked" });
+            this.close(other, CLOSE.kicked, "kicked");
+          }
+        }
+        return this.removeMember(hit[0], "leave");
+      }
+      case "host": {
+        const hit = target(msg.n);
+        if (!hit || hit[1].away) return refuse("no_such_player", "They must be here to take over.");
+        if (hit[0] === att.pid) return refuse("bad_target");
+        await this.setHost(meta, members, hit[0]);
+        return this.lobbyChanged(meta, members);
+      }
+      case "close": {
+        meta.phase = "closed";
+        await this.unpublish(meta);
+        for (const other of this.state.getWebSockets()) {
+          const a = other.deserializeAttachment();
+          if (a) {
+            a.stage = "left";
+            other.serializeAttachment(a);
+          }
+          this.send(other, { t: "error", code: "room_closed" });
+          this.close(other, CLOSE.room_closed, "room_closed");
+        }
+        await this.state.storage.deleteAll();
+        return;
+      }
+      case "set": {
+        const why = validateSettings(msg);
+        if (why) return refuse(why);
+        if (msg.name !== undefined) meta.name = cleanLobbyName(msg.name, meta.name);
+        if (msg.pv !== undefined) meta.pv = msg.pv;
+        if (msg.min !== undefined) meta.min = msg.min;
+        if (msg.jig !== undefined) meta.jig = msg.jig;
+        await this.state.storage.put("meta", meta);
+        return this.lobbyChanged(meta, members);
+      }
+      case "inv": {
+        if (msg.o === "new") {
+          meta.invite = newInviteSecret();
+          meta.inviteExp = now + this.t.invite;
+        } else if (msg.o === "revoke") {
+          meta.invite = null;
+          meta.inviteExp = 0;
+        } else return refuse("bad_request");
+        await this.state.storage.put("meta", meta);
+        return this.lobbyChanged(meta, members);
+      }
+    }
+  }
+
+  // A new host (or none). The shared world was the old host's: forgotten, so the
+  // new host's game sends its own (MP2).
+  async setHost(meta, members, pid) {
+    meta.host = pid ?? null;
+    meta.hostName = pid ? members[pid]?.name ?? "" : "";
+    await this.state.storage.put("meta", meta);
+    const keys = ["wd_meta"];
+    for (let i = 0; i < MAX_WORLD_CHUNKS; i++) keys.push(`wd:${i}`);
+    await this.state.storage.delete(keys);
+  }
+
+  lobbyState(meta, members) {
+    const host = hostOf(meta);
+    return {
+      t: "lobby", room: meta.code, phase: meta.phase, name: meta.name, pv: meta.pv, min: meta.min, jig: meta.jig, max: MAX_PLAYERS,
+      host: { id: host, n: members[host]?.n ?? 0, name: members[host]?.name ?? meta.hostName ?? "" },
+      invite: meta.invite ? `${meta.code}-${meta.invite}` : null, invite_exp: meta.invite ? meta.inviteExp : 0,
+      members: Object.entries(members).map(([id, m]) => ({ id, n: m.n ?? 0, name: m.name, away: !!m.away, ready: !!m.ready, host: id === host }))
+        .sort((a, b) => a.n - b.n),
+    };
+  }
+
+  // Everyone in the lobby hears its new state (one message, serialized once);
+  // the public directory hears a summary if that changed.
+  async lobbyChanged(meta, members) {
+    if (!meta) return;
+    this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, ...this.lobbyState(meta, members) }));
+    await this.publish(meta, members);
+  }
+
+  // ---------- MP3: the public lobby directory ----------
+  // One GameRoom instance (named DIRECTORY) keeps a short listing of each public
+  // lobby: rooms tell it when their summary changes (and refresh it every couple
+  // of minutes); listing never visits the rooms. Private lobbies are never in it.
+
+  async publish(meta, members, force = false) {
+    if (!this.env?.ROOMS) return;
+    if (!meta.pv || meta.phase === "closed") return this.unpublish(meta);
+    const here = Object.values(members).filter((m) => !m.away).length;
+    const entry = { code: meta.code, name: meta.name, host: meta.hostName ?? "", players: here, max: MAX_PLAYERS,
+      phase: meta.phase, jig: meta.jig };
+    const key = JSON.stringify(entry);
+    if (!force && key === this.dirLast) return;
+    this.dirLast = key;
+    this.dirAt = Date.now();
+    try {
+      await this.env.ROOMS.get(this.env.ROOMS.idFromName(DIRECTORY)).fetch("https://dir/dir/put", { method: "POST", body: key });
+    } catch (e) {
+      console.error("directory put", e);
+    }
+  }
+
+  async unpublish(meta) {
+    if (!this.env?.ROOMS || this.dirLast === "gone") return;
+    this.dirLast = "gone";
+    try {
+      await this.env.ROOMS.get(this.env.ROOMS.idFromName(DIRECTORY)).fetch("https://dir/dir/del", { method: "POST", body: JSON.stringify({ code: meta.code }) });
+    } catch (e) {
+      console.error("directory del", e);
+    }
+  }
+
+  // The directory instance's own requests (from rooms, and the Worker's listing).
+  async directory(url, request) {
+    const now = Date.now();
+    if (url.pathname === "/dir/put" && request.method === "POST") {
+      const e = await request.json();
+      if (!ROOM_CODE_RE.test(e.code)) return new Response("bad", { status: 400 });
+      await this.state.storage.put(`e:${e.code}`, { ...e, at: now });
+      return new Response("ok");
+    }
+    if (url.pathname === "/dir/del" && request.method === "POST") {
+      const e = await request.json();
+      if (ROOM_CODE_RE.test(e.code)) await this.state.storage.delete(`e:${e.code}`);
+      return new Response("ok");
+    }
+    if (url.pathname === "/dir/list") {
+      const after = url.searchParams.get("after");
+      const out = [];
+      const stale = [];
+      let next = null;
+      const page = await this.state.storage.list({ prefix: "e:", startAfter: after && ROOM_CODE_RE.test(after) ? `e:${after}` : undefined, limit: DIRECTORY_PAGE * 3 });
+      for (const [k, e] of page) {
+        if (now - e.at > DIRECTORY_STALE_MS) {
+          stale.push(k);
+          continue;
+        }
+        if (out.length === DIRECTORY_PAGE) {
+          next = out[out.length - 1].code;
+          break;
+        }
+        out.push({ code: e.code, name: e.name, host: e.host, players: e.players, max: e.max, seats: Math.max(0, e.max - e.players),
+          status: e.phase === "playing" ? (e.jig ? "in_game_open" : "in_game") : (e.players >= e.max ? "full" : "open") });
+      }
+      if (!next && page.size === DIRECTORY_PAGE * 3 && out.length) next = out[out.length - 1].code;
+      if (stale.length) await this.state.storage.delete(stale);
+      return Response.json({ lobbies: out, next });
+    }
+    return new Response("not found", { status: 404 });
+  }
+
+  // ---------- MP3: wrong invitations ----------
+
+  async inviteLocked(pid, now) {
+    const f = await this.state.storage.get("fails");
+    if (!f || now - f.t0 > FAIL_WINDOW_MS) return false;
+    return f.n >= FAIL_ROOM_MAX || (f.by?.[pid] ?? 0) >= FAIL_PID_MAX;
+  }
+
+  async inviteFailed(pid, now) {
+    let f = await this.state.storage.get("fails");
+    if (!f || now - f.t0 > FAIL_WINDOW_MS) f = { t0: now, n: 0, by: {} };
+    f.n += 1;
+    f.by[pid] = (f.by[pid] ?? 0) + 1;
+    await this.state.storage.put("fails", f);
   }
 
   async ensureAlarm() {

@@ -141,7 +141,7 @@ func _part_host() -> Array:
 	var ok := await _until(func(): return m.net.is_joined(), 10.0)
 	_check(ok and m.net.is_host() and m.shared_world.is_host(), "game_is_host", "joined %s, host %s" % [ok, m.net.is_host()])
 	var g := _peer("shared-guest", "Gwen")
-	g.join(m.net.room)
+	g.join(m.net.invite_code())   # (MP3: a private room: with its invitation)
 	var got := await _until(func(): return g.is_joined() and not (g.get_meta("worlds") as Array).is_empty(), 10.0)
 	var w: Dictionary = (g.get_meta("worlds") as Array).back() if got else {}
 	_check(got and _has_row(w, cells[0], "wood_wall") and _has_row(w, cells[1], "torch_post") and (w["structures"] as Array).size() == m.buildings.size(),
@@ -174,6 +174,7 @@ func _part_host() -> Array:
 
 func _part_guest(cells: Array) -> void:
 	var h := _peer("shared-host", "Hale")
+	h.create_opts = {"quick": true, "public": true}
 	h.host()
 	await _until(func(): return h.is_joined(), 10.0)
 	# The stand-in host's settlement: two walls and a torch post.
@@ -230,13 +231,19 @@ func _part_guest(cells: Array) -> void:
 	h.send_message({"t": "wd", "s": 2, "i": 0, "of": 1, "d": JSON.stringify(host_world)})
 	var updated := await _until(func(): return not m.buildings.has(cells[0]), 5.0)
 	_check(updated and m.buildings.has(cells[1]), "host_change_seen_by_guest", "wall gone %s, torch post kept %s" % [updated, m.buildings.has(cells[1])])
-	# The host away: a request is refused by the room, and the cost comes back.
-	h.leave()
-	await _until(func(): return false, 1.0)
+	# The host's connection drops: the room says the host is away; the cost comes back.
+	h.simulate_network_drop()
+	await _until(func(): return false, 0.3)
 	var wood2: int = m.player.count("wood")
 	m._try_build("wood_wall", cells[2])
-	var away := await _until(func(): return m.player.count("wood") == wood2, 10.0)
-	_check(away and int(m.shared_world.stats["requests_refused"]) >= 2, "host_away_refunded", "wood %d (was %d); refused %d" % [m.player.count("wood"), wood2, m.shared_world.stats["requests_refused"]])
+	var away := await _until(func(): return m.player.count("wood") == wood2 and int(m.shared_world.stats["requests_refused"]) >= 2, 10.0)
+	_check(away, "host_away_refunded", "wood %d (was %d); refused %d" % [m.player.count("wood"), wood2, m.shared_world.stats["requests_refused"]])
+	# MP3: the host leaves for good: the lobby passes to the guest (the game), whose
+	# own settlement is then the shared one again.
+	await _until(func(): return h.is_joined(), 15.0)
+	h.leave()
+	var handed := await _until(func(): return m.net.is_host() and not m.mp_is_visiting() and m.buildings.has(own_cell), 10.0)
+	_check(handed, "host_leaves_lobby_passes_on", "the game is host %s; own settlement back %s" % [m.net.is_host(), m.buildings.has(own_cell)])
 	# Leaving the room: the guest's own settlement back.
 	m.net.leave()
 	var own := await _until(func(): return not m.mp_is_visiting(), 5.0)

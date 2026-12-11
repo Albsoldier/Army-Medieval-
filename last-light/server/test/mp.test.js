@@ -10,6 +10,7 @@ import { handleMultiplayer } from "../src/mp_routes.js";
 import {
   signTicket, verifyTicket, parseMessage, takeToken, negotiate, newRoomCode, ROOM_CODE,
   MAX_MESSAGE, RATE_BURST, RATE_PER_S, PROTOCOL_MAX, validateMove, F, validateLook, validateBuild, islandAt, inOpenSea,
+  newInviteSecret, parseInvite, cleanLobbyName, validateSettings, INVITE_SECRET,
 } from "../src/mp.js";
 
 const SECRET = "test-secret-0123456789abcdef";
@@ -148,6 +149,37 @@ test("MP2 looks and build requests: shape and ranges", () => {
   assert.ok(parseMessage(JSON.stringify({ v: 1, t: "wd", s: 1, i: 0, of: 1, d: big })).msg);
   assert.equal(parseMessage(JSON.stringify({ v: 1, t: "bq", o: "b", k: big, c: [1, 1], f: 0, r: 1 })).error, "too_large");
   assert.equal(parseMessage(JSON.stringify({ v: 1, t: "wd", s: 1, i: 0, of: 1, d: "y".repeat(17000) })).error, "too_large");
+});
+
+test("MP3 invitations: made by the server, hard to guess, parsed strictly", () => {
+  const seen = new Set();
+  for (let i = 0; i < 2000; i++) {
+    const s = newInviteSecret();
+    assert.ok(INVITE_SECRET.test(s), s);
+    seen.add(s);
+  }
+  assert.equal(seen.size, 2000);   // no repeats in 2000
+  // Every letter of the alphabet turns up about as often (no bias).
+  const counts = {};
+  for (const s of seen) for (const ch of s) counts[ch] = (counts[ch] ?? 0) + 1;
+  const vals = Object.values(counts);
+  assert.equal(vals.length, 31);
+  assert.ok(Math.max(...vals) / Math.min(...vals) < 1.35, JSON.stringify(counts));
+  assert.deepEqual(parseInvite(" abc234-k7qx9mpt2w "), { room: "ABC234", secret: "K7QX9MPT2W" });
+  for (const bad of ["ABC234", "ABC234-K7QX9MPT2", "ABC234-K7QX9MPT2WW", "ABC23O-K7QX9MPT2W", "ABC234_K7QX9MPT2W", ""]) assert.equal(parseInvite(bad), null, bad);
+});
+
+test("MP3 lobby names and settings", () => {
+  assert.equal(cleanLobbyName("  The <Ember>   Hall\u0007 ", "x"), "The Ember Hall");
+  assert.equal(cleanLobbyName("", "Wren's lobby"), "Wren's lobby");
+  assert.equal(cleanLobbyName("x".repeat(80), "y").length, 32);
+  assert.equal(validateSettings({ name: "Hall", pv: 1, min: 4, jig: 0 }), "");
+  for (const bad of [{ pv: 2 }, { min: 0 }, { min: 9 }, { jig: 3 }, { name: "x".repeat(65) }]) assert.equal(validateSettings(bad), "bad_settings", JSON.stringify(bad));
+  for (const ok of ['{"v":1,"t":"rd","r":1}', '{"v":1,"t":"go"}', '{"v":1,"t":"kick","n":3}', '{"v":1,"t":"inv","o":"new"}', '{"v":1,"t":"set","min":2}']) {
+    assert.ok(parseMessage(ok).msg, ok);
+  }
+  assert.equal(parseMessage('{"v":1,"t":"go","host":true}').error, "unknown_field");   // no claiming to be host
+  assert.equal(parseMessage('{"v":1,"t":"kick","n":3,"as":"host"}').error, "unknown_field");
 });
 
 test("rate limit: a burst, then the sustained rate", () => {

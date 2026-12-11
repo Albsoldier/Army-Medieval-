@@ -73,10 +73,14 @@ async function ticketFor(p, room = "*", opts = {}) {
   return signTicket(opts.secret ?? SECRET, { pid: p.pid, name: p.name, room, ...opts });
 }
 
-async function createRoom(p) {
-  const r = await fetch(`${BASE}/api/mp/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket: await ticketFor(p) }) });
+// MP3: rooms are lobbies. The MP1/MP2 scenarios make "quick" ones (started at
+// once, private): the client below sends the invitation automatically.
+const invites = {};   // room -> invitation secret
+async function createRoom(p, opts = { quick: true }) {
+  const r = await fetch(`${BASE}/api/mp/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket: await ticketFor(p), ...opts }) });
   const d = await r.json();
   if (r.status !== 201) throw new Error("create failed " + r.status + " " + JSON.stringify(d));
+  if (d.invite) invites[d.room] = d.invite.split("-")[1];
   return d.room;
 }
 
@@ -179,7 +183,7 @@ class Client {
 
   async join(room, player, ticketOpts) {
     await this.open(room);
-    this.send({ v: 1, t: "auth", ticket: await ticketFor(player, room, ticketOpts) });
+    this.send({ v: 1, t: "auth", ticket: await ticketFor(player, room, ticketOpts), ...(invites[room] ? { inv: invites[room] } : {}) });
     const w = await this.wait((m) => m.t === "welcome" || m.t === "error");
     this.connectMs = performance.now() - this.t0;
     return w;
@@ -348,7 +352,7 @@ async function scenarioSecurity() {
     }
     const c = new Client(name);
     await c.open(room);
-    c.send({ v: 1, t: "auth", ticket });
+    c.send({ v: 1, t: "auth", ticket, inv: invites[room] });
     const e = await c.wait((m) => m.t === "error");
     const cl = await c.waitClose();
     check(`auth_${name}_refused`, e && ["bad_ticket", "ticket_expired", "wrong_room"].includes(e.code) && cl?.code === 4401, `${e?.code}, close ${cl?.code}`);
@@ -357,11 +361,11 @@ async function scenarioSecurity() {
   const t = await ticketFor(p, room);
   const a = new Client("a");
   await a.open(room);
-  a.send({ v: 1, t: "auth", ticket: t });
+  a.send({ v: 1, t: "auth", ticket: t, inv: invites[room] });
   await a.wait((m) => m.t === "welcome");
   const b = new Client("b");
   await b.open(room);
-  b.send({ v: 1, t: "auth", ticket: t });
+  b.send({ v: 1, t: "auth", ticket: t, inv: invites[room] });
   const e = await b.wait((m) => m.t === "error");
   check("auth_ticket_replay_refused", e?.code === "ticket_used" && (await b.waitClose())?.code === 4401, e?.code);
   a.close();
@@ -425,7 +429,7 @@ async function scenarioRace() {
   const tickets = await Promise.all(players.map((p) => ticketFor(p, room)));
   const clients = players.map((p, i) => Object.assign(new Client(`r${i}`), { player: p }));
   await Promise.all(clients.map((c) => c.open(room)));
-  clients.forEach((c, i) => c.send({ v: 1, t: "auth", ticket: tickets[i] }));   // all at once
+  clients.forEach((c, i) => c.send({ v: 1, t: "auth", ticket: tickets[i], inv: invites[room] }));   // all at once
   const answers = await Promise.all(clients.map((c) => c.wait((m) => m.t === "welcome" || m.t === "error", 10000)));
   const seated = answers.filter((m) => m?.t === "welcome").length;
   const full = answers.filter((m) => m?.code === "room_full").length;
@@ -522,7 +526,7 @@ async function scenarioMalformedAndRate() {
 async function scenarioTimings() {
   // Needs the short timings (--short).
   const host = await newPlayer("Host");
-  const room = await createRoom(host);
+  const room = await createRoom(host, { quick: true, public: true });
   // No auth at all: closed.
   const idle = new Client("idle");
   await idle.open(room);
@@ -762,12 +766,231 @@ async function scenarioSharedWorld() {
   await sleep(300);
 }
 
+// ---------- MP3: lobbies and invitations ----------
+
+const lastLobby = (c) => [...c.msgs].reverse().find((m) => m.t === "lobby");
+async function lobbyWhere(c, pred, ms = 5000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    const l = lastLobby(c);
+    if (l && pred(l)) return l;
+    await sleep(40);
+  }
+  return lastLobby(c) && pred(lastLobby(c)) ? lastLobby(c) : null;
+}
+async function joinWith(room, player, inv) {
+  const c = new Client(player.name);
+  await c.open(room);
+  c.player = player;
+  c.send({ v: 1, t: "auth", ticket: await ticketFor(player, room), ...(inv !== undefined ? { inv } : {}) });
+  const w = await c.wait((m) => m.t === "welcome" || m.t === "error");
+  return { c, w };
+}
+async function listLobbies(after = "") {
+  const r = await fetch(`${BASE}/api/mp/lobbies${after ? `?after=${after}` : ""}`);
+  return { status: r.status, ...(await r.json()) };
+}
+
+async function scenarioLobbyPrivate() {
+  const hostP = await newPlayer("LHost");
+  const r = await fetch(`${BASE}/api/mp/rooms`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ticket: await ticketFor(hostP), name: "Ember Hall", public: false, min: 2 }) });
+  const made = await r.json();
+  const secret = made.invite?.split("-")[1];
+  check("private_lobby_created", r.status === 201 && /^[A-Z2-9]{6}-[A-Z2-9]{10}$/.test(made.invite ?? "") && made.invite.startsWith(made.room),
+    `room ${made.room}, invite ${made.invite ? made.invite.slice(0, 8) + "…" : "-"}`);
+  const room = made.room;
+  // The host comes in without an invitation; sees the lobby (name, invite, host).
+  const h = await joinWith(room, hostP);
+  const l0 = await lobbyWhere(h.c, (l) => l.members.length === 1);
+  check("host_in_lobby", h.w?.t === "welcome" && l0?.phase === "lobby" && l0.name === "Ember Hall" && l0.host.n === h.w.you.n && l0.invite === made.invite && l0.min === 2,
+    JSON.stringify({ phase: l0?.phase, name: l0?.name, min: l0?.min }));
+  // Joining: with the invitation yes; without, or a wrong one, no.
+  const g1 = await joinWith(room, await newPlayer("LGuest1"), secret);
+  check("join_with_invite", g1.w?.t === "welcome", g1.w?.t);
+  const g2 = await joinWith(room, await newPlayer("LGuest2"));
+  check("join_without_invite_refused", g2.w?.code === "bad_invite", g2.w?.code);
+  const g3 = await joinWith(room, await newPlayer("LGuest3"), "AAAAAAAAAA");
+  check("wrong_invite_refused", g3.w?.code === "bad_invite", g3.w?.code);
+  // Not in the public listing.
+  const list = await listLobbies();
+  check("private_not_listed", list.status === 200 && !list.lobbies.some((x) => x.code === room), `${list.lobbies.length} listed`);
+  // Ready, and starting: the host only, everyone here ready, enough players.
+  const l1 = await lobbyWhere(h.c, (l) => l.members.length === 2);
+  check("lobby_shows_players", l1?.members.some((m) => m.name === "LGuest1" && !m.ready && !m.away) && l1.members.some((m) => m.host && m.name === "LHost"),
+    JSON.stringify(l1?.members.map((m) => [m.name, m.host, m.ready, m.away])));
+  g1.c.send({ v: 1, t: "go" });
+  const e1 = await g1.c.wait((m) => m.t === "error" && m.code === "not_host");
+  check("guest_cannot_start", !!e1, e1?.code);
+  h.c.send({ v: 1, t: "go" });
+  const e2 = await h.c.wait((m) => m.t === "error" && m.code === "not_ready");
+  check("start_waits_for_ready", !!e2, e2?.msg);
+  g1.c.send({ v: 1, t: "rd", r: 1 });
+  const l2 = await lobbyWhere(h.c, (l) => l.members.find((m) => m.name === "LGuest1")?.ready);
+  g1.c.send({ v: 1, t: "rd", r: 0 });
+  const l3 = await lobbyWhere(h.c, (l) => !l.members.find((m) => m.name === "LGuest1")?.ready);
+  g1.c.send({ v: 1, t: "rd", r: 1 });
+  await lobbyWhere(h.c, (l) => l.members.find((m) => m.name === "LGuest1")?.ready);
+  check("ready_and_not_ready", !!l2 && !!l3, `ready seen ${!!l2}, not ready seen ${!!l3}`);
+  h.c.send({ v: 1, t: "set", min: 3 });
+  await lobbyWhere(h.c, (l) => l.min === 3);
+  h.c.send({ v: 1, t: "go" });
+  const e3 = await h.c.wait((m) => m.t === "error" && m.code === "not_enough_players");
+  check("start_needs_minimum", !!e3, e3?.msg);
+  g1.c.send({ v: 1, t: "set", min: 1 });
+  const e4 = await g1.c.wait((m) => m.t === "error" && m.code === "not_host" && m !== e1);
+  check("guest_cannot_change_settings", !!e4, e4?.code);
+  h.c.send({ v: 1, t: "set", min: 2, name: "Ember Hall II" });
+  await lobbyWhere(h.c, (l) => l.min === 2 && l.name === "Ember Hall II");
+  // Movement before the start: refused.
+  g1.c.send({ v: 1, t: "mv", p: [512, 3, 512], y: 0, s: 0, f: 0, q: 1 });
+  const e5 = await g1.c.wait((m) => m.t === "error" && m.code === "not_started");
+  check("no_movement_before_start", !!e5, e5?.code);
+  h.c.send({ v: 1, t: "go" });
+  const playing = await lobbyWhere(g1.c, (l) => l.phase === "playing");
+  check("host_starts_session", !!playing, playing?.phase);
+  g1.c.send({ v: 1, t: "mv", p: [512, 3, 512], y: 0, s: 0, f: 0, q: 2 });
+  const pm = await h.c.wait((m) => m.t === "pm");
+  check("movement_after_start", pm?.n === g1.w.you.n, JSON.stringify(pm?.p));
+  // Invitations renewed and revoked.
+  h.c.send({ v: 1, t: "inv", o: "new" });
+  const l4 = await lobbyWhere(h.c, (l) => l.invite && l.invite !== made.invite);
+  const fresh = l4?.invite.split("-")[1];
+  const old = await joinWith(room, await newPlayer("LOld"), secret);
+  const now = await joinWith(room, await newPlayer("LNew"), fresh);
+  check("renewed_invite_replaces_old", old.w?.code === "bad_invite" && now.w?.t === "welcome", `old ${old.w?.code}, new ${now.w?.t}`);
+  h.c.send({ v: 1, t: "inv", o: "revoke" });
+  await lobbyWhere(h.c, (l) => l.invite === null);
+  const rev = await joinWith(room, await newPlayer("LRev"), fresh);
+  check("revoked_invite_refused", rev.w?.code === "invite_revoked", rev.w?.code);
+  // A member back after a dropped connection: no invitation needed.
+  g1.c.ws.close(4000, "drop");
+  await sleep(400);
+  const back = await joinWith(room, g1.c.player);
+  check("member_reconnects_without_invite", back.w?.t === "welcome" && back.w.you.n === g1.w.you.n, `${back.w?.t}, same seat ${back.w?.you?.n === g1.w.you.n}`);
+  // Kick: gone, and can't come back.
+  h.c.send({ v: 1, t: "kick", n: back.w.you.n });
+  const kicked = await back.c.wait((m) => m.t === "error" && m.code === "kicked");
+  const l5 = await lobbyWhere(h.c, (l) => !l.members.some((m) => m.name === "LGuest1"));
+  h.c.send({ v: 1, t: "inv", o: "new" });
+  const l6 = await lobbyWhere(h.c, (l) => !!l.invite);
+  const again = await joinWith(room, g1.c.player, l6?.invite.split("-")[1]);
+  check("kick_removes_and_bars", !!kicked && !!l5 && again.w?.code === "kicked", `kicked ${!!kicked}, gone ${!!l5}, back again: ${again.w?.code}`);
+  // Hand over: the new host can start things; the old one can't.
+  h.c.send({ v: 1, t: "host", n: now.w.you.n });
+  const l7 = await lobbyWhere(h.c, (l) => l.host.n === now.w.you.n);
+  h.c.send({ v: 1, t: "inv", o: "new" });
+  const e6 = await h.c.wait((m) => m.t === "error" && m.code === "not_host" && m.ref === undefined, 3000);
+  check("host_handover", !!l7 && !!e6, `new host seat ${l7?.host.n}; old host refused ${!!e6}`);
+  // The host leaves for good: the lobby passes to the one who's been in longest.
+  now.c.send({ v: 1, t: "leave" });
+  const l8 = await lobbyWhere(h.c, (l) => l.host.n === h.w.you.n);
+  check("host_leaving_passes_lobby_on", !!l8, `host now seat ${lastLobby(h.c)?.host.n}`);
+  // Close: everyone told; the lobby is gone.
+  h.c.send({ v: 1, t: "close" });
+  const closed = await h.c.wait((m) => m.t === "error" && m.code === "room_closed");
+  await sleep(300);
+  const after = await joinWith(room, hostP);
+  check("close_lobby", !!closed && after.w?.code === "no_such_room", `closed ${!!closed}; joining after: ${after.w?.code}`);
+  for (const x of [h, g2, g3, old, rev, again]) x.c.close();
+  await sleep(300);
+}
+
+async function scenarioLobbyPublic(n = 8) {
+  const hostP = await newPlayer("PHost");
+  const r = await fetch(`${BASE}/api/mp/rooms`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ticket: await ticketFor(hostP), name: `Open Shore ${n}`, public: true, join_in_game: false }) });
+  const made = await r.json();
+  const room = made.room;
+  const h = await joinWith(room, hostP);
+  const list = await listLobbies();
+  const entry = list.lobbies.find((x) => x.code === room);
+  check(`public_lobby_listed_${n}`, entry?.name === `Open Shore ${n}` && entry.host === "PHost" && entry.players === 1 && entry.seats === 7 && entry.status === "open",
+    JSON.stringify(entry));
+  // n players: the others join without an invitation (public); everyone sees n.
+  const guests = [];
+  for (let i = 1; i < n; i++) guests.push(await joinWith(room, await newPlayer(`P${n}-${i}`)));
+  const ok = guests.every((g) => g.w?.t === "welcome");
+  const full = await lobbyWhere(h.c, (l) => l.members.length === n);
+  check(`public_lobby_${n}_players`, ok && !!full, `${guests.filter((g) => g.w?.t === "welcome").length + 1}/${n} in`);
+  if (n === 8) {
+    const ninth = await joinWith(room, await newPlayer("PNinth"));
+    check("lobby_ninth_refused", ninth.w?.code === "room_full", ninth.w?.code);
+    const l = await listLobbies();
+    check("listing_shows_full", l.lobbies.find((x) => x.code === room)?.status === "full", JSON.stringify(l.lobbies.find((x) => x.code === room)));
+    ninth.c.close();
+  }
+  // All ready; started; the listing says so; latecomers refused (join_in_game off).
+  for (const g of guests) g.c.send({ v: 1, t: "rd", r: 1 });
+  await lobbyWhere(h.c, (l) => l.members.filter((m) => !m.host).every((m) => m.ready));
+  const t0 = performance.now();
+  h.c.send({ v: 1, t: "go" });
+  const all = await Promise.all(guests.map((g) => lobbyWhere(g.c, (l) => l.phase === "playing")));
+  const launchMs = performance.now() - t0;
+  const l2 = await listLobbies();
+  check(`public_lobby_${n}_launch`, all.every(Boolean) && l2.lobbies.find((x) => x.code === room)?.status === "in_game",
+    `${all.filter(Boolean).length}/${n - 1} told in ${launchMs.toFixed(0)} ms; listing ${l2.lobbies.find((x) => x.code === room)?.status}`);
+  results.measurements[`lobby_launch_${n}`] = { players: n, all_told_ms: +launchMs.toFixed(1) };
+  if (n < 8) {
+    const late = await joinWith(room, await newPlayer("PLate"));
+    check(`late_join_refused_in_game_${n}`, late.w?.code === "in_game", late.w?.code);
+    late.c.close();
+  }
+  h.c.send({ v: 1, t: "close" });
+  await h.c.wait((m) => m.t === "error" && m.code === "room_closed");
+  await sleep(500);
+  const l3 = await listLobbies();
+  check(`closed_lobby_unlisted_${n}`, !l3.lobbies.some((x) => x.code === room), `${l3.lobbies.length} listed`);
+  for (const g of guests) g.c.close();
+  await sleep(300);
+}
+
+// Guessing invitations: a player gets 5 tries in 10 minutes.
+async function scenarioInviteGuessing() {
+  const hostP = await newPlayer("GHost");
+  const r = await fetch(`${BASE}/api/mp/rooms`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ticket: await ticketFor(hostP), public: false }) });
+  const made = await r.json();
+  const eve = await newPlayer("Guesser");
+  const codes = [];
+  for (let i = 0; i < 7; i++) {
+    const g = await joinWith(made.room, eve, "ZZZZZZZZZ" + "23456789AB"[i]);
+    codes.push(g.w?.code);
+    g.c.close();
+  }
+  // Even the right invitation is now refused for that player (for this window).
+  const right = await joinWith(made.room, eve, made.invite.split("-")[1]);
+  check("invite_guessing_limited", codes.slice(0, 5).every((c) => c === "bad_invite") && codes[5] === "too_many_attempts" && right.w?.code === "too_many_attempts",
+    `${codes.join(",")}; then the right one: ${right.w?.code}`);
+  // Someone else with the right invitation still gets in.
+  const fair = await joinWith(made.room, await newPlayer("Fair"), made.invite.split("-")[1]);
+  check("other_players_unaffected", fair.w?.t === "welcome", fair.w?.t);
+  right.c.close();
+  fair.c.close();
+  await sleep(300);
+}
+
+// Expired invitations need short timings (the server started with MP_INVITE_TTL_MS).
+async function scenarioInviteExpiry() {
+  const hostP = await newPlayer("XHost");
+  const r = await fetch(`${BASE}/api/mp/rooms`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ticket: await ticketFor(hostP), public: false }) });
+  const made = await r.json();
+  const h = await joinWith(made.room, hostP);   // (so the room lives)
+  await sleep(4500);
+  const late = await joinWith(made.room, await newPlayer("XLate"), made.invite.split("-")[1]);
+  check("expired_invite_refused", late.w?.code === "invite_expired", late.w?.code);
+  h.c.close();
+  late.c.close();
+}
+
 // ---------- Run ----------
 
 const run = async () => {
   const only = (k) => !ONLY || String(ONLY).split(",").includes(k);
   if (SHORT) {
     if (only("timings")) await scenarioTimings();
+    if (only("expiry")) await scenarioInviteExpiry();
   } else {
     if (only("conn")) for (const n of [1, 2, 4, 8]) await scenarioConnections(n);
     if (only("security")) await scenarioSecurity();
@@ -781,6 +1004,9 @@ const run = async () => {
     if (only("movevalid")) await scenarioMoveValidation();
     if (only("flood")) await scenarioMoveFlood();
     if (only("shared")) await scenarioSharedWorld();
+    if (only("lobby")) await scenarioLobbyPrivate();
+    if (only("public")) for (const n of [2, 4, 8]) await scenarioLobbyPublic(n);
+    if (only("guess")) await scenarioInviteGuessing();
     if (only("movement")) for (const n of [2, 4, 8]) await scenarioMovement(n);
   }
   results.passed = pass;

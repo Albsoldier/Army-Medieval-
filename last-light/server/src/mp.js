@@ -32,6 +32,8 @@ export const CLOSE = {
   replaced: 4409,
   rate_limited: 4429,
   room_closed: 4410,
+  kicked: 4411,       // MP3: the host removed you (final; not for this lobby again)
+  in_game: 4412,      // MP3: the session has started and doesn't take newcomers
 };
 
 // Room codes: six letters and digits, without the easily confused ones (0 O 1 I L).
@@ -43,6 +45,58 @@ export function newRoomCode(random = crypto.getRandomValues.bind(crypto)) {
   let s = "";
   for (const b of bytes) s += CODE_ALPHABET[b % CODE_ALPHABET.length];
   return s;
+}
+
+// ---------- MP3: lobbies and invitations ----------
+// An invitation is the room's code and a secret only the room knows:
+// "ABC234-K7QX9MPT2W". The secret is made here (never by a client), 10 letters
+// and digits from the same alphabet (31^10, about 8 x 10^14 of them), lasts
+// INVITE_TTL_MS, and the host can renew or revoke it at any time.
+export const INVITE_LEN = 10;
+export const INVITE_TTL_MS = 24 * 3600 * 1000;
+export const INVITE = /^([ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6})-([ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10})$/;
+export const INVITE_SECRET = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{10}$/;
+// Wrong invitations: a player gets FAIL_PID_MAX tries, and a lobby FAIL_ROOM_MAX
+// from everyone, in FAIL_WINDOW_MS; after that, joins without a seat are refused
+// until the window has passed (the host can renew the invitation meanwhile).
+export const FAIL_WINDOW_MS = 10 * 60 * 1000;
+export const FAIL_PID_MAX = 5;
+export const FAIL_ROOM_MAX = 30;
+export const LOBBY_NAME_MAX = 32;
+export const DIRECTORY = "~directory";     // the GameRoom instance that lists public lobbies
+export const DIRECTORY_PAGE = 20;          // lobbies per page
+export const DIRECTORY_STALE_MS = 6 * 60 * 1000;   // a listing not refreshed for this long is dropped
+
+export function newInviteSecret(random = crypto.getRandomValues.bind(crypto)) {
+  // (rejection sampling: no letter more likely than another)
+  let s = "";
+  while (s.length < INVITE_LEN) {
+    for (const b of random(new Uint8Array(16))) {
+      if (b < 248 && s.length < INVITE_LEN) s += CODE_ALPHABET[b % CODE_ALPHABET.length];
+    }
+  }
+  return s;
+}
+
+export function parseInvite(text) {
+  const m = INVITE.exec(String(text ?? "").trim().toUpperCase());
+  return m ? { room: m[1], secret: m[2] } : null;
+}
+
+// A lobby's name: printable, trimmed, at most LOBBY_NAME_MAX characters.
+export function cleanLobbyName(name, fallback) {
+  const s = String(name ?? "").replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, LOBBY_NAME_MAX);
+  return s || fallback;
+}
+
+// The settings a host may change: name, public (pv 1) or private (0), the fewest
+// players to start (min 1-8), whether people may join once it has started (jig 0/1).
+export function validateSettings(msg) {
+  if (msg.name !== undefined && (typeof msg.name !== "string" || msg.name.length > 64)) return "bad_settings";
+  if (msg.pv !== undefined && ![0, 1].includes(msg.pv)) return "bad_settings";
+  if (msg.min !== undefined && (msg.min < 1 || msg.min > MAX_PLAYERS)) return "bad_settings";
+  if (msg.jig !== undefined && ![0, 1].includes(msg.jig)) return "bad_settings";
+  return "";
 }
 
 // ---------- Join tickets ----------
@@ -114,6 +168,8 @@ export async function verifyTicket(secret, ticket, { room, now = Date.now() } = 
 //   wd      {s, i, of, d}           MP2, host only: chunk i of `of` of the host's world, snapshot s
 //   bq      {o, k, c, f, r}         MP2, guests: ask the host to build (o "b") or take down (o "d")
 //   ba      {to, r, ok, w?}         MP2, host only: the answer to guest seat `to`'s request r
+//   rd      {r}                     MP3: ready (1) or not (0)
+//   go, kick {n}, host {n}, close, set {...}, inv {o}   MP3, the host only (checked by the room)
 // Server to client:
 //   welcome {v, room, you, members, max, hb, timeout, grace}   authenticated and in the room
 //   pong    {seq, ts, st}           st: the server's clock
@@ -129,9 +185,11 @@ export async function verifyTicket(secret, ticket, { room, now = Date.now() } = 
 //   wd      {n, s, i, of, d}        MP2: the host's world (relayed; the latest kept for newcomers)
 //   bq      {n, o, k, c, f, r}      MP2, to the host: a guest's request (n set by the server)
 //   ba      {r, ok, w?}             MP2, to that guest: the host's answer
+//   lobby   {room, phase, name, pv, min, jig, max, host, invite, invite_exp, members}
+//                                   MP3: the lobby, to everyone in it, whenever it changes
 
 export const CLIENT_TYPES = {
-  auth: { ticket: "string", min: "int?", max: "int?" },
+  auth: { ticket: "string", min: "int?", max: "int?", inv: "string?" },
   ping: { seq: "int", ts: "num?" },
   status: {},
   leave: {},
@@ -140,6 +198,15 @@ export const CLIENT_TYPES = {
   wd: { s: "int", i: "int", of: "int", d: "text" },
   bq: { o: "string", k: "string", c: "ints", f: "int", r: "int" },
   ba: { to: "int", r: "int", ok: "int", w: "string?" },
+  // MP3: the lobby. Anyone: rd (ready 1 / not 0). The host only: go (start),
+  // kick {n}, host {n} (hand over), close, set {name?, pv?, min?, jig?}, inv {o: "new"|"revoke"}.
+  rd: { r: "int" },
+  go: {},
+  kick: { n: "int" },
+  host: { n: "int" },
+  close: {},
+  set: { name: "string?", pv: "int?", min: "int?", jig: "int?" },
+  inv: { o: "string" },
 };
 
 // Validates a raw incoming message (a string). Returns {msg} or {error}.

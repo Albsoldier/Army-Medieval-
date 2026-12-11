@@ -422,8 +422,8 @@ func _mount_and_boat(r: Dictionary, body: Player, f: int, yaw: float) -> void:
 # ---------- Sending ----------
 
 func _send_tick(delta: float) -> void:
-	if local == null or not net.is_joined() or not net.movement_supported:
-		return
+	if local == null or not net.is_playing() or not net.movement_supported:
+		return   # (MP3: only once the host has started the session)
 	# How you look: on joining, then whenever it changes (checked once a second).
 	_look_t -= delta
 	if _need_full or _look_t <= 0.0:

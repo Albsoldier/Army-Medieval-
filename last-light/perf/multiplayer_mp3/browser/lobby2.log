@@ -1,0 +1,6 @@
+25s p1_lobby_made PASS FV98ND-3…
+45s everyone_in_lobby PASS 2,2
+57s guests_ready PASS 1:H 2:R
+66s host_starts_everyone_playing PASS 2.4 s to reach all 2
+73s everyone_sees_everyone_in_game PASS 1,1
+93s refresh_returns_once PASS back true; host sees 2 (H,)
