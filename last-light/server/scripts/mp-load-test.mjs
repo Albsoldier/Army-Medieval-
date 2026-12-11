@@ -892,9 +892,11 @@ async function scenarioSharedRules() {
   // Fell a tree, then the day it grows back: everyone told.
   const [fx, fz] = trees[1];
   await standAt(a, fx, fz);
-  for (let k = 0; k < 3; k++) {
-    await strikeOf(a, fx, fz);
-    await sleep(260);
+  for (let k = 0, ok = 0; ok < 3 && k < 8; k++) {
+    const s = await strikeOf(a, fx, fz);
+    if (s?.ok) ok++;
+    else results.notes = [...(results.notes ?? []), `fell: ${s?.w}`];
+    await sleep(300);
   }
   b.send({ v: 1, t: "dy", d: 20, se: 0 });
   const nh = await b.wait((m) => m.t === "error" && m.code === "not_host");
@@ -949,13 +951,18 @@ async function scenarioSharedRules() {
   check("reconnect_gets_current_world", bw?.t === "welcome" && s.lo?.includes(cave[0]) && s.dc?.some((d) => d[0] === cave[0]) && s.p?.some((p) => p[0] === trees[0][0] && p[1] === trees[0][1]) && !back2.msgs.some((m) => m.t === "gr" || m.t === "lr"),
     `${s.p?.length} changes, ${s.lo?.length} searched, ${s.dc?.length} found, in ${ms.toFixed(0)} ms (${snap?.d.length} bytes); no old answers replayed`);
   results.measurements.reconnect_recovery = { ms: Math.round(ms), snapshot_bytes: snap?.d.length ?? 0, changes: s.p?.length ?? 0 };
-  // A new host: the room forgets the old host's world and asks the new one.
+  // A new host: the world carries on (nothing forgotten, nothing asked for);
+  // the new host's game takes charge of it (its day, cleared ground).
   host.send({ v: 1, t: "leave" });
-  const wq2 = await a.wait((m) => m.t === "wq", 8000);
-  const pn = await back2.wait((m) => m.t === "pn", 8000);
+  const lobby = await a.wait((m) => m.t === "lobby" && m.host?.n === guests[0].w.you.n, 8000);
+  await sleep(500);
+  const asked = a.msgs.some((m) => m.t === "wq") || back2.msgs.some((m) => m.t === "pn" && m._at > (lobby?._at ?? 0));
   await standAt(back2, trees[4][0], trees[4][1]);
-  const wait = await strikeOf(back2, trees[4][0], trees[4][1]);
-  check("new_host_world_asked_for", !!wq2 && !!pn && wait?.w === "world_loading", `new host asked ${!!wq2}; others told ${!!pn}; strikes wait: ${wait?.w}`);
+  const carryOn = await strikeOf(back2, trees[4][0], trees[4][1]);
+  a.send({ v: 1, t: "dy", d: 40, se: 0, c: 100 });
+  const tm = await back2.wait((m) => m.t === "tm" && m.d === 40, 4000);
+  check("world_carries_on_with_new_host", !!lobby && !asked && carryOn?.ok === 1 && !!tm,
+    `new host seat ${lobby?.host?.n}; world asked for again ${asked}; strike after: ${carryOn?.ok ? "ok" : carryOn?.w}; new host's clock reaches others ${!!tm}`);
   for (const c of [a, back2, host]) c.close();
 }
 // An old, busy settlement: 5000 felled trees and cleared cells, sent in chunks;
@@ -990,6 +997,81 @@ async function scenarioSharedBigWorld() {
   for (const c of [host, late, ...guests.map((g) => g.c)]) c.close();
   void trees;
 }
+// MP4 fixes: yields worked out by the room from the kit in the ticket (the
+// cloud save's tools and skills), a fresh kit, the host's clock, guests' chests.
+async function scenarioSharedKit() {
+  const hostP = await newPlayer("KHost");
+  const room = await createRoom(hostP, { quick: true, public: true });
+  const host = new Client("Khost");
+  await host.join(room, hostP);
+  await host.wait((m) => m.t === "wq");
+  const aP = await newPlayer("KAxe");
+  const a = new Client("Kaxe");
+  const aw = await a.join(room, aP, { kit: { a: 1, w: 2, f: 2 } });
+  const bP = await newPlayer("KBare");
+  const b = new Client("Kbare");
+  const bw = await b.join(room, bP);
+  host.send({ v: 1, t: "pw", s: 1, i: 0, of: 1, d: JSON.stringify({ p: [], lo: [], d: 4, se: 1 }) });
+  await host.wait((m) => m.t === "pa");
+  const trees = findProps("tree", 3);
+  const bush = findProps("bush", 1)[0];
+  await standAt(a, trees[0][0], trees[0][1]);
+  await standAt(b, trees[1][0], trees[1][1]);
+  const ra = ++reqNo;
+  a.send({ v: 1, t: "ga", c: trees[0], r: ra, h: 1 });
+  const ya = await a.wait((m) => m.t === "gr" && m.r === ra);
+  const rb = ++reqNo;
+  b.send({ v: 1, t: "ga", c: trees[1], r: rb, h: 1 });
+  const yb = await b.wait((m) => m.t === "gr" && m.r === rb);
+  check("yield_from_saved_kit", ya?.a === 24 && ya.b === 1 && !ya.nt && yb?.a === 1 && yb.nt === 1,
+    `axe + Woodcutter 2 in the save: ${ya?.a} wood (20 + 20%); axe in hand but not in the save: ${yb?.a} (told: ${yb?.nt === 1})`);
+  // A fresh ticket after saving the axe: counted from then on. Someone else's ticket: refused.
+  b.send({ v: 1, t: "kt", ticket: await ticketFor(bP, room, { kit: { a: 1 } }) });
+  const kk = await b.wait((m) => m.t === "kk");
+  await sleep(250);
+  const rb2 = ++reqNo;
+  b.send({ v: 1, t: "ga", c: trees[1], r: rb2, h: 1 });
+  const yb2 = await b.wait((m) => m.t === "gr" && m.r === rb2);
+  b.send({ v: 1, t: "kt", ticket: await ticketFor(aP, room, { kit: { a: 1, w: 3 } }) });
+  const notYou = await b.wait((m) => m.t === "error" && m.code === "not_you");
+  check("kit_refreshed_from_new_ticket", kk?.kit?.a === 1 && yb2?.a === 20 && !!notYou, `kit now ${JSON.stringify(kk?.kit)}; strike ${yb2?.a} wood; another player's ticket: ${notYou?.code}`);
+  await standAt(a, bush[0], bush[1]);
+  const rbe = ++reqNo;
+  a.send({ v: 1, t: "ga", c: bush, r: rbe, h: 0 });
+  const yberries = await a.wait((m) => m.t === "gr" && m.r === rbe);
+  check("forager_from_saved_kit", yberries?.i === "berries" && yberries.a === 5, `${yberries?.a} berries (3 in summer + Forager 2)`);
+  // The host's clock reaches everyone, and a newcomer gets it (moved on) when joining.
+  host.send({ v: 1, t: "dy", d: 4, se: 1, c: 300 });
+  const tmA = await a.wait((m) => m.t === "tm" && m.c === 300);
+  await sleep(1500);
+  const late = new Client("Klate");
+  await late.join(room, await newPlayer("KLate"));
+  const tmL = await late.wait((m) => m.t === "tm");
+  check("host_clock_shared", tmA?.d === 4 && tmA.se === 1 && !host.msgs.some((m) => m.t === "tm") && tmL?.c >= 301 && tmL.c < 304,
+    `guests told day ${tmA?.d}, clock ${tmA?.c}; a newcomer 1.5 s later: ${tmL?.c} s`);
+  // A guest's chest: the host's game gets it with the guest's seat; the answer goes to that guest.
+  a.send({ v: 1, t: "cq", o: "put", c: [500, 500], k: "wood", a: 24, r: 7 });
+  const cq = await host.wait((m) => m.t === "cq");
+  host.send({ v: 1, t: "ca", to: cq?.n ?? 0, r: 7, ok: 1, a: 24 });
+  const ca = await a.wait((m) => m.t === "ca" && m.r === 7);
+  await sleep(200);
+  b.send({ v: 1, t: "cq", o: "steal", c: [500, 500], k: "wood", a: 1, r: 8 });
+  const bad = await b.wait((m) => m.t === "error" && m.code === "bad_request");
+  b.send({ v: 1, t: "ca", to: aw.you.n, r: 7, ok: 1, a: 999 });
+  const nh = await b.wait((m) => m.t === "error" && m.code === "not_host");
+  host.send({ v: 1, t: "cq", o: "take", c: [500, 500], k: "wood", a: 1, r: 9 });
+  const self = await host.wait((m) => m.t === "ca" && m.r === 9);
+  check("guest_chest_through_host", cq?.n === aw.you.n && cq.k === "wood" && cq.a === 24 && ca?.ok === 1 && ca.a === 24 && !b.msgs.some((m) => m.t === "ca" && m.r === 7) && !!bad && !!nh && self?.w === "you_are_host",
+    `host got seat ${cq?.n} put 24 wood; answer to that guest only ${ca?.a}; bad move ${bad?.code}; a guest answering ${nh?.code}; host asking ${self?.w}`);
+  host.close();
+  await sleep(500);
+  a.send({ v: 1, t: "cq", o: "take", c: [500, 500], k: "wood", a: 5, r: 10 });
+  const away = await a.wait((m) => m.t === "ca" && m.r === 10);
+  check("guest_chest_host_away", away?.ok === 0 && away.w === "host_away", away?.w);
+  for (const c of [a, b, late]) c.close();
+  void bw;
+}
+
 const LOOT_KINDS = ["lighthouse", "shipwreck", "ruins", "cave", "camp", "hoard"];
 
 
@@ -1291,6 +1373,7 @@ const run = async () => {
     if (only("gather")) for (const n of [2, 4, 8]) await scenarioSharedGather(n);
     if (only("rules")) await scenarioSharedRules();
     if (only("bigworld")) await scenarioSharedBigWorld();
+    if (only("kit")) await scenarioSharedKit();
   }
   results.passed = pass;
   results.failed = fail;

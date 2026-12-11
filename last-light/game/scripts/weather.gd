@@ -99,7 +99,7 @@ func setup(p_main: Node, p_forced: String) -> void:
 func _scheduled() -> String:
 	var season: String = main.world.season
 	var period := int(float(main.clock) / main.DAY_LENGTH * PERIODS_PER_DAY)
-	var h: int = hash([int(main.world.seed_value), int(main.day), period, "weather"])
+	var h: int = hash([int(main.world.seed_value), int(main.weather_day()) if main.has_method("weather_day") else int(main.day), period, "weather"])
 	var roll := float(absi(h) % 100000) / 100000.0
 	var odds: Dictionary = ODDS.get(season, ODDS["spring"])
 	var total := 0.0

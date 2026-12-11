@@ -47,6 +47,7 @@ func attach(client: Node, game: Node) -> void:
 	net.build_answer.connect(_on_answer)
 	net.closed.connect(_on_closed)
 	net.lobby_changed.connect(_on_lobby)
+	net.message_received.connect(_on_chest_message)   # MP4: guests' chest moves
 
 
 func is_host() -> bool:
@@ -75,8 +76,8 @@ func _on_lobby(lobby: Dictionary) -> void:
 	if hid != _host_id and _host_id != "":
 		_applied_seq = -1
 		_parts.clear()
-		if net.is_host() and main.mp_is_visiting():
-			main.mp_restore_own_world()
+		# MP4: the settlement carries on. A guest who becomes host takes charge of
+		# the world it's in (its own stays set aside, and is what it saves).
 		if log_lines:
 			print("NET_WORLD host changed to %s (me: %s)" % [hid.left(10), net.is_host()])
 	if (hid != _host_id or (playing and not _was_playing)) and net.is_host():
@@ -106,6 +107,12 @@ func _process(delta: float) -> void:
 	for r in _pending.keys():
 		if now - float(_pending[r]["at"]) > ANSWER_WAIT:
 			_refuse(r, "The host didn't answer.")
+	for r in _chest_pending.keys():
+		if now - float(_chest_pending[r]["at"]) > ANSWER_WAIT:
+			var p: Dictionary = _chest_pending[r]
+			_chest_pending.erase(r)
+			_chest_refused(p, "The host didn't answer.")
+			main.mp_chest_done()
 
 
 # ---------- The host ----------
@@ -226,6 +233,71 @@ func _refuse(r: int, why: String) -> void:
 	main.hud.toast(why)
 	if log_lines:
 		print("NET_BUILD guest %s %s: refused (%s)" % [p["o"], p["what"], why])
+
+
+# ---------- MP4: guests' chests ----------
+
+var _chest_req := 0
+var _chest_pending := {}   # request id -> {o, item, a, at}
+
+
+## A guest moves `n` of `item` into (`into`) or out of the host's chest `b`. What
+## goes in leaves your pack now (and comes back if the host's game says no);
+## what comes out arrives when it says how many.
+func request_chest(b: Node, into: bool, item: String, n: int) -> void:
+	n = mini(n, main.player.count(item)) if into else n
+	if n <= 0:
+		return
+	_chest_req += 1
+	if not net.send_message({"t": "cq", "o": "put" if into else "take", "c": [b.cell.x, b.cell.y], "k": item, "a": n, "r": _chest_req}):
+		main.hud.toast("Not connected to the room.")
+		return
+	if into:
+		main.player.add_item(item, -n)
+		b.items[item] = int(b.items.get(item, 0)) + n   # (shown at once; the host's next snapshot confirms it)
+	_chest_pending[_chest_req] = {"o": "put" if into else "take", "item": item, "a": n, "at": Time.get_ticks_msec() / 1000.0, "b": b}
+	main.mp_chest_done()
+
+
+func _on_chest_message(m: Dictionary) -> void:
+	match str(m.get("t", "")):
+		"cq":
+			if not net.is_host():
+				return
+			var c: Array = m.get("c", [])
+			var res: Array = main.mp_guest_chest(str(m.get("o", "")), Vector2i(int(c[0]), int(c[1])) if c.size() == 2 else Vector2i(-1, -1),
+				str(m.get("k", "")), int(m.get("a", 0)))
+			net.send_message({"t": "ca", "to": int(m.get("n", 0)), "r": int(m.get("r", 0)), "ok": 1 if res[0] else 0, "a": int(res[1]), "w": str(res[2])})
+			_check_t = 0.0   # (everyone sees the chest at once)
+		"ca":
+			var r := int(m.get("r", -1))
+			if not _chest_pending.has(r):
+				return
+			var p: Dictionary = _chest_pending[r]
+			_chest_pending.erase(r)
+			if int(m.get("ok", 0)) == 1:
+				if p["o"] == "take":
+					var got := int(m.get("a", 0))
+					main.player.add_item(p["item"], got)
+					var b = p["b"]
+					if is_instance_valid(b):
+						b.items[p["item"]] = int(b.items.get(p["item"], 0)) - got
+						if int(b.items[p["item"]]) <= 0:
+							b.items.erase(p["item"])
+			else:
+				_chest_refused(p, str(m.get("w", "")))
+			main.mp_chest_done()
+
+
+func _chest_refused(p: Dictionary, w: String) -> void:
+	if p["o"] == "put":
+		main.player.add_item(p["item"], int(p["a"]))   # back to your pack
+		var b = p["b"]
+		if is_instance_valid(b):
+			b.items[p["item"]] = int(b.items.get(p["item"], 0)) - int(p["a"])
+			if int(b.items[p["item"]]) <= 0:
+				b.items.erase(p["item"])
+	main.hud.toast("The host is away: their chests can't be opened now." if w == "host_away" else (w if w != "" else "The host's game said no."))
 
 
 static func _name_of(kind: String) -> String:

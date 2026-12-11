@@ -1316,6 +1316,8 @@ func _advance_clock(delta: float) -> void:
 	if clock >= DAY_LENGTH:
 		clock -= DAY_LENGTH
 		day += 1
+		if _mp_world_day >= 0:
+			_mp_world_day += 1   # (MP4: the host's day moves on with its clock, which ours follows)
 		howled_tonight = false
 		if _mp_props_own.is_empty():
 			world.regrow(day)   # (MP4: a guest's visited world grows back with the room's day)
@@ -1327,7 +1329,7 @@ func _advance_clock(delta: float) -> void:
 		if alive:
 			_obj_event("dawn", "", 1)
 		_village_dawn()
-		var new_season := season_of(day)
+		var new_season := season_of(weather_day())
 		if new_season != world.season:
 			var ground_before: Dictionary = world.terrain_season()
 			world.set_season(new_season)
@@ -2229,12 +2231,13 @@ func _interact() -> void:
 
 ## What a strike gave (`gained`, e.g. {"wood": 1}): your tool and skills added,
 ## shown, and counted for experience and objectives.
-func _gain_from_strike(cell: Vector2i, gained: Dictionary) -> void:
+func _gain_from_strike(cell: Vector2i, gained: Dictionary, full := false) -> void:
 	var _inv_before := player.inventory.duplicate()   # (Phase 12B: what the strike really gave, skills included)
 	for item in gained:
 		var amount := int(gained[item])
-		amount *= _tool_bonus(item)
-		amount += _skill_yield(item, amount)   # Phase 12A: Woodcutter, Quarryman, Forager
+		if not full:   # (MP4: in a session the room has already added your tool and skills)
+			amount *= _tool_bonus(item)
+			amount += _skill_yield(item, amount)   # Phase 12A: Woodcutter, Quarryman, Forager
 		player.add_item(item, amount)
 		# Phase 8F: the gain rises off what you gathered; the notifications add it up.
 		hud.feedback_gain(item, amount, ITEM_NAMES[item], world.to_3d(world.cell_center(cell)))
@@ -5317,7 +5320,7 @@ func _upgrade_problem(b: Structure) -> String:
 
 ## Pays for its next level and starts the work (scaffolding goes up).
 func _try_upgrade(b: Structure) -> bool:
-	if _mp_visiting:
+	if _mp_guest():
 		hud.toast("Only the host can improve buildings in their settlement.")   # MP2
 		return false
 	var problem := _upgrade_problem(b)
@@ -5531,7 +5534,7 @@ func _try_build(kind: String, cell: Vector2i) -> bool:
 	if problem != "":
 		hud.toast(problem)
 		return false
-	if _mp_visiting and shared_world != null:
+	if _mp_guest() and shared_world != null:
 		# MP2: in the host's settlement: you pay, the host's game puts it up (or says why not).
 		return shared_world.request_build(kind, cell, build_facing if use_build_system else 0, Structure.info(kind)["cost"])
 	player.pay(Structure.info(kind)["cost"])
@@ -5556,7 +5559,7 @@ func _demolish(cell: Vector2i) -> void:
 		hud.toast("There's nothing you built there.")
 		return
 	cell = b.cell
-	if _mp_visiting and shared_world != null:
+	if _mp_guest() and shared_world != null:
 		# MP2: in the host's settlement: the host's game takes it down; you get the refund.
 		var back := _refund(b)
 		for item in b.items:
@@ -6106,11 +6109,20 @@ func _on_storage_action(action: String) -> void:
 		"chest":
 			match parts[0]:
 				"store_all":
-					_chest_store(of)
-					hud.toast("You put everything in the chest.")
+					if _mp_guest() and shared_world != null:
+						for item in player.inventory.keys():
+							if player.count(item) > 0:
+								shared_world.request_chest(of, true, item, player.count(item))
+					else:
+						_chest_store(of)
+						hud.toast("You put everything in the chest.")
 				"take_all":
-					_chest_take(of)
-					hud.toast("You take everything from the chest.")
+					if _mp_guest() and shared_world != null:
+						for item in of.items.keys():
+							shared_world.request_chest(of, false, item, int(of.items[item]))
+					else:
+						_chest_take(of)
+						hud.toast("You take everything from the chest.")
 		"bags":
 			if parts[0] in ["ride", "store_all", "take_all"]:
 				_on_horse_action(parts[0])   # the horse's own actions (it shows this screen again)
@@ -6152,6 +6164,9 @@ func _store_move(into: bool, item: String, n: int) -> void:
 				return
 	# A chest, or gold in the vault: any amount you have, either way.
 	var b = of
+	if _store_kind == "chest" and _mp_guest() and shared_world != null:
+		shared_world.request_chest(b, into, item, n)   # MP4: the host's chest: its game moves it
+		return
 	if into:
 		var moved := mini(n, player.count(item))
 		if moved <= 0:
@@ -6486,7 +6501,7 @@ func _use_building(b: Structure) -> void:
 		return
 	match b.kind:
 		"field":
-			if _mp_visiting:
+			if _mp_guest():
 				# MP4: the host's wheat is the host's settlement's (its farmers bring it in);
 				# a guest harvesting it here would make wheat the host's game never lost.
 				hud.toast("This is the host's field: their settlers bring the harvest in.")
@@ -6552,8 +6567,8 @@ func _on_sleep_choice(choice: int, _text: String) -> void:
 
 
 func _open_chest(b: Structure) -> void:
-	if _mp_visiting:
-		hud.toast("This chest is the host's.")   # MP2: its contents live in the host's game
+	if _mp_guest() and hud.inventory_classic:
+		hud.toast("Open the chest with the storage screen (the classic inventory can't reach the host's chests).")
 		return
 	if not hud.inventory_classic:
 		_open_storage("chest", b)   # the storage screen: drag and drop
@@ -6598,8 +6613,8 @@ func _vault_gold(b: Structure) -> int:
 
 ## The vault: put gold in or take it out, and start a purge once it holds enough.
 func _open_vault(b: Structure) -> void:
-	if _mp_visiting:
-		hud.toast("This vault is the host's.")   # MP2
+	if _mp_guest():
+		hud.toast("This vault is the host's.")   # MP2 (its gold starts the host's purges)
 		return
 	_vault_open = b
 	if not hud.inventory_classic:
@@ -8520,6 +8535,8 @@ func _upload_save(force: bool = false, done: Callable = Callable()) -> void:
 
 func _on_uploaded(ok: bool, data: Variant, done: Callable) -> void:
 	_cloud_busy = false
+	if ok and shared_props != null:
+		shared_props.refresh_kit()   # MP4: the room reads your tools and skills from the save just made
 	if not ok:
 		if str(data.get("error", "")) == "newer_save_exists":
 			# This survivor was played more recently in another browser.
@@ -9516,6 +9533,10 @@ func mp_start(room_arg: String, opts: Dictionary = {}) -> void:
 	add_child(shared_props)
 	shared_props.attach(net, self)
 	shared_props.log_lines = _net_log
+	api.dev_kit_fn = func() -> Dictionary:   # MP4: local development only (a real ticket's kit is read from the cloud save)
+		return {"a": 1 if player.owns("axe") else 0, "p": 1 if player.owns("pickaxe") else 0,
+			"w": prog.rank("woodcutter") if use_progression else 0, "q": prog.rank("quarryman") if use_progression else 0,
+			"f": prog.rank("forager") if use_progression else 0}
 	if _net_log and OS.has_feature("web") and _js_test_hook == null:
 		# MP4 browser test only (?nettest=1): window.llTest("tree 3"), ("e"), ("inv").
 		_js_test_hook = JavaScriptBridge.create_callback(_on_js_test)
@@ -9549,6 +9570,7 @@ func mp_stop() -> void:
 	if _mp_visiting:
 		mp_restore_own_world()
 	mp_restore_own_props()
+	mp_restore_own_time()
 	for node in [remote_players, shared_world, shared_props, _net_panel, net]:
 		if node != null and is_instance_valid(node):
 			node.queue_free()
@@ -9858,7 +9880,7 @@ func mp_prop_changed(cell: Vector2i, type_index: int, hp: int, regrow_day: int) 
 func mp_strike_done(cell: Vector2i, item: String, amount: int) -> void:
 	if not ITEM_NAMES.has(item) or amount <= 0:
 		return
-	_gain_from_strike(cell, {item: amount})
+	_gain_from_strike(cell, {item: amount}, true)
 
 
 ## The room gave you what a place held.
@@ -9906,3 +9928,74 @@ func _seat_name(seat: int) -> String:
 		if typeof(m) == TYPE_DICTIONARY and int(m.get("n", -1)) == seat:
 			return "" if str(m.get("id", "")) == str(net.you.get("id", "-")) else str(m.get("name", ""))
 	return ""
+
+
+
+# ---------- MP4: one clock, one settlement for the whole room ----------
+
+var _mp_world_day := -1   # the host's day while you're in its world (-1: your own)
+
+
+## A guest in the host's world: whether this game is someone else's guest now
+## (the host's own game, and a guest who took over as host, are in charge).
+func _mp_guest() -> bool:
+	return _mp_visiting and not (net != null and net.is_host())
+
+
+## The day the world's season and weather go by: the host's in its world.
+func weather_day() -> int:
+	return _mp_world_day if _mp_world_day >= 0 else day
+
+
+## The host's day, season and clock: your sky, light, season and weather follow
+## them in its world. Your own day count (your survival, your saves) stays yours.
+func mp_set_world_time(d: int, se: int, c: float) -> void:
+	if net == null or net.is_host():
+		return
+	_mp_world_day = maxi(d, 1)
+	clock = clampf(c, 0.0, DAY_LENGTH - 0.01)
+	var season: String = ["spring", "summer", "autumn", "winter"][clampi(se, 0, 3)]
+	if season != world.season:
+		var ground_before: Dictionary = world.terrain_season()
+		world.set_season(season)
+		world.fade_terrain_season(ground_before, SEASON_FADE)
+
+
+## Back to your own world's day and season (leaving the room).
+func mp_restore_own_time() -> void:
+	if _mp_world_day < 0:
+		return
+	_mp_world_day = -1
+	if season_of(day) != world.season:
+		var ground_before: Dictionary = world.terrain_season()
+		world.set_season(season_of(day))
+		world.fade_terrain_season(ground_before, SEASON_FADE)
+
+
+## The host: a guest moves `a` of `item` into ("put") or out of ("take") the
+## chest at `cell`. Returns [ok, how many moved, why not].
+func mp_guest_chest(o: String, cell: Vector2i, item: String, a: int) -> Array:
+	var b: Structure = _building_at(cell)
+	if b == null or b.kind != "chest":
+		return [false, 0, "There's no chest there any more."]
+	if not ITEM_NAMES.has(item) or a <= 0:
+		return [false, 0, "That can't go in a chest."]
+	if o == "put":
+		b.items[item] = int(b.items.get(item, 0)) + a
+	else:
+		a = mini(a, int(b.items.get(item, 0)))
+		if a <= 0:
+			return [false, 0, "The chest has none left."]
+		b.items[item] = int(b.items[item]) - a
+		if int(b.items[item]) <= 0:
+			b.items.erase(item)
+	_save_timer = SAVE_INTERVAL - 1.0
+	if hud.is_inventory_open() and _store_of == b:
+		hud.show_storage(_storage_model(), _on_storage_action)
+	return [true, a, ""]
+
+
+## A guest: the host's game moved it (or not); the storage screen shows the chest now.
+func mp_chest_done() -> void:
+	if hud.is_inventory_open() and _store_kind == "chest" and _store_of != null and is_instance_valid(_store_of):
+		hud.show_storage(_storage_model(), _on_storage_action)

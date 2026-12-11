@@ -84,6 +84,7 @@ func _on_closed(_code: String, _text: String) -> void:
 	world_ready = false
 	found.clear()
 	main.mp_restore_own_props()
+	main.mp_restore_own_time()
 
 
 func _on_error(code: String, _text: String) -> void:
@@ -130,7 +131,8 @@ func request_strike(cell: Vector2i, kind: String) -> bool:
 	if not world_ready:
 		main.hud.toast(WHY["world_loading"])
 		return false
-	_send_request({"t": "ga", "c": [cell.x, cell.y]}, {"what": "strike", "cell": cell, "kind": kind})
+	var held := 1 if main.player.holding("axe") else (2 if main.player.holding("pickaxe") else 0)
+	_send_request({"t": "ga", "c": [cell.x, cell.y], "h": held}, {"what": "strike", "cell": cell, "kind": kind})
 	stats["strikes_sent"] += 1
 	return true
 
@@ -144,6 +146,26 @@ func request_search(place_id: String) -> bool:
 		return false
 	_send_request({"t": "lt", "p": place_id}, {"what": "search", "place": place_id})
 	return true
+
+
+## Your saved tools and skills, read again by the room (after the game saved to
+## the cloud: a new axe, a new rank). At most once every 20 seconds.
+func refresh_kit() -> void:
+	if not active() or not supported:
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _kit_at < 20.0:
+		return
+	_kit_at = now
+	net.ticket_source.call(net.room, func(ok: bool, data: Dictionary) -> void:
+		if ok and data.has("ticket") and net != null and net.is_joined():
+			net.send_message({"t": "kt", "ticket": str(data["ticket"])}))
+
+
+var _kit_at := -100.0
+var _told_no_tool := false
+const CLOCK_EVERY := 15.0
+var _clock_t := 0.0
 
 
 ## A place you found: news for the others. The room checks you're near it, so
@@ -207,6 +229,13 @@ func _on_message(m: Dictionary) -> void:
 			_on_search_answer(m)
 		"lx":
 			main.mp_place_taken(str(m.get("p", "")), int(m.get("n", 0)))
+		"tm":
+			main.mp_set_world_time(int(m.get("d", 1)), int(m.get("se", 0)), float(m.get("c", 0.0)))
+		"kk":
+			_told_no_tool = false
+			stats["kits"] = int(stats.get("kits", 0)) + 1
+			if log_lines:
+				print("NET_PROPS kit %s" % [m.get("kit", {})])
 		"dx":
 			var id := str(m.get("p", ""))
 			if _finds.has(id):
@@ -263,7 +292,11 @@ func _on_strike_answer(m: Dictionary) -> void:
 	stats["last_answer_ms"] = Time.get_ticks_usec() / 1000.0 - float(p["sent_ms"])
 	if int(m.get("ok", 0)) == 1:
 		stats["strikes_ok"] += 1
-		main.mp_strike_done(p["cell"], str(m.get("i", "")), int(m.get("a", 0)))
+		main.mp_strike_done(p["cell"], str(m.get("i", "")), int(m.get("a", 0)))   # (the full yield: the room worked it out)
+		if int(m.get("nt", 0)) == 1 and not _told_no_tool:
+			_told_no_tool = true
+			main.hud.toast("Your tool isn't in your saved game yet, so this counts as by hand. It will once the game saves.")
+			refresh_kit()
 		if log_lines:
 			print("NET_PROPS strike ok %d,%d %s %d (%.0f ms)" % [p["cell"].x, p["cell"].y, m.get("i", ""), int(m.get("a", 0)), float(stats["last_answer_ms"])])
 	else:
@@ -325,9 +358,12 @@ func _host_tell_changes() -> void:
 	for i in range(0, new_cells.size(), 150):
 		net.send_message({"t": "pk", "c": new_cells.slice(i, i + 150)})
 		stats["cleared_sent"] += mini(150, new_cells.size() - i)
-	var day: int = main.day
+	var day: int = main.weather_day()   # (the world's day: a guest who took over as host keeps the room's)
 	var season: String = main.world.season
-	if day != _day_sent or season != _season_sent:
+	_clock_t -= CHECK_EVERY
+	if day != _day_sent or season != _season_sent or _clock_t <= 0.0:
 		_day_sent = day
 		_season_sent = season
-		net.send_message({"t": "dy", "d": day, "se": maxi(0, SEASONS.find(season))})
+		_clock_t = CLOCK_EVERY
+		# (with the clock: everyone's time of day, season and weather follow the host's)
+		net.send_message({"t": "dy", "d": day, "se": maxi(0, SEASONS.find(season)), "c": snappedf(main.clock, 0.1)})

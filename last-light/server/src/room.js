@@ -15,13 +15,13 @@
 // carry play; this object stays the room's coordinator either way.
 import {
   CLOSE, MAX_PLAYERS, HEARTBEAT_MS, TIMEOUT_MS, AUTH_TIMEOUT_MS, GRACE_MS, EMPTY_ROOM_MS, MAX_BAD,
-  PROTOCOL_MAX, parseMessage, takeToken, verifyTicket, negotiate, validateMove, validateLook, validateBuild,
+  PROTOCOL_MAX, parseMessage, takeToken, verifyTicket, negotiate, validateMove, validateLook, validateBuild, validateChest,
   MAX_WORLD_CHUNKS, INVITE_TTL_MS, INVITE_SECRET, FAIL_WINDOW_MS, FAIL_PID_MAX, FAIL_ROOM_MAX, DIRECTORY,
   DIRECTORY_PAGE, DIRECTORY_STALE_MS, newInviteSecret, cleanLobbyName, validateSettings,
 } from "./mp.js";
 import {
   CHANGE_TYPES, LOOT, REACH_GATHER_M, REACH_LOOT_M, REACH_FIND_M, STRIKE_MIN_MS, inWorld, cellIndex, propAt, strike,
-  regrown, cleanChange, place, distToCell,
+  regrown, cleanChange, place, distToCell, fullYield, DAY_LENGTH_S,
 } from "./world.js";
 import { WORLD_SIZE } from "./world_table.js";
 
@@ -176,6 +176,12 @@ export class GameRoom {
       case "pk":
       case "dy":
         return this.state.blockConcurrencyWhile(() => this.onShared(ws, att, msg, now));
+      case "kt":
+        return this.state.blockConcurrencyWhile(() => this.onKit(ws, att, msg));
+      case "cq":
+        return this.onChestRequest(ws, att, msg);
+      case "ca":
+        return this.onChestAnswer(ws, att, msg);
       case "leave": {
         att.stage = "left";
         ws.serializeAttachment(att);
@@ -409,6 +415,7 @@ export class GameRoom {
     att.v = v;
     att.n = n;
     att.play = meta.phase === "playing";
+    att.kit = ticket.k ?? null;   // MP4: tools and gathering skills, from the cloud save (signed)
     delete att.mv;
     ws.serializeAttachment(att);
     const list = this.listOf(members);
@@ -629,11 +636,14 @@ export class GameRoom {
     meta.host = pid ?? null;
     meta.hostName = pid ? members[pid]?.name ?? "" : "";
     await this.state.storage.put("meta", meta);
-    const keys = ["wd_meta"];
-    for (let i = 0; i < MAX_WORLD_CHUNKS; i++) keys.push(`wd:${i}`);
-    await this.state.storage.delete(keys);
-    await this.forgetSharedWorld();   // MP4: the trees and finds were the old host's world too
-    if (meta.phase === "playing") await this.askHostForWorld(meta);
+    // MP4: the shared world carries on: the settlement (as last sent), the felled
+    // trees, searched places and finds stay as they are, and the new host's game
+    // takes charge of that same world (it already shows it, as a guest).
+    const wm = await this.worldMeta();
+    if (wm.from) {
+      wm.from = meta.host;
+      await this.state.storage.put("wm", wm);
+    }
   }
 
   lobbyState(meta, members) {
@@ -818,6 +828,64 @@ export class GameRoom {
     if (att?.pid === hostOf(meta) && wm.from !== att.pid) return this.send(ws, { t: "wq" });
     if (wm.from) await this.sendSharedWorld(ws, wm);
     else this.send(ws, { t: "pn" });
+    const tm = this.worldTime(wm);
+    if (tm && att?.pid !== hostOf(meta)) this.send(ws, { t: "tm", ...tm });
+  }
+
+  // The host's day and clock as of now (it moves on while the host is quiet).
+  worldTime(wm) {
+    if (wm.clock === undefined) return null;
+    let c = wm.clock + (Date.now() - (wm.clockAt ?? Date.now())) / 1000;
+    let d = wm.day ?? 0;
+    while (c >= DAY_LENGTH_S) {
+      c -= DAY_LENGTH_S;
+      d += 1;
+    }
+    return { d, se: wm.se ?? 0, c: Math.round(c * 10) / 10 };
+  }
+
+  // A fresh ticket for the same player in this room: the kit as their latest cloud
+  // save has it (after they saved a new tool or skill). Good once, like a join.
+  async onKit(ws, att, msg) {
+    const meta = await this.state.storage.get("meta");
+    let t;
+    try {
+      t = await verifyTicket(this.env.MP_TICKET_SECRET, msg.ticket, { room: meta?.code });
+    } catch (e) {
+      return this.send(ws, { t: "error", code: e.message });
+    }
+    if (t.pid !== att.pid) return this.send(ws, { t: "error", code: "not_you" });
+    const nkey = "n:" + t.n;
+    if (await this.state.storage.get(nkey)) return this.send(ws, { t: "error", code: "ticket_used" });
+    await this.state.storage.put(nkey, t.exp);
+    att.kit = t.k ?? null;
+    ws.serializeAttachment(att);
+    this.send(ws, { t: "kk", kit: att.kit });
+  }
+
+  // MP4: a guest's chest move, passed to the host's game (whose settlement it is)
+  // with the guest's seat; the host's game does it and answers how many moved.
+  async onChestRequest(ws, att, msg) {
+    const why = validateChest(msg);
+    if (why) return this.send(ws, { t: "error", code: why });
+    const meta = await this.state.storage.get("meta");
+    const no = (w) => this.send(ws, { t: "ca", r: msg.r, ok: 0, a: 0, w });
+    if (meta?.phase !== "playing") return no("not_started");
+    if (att.pid === hostOf(meta)) return no("you_are_host");
+    const host = this.hostSocket(meta);
+    if (!host) return no("host_away");
+    this.send(host, { t: "cq", n: att.n, o: msg.o, c: msg.c, k: msg.k, a: msg.a, r: msg.r });
+  }
+
+  async onChestAnswer(ws, att, msg) {
+    const meta = await this.state.storage.get("meta");
+    if (att.pid !== hostOf(meta)) return this.send(ws, { t: "error", code: "not_host" });
+    for (const other of this.state.getWebSockets()) {
+      const a = other.deserializeAttachment();
+      if (a?.stage === "in" && a.n === msg.to) {
+        return this.send(other, { t: "ca", r: msg.r, ok: msg.ok ? 1 : 0, a: Math.max(0, Math.min(100000, msg.a ?? 0)), w: (msg.w ?? "").slice(0, 120) });
+      }
+    }
   }
 
   // Everything changed in the room's world, to one player (on joining, or when a host's world arrives).
@@ -874,10 +942,12 @@ export class GameRoom {
     if (s.why) return fail(s.why);
     const i = cellIndex(x, z);
     ch.set(i, s.entry);
-    this.stats = this.stats ?? { strikes: 0, searches: 0, finds: 0 };
-    this.stats.strikes++;
+    // The full yield: the tool in hand, if the saved kit has it, and the skills.
+    this.carry ??= new Map();
+    if (!this.carry.has(att.pid)) this.carry.set(att.pid, {});
+    const y = fullYield(s.item, s.amount, msg.h ?? 0, att.kit, this.carry.get(att.pid));
     return {
-      ans: { ok: 1, i: s.item, a: s.amount, c: [x, z] },
+      ans: { ok: 1, i: s.item, a: y.amount, b: s.amount, c: [x, z], ...(y.toolMissing ? { nt: 1 } : {}) },
       put: this.areasOf([i]),
       tell: { t: "pc", n: att.n, c: [[x, z, ...s.entry]] },
     };
@@ -977,8 +1047,18 @@ export class GameRoom {
   // The host's day and season: what grows back, and whether bushes bear.
   async onDay(ws, msg) {
     if (msg.d < 0 || msg.d >= 1e6 || ![0, 1, 2, 3].includes(msg.se)) return this.send(ws, { t: "error", code: "bad_day" });
+    if (msg.c !== undefined && (msg.c < 0 || msg.c > DAY_LENGTH_S)) return this.send(ws, { t: "error", code: "bad_day" });
     const wm = await this.worldMeta();
-    if (wm.day === msg.d && wm.se === msg.se) return;
+    // The host's clock: everyone's time of day, season and weather follow it (tm).
+    if (msg.c !== undefined) {
+      wm.clock = msg.c;
+      wm.clockAt = Date.now();
+      this.broadcast({ t: "tm", d: msg.d, se: msg.se, c: msg.c }, ws);
+    }
+    if (wm.day === msg.d && wm.se === msg.se) {
+      if (msg.c !== undefined) await this.state.storage.put("wm", wm);
+      return;
+    }
     wm.day = msg.d;
     wm.se = msg.se;
     await this.state.storage.put("wm", wm);

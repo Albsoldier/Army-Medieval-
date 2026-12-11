@@ -31,6 +31,12 @@ export const REACH_GATHER_M = 3.5;
 export const REACH_LOOT_M = 5;
 export const REACH_FIND_M = 14;
 export const STRIKE_MIN_MS = 200;   // the game swings at most every 0.3 s
+// main.gd AXE_WOOD, PICK_STONE, PICK_ORE: per strike with the tool in hand.
+export const TOOL_YIELD = 20;
+// progression.gd: Woodcutter and Quarryman +10% a rank (the fraction carried to
+// the next strike), Forager one more handful a rank.
+export const SKILL_SHARE = 0.1;
+export const DAY_LENGTH_S = 960;   // main.gd DAY_LENGTH
 
 let base = null;   // Uint8Array(WORLD_SIZE^2): each cell's starting prop (index into PROP_KINDS)
 
@@ -94,6 +100,26 @@ export function strike(prop, day, season) {
   }
   const rd = REGROW_DAYS[type] ? day + REGROW_DAYS[type] : prop.rd;
   return { item, amount, entry: [CHANGE_TYPES.indexOf(type), hp, rd] };
+}
+
+// A strike's full yield, as main.gd works it out (_tool_bonus, _skill_yield):
+// the tool counts only if it's in hand AND in the player's saved kit. `carry`
+// (per item, kept by the room per player) holds the skills' fractions.
+export function fullYield(item, base, held, kit, carry) {
+  const k = kit ?? { a: 0, p: 0, w: 0, q: 0, f: 0 };
+  let amount = base;
+  let toolMissing = false;
+  if (item === "wood" && held === 1) (k.a ? (amount *= TOOL_YIELD) : (toolMissing = true));
+  if (["stone", "ore", "gold"].includes(item) && held === 2) (k.p ? (amount *= TOOL_YIELD) : (toolMissing = true));
+  if (item === "berries") return { amount: amount + k.f, toolMissing };
+  const share = item === "wood" ? k.w * SKILL_SHARE : ["stone", "ore", "gold"].includes(item) ? k.q * SKILL_SHARE : 0;
+  if (share > 0) {
+    const extra = amount * share + (carry[item] ?? 0);
+    const whole = Math.floor(extra + 0.0001);
+    carry[item] = Math.max(extra - whole, 0);
+    amount += whole;
+  }
+  return { amount, toolMissing };
 }
 
 // world.gd regrow: changes whose day has come are removed (the cell is as it grew).

@@ -133,6 +133,8 @@ func _part_host() -> void:
 	var own: Vector2i = trees[0]
 	for i in 3:
 		m.world.harvest(own, m.day)   # (felled before the session: the host's own world)
+	m.player.has_axe = true   # (in the kit the ticket carries: dev tickets take it from the game, real ones from the cloud save)
+	m.player.equipped = "axe"
 	m.mp_start("new")
 	var ready := await _until(func(): return m.net.is_joined() and m.shared_props.world_ready, 10.0)
 	_check(ready and int(m.shared_props.stats["baseline_sent"]) == 1, "host_world_sent_when_asked",
@@ -152,8 +154,8 @@ func _part_host() -> void:
 	var at_once := int(m.player.count("wood")) - wood0
 	var got := await _until(func(): return int(m.player.count("wood")) > wood0, 5.0)
 	var seen := await _until(func(): return not _got(g, func(x): return x["t"] == "pc" and (x["c"] as Array).any(func(r): return int(r[0]) == t1.x and int(r[1]) == t1.y)).is_empty(), 5.0)
-	_check(got and at_once == 0 and int(m.player.count("wood")) - wood0 == 1 and int(m.world.get_prop(t1)["hp"]) == 2 and seen, "host_strike_through_room",
-		"nothing before the answer %s; +%d wood; tree hp %d; guest saw it %s; answer %.0f ms" % [at_once == 0, int(m.player.count("wood")) - wood0,
+	_check(got and at_once == 0 and int(m.player.count("wood")) - wood0 == 20 and int(m.world.get_prop(t1)["hp"]) == 2 and seen, "host_strike_through_room",
+		"nothing before the answer %s; +%d wood (axe: the room's count); tree hp %d; guest saw it %s; answer %.0f ms" % [at_once == 0, int(m.player.count("wood")) - wood0,
 		int(m.world.get_prop(t1)["hp"]), seen, float(m.shared_props.stats["last_answer_ms"])])
 	# The guest strikes another tree: the host's world shows it.
 	var t2: Vector2i = trees[2]
@@ -178,6 +180,14 @@ func _part_host() -> void:
 	m.world.prop_changes[t3] = {"type": "cleared", "hp": 0, "regrow_day": 0}
 	var cleared := await _until(func(): return not _got(g, func(x): return x["t"] == "pc" and (x["c"] as Array).any(func(r): return int(r[0]) == t3.x and int(r[1]) == t3.y and int(r[2]) == 7)).is_empty(), 5.0)
 	_check(cleared, "host_cleared_ground_told", "guest told %s" % cleared)
+	# The host's clock reaches the guest.
+	var tm_before := _got(g, func(x): return x["t"] == "tm").size()
+	m.shared_props._clock_t = 0.0
+	var tm_ok := await _until(func(): return _got(g, func(x): return x["t"] == "tm").size() > tm_before, 5.0)
+	var host_clock: float = m.clock
+	var tm: Dictionary = _got(g, func(x): return x["t"] == "tm").back() if tm_ok else {}
+	_check(tm_ok and int(tm.get("d", 0)) == m.day and absf(float(tm.get("c", -99.0)) - host_clock) < 3.0, "host_clock_sent",
+		"guest told day %s, clock %s (host's %.1f when it arrived)" % [tm.get("d", "-"), tm.get("c", "-"), host_clock])
 	g.leave()
 	m.mp_stop()
 	m.queue_free()
@@ -204,11 +214,19 @@ func _part_guest() -> void:
 	for i in 3:
 		m.world.harvest(my_felled, m.day)
 	m.poi_looted[str(mine["id"])] = true
+	m.player.has_axe = false   # (Part A's save gave this survivor an axe: start without, to see one arrive)
+	m.player.equipped = "hands"
 	m.mp_start(h.room)
 	var ready := await _until(func(): return m.net.is_joined() and m.shared_props.world_ready, 10.0)
 	_check(ready and m.world.prop_type(hosts_felled) == "stump" and m.world.prop_type(my_felled) == "tree" and m.poi_looted.has(str(cave["id"])) and not m.poi_looted.has(str(mine["id"])),
 		"guest_shows_room_world", "ready %s; host's felled: %s; own felled: %s; host's searched place %s; own searched hidden %s" % [ready,
 		m.world.prop_type(hosts_felled), m.world.prop_type(my_felled), m.poi_looted.has(str(cave["id"])), not m.poi_looted.has(str(mine["id"]))])
+	# The host's day, season and clock: the guest's sky follows them; its own day stays.
+	var own_day: int = m.day
+	h.send_message({"t": "dy", "d": own_day + 6, "se": 2, "c": 500.0})
+	var timed := await _until(func(): return absf(m.clock - 500.0) < 3.0 and m.world.season == "autumn", 5.0)
+	_check(timed and m.weather_day() == own_day + 6 and m.day == own_day, "guest_follows_host_clock",
+		"clock %.1f; season %s; weather's day %d; own day still %d" % [m.clock, m.world.season, m.weather_day(), m.day])
 	# Saving now keeps the guest's own world.
 	m.save_game()
 	var saved: Dictionary = SaveGame.read()
@@ -226,6 +244,25 @@ func _part_guest() -> void:
 	var got := await _until(func(): return int(m.player.count("wood")) > wood0, 5.0)
 	var host_saw := await _until(func(): return not _got(h, func(x): return x["t"] == "pc" and (x["c"] as Array).any(func(r): return int(r[0]) == t.x and int(r[1]) == t.y)).is_empty(), 5.0)
 	_check(got and host_saw and int(m.world.get_prop(t)["hp"]) == 2, "guest_strike_through_room", "+%d wood; host told %s" % [int(m.player.count("wood")) - wood0, host_saw])
+	# A new axe the room doesn't know yet (not in the kit it joined with): by hand,
+	# and the kit is read again; then the axe counts.
+	m.player.has_axe = true
+	m.player.equipped = "axe"
+	await _until(func(): return false, 0.4)
+	var w1 := int(m.player.count("wood"))
+	m.action_cooldown = 0.0
+	m._interact()
+	await _until(func(): return int(m.player.count("wood")) > w1, 5.0)
+	var by_hand := int(m.player.count("wood")) - w1
+	var kit := await _until(func(): return int(m.shared_props.stats.get("kits", 0)) >= 1, 8.0)
+	await _until(func(): return false, 0.4)
+	var w2 := int(m.player.count("wood"))
+	m.action_cooldown = 0.0
+	m._interact()
+	await _until(func(): return int(m.player.count("wood")) > w2, 5.0)
+	_check(by_hand == 1 and kit and int(m.player.count("wood")) - w2 == 20, "new_axe_counted_after_kit_refresh",
+		"before the room knew: +%d; kit read again %s; after: +%d" % [by_hand, kit, int(m.player.count("wood")) - w2])
+	m.player.equipped = "hands"
 	# A place: found (told to the host), searched through the room (once).
 	var target := _place_of(m, ["cave", "ruins", "shipwreck", "lighthouse", "camp"], str(cave["id"]))
 	if str(target["id"]) == str(mine["id"]):
@@ -259,6 +296,7 @@ func _part_guest() -> void:
 	await _until(func(): return false, 0.5)
 	_check(m.world.prop_type(my_felled) == "stump" and m.world.prop_type(hosts_felled) == "tree" and m.poi_looted.has(str(mine["id"])) and not m.poi_looted.has(str(cave["id"])),
 		"leaving_brings_own_world_back", "own felled: %s; host's: %s; own searched %s" % [m.world.prop_type(my_felled), m.world.prop_type(hosts_felled), m.poi_looted.has(str(mine["id"]))])
+	_check(m.weather_day() == m.day and m.world.season == m.season_of(m.day), "leaving_brings_own_time_back", "weather's day %d, season %s" % [m.weather_day(), m.world.season])
 	h.leave()
 	m.queue_free()
 	await _until(func(): return false, 1.0)

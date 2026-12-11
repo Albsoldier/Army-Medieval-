@@ -81,3 +81,34 @@ test("MP4: the shared-world messages are validated", () => {
   assert.ok(ok({ t: "dy", d: 3, se: 1 }).msg);
   assert.ok(ok({ t: "pw", s: 1, i: 0, of: 1, d: "x".repeat(9000) }).msg);   // (larger, like the host's buildings)
 });
+
+test("MP4: the kit comes from the cloud save and is signed into tickets", async () => {
+  const { kitFromSave, cleanKit, signTicket, verifyTicket, validateChest } = await import("../src/mp.js");
+  assert.deepEqual(kitFromSave({ player: { tools: ["axe", "spear"] }, progression: { ranks: { woodcutter: 2, quarryman: 1, forager: 2 } } }), { a: 1, p: 0, w: 2, q: 1, f: 2 });
+  assert.deepEqual(kitFromSave(null), { a: 0, p: 0, w: 0, q: 0, f: 0 });
+  assert.deepEqual(cleanKit({ a: 5, w: -1, q: 9, f: 1.5 }), { a: 0, p: 0, w: 0, q: 0, f: 0 });   // (out of range: nothing)
+  const secret = "test-secret-0123456789abcdef";
+  const t = await signTicket(secret, { pid: "p", name: "n", kit: { a: 1, w: 3 } });
+  assert.deepEqual((await verifyTicket(secret, t)).k, { a: 1, p: 0, w: 3, q: 0, f: 0 });
+  assert.equal((await verifyTicket(secret, await signTicket(secret, { pid: "p", name: "n" }))).k, null);
+  assert.equal(validateChest({ o: "put", c: [1, 2], k: "wood", a: 3, r: 1 }), "");
+  for (const bad of [{ o: "steal", c: [1, 2], k: "wood", a: 3, r: 1 }, { o: "put", c: [1, 2], k: "Wood!", a: 3, r: 1 }, { o: "take", c: [1, 2], k: "wood", a: 0, r: 1 }, { o: "put", c: [2000, 2], k: "wood", a: 1, r: 1 }]) {
+    assert.equal(validateChest(bad), "bad_request");
+  }
+});
+
+test("MP4: the room works out a strike's yield as the game does", async () => {
+  const { fullYield } = await import("../src/world.js");
+  const carry = {};
+  assert.deepEqual(fullYield("wood", 1, 1, { a: 1, p: 0, w: 0, q: 0, f: 0 }, carry), { amount: 20, toolMissing: false });
+  assert.deepEqual(fullYield("wood", 1, 1, { a: 0, p: 1, w: 0, q: 0, f: 0 }, carry), { amount: 1, toolMissing: true });
+  assert.deepEqual(fullYield("stone", 1, 2, { a: 0, p: 1, w: 0, q: 0, f: 0 }, carry), { amount: 20, toolMissing: false });
+  assert.deepEqual(fullYield("gold", 1, 1, { a: 1, p: 1, w: 0, q: 0, f: 0 }, carry), { amount: 1, toolMissing: false });   // (an axe on gold: by hand)
+  assert.equal(fullYield("berries", 3, 0, { a: 0, p: 0, w: 0, q: 0, f: 2 }, carry).amount, 5);
+  // Woodcutter 1 by hand: +10% of 1, carried: one extra wood in ten strikes.
+  const c2 = {};
+  let total = 0;
+  for (let i = 0; i < 10; i++) total += fullYield("wood", 1, 0, { a: 0, p: 0, w: 1, q: 0, f: 0 }, c2).amount;
+  assert.equal(total, 11);
+  assert.equal(fullYield("wood", 1, 1, null, {}).amount, 1);   // (no kit: bare hands)
+});
