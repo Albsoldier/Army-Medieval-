@@ -547,6 +547,221 @@ async function scenarioTimings() {
   check("empty_room_is_removed", w?.code === "no_such_room", w?.code ?? w?.t);
 }
 
+// ---------- MP2: movement ----------
+
+// n players in a room, all walking circles at `hz` updates a second for
+// `seconds`. Measures relay latency (sent -> received by each other player, one
+// clock: the same process), messages and bytes per player and for the room.
+async function scenarioMovement(n, hz = 12, seconds = 10) {
+  const host = await newPlayer("MvHost");
+  const room = await createRoom(host);
+  const joined = await joinMany(room, n, `M${n}-`);
+  const seats = joined.map(({ w }) => w.you.n);
+  const sentAt = joined.map(() => new Map());
+  const errs = {};
+  const lat = [];
+  let relayed = 0;
+  const startBytes = joined.map(({ c }) => [c.bytesOut, c.bytesIn, c.sent, c.recv]);
+  for (const [i, { c }] of joined.entries()) {
+    c.onPm = (m) => {
+      const from = seats.indexOf(m.n);
+      const at = sentAt[from]?.get(m.q);
+      if (at) lat.push(performance.now() - at);
+      relayed++;
+    };
+  }
+  for (const { c } of joined) {
+    const orig = c.ws.onmessage;
+    c.ws.onmessage = (ev) => {
+      orig(ev);
+      const m = c.msgs[c.msgs.length - 1];
+      if (m?.t === "pm") c.onPm(m);
+      else if (m?.t === "error") errs[`${m.code}:${m.msg}`] = (errs[`${m.code}:${m.msg}`] ?? 0) + 1;
+      c.msgs.length = 0;   // (don't keep thousands)
+    };
+  }
+  const before = workerdStats();
+  const t0 = performance.now();
+  let q = 0;
+  const period = 1000 / hz;
+  while (performance.now() - t0 < seconds * 1000) {
+    q++;
+    const tt = (performance.now() - t0) / 1000;
+    for (const [i, { c }] of joined.entries()) {
+      const a = tt * 0.8 + i;   // ~6 m/s round a 7.5 m circle
+      sentAt[i].set(q, performance.now());
+      c.send({ v: 1, t: "mv", p: [500 + i * 3 + Math.cos(a) * 7.5, 2.5, 500 + Math.sin(a) * 7.5], y: Math.atan2(Math.sin(a), Math.cos(a)), s: 2, f: 0, q });
+    }
+    await sleep(period);
+  }
+  await sleep(500);
+  const after = workerdStats();
+  const secs = (performance.now() - t0) / 1000;
+  const expected = q * n * (n - 1);
+  const per = joined.map(({ c }, i) => ({ up: (c.bytesOut - startBytes[i][0]) / secs, down: (c.bytesIn - startBytes[i][1]) / secs,
+    out: (c.sent - startBytes[i][2]) / secs, in: (c.recv - startBytes[i][3]) / secs }));
+  const avg = (k) => +(per.reduce((s, x) => s + x[k], 0) / per.length).toFixed(1);
+  results.measurements[`movement_${n}`] = {
+    players: n, hz, seconds: +secs.toFixed(1), sent: q * n, relayed, expected_relayed: expected,
+    relay_latency_ms: stats(lat),
+    per_player: { up_bytes_s: avg("up"), down_bytes_s: avg("down"), msgs_out_s: avg("out"), msgs_in_s: avg("in") },
+    room: { bytes_s_in: +(avg("up") * n).toFixed(0), bytes_s_out: +(avg("down") * n).toFixed(0), msgs_s_in: +(avg("out") * n).toFixed(1), msgs_s_out: +(avg("in") * n).toFixed(1) },
+    server: before && after ? { before, after, cpu_ticks_used: after.cpu_ticks - before.cpu_ticks } : null,
+  };
+  const s = stats(lat);
+  check(`movement_${n}_players`, relayed === expected && relayed > 0,
+    `errors ${JSON.stringify(errs)}; relayed ${relayed}/${expected}; latency p50 ${s.p50} ms, p95 ${s.p95} ms, max ${s.max} ms`);
+  for (const { c } of joined) c.close();
+  await sleep(300);
+}
+
+// Joining a room where others have moved: the welcome says where they are; a
+// player who stopped sends nothing more, but a newcomer still sees them.
+async function scenarioSnapshot() {
+  const host = await newPlayer("SnapHost");
+  const room = await createRoom(host);
+  const [a, b] = await joinMany(room, 2, "Snap-");
+  a.c.send({ v: 1, t: "mv", p: [300, 4, 310], y: 1.5, s: 0, f: 0, q: 1 });
+  b.c.send({ v: 1, t: "mv", p: [302, 4, 312], y: -1, s: 1, f: 0, q: 1 });
+  await sleep(300);
+  const late = new Client("late");
+  const w = await late.join(room, await newPlayer("Late"));
+  const st = w?.states ?? [];
+  const sa = st.find((x) => x.n === a.w.you.n);
+  const sb = st.find((x) => x.n === b.w.you.n);
+  const seatsUnique = new Set(w?.members?.map((m) => m.n)).size === 3;
+  check("snapshot_for_newcomer", st.length === 2 && sa?.p?.[0] === 300 && sb?.s === 1 && seatsUnique,
+    `states ${JSON.stringify(st.map((x) => [x.n, x.p, x.s]))}, seats ${w?.members?.map((m) => m.n)}`);
+  // The newcomer's own first state reaches the others, with its seat.
+  late.send({ v: 1, t: "mv", p: [305, 4, 305], y: 0, s: 0, f: 8, q: 1 });
+  const got = await a.c.wait((m) => m.t === "pm" && m.n === w.you.n);
+  check("newcomer_state_reaches_others", !!got && got.p[0] === 305, JSON.stringify(got));
+  // Leaving: the others hear it with the seat number, to remove the character.
+  late.send({ v: 1, t: "leave" });
+  const left = await a.c.wait((m) => m.t === "presence" && m.event === "leave" && m.who?.n === w.you.n);
+  check("leave_names_the_seat", !!left, JSON.stringify(left?.who));
+  a.c.close();
+  b.c.close();
+  await sleep(300);
+}
+
+// Bad movement over the wire: refused, not relayed, and nobody can speak for another.
+async function scenarioMoveValidation() {
+  const host = await newPlayer("VHost");
+  const room = await createRoom(host);
+  const [a, b] = await joinMany(room, 2, "V-");
+  const relayedToB = () => b.c.msgs.filter((m) => m.t === "pm").length;
+  a.c.send({ v: 1, t: "mv", p: [500, 2, 500], y: 0, s: 0, f: 0, q: 1 });
+  await b.c.wait((m) => m.t === "pm");
+  const base = relayedToB();
+  const cases = [
+    ["impersonation_field_refused", { v: 1, t: "mv", p: [500, 2, 500], y: 0, s: 0, f: 0, q: 2, n: b.w.you.n }, "unknown_field"],
+    ["out_of_bounds_refused", { v: 1, t: "mv", p: [5000, 2, 500], y: 0, s: 0, f: 0, q: 3 }, "bad_move"],
+    ["too_fast_refused", { v: 1, t: "mv", p: [300, 2, 310], y: 0, s: 0, f: 0, q: 4 }, "bad_move"],
+    ["open_sea_on_foot_refused", { v: 1, t: "mv", p: [500, 0, 20], y: 0, s: 0, f: 8, q: 5 }, "bad_move"],
+    ["bad_state_refused", { v: 1, t: "mv", p: [500, 2, 500], y: 0, s: 7, f: 0, q: 6 }, "bad_move"],
+    ["stale_sequence_refused", { v: 1, t: "mv", p: [500, 2, 500], y: 0, s: 0, f: 0, q: 1 }, "bad_move"],
+    ["nan_position_refused", '{"v":1,"t":"mv","p":[null,2,500],"y":0,"s":0,"f":0,"q":7}', "bad_field"],
+  ];
+  for (const [name, msg, code] of cases) {
+    await sleep(1100);   // (one bad_move error a second is reported)
+    a.c.msgs.length = 0;
+    a.c.send(msg);
+    const e = await a.c.wait((m) => m.t === "error", 2000);
+    check(name, e?.code === code, `${e?.code} ${e?.msg ?? ""}`);
+  }
+  await sleep(300);
+  check("refused_moves_not_relayed", relayedToB() === base, `relayed after the first: ${relayedToB() - base}`);
+  // A legitimate jump with the teleport flag is relayed; and the sender's seat is the server's.
+  a.c.send({ v: 1, t: "mv", p: [300, 2, 310], y: 0, s: 0, f: 8, q: 10 });
+  const tp = await b.c.wait((m) => m.t === "pm" && m.q === 10);
+  check("teleport_relayed_with_server_seat", tp?.n === a.w.you.n && tp.p[0] === 300, JSON.stringify(tp));
+  // Out on the open sea in a boat (the boat flag): fine.
+  await sleep(2100);
+  a.c.send({ v: 1, t: "mv", p: [500, 0.5, 20], y: 0, s: 0, f: 8 | 4 | 2048, q: 11 });
+  const sea = await b.c.wait((m) => m.t === "pm" && m.q === 11);
+  check("open_sea_in_a_boat_relayed", !!sea && (sea.f & 2048) !== 0, JSON.stringify(sea?.p));
+  // Not authenticated: a move is refused like anything else.
+  const x = new Client("x");
+  await x.open(room);
+  x.send({ v: 1, t: "mv", p: [1, 1, 1], y: 0, s: 0, f: 0, q: 1 });
+  const e2 = await x.wait((m) => m.t === "error");
+  check("move_before_auth_refused", e2?.code === "not_authenticated", e2?.code);
+  a.c.close();
+  b.c.close();
+  await sleep(300);
+}
+
+// Sending far too often: the room's rate limit closes the socket (4429).
+async function scenarioMoveFlood() {
+  const host = await newPlayer("FHost");
+  const room = await createRoom(host);
+  const [a, b] = await joinMany(room, 2, "F-");
+  for (let q = 1; q <= 120; q++) a.c.send({ v: 1, t: "mv", p: [500, 2, 500], y: 0, s: 0, f: 0, q });
+  const closed = await a.c.waitClose();
+  await sleep(300);
+  const relayed = b.c.msgs.filter((m) => m.t === "pm").length;
+  const limited = [4429, 1006].includes(closed?.code ?? 0) || a.c.msgs.some((m) => m.t === "bye" && m.reason === "rate_limited");
+  check("move_flood_limited_then_closed", relayed < 45 && limited,
+    `relayed ${relayed} of 120, close ${closed?.code}`);
+  b.c.close();
+  await sleep(300);
+}
+
+// Looks, the host's world and build requests (the shared world), over the wire.
+async function scenarioSharedWorld() {
+  const hostP = await newPlayer("WHost");
+  const room = await createRoom(hostP);
+  const host = new Client("host");
+  const hw = await host.join(room, hostP);
+  const [g1] = await joinMany(room, 1, "WG-");
+  // Looks: sent once, passed on, and in a newcomer's welcome.
+  host.send({ v: 1, t: "lk", a: [1, 3, 1, 0], g: [2, -1, 1, 0], h: 5 });
+  const pl = await g1.c.wait((m) => m.t === "pl");
+  check("look_relayed", pl?.n === hw.you.n && pl.a[1] === 3 && pl.g[0] === 2 && pl.h === 5, JSON.stringify(pl));
+  g1.c.send({ v: 1, t: "lk", a: [9, 0, 0, 0], g: [0, 0, 0, 0], h: 0 });
+  const bad = await g1.c.wait((m) => m.t === "error" && m.code === "bad_look");
+  check("bad_look_refused", !!bad, bad?.code);
+  // The host's world, in two chunks; relayed; a guest can't send one.
+  const world = JSON.stringify({ structures: Array.from({ length: 400 }, (_, i) => [500 + (i % 20), 480 + Math.floor(i / 20), "wall", 100, {}]) });
+  const half = Math.ceil(world.length / 2);
+  host.send({ v: 1, t: "wd", s: 1, i: 0, of: 2, d: world.slice(0, half) });
+  host.send({ v: 1, t: "wd", s: 1, i: 1, of: 2, d: world.slice(half) });
+  await g1.c.wait((m) => m.t === "wd" && m.i === 1);
+  const got = g1.c.msgs.filter((m) => m.t === "wd" && m.s === 1).sort((a, b) => a.i - b.i).map((m) => m.d).join("");
+  check("host_world_relayed", got === world, `${world.length} bytes in 2 chunks; same: ${got === world}`);
+  g1.c.send({ v: 1, t: "wd", s: 9, i: 0, of: 1, d: "{}" });
+  const nh = await g1.c.wait((m) => m.t === "error" && m.code === "not_host");
+  check("guest_cannot_send_world", !!nh, nh?.code);
+  // A newcomer gets the host's world straight after the welcome.
+  const late = new Client("late");
+  const lw = await late.join(room, await newPlayer("WLate"));
+  await late.wait((m) => m.t === "wd" && m.i === 1);
+  const lateGot = late.msgs.filter((m) => m.t === "wd").sort((a, b) => a.i - b.i).map((m) => m.d).join("");
+  check("newcomer_gets_host_world", lateGot === world && lw.host?.n === hw.you.n && (lw.looks ?? []).some((x) => x.n === hw.you.n),
+    `world same ${lateGot === world}; host seat ${lw.host?.n}; looks ${JSON.stringify(lw.looks)}`);
+  // A guest asks to build: the host gets it with the guest's seat; the answer reaches only that guest.
+  g1.c.send({ v: 1, t: "bq", o: "b", k: "cottage", c: [510, 490], f: 1, r: 42 });
+  const req = await host.wait((m) => m.t === "bq");
+  check("build_request_reaches_host", req?.n === g1.w.you.n && req.k === "cottage" && req.c[0] === 510, JSON.stringify(req));
+  host.send({ v: 1, t: "ba", to: g1.w.you.n, r: 42, ok: 1 });
+  const ans = await g1.c.wait((m) => m.t === "ba");
+  await sleep(300);
+  check("build_answer_to_that_guest_only", ans?.r === 42 && ans.ok === 1 && !late.msgs.some((m) => m.t === "ba"), JSON.stringify(ans));
+  g1.c.send({ v: 1, t: "ba", to: hw.you.n, r: 1, ok: 1 });
+  const nh2 = await g1.c.wait((m) => m.t === "error" && m.code === "not_host" && m !== nh);
+  check("guest_cannot_answer", !!nh2, nh2?.code);
+  // The host away: a request is answered by the room.
+  host.close();
+  await sleep(500);
+  g1.c.send({ v: 1, t: "bq", o: "d", k: "", c: [510, 490], f: 0, r: 43 });
+  const away = await g1.c.wait((m) => m.t === "ba" && m.r === 43);
+  check("host_away_answered", away?.ok === 0 && away.w === "host_away", JSON.stringify(away));
+  g1.c.close();
+  late.close();
+  await sleep(300);
+}
+
 // ---------- Run ----------
 
 const run = async () => {
@@ -562,6 +777,11 @@ const run = async () => {
     if (only("reconnect")) await scenarioReconnect();
     if (only("malformed")) await scenarioMalformedAndRate();
     if (only("bandwidth")) await scenarioBandwidth(8, 30);
+    if (only("snapshot")) await scenarioSnapshot();
+    if (only("movevalid")) await scenarioMoveValidation();
+    if (only("flood")) await scenarioMoveFlood();
+    if (only("shared")) await scenarioSharedWorld();
+    if (only("movement")) for (const n of [2, 4, 8]) await scenarioMovement(n);
   }
   results.passed = pass;
   results.failed = fail;

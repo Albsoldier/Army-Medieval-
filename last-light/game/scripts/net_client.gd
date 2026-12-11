@@ -25,12 +25,24 @@ signal room_status(members: Array)
 signal message_received(msg: Dictionary)   # any type the client doesn't handle itself (MP2)
 signal error_received(code: String, text: String)
 signal closed(code: String, text: String)  # final: no more reconnecting
+## MP2: everyone's last movement, from the welcome (Array of pm-shaped Dictionaries).
+signal states_received(states: Array)
+## MP2: another player's movement {n, p, y, s, f, q, st}.
+signal player_moved(msg: Dictionary)
+## MP2: another player's look {n, a, g, h} (also each one in the welcome).
+signal look_received(msg: Dictionary)
+## MP2, the shared world: a chunk of the host's world {s, i, of, d}; a guest's
+## request to the host {n, o, k, c, f, r}; the host's answer to us {r, ok, w}.
+signal world_chunk(msg: Dictionary)
+signal build_request(msg: Dictionary)
+signal build_answer(msg: Dictionary)
 
 enum State { IDLE, TICKET, CONNECTING, AUTHING, JOINED, RECONNECTING, CLOSED }
 const STATE_NAMES := ["idle", "getting ticket", "connecting", "authenticating", "joined", "reconnecting", "closed"]
 
 const PROTOCOL := 1
 const MAX_MESSAGE := 2048
+const MAX_WORLD_MESSAGE := 16384   # MP2: a chunk of the host's world
 const CONNECT_TIMEOUT := 10.0      # seconds to open the socket and be welcomed
 const MAX_RECONNECTS := 8
 const BACKOFF_BASE := 1.0          # 1, 2, 4, 8 ... seconds, capped, +/- 25 % jitter
@@ -50,6 +62,8 @@ var base_url := ""
 var state: int = State.IDLE
 var room := ""
 var you: Dictionary = {}
+## MP2: the room's host (the player who made it): {id, n}. Their world is the shared one.
+var room_host: Dictionary = {}
 var members: Array = []
 var heartbeat := 5.0
 var server_timeout := 20.0
@@ -62,7 +76,16 @@ var stats := {
 	"reconnects": 0, "attempt": 0, "rtt_ms": -1.0, "rtt_avg_ms": -1.0, "rtt_samples": 0,
 	"errors": [],   # the last few, newest last
 	"connect_ms": -1.0,
+	"mv_sent": 0, "pm_received": 0, "mv_refused": 0,   # MP2
 }
+## MP2: false once the room has refused "mv" as unknown (an older server):
+## movement is then simply not sent, the connection carries on.
+var movement_supported := true
+var _mv_seq := 0
+## The server's clock, estimated from the pongs (ms): server_now_ms().
+var _clock_offset := 0.0
+var _clock_rtt := INF
+var _clock_known := false
 
 var _ws: WebSocketPeer = null
 var _want := false
@@ -194,7 +217,31 @@ func request_status() -> void:
 func send_message(msg: Dictionary) -> bool:
 	if not is_joined():
 		return false
-	return _send_raw(msg)
+	return _send_raw(msg.duplicate())
+
+
+## MP2: your own movement: position (metres), facing (radians), state (0 idle,
+## 1 walk, 2 run), flags (mp.js F). The caller decides when (a few times a
+## second, and only when something changed).
+func send_move(p: Vector3, yaw: float, s: int, f: int) -> bool:
+	if not is_joined() or not movement_supported:
+		return false
+	_mv_seq += 1
+	var ok := _send_raw({"t": "mv", "p": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)],
+		"y": snappedf(wrapf(yaw, -PI, PI), 0.001), "s": s, "f": f, "q": _mv_seq})
+	if ok:
+		stats["mv_sent"] += 1
+	return ok
+
+
+## MP2: whether you are the room's host (whose world everyone shares).
+func is_host() -> bool:
+	return not room_host.is_empty() and str(room_host.get("id", "")) == str(you.get("id", "-"))
+
+
+## MP2: the server's clock now (ms), as well as it can be told from here.
+func server_now_ms() -> float:
+	return Time.get_ticks_usec() / 1000.0 + _clock_offset
 
 
 ## Test hook: drops the socket without a goodbye, as a network failure would.
@@ -321,16 +368,16 @@ func _open_socket(ticket: String) -> void:
 func _send_raw(msg: Dictionary) -> bool:
 	if _ws == null or _ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
 		return false
-	var body := msg.duplicate()
-	body["v"] = PROTOCOL
-	var text := JSON.stringify(body)
-	if text.to_utf8_buffer().size() > MAX_MESSAGE:
+	msg["v"] = PROTOCOL   # (callers pass a fresh Dictionary)
+	var text := JSON.stringify(msg)
+	var size := text.to_utf8_buffer().size()
+	if size > (MAX_WORLD_MESSAGE if str(msg.get("t", "")) == "wd" else MAX_MESSAGE):
 		_note_error("too_large", "A message was too large to send.")
 		return false
 	if _ws.send_text(text) != OK:
 		return false
 	stats["sent"] += 1
-	stats["bytes_sent"] += text.to_utf8_buffer().size()
+	stats["bytes_sent"] += size
 	return true
 
 
@@ -360,12 +407,21 @@ func _on_packet(pkt: PackedByteArray) -> void:
 			server_timeout = maxf(heartbeat * 2.0, float(msg.get("timeout", 20000)) / 1000.0)
 			grace = float(msg.get("grace", 30000)) / 1000.0
 			stats["connect_ms"] = (Time.get_ticks_usec() - _open_usec) / 1000.0
+			_mv_seq = 0   # (the room starts each connection's sequence afresh)
+			if msg.has("st") and not _clock_known:
+				# A first guess from the welcome (one way: half the join's round trip ahead).
+				_clock_offset = float(msg["st"]) - Time.get_ticks_usec() / 1000.0
+				_clock_known = true
 			if state == State.RECONNECTING:
 				stats["reconnects"] += 1
 			stats["attempt"] = 0
 			_since_ping = heartbeat   # measure the round trip straight away
 			_set_state(State.JOINED)
+			room_host = msg.get("host", {})
 			joined.emit(room, you, members)
+			states_received.emit(msg.get("states", []))
+			for lk in msg.get("looks", []):
+				look_received.emit(lk)
 		"pong":
 			var seq := int(msg.get("seq", -1))
 			if _pings.has(seq):
@@ -376,6 +432,18 @@ func _on_packet(pkt: PackedByteArray) -> void:
 				stats["rtt_samples"] = n
 				var avg := float(stats["rtt_avg_ms"])
 				stats["rtt_avg_ms"] = rtt if avg < 0.0 else avg + (rtt - avg) / minf(n, 20.0)
+				if msg.has("st"):
+					# The server's clock at the middle of the round trip. The quickest round
+					# trips give the best estimate; slower ones only nudge it.
+					var mid := (Time.get_ticks_usec() / 1000.0) - rtt / 2.0
+					var off := float(msg["st"]) - mid
+					if rtt <= _clock_rtt * 1.25 or not _clock_known:
+						_clock_offset = off if not _clock_known or _clock_rtt == INF else lerpf(_clock_offset, off, 0.5)
+						_clock_rtt = minf(rtt, _clock_rtt * 1.1 if _clock_rtt != INF else rtt)
+						_clock_known = true
+					else:
+						_clock_offset = lerpf(_clock_offset, off, 0.05)
+						_clock_rtt *= 1.02   # (forget an old best slowly)
 		"presence":
 			members = msg.get("members", members)
 			presence.emit(str(msg.get("event", "")), msg.get("who", {}), members)
@@ -384,8 +452,25 @@ func _on_packet(pkt: PackedByteArray) -> void:
 			room_status.emit(members)
 		"ack":
 			pass
+		"pm":
+			stats["pm_received"] += 1
+			player_moved.emit(msg)
+		"pl":
+			look_received.emit(msg)
+		"wd":
+			world_chunk.emit(msg)
+		"bq":
+			build_request.emit(msg)
+		"ba":
+			build_answer.emit(msg)
 		"error":
 			var code := str(msg.get("code", "error"))
+			if code == "bad_move":
+				stats["mv_refused"] += 1
+			elif code == "unknown_type" and _mv_seq > 0 and movement_supported:
+				movement_supported = false   # an MP1 room: it doesn't take movement
+				_note_error(code, "This room's server doesn't take movement (older version).")
+				return
 			_note_error(code, str(msg.get("msg", code)))
 			error_received.emit(code, str(msg.get("msg", "")))
 		"bye":

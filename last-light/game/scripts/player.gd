@@ -155,6 +155,12 @@ var _look_mesh: GeometryInstance3D  # the ranger's mesh (null for the adventurer
 var _armour_look := ""  # which armour the ranger's shell shows
 
 var dead := false
+## MP2: another player's character, driven by the network (remote_players.gd):
+## no input, no lights of its own; it stands where remote_point says and plays
+## remote_anim ("idle", "walk" or "run"). Off (false) for your own survivor.
+var remote := false
+var remote_point := Vector3.ZERO
+var remote_anim := "idle"
 var _model: Node3D  # turns to face the walking direction
 var _body: CharacterModel
 var _right_hand: Node3D
@@ -277,9 +283,10 @@ func _ready() -> void:
 	add_child(_torch)
 	Art.part(_torch, Art.cylinder(0.03, 0.025, 0.55, 5), Color("6b4a2b"), Vector3(0, 0.12, 0))
 	Art.part(_torch, Art.sphere(0.08, 3, 6), Color(1.0, 0.65, 0.2), Vector3(0, 0.44, 0), Vector3.ZERO, 4.0, true)
-	_torch_light = Art.omni(Color(1.0, 0.72, 0.4), TORCH_RADIUS / World.TILE * 1.3, 2.2)
-	_torch_light.position = Vector3(0, 0.6, 0)
-	_torch.add_child(_torch_light)
+	if not remote:   # (MP2: another player's torch is drawn, but lights nothing: lights are costly)
+		_torch_light = Art.omni(Color(1.0, 0.72, 0.4), TORCH_RADIUS / World.TILE * 1.3, 2.2)
+		_torch_light.position = Vector3(0, 0.6, 0)
+		_torch.add_child(_torch_light)
 	_torch_embers = Effects.make_embers("torch")  # phase 6D
 	if _torch_embers:
 		_torch_embers.position = Vector3(0, 0.48, 0)
@@ -292,11 +299,15 @@ func _ready() -> void:
 	_model.add_child(_lantern)
 	Art.part(_lantern, Art.box(Vector3(0.12, 0.16, 0.12)), Color(1.0, 0.8, 0.4), Vector3.ZERO, Vector3.ZERO, 3.0, true)
 	Art.part(_lantern, Art.cylinder(0.08, 0.08, 0.03, 6), Color("2e2e30"), Vector3(0, 0.1, 0))
-	var lantern_light := Art.omni(Color(1.0, 0.82, 0.55), TORCH_RADIUS / World.TILE * 1.1, 1.6)
-	lantern_light.position = Vector3(0, 0.6, 0)
-	_lantern.add_child(lantern_light)
+	if not remote:
+		var lantern_light := Art.omni(Color(1.0, 0.82, 0.55), TORCH_RADIUS / World.TILE * 1.1, 1.6)
+		lantern_light.position = Vector3(0, 0.6, 0)
+		_lantern.add_child(lantern_light)
 	_lantern.visible = false
 
+	if remote:
+		position = remote_point
+		return
 	# A faint glow so you can always see yourself at night.
 	var glow := Art.omni(Color(0.6, 0.7, 1.0), 2.6, 0.35)
 	glow.position = Vector3(0, 1.9, 0)
@@ -423,16 +434,18 @@ func ground_point() -> Vector3:
 func tick_visuals(delta: float) -> void:
 	hurt_flash = maxf(hurt_flash - delta, 0.0)
 	swing_time = maxf(swing_time - delta, 0.0)
-	position = ground_point()
+	position = remote_point if remote else ground_point()
 	# Phase 14B: over a door's step (a floor up to a little above the ground
 	# outside), up or down smoothly rather than in a jump. Elsewhere it never
 	# differs from the ground by more than a frame's walk.
-	if not is_nan(_stand_y) and absf(position.y - _stand_y) < 1.2 and not on_boat:
+	if not remote and not is_nan(_stand_y) and absf(position.y - _stand_y) < 1.2 and not on_boat:
 		position.y = move_toward(_stand_y, position.y, delta * 3.0)
 	_stand_y = position.y
 	_model.rotation.y = lerp_angle(_model.rotation.y, atan2(facing.x, facing.y), minf(delta * 12.0, 1.0))
 	_body.tick(delta)
-	if not dead:
+	if remote and not dead:
+		_body.play(remote_anim)   # MP2: idle, walk or run, as the other player's game said
+	elif not dead:
 		if _combat and not riding and not on_boat:
 			# Phase 9A: blocking holds the guard (walking, not running, when moving);
 			# near a fight, standing on guard; otherwise as before.
@@ -496,7 +509,8 @@ func tick_visuals(delta: float) -> void:
 		_torch_embers.set_meta("lit", _torch.visible)
 	if _torch.visible and _left_hand:
 		_torch.global_transform = Transform3D(turn, _left_hand.global_position)
-		_torch_light.light_energy = 2.2 + sin(Time.get_ticks_msec() / 90.0) * 0.15
+		if _torch_light:
+			_torch_light.light_energy = 2.2 + sin(Time.get_ticks_msec() / 90.0) * 0.15
 
 
 ## Phase 12D: the shield on the left arm (held in front, a little turned, as

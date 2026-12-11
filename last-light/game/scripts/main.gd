@@ -287,7 +287,15 @@ var dialogue = Dialogue.new()   # the memory (saved)
 ## world is shared yet (that is MP2).
 const NetClient = preload("res://scripts/net_client.gd")
 const NetDebug = preload("res://scripts/hud_netdebug.gd")
+const RemotePlayers = preload("res://scripts/remote_players.gd")   # MP2
+const SharedWorld = preload("res://scripts/shared_world.gd")       # MP2
 var net: Node = null
+var remote_players: Node3D = null   # MP2: the other players in the room
+var shared_world: Node = null       # MP2: the host's world, shared with everyone in the room
+## MP2: in someone else's room, you're in the host's settlement; your own is set
+## aside here (buildings, where you wake, settlers) and is what gets saved.
+var _mp_visiting := false
+var _mp_own: Dictionary = {}
 var _dialogue_raw: Variant = null
 var _talk = null                # the conversation under way, or null
 var _talk_npc: Node3D = null
@@ -5283,6 +5291,9 @@ func _upgrade_problem(b: Structure) -> String:
 
 ## Pays for its next level and starts the work (scaffolding goes up).
 func _try_upgrade(b: Structure) -> bool:
+	if _mp_visiting:
+		hud.toast("Only the host can improve buildings in their settlement.")   # MP2
+		return false
 	var problem := _upgrade_problem(b)
 	if problem != "":
 		hud.toast(problem)
@@ -5494,6 +5505,9 @@ func _try_build(kind: String, cell: Vector2i) -> bool:
 	if problem != "":
 		hud.toast(problem)
 		return false
+	if _mp_visiting and shared_world != null:
+		# MP2: in the host's settlement: you pay, the host's game puts it up (or says why not).
+		return shared_world.request_build(kind, cell, build_facing if use_build_system else 0, Structure.info(kind)["cost"])
 	player.pay(Structure.info(kind)["cost"])
 	var built := _add_structure(kind, cell, -1.0, {}, build_facing if use_build_system else 0)
 	built.built_ms = Time.get_ticks_msec()
@@ -5516,6 +5530,13 @@ func _demolish(cell: Vector2i) -> void:
 		hud.toast("There's nothing you built there.")
 		return
 	cell = b.cell
+	if _mp_visiting and shared_world != null:
+		# MP2: in the host's settlement: the host's game takes it down; you get the refund.
+		var back := _refund(b)
+		for item in b.items:
+			back[item] = int(back.get(item, 0)) + int(b.items[item])
+		shared_world.request_demolish(cell, back, b.display_name().to_lower())
+		return
 	if not purge.is_empty() and purge["vault"] == b:
 		hud.toast("Not during the purge! Hold the vault.")
 		return
@@ -6500,6 +6521,9 @@ func _on_sleep_choice(choice: int, _text: String) -> void:
 
 
 func _open_chest(b: Structure) -> void:
+	if _mp_visiting:
+		hud.toast("This chest is the host's.")   # MP2: its contents live in the host's game
+		return
 	if not hud.inventory_classic:
 		_open_storage("chest", b)   # the storage screen: drag and drop
 		return
@@ -6543,6 +6567,9 @@ func _vault_gold(b: Structure) -> int:
 
 ## The vault: put gold in or take it out, and start a purge once it holds enough.
 func _open_vault(b: Structure) -> void:
+	if _mp_visiting:
+		hud.toast("This vault is the host's.")   # MP2
+		return
 	_vault_open = b
 	if not hud.inventory_classic:
 		_open_storage("vault", b)
@@ -7047,6 +7074,8 @@ func _take_food(n: int) -> int:
 ## Each morning settlers eat from your chests and pay their taxes; hungry ones
 ## leave, and newcomers move into empty beds if there's food to spare.
 func _village_dawn() -> void:
+	if _mp_visiting:
+		return   # MP2: your village is set aside while you're in the host's settlement
 	var houses := buildings.values().filter(func(b): return b.kind == "house")
 	if houses.is_empty() and settlers.is_empty():
 		return
@@ -9093,6 +9122,16 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		data["run_id"] = ""
 		data["sailing"] = -1
 		data["life_start_day"] = day
+	if _mp_visiting:
+		# MP2: in the host's settlement, your own is what's saved (as it was set aside).
+		for key in ["structures", "facings", "upgrades"]:
+			data[key] = _mp_own.get(key, data[key])
+		var own_home: Vector2 = _mp_own.get("home", Vector2.INF)
+		data["home"] = [own_home.x, own_home.y] if own_home != Vector2.INF else null
+		var keep := settlers
+		settlers = _mp_own.get("settlers", [])
+		data["village"]["settlers"] = _export_settlers()
+		settlers = keep
 	SaveGame.write(data)
 	_last_save = data
 	_cloud_dirty = true
@@ -9367,6 +9406,11 @@ func _setup_multiplayer() -> void:
 			room_arg = arg.trim_prefix("--room=")
 	if mp_flag != "1":
 		return
+	mp_start(room_arg)
+
+
+## Starts multiplayer: "" or "new" makes a room, a code joins one. (Tests call it directly.)
+func mp_start(room_arg: String) -> void:
 	if not api.is_online():
 		hud.notify("Multiplayer needs the island server; playing alone.", "warning")
 		return
@@ -9378,8 +9422,22 @@ func _setup_multiplayer() -> void:
 	net.presence.connect(_on_net_presence)
 	net.closed.connect(_on_net_closed)
 	_net_log = PerfOverlay.url_value("nettest") == "1" or "--nettest=1" in OS.get_cmdline_user_args()
+	# MP2: you and the others, moving (remote_players.gd).
+	remote_players = RemotePlayers.new()
+	remote_players.name = "RemotePlayers"
+	add_child(remote_players)
+	remote_players.attach(net, world, player)
+	remote_players.log_lines = _net_log
+	remote_players.coat_fn = func() -> int: return riding_horse.coat if riding_horse != null else 0
+	shared_world = SharedWorld.new()
+	shared_world.name = "SharedWorld"
+	add_child(shared_world)
+	shared_world.attach(net, self)
+	shared_world.log_lines = _net_log
 	if NetDebug.enabled():
-		add_child(NetDebug.new(net))
+		var panel = NetDebug.new(net)
+		panel.sync = remote_players
+		add_child(panel)
 	if _net_log:
 		print("NET_PANEL %s" % NetDebug.enabled())
 	if room_arg == "" or room_arg.to_lower() == "new":
@@ -9422,6 +9480,136 @@ func _on_net_closed(code: String, text: String) -> void:
 		print("NET_CLOSED %s" % code)
 	if code != "left":
 		hud.notify("Multiplayer: %s" % text, "warning")
+
+
+# ---------- MP2: the shared world (shared_world.gd) ----------
+
+## Your buildings, as the host's world is sent: the save's three parts.
+func mp_world_snapshot() -> Dictionary:
+	return {"structures": _export_structures(), "facings": _export_facings() if use_build_system else {},
+		"upgrades": _export_upgrades() if use_upgrades else {}}
+
+
+func mp_is_visiting() -> bool:
+	return _mp_visiting
+
+
+## A guest: shows the host's settlement in place of your own. The first time,
+## your own buildings, where you wake and your settlers are set aside (not
+## lost: they are what is saved, and they come back when you leave the room).
+func mp_show_world(snap: Dictionary) -> void:
+	if not _mp_visiting:
+		_mp_own = mp_world_snapshot()
+		_mp_own["home"] = home
+		_mp_own["settlers"] = settlers.duplicate()
+		for st in settlers:
+			entities.remove_child(st)   # (kept, out of the scene: they live in your cottages)
+		settlers = []
+		_mp_visiting = true
+		hud.toast("You're in the host's settlement. Yours is safe, and back when you leave the room.")
+	_mp_apply_world(snap)
+
+
+## Leaving the room: your own settlement back as it was.
+func mp_restore_own_world() -> void:
+	if not _mp_visiting:
+		return
+	_mp_apply_world(_mp_own)
+	for st in _mp_own.get("settlers", []):
+		if is_instance_valid(st):
+			entities.add_child(st)
+			settlers.append(st)
+	home = _mp_own.get("home", home)
+	_mp_visiting = false
+	_mp_own = {}
+	hud.toast("Back in your own settlement.")
+
+
+## Makes the buildings match a snapshot: those gone or changed (kind, facing)
+## are taken away, new ones put up (rooms last, as a save loads), and health,
+## contents and levels brought up to date.
+func _mp_apply_world(snap: Dictionary) -> void:
+	var facings: Dictionary = snap.get("facings", {}) if typeof(snap.get("facings", {})) == TYPE_DICTIONARY else {}
+	var ups: Dictionary = snap.get("upgrades", {}) if typeof(snap.get("upgrades", {})) == TYPE_DICTIONARY else {}
+	var want := {}
+	for st in snap.get("structures", []):
+		if typeof(st) == TYPE_ARRAY and st.size() >= 4 and Structure.TYPES.has(str(st[2])):
+			want[Vector2i(int(st[0]), int(st[1]))] = st
+	var turned_of := func(cell: Vector2i, kind: String) -> int:
+		var f := int(facings.get("%d,%d" % [cell.x, cell.y], 0)) if use_build_system else 0
+		return Catalog.turn(f, 0) if Catalog.can_turn(kind) else 0
+	for cell in buildings.keys():
+		var b: Structure = buildings[cell]
+		var row: Variant = want.get(cell)
+		if row == null or str(row[2]) != b.kind or b.facing != turned_of.call(cell, b.kind):
+			_remove_structure(cell)
+	for pass_rooms in [false, true]:
+		for cell in want:
+			var row: Array = want[cell]
+			var kind := str(row[2])
+			if Structure.can_enter(kind) != pass_rooms or buildings.has(cell):
+				continue
+			if not world.can_build(cell):
+				continue
+			var items: Variant = row[4] if row.size() > 4 else {}
+			var built := _add_structure(kind, cell, float(row[3]), (items as Dictionary).duplicate(true) if typeof(items) == TYPE_DICTIONARY else {}, turned_of.call(cell, kind))
+			if row.size() > 5 and built.kind == "field":
+				built.set_growth(float(row[5]))
+	for cell in want:
+		var b: Structure = buildings.get(cell)
+		if b == null:
+			continue
+		var row: Array = want[cell]
+		var items: Variant = row[4] if row.size() > 4 else {}
+		b.items = (items as Dictionary).duplicate(true) if typeof(items) == TYPE_DICTIONARY else {}
+		if use_upgrades and Upgrades.has(b.kind):
+			var up: Variant = ups.get("%d,%d" % [cell.x, cell.y], null)
+			var level := Upgrades.clean_level(up[0]) if typeof(up) == TYPE_ARRAY and (up as Array).size() >= 3 else 1
+			if level != b.level:
+				b.set_level(level)
+		b.hp = minf(float(row[3]), b.full_hp()) if use_upgrades else minf(float(row[3]), Structure.max_hp(b.kind))
+		if row.size() > 5 and b.kind == "field":
+			b.set_growth(float(row[5]))
+
+
+## The host: a guest asks to build (o "b") or take down (o "d"). The host's game
+## checks the tile in its own world (its buildings are the shared ones); the
+## guest has already checked their own resources and unlocks, and pays. Returns
+## "" if done, or why not.
+func mp_guest_build(o: String, kind: String, cell: Vector2i, facing: int) -> String:
+	if o == "d":
+		var b: Structure = _building_at(cell)
+		if b == null:
+			return "There's nothing built there any more."
+		if not purge.is_empty() and purge["vault"] == b:
+			return "Not during the purge."
+		_remove_structure(b.cell)
+		audio.play("build", b.position, -4.0, 0.2)
+		_save_timer = SAVE_INTERVAL - 1.0
+		return ""
+	if not Structure.TYPES.has(kind):
+		return "Unknown building."
+	if not world.can_build(cell):
+		return "Something is in the way there now."
+	var was := build_facing
+	build_facing = facing
+	var room := _room_problem(kind, cell, _facing_for(kind)) if Structure.can_enter(kind) else ""
+	build_facing = was
+	if room != "":
+		return room
+	if kind == "dock" and not _next_to_water(cell):
+		return "A dock must be at the water's edge."
+	if kind == "torch_post" and _count("torch_post") >= MAX_TORCH_POSTS:
+		return "The settlement has the most torch posts allowed."
+	if kind == "beacon" and _count("beacon") >= MAX_BEACONS:
+		return "The settlement has the most beacons allowed."
+	var built := _add_structure(kind, cell, -1.0, {}, facing if use_build_system else 0)
+	built.built_ms = Time.get_ticks_msec()
+	if use_build_system:
+		built.play_rise()
+	audio.play("build", built.position)
+	_save_timer = SAVE_INTERVAL - 1.0
+	return ""
 
 
 func _hook_page_unload() -> void:

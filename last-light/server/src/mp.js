@@ -1,3 +1,5 @@
+import { MASK_B64, MASK_SIZE, MASK_CELL_M } from "./island_mask.js";
+
 // MP1 (MULTIPLAYER_MP1_NETWORKING_FOUNDATION.md): the multiplayer protocol's
 // shared rules: room codes, join tickets, message validation and limits.
 // Used by the Worker (src/index.js, src/app.js) and the room Durable Object
@@ -7,6 +9,8 @@ export const PROTOCOL_MIN = 1;
 export const PROTOCOL_MAX = 1;
 export const MAX_PLAYERS = 8;
 export const MAX_MESSAGE = 2048;          // bytes (UTF-8) of one message
+export const MAX_WORLD_MESSAGE = 16384;   // MP2: one chunk of the host's world ("wd")
+export const MAX_WORLD_CHUNKS = 48;       // ... and at most this many chunks (about 700 KB)
 export const TICKET_TTL_MS = 60_000;      // a join ticket lasts a minute
 export const HEARTBEAT_MS = 5_000;        // the client pings this often
 export const TIMEOUT_MS = 20_000;         // silent this long: dropped
@@ -105,6 +109,11 @@ export async function verifyTicket(secret, ticket, { room, now = Date.now() } = 
 //   ping    {seq, ts}               the heartbeat; answered with pong
 //   status  {}                      the room's state; answered with room
 //   leave   {}                      leave the room (the socket is closed)
+//   mv      {p:[x,y,z], y, s, f, q} MP2: your own movement (see validateMove)
+//   lk      {a, g, h}               MP2: how you look (validateLook); sent on joining and on change
+//   wd      {s, i, of, d}           MP2, host only: chunk i of `of` of the host's world, snapshot s
+//   bq      {o, k, c, f, r}         MP2, guests: ask the host to build (o "b") or take down (o "d")
+//   ba      {to, r, ok, w?}         MP2, host only: the answer to guest seat `to`'s request r
 // Server to client:
 //   welcome {v, room, you, members, max, hb, timeout, grace}   authenticated and in the room
 //   pong    {seq, ts, st}           st: the server's clock
@@ -113,18 +122,31 @@ export async function verifyTicket(secret, ticket, { room, now = Date.now() } = 
 //   ack     {ref}                   an accepted message that asked for one (its "id")
 //   error   {code, ref?, msg?}
 //   bye     {code, reason}          sent before the server closes the socket
+//   pm      {n, p, y, s, f, q, st}  MP2: another player's movement (n: their seat
+//                                   number in this room; the server sets it, never
+//                                   the sender); welcome.states has everyone's last
+//   pl      {n, a, g, h}            MP2: another player's look; welcome.looks has everyone's
+//   wd      {n, s, i, of, d}        MP2: the host's world (relayed; the latest kept for newcomers)
+//   bq      {n, o, k, c, f, r}      MP2, to the host: a guest's request (n set by the server)
+//   ba      {r, ok, w?}             MP2, to that guest: the host's answer
 
 export const CLIENT_TYPES = {
   auth: { ticket: "string", min: "int?", max: "int?" },
   ping: { seq: "int", ts: "num?" },
   status: {},
   leave: {},
+  mv: { p: "vec3", y: "num", s: "int", f: "int", q: "int" },
+  lk: { a: "ints", g: "ints", h: "int" },
+  wd: { s: "int", i: "int", of: "int", d: "text" },
+  bq: { o: "string", k: "string", c: "ints", f: "int", r: "int" },
+  ba: { to: "int", r: "int", ok: "int", w: "string?" },
 };
 
 // Validates a raw incoming message (a string). Returns {msg} or {error}.
 export function parseMessage(raw) {
   if (typeof raw !== "string") return { error: "binary_not_supported" };
-  if (enc.encode(raw).length > MAX_MESSAGE) return { error: "too_large" };
+  const size = enc.encode(raw).length;
+  if (size > MAX_WORLD_MESSAGE) return { error: "too_large" };
   let msg;
   try {
     msg = JSON.parse(raw);
@@ -136,6 +158,7 @@ export function parseMessage(raw) {
   if (msg.v < PROTOCOL_MIN || msg.v > PROTOCOL_MAX) return { error: "unsupported_version" };
   const spec = CLIENT_TYPES[msg.t];
   if (!spec) return { error: "unknown_type" };
+  if (msg.t !== "wd" && size > MAX_MESSAGE) return { error: "too_large" };   // (only world chunks may be larger)
   if (msg.id !== undefined && !(Number.isInteger(msg.id) && msg.id >= 0 && msg.id < 2 ** 31)) return { error: "bad_field" };
   const allowed = new Set(["v", "t", "id", ...Object.keys(spec)]);
   for (const k of Object.keys(msg)) if (!allowed.has(k)) return { error: "unknown_field" };
@@ -150,10 +173,111 @@ export function parseMessage(raw) {
     const good = base === "string" ? typeof val === "string" && val.length <= 600
       : base === "int" ? Number.isInteger(val) && Math.abs(val) < 2 ** 53
       : base === "num" ? typeof val === "number" && Number.isFinite(val)
+      : base === "ints" ? Array.isArray(val) && val.length <= 8 && val.every((x) => Number.isInteger(x) && Math.abs(x) <= 1e6)
+      : base === "text" ? typeof val === "string" && val.length <= MAX_WORLD_MESSAGE
+      : base === "vec3" ? Array.isArray(val) && val.length === 3 && val.every((x) => typeof x === "number" && Number.isFinite(x))
       : false;
     if (!good) return { error: "bad_field" };
   }
   return { msg };
+}
+
+// ---------- MP2: movement ----------
+// The island is 1024 m a side (world.gd: SIZE tiles of 1 m); x and z are metres
+// from its corner, y the height. A little margin for the sea at the edge.
+export const WORLD_MIN = -64;
+export const WORLD_MAX = 1088;
+export const Y_MIN = -30;
+export const Y_MAX = 300;
+// The fastest anyone moves (player.gd): on horseback at a sprint, 95 px/s x 1.9
+// x 1.5 = 16.9 m/s. Allowed: 25 m/s, plus 1.5 m for timing.
+export const MAX_SPEED = 25;
+export const MOVE_SLACK = 1.5;
+export const MOVE_MIN_MS = 40;        // at most 25 updates a second are relayed
+export const TELEPORT_MIN_MS = 2000;  // a jump (respawn, boarding, a load) at most every 2 s
+// s: 0 idle, 1 walk, 2 run. f: bit flags (below); e (bits 8-10 of f): what is held.
+export const MOVE_STATES = 3;
+export const F = { sprint: 1, riding: 2, boat: 4, teleport: 8, dead: 16, torch: 32, armour: 64, indoors: 128, galley: 2048 };
+export const F_MAX = 1 << 12;         // 8 flag bits + 3 bits of held item + the galley bit
+
+// The island's outline (island_mask.js, from the game's own world generation):
+// 4 m squares, 0 open sea, 1 shallows, 2 land.
+let mask = null;
+function maskBytes() {
+  if (!mask) mask = Uint8Array.from(atob(MASK_B64), (ch) => ch.charCodeAt(0));
+  return mask;
+}
+export function islandAt(x, z) {
+  const cx = Math.floor(x / MASK_CELL_M);
+  const cz = Math.floor(z / MASK_CELL_M);
+  if (cx < 0 || cz < 0 || cx >= MASK_SIZE || cz >= MASK_SIZE) return 0;
+  const i = cz * MASK_SIZE + cx;
+  return (maskBytes()[i >> 2] >> ((i & 3) * 2)) & 3;
+}
+// Out on the open sea: that square and the eight round it are all deep water
+// (so the shore, a ford or frozen shallows are never refused).
+export function inOpenSea(x, z) {
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (islandAt(x + dx * MASK_CELL_M, z + dz * MASK_CELL_M) !== 0) return false;
+    }
+  }
+  return true;
+}
+
+// Checks one movement message against the sender's last accepted one
+// (prev: {x, y, z, at, q, tp} or null). Returns {ok: true, state} with the
+// state to keep and relay, or {ok: false, why}.
+export function validateMove(prev, msg, now) {
+  const [x, y, z] = msg.p;
+  if (x < WORLD_MIN || x > WORLD_MAX || z < WORLD_MIN || z > WORLD_MAX || y < Y_MIN || y > Y_MAX) return { ok: false, why: "out_of_bounds" };
+  if (Math.abs(msg.y) > 7) return { ok: false, why: "bad_rotation" };
+  if (msg.s < 0 || msg.s >= MOVE_STATES) return { ok: false, why: "bad_state" };
+  if (msg.f < 0 || msg.f >= F_MAX) return { ok: false, why: "bad_flags" };
+  if (msg.q < 0 || msg.q >= 2 ** 31) return { ok: false, why: "bad_seq" };
+  // On foot (or horseback) out on the open sea: only in a boat.
+  if ((msg.f & F.boat) === 0 && inOpenSea(x, z)) return { ok: false, why: "in_the_sea" };
+  const teleport = (msg.f & F.teleport) !== 0;
+  if (prev) {
+    if (msg.q <= prev.q) return { ok: false, why: "stale" };
+    if (now - prev.at < MOVE_MIN_MS) return { ok: false, why: "too_often" };
+    if (teleport) {
+      if (prev.tp && now - prev.tp < TELEPORT_MIN_MS) return { ok: false, why: "teleport_too_often" };
+    } else {
+      const dist = Math.hypot(x - prev.x, z - prev.z);
+      const dt = Math.max(now - prev.at, 50) / 1000;
+      if (dist > MAX_SPEED * dt + MOVE_SLACK) return { ok: false, why: "too_fast" };
+    }
+  }
+  const r = (v) => Math.round(v * 100) / 100;   // centimetres are plenty
+  const yaw = Math.atan2(Math.sin(msg.y), Math.cos(msg.y));
+  return {
+    ok: true,
+    state: { x: r(x), y: r(y), z: r(z), r: Math.round(yaw * 1000) / 1000, s: msg.s, f: msg.f, q: msg.q, at: now,
+      tp: teleport ? now : (prev?.tp ?? 0) },
+  };
+}
+
+// MP2: how a player looks. a: [hood 0/1, skin 0-7, outfit 0-7, backpack 0/1];
+// g: [spear, sword, armour, shield] tiers, -1 (none) to 9; h: the horse's coat 0-15.
+export function validateLook(msg) {
+  const a = msg.a;
+  const g = msg.g;
+  if (a.length !== 4 || g.length !== 4) return "bad_look";
+  if (![0, 1].includes(a[0]) || a[1] < 0 || a[1] > 7 || a[2] < 0 || a[2] > 7 || ![0, 1].includes(a[3])) return "bad_look";
+  if (g.some((x) => x < -1 || x > 9)) return "bad_look";
+  if (msg.h < 0 || msg.h > 15) return "bad_look";
+  return "";
+}
+
+// MP2: a guest's request to the host to build (o "b": kind k on tile c, facing f)
+// or take down (o "d": whatever stands on tile c). The host's game decides.
+export function validateBuild(msg) {
+  if (!["b", "d"].includes(msg.o)) return "bad_request";
+  if (!/^[a-z_]{1,24}$/.test(msg.k) && msg.o === "b") return "bad_request";
+  if (msg.c.length !== 2 || msg.c.some((v) => v < 0 || v > 1023)) return "bad_request";
+  if (msg.f < 0 || msg.f > 3 || msg.r < 0 || msg.r >= 2 ** 31) return "bad_request";
+  return "";
 }
 
 // A token bucket: RATE_PER_S a second, up to RATE_BURST at once. Returns true

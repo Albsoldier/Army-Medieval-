@@ -15,7 +15,8 @@
 // carry play; this object stays the room's coordinator either way.
 import {
   CLOSE, MAX_PLAYERS, HEARTBEAT_MS, TIMEOUT_MS, AUTH_TIMEOUT_MS, GRACE_MS, EMPTY_ROOM_MS, MAX_BAD,
-  PROTOCOL_MAX, parseMessage, takeToken, verifyTicket, negotiate,
+  PROTOCOL_MAX, parseMessage, takeToken, verifyTicket, negotiate, validateMove, validateLook, validateBuild,
+  MAX_WORLD_CHUNKS,
 } from "./mp.js";
 
 const SWEEP_MS = 2_500;
@@ -109,6 +110,16 @@ export class GameRoom {
         const meta = await this.state.storage.get("meta");
         return this.send(ws, { t: "room", room: meta?.code, members: await this.memberList(), max: MAX_PLAYERS, created: meta?.created, uptime: now - (meta?.created ?? now), ref: msg.id });
       }
+      case "mv":
+        return this.onMove(ws, att, msg, now);
+      case "lk":
+        return this.onLook(ws, att, msg);
+      case "wd":
+        return this.onWorld(ws, att, msg);
+      case "bq":
+        return this.onBuildRequest(ws, att, msg);
+      case "ba":
+        return this.onBuildAnswer(ws, att, msg);
       case "leave": {
         att.stage = "left";
         ws.serializeAttachment(att);
@@ -116,6 +127,127 @@ export class GameRoom {
         return this.close(ws, CLOSE.normal, "left");
       }
     }
+  }
+
+  // MP2: a player's own movement. Checked (validateMove), kept in the socket's
+  // attachment (so a newcomer can be told where everyone is, even after the
+  // object was evicted) and relayed to the others as "pm" with the sender's
+  // seat number, which only the server sets: a client can't speak for another.
+  // No storage, no database: it lives only as long as the connection.
+  onMove(ws, att, msg, now) {
+    const v = validateMove(att.mv ?? null, msg, now);
+    if (!v.ok) {
+      att.mvBad = (att.mvBad ?? 0) + 1;
+      // One error a second at most: a client that's out of step hears why without a flood.
+      if (!att.mvErrAt || now - att.mvErrAt > 1000) {
+        att.mvErrAt = now;
+        this.send(ws, { t: "error", code: "bad_move", msg: v.why });
+      }
+      ws.serializeAttachment(att);
+      return;
+    }
+    att.mv = v.state;
+    ws.serializeAttachment(att);
+    const s = v.state;
+    this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "pm", n: att.n, p: [s.x, s.y, s.z], y: s.r, s: s.s, f: s.f, q: s.q, st: now }), ws);
+  }
+
+  // MP2: how a player looks (appearance, gear, horse), kept and passed on.
+  onLook(ws, att, msg) {
+    const why = validateLook(msg);
+    if (why) return this.send(ws, { t: "error", code: why });
+    att.lk = { a: msg.a, g: msg.g, h: msg.h };
+    ws.serializeAttachment(att);
+    this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "pl", n: att.n, ...att.lk }), ws);
+  }
+
+  looksExcept(ws) {
+    const out = [];
+    for (const other of this.state.getWebSockets()) {
+      if (other === ws) continue;
+      const a = other.deserializeAttachment();
+      if (a?.stage === "in" && a.lk) out.push({ n: a.n, ...a.lk });
+    }
+    return out;
+  }
+
+  // MP2: the shared world is the host's (the player who made the room). Only the
+  // host sends it, in chunks; each is passed on to the others at once, and the
+  // latest complete snapshot is kept (in the object's storage) for anyone who
+  // joins later, even while the host is away. Nothing goes to the database.
+  async onWorld(ws, att, msg) {
+    const meta = await this.state.storage.get("meta");
+    if (!meta || att.pid !== meta.creator) return this.send(ws, { t: "error", code: "not_host" });
+    if (msg.of < 1 || msg.of > MAX_WORLD_CHUNKS || msg.i < 0 || msg.i >= msg.of || msg.s < 0) {
+      return this.send(ws, { t: "error", code: "bad_world" });
+    }
+    await this.state.storage.put(`wd:${msg.i}`, { s: msg.s, of: msg.of, d: msg.d });
+    if (msg.i === msg.of - 1) {
+      await this.state.storage.put("wd_meta", { s: msg.s, of: msg.of });
+      const stale = [];
+      for (let i = msg.of; i < MAX_WORLD_CHUNKS; i++) stale.push(`wd:${i}`);
+      await this.state.storage.delete(stale);
+    }
+    this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "wd", n: att.n, s: msg.s, i: msg.i, of: msg.of, d: msg.d }), ws);
+  }
+
+  // The latest complete snapshot of the host's world, to one socket.
+  async sendWorld(ws) {
+    const wm = await this.state.storage.get("wd_meta");
+    if (!wm) return;
+    const keys = [];
+    for (let i = 0; i < wm.of; i++) keys.push(`wd:${i}`);
+    const chunks = await this.state.storage.get(keys);
+    for (let i = 0; i < wm.of; i++) {
+      const c = chunks.get(`wd:${i}`);
+      if (!c || c.s !== wm.s) return;   // (mid-way through a newer one: it will reach them as it's sent)
+    }
+    for (let i = 0; i < wm.of; i++) {
+      const c = chunks.get(`wd:${i}`);
+      this.send(ws, { t: "wd", s: c.s, i, of: c.of, d: c.d, cached: 1 });
+    }
+  }
+
+  hostSocket(meta) {
+    for (const other of this.state.getWebSockets()) {
+      const a = other.deserializeAttachment();
+      if (a?.stage === "in" && a.pid === meta?.creator) return other;
+    }
+    return null;
+  }
+
+  // MP2: a guest asks the host's game to build or take down. Passed to the host
+  // with the guest's seat (set here, not by the guest); the host's game decides.
+  async onBuildRequest(ws, att, msg) {
+    const why = validateBuild(msg);
+    if (why) return this.send(ws, { t: "error", code: why });
+    const meta = await this.state.storage.get("meta");
+    if (att.pid === meta?.creator) return this.send(ws, { t: "ba", r: msg.r, ok: 0, w: "you_are_host" });
+    const host = this.hostSocket(meta);
+    if (!host) return this.send(ws, { t: "ba", r: msg.r, ok: 0, w: "host_away" });
+    this.send(host, { t: "bq", n: att.n, o: msg.o, k: msg.k, c: msg.c, f: msg.f, r: msg.r });
+  }
+
+  async onBuildAnswer(ws, att, msg) {
+    const meta = await this.state.storage.get("meta");
+    if (att.pid !== meta?.creator) return this.send(ws, { t: "error", code: "not_host" });
+    for (const other of this.state.getWebSockets()) {
+      const a = other.deserializeAttachment();
+      if (a?.stage === "in" && a.n === msg.to) {
+        return this.send(other, { t: "ba", r: msg.r, ok: msg.ok ? 1 : 0, w: (msg.w ?? "").slice(0, 120) });
+      }
+    }
+  }
+
+  // Where everyone else last was, for the welcome.
+  statesExcept(ws) {
+    const out = [];
+    for (const other of this.state.getWebSockets()) {
+      if (other === ws) continue;
+      const a = other.deserializeAttachment();
+      if (a?.stage === "in" && a.mv) out.push({ n: a.n, p: [a.mv.x, a.mv.y, a.mv.z], y: a.mv.r, s: a.mv.s, f: a.mv.f, q: a.mv.q, st: a.mv.at });
+    }
+    return out;
   }
 
   async onAuth(ws, att, msg) {
@@ -174,17 +306,29 @@ export class GameRoom {
       }
     }
     const event = known ? (known.away ? "back" : (replaced ? "back" : "join")) : "join";
-    members[ticket.pid] = { name: ticket.name, joined: known?.joined ?? Date.now(), away: 0 };
+    // MP2: a small seat number per player for this room (kept while they keep
+    // their seat), so movement messages needn't carry the account id.
+    let n = known?.n;
+    if (!n) {
+      const taken = new Set(Object.values(members).map((m) => m.n));
+      n = 1;
+      while (taken.has(n)) n++;
+    }
+    members[ticket.pid] = { name: ticket.name, joined: known?.joined ?? Date.now(), away: 0, n };
     await this.state.storage.put("members", members);
     att.stage = "in";
     att.pid = ticket.pid;
     att.name = ticket.name;
     att.v = v;
+    att.n = n;
+    delete att.mv;
     ws.serializeAttachment(att);
     const list = this.listOf(members);
-    this.send(ws, { t: "welcome", v, room: meta.code, you: { id: ticket.pid, name: ticket.name }, members: list, max: MAX_PLAYERS,
-      hb: HEARTBEAT_MS, timeout: this.t.timeout, grace: this.t.grace, ref: msg.id });
-    this.broadcast({ t: "presence", event, who: { id: ticket.pid, name: ticket.name }, members: list }, ws);
+    this.send(ws, { t: "welcome", v, room: meta.code, you: { id: ticket.pid, name: ticket.name, n }, members: list, max: MAX_PLAYERS,
+      hb: HEARTBEAT_MS, timeout: this.t.timeout, grace: this.t.grace, ref: msg.id, states: this.statesExcept(ws), st: Date.now(),
+      looks: this.looksExcept(ws), host: { id: meta.creator, n: members[meta.creator]?.n ?? 0 } });
+    this.broadcast({ t: "presence", event, who: { id: ticket.pid, name: ticket.name, n }, members: list }, ws);
+    if (ticket.pid !== meta.creator) await this.sendWorld(ws);   // MP2: the host's world, as last sent
     await this.ensureAlarm();
   }
 
@@ -210,7 +354,7 @@ export class GameRoom {
     if (!members[att.pid]) return;
     members[att.pid].away = Date.now();
     await this.state.storage.put("members", members);
-    this.broadcast({ t: "presence", event: "away", who: { id: att.pid, name: att.name }, members: this.listOf(members) }, ws);
+    this.broadcast({ t: "presence", event: "away", who: { id: att.pid, name: att.name, n: att.n ?? 0 }, members: this.listOf(members) }, ws);
     await this.ensureAlarm();
   }
 
@@ -220,7 +364,7 @@ export class GameRoom {
     if (!m) return;
     delete members[pid];
     await this.state.storage.put("members", members);
-    this.broadcast({ t: "presence", event, who: { id: pid, name: m.name }, members: this.listOf(members) });
+    this.broadcast({ t: "presence", event, who: { id: pid, name: m.name, n: m.n ?? 0 }, members: this.listOf(members) });
     await this.ensureAlarm();
   }
 
@@ -286,7 +430,7 @@ export class GameRoom {
   }
 
   listOf(members) {
-    return Object.entries(members).map(([id, m]) => ({ id, name: m.name, away: !!m.away }));
+    return Object.entries(members).map(([id, m]) => ({ id, name: m.name, away: !!m.away, n: m.n ?? 0 }));
   }
 
   send(ws, data) {
@@ -303,6 +447,19 @@ export class GameRoom {
       ws.close(code, reason);
     } catch {
       /* already closed */
+    }
+  }
+
+  // The same text to every player but one (serialized once).
+  broadcastRaw(text, except = null) {
+    for (const ws of this.state.getWebSockets()) {
+      if (ws === except) continue;
+      if (ws.deserializeAttachment()?.stage !== "in") continue;
+      try {
+        ws.send(text);
+      } catch {
+        /* gone */
+      }
     }
   }
 

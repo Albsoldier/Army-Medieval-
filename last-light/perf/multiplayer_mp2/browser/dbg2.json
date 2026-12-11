@@ -1,0 +1,86 @@
+{
+ "players": 2,
+ "steps": {
+  "p1_made_room": true,
+  "everyone_sees_everyone": true,
+  "p1_sees_others_moving_running": true,
+  "stopped_idle_where_they_are": true,
+  "all_pairs_agree": true,
+  "refresh_back_no_duplicates": true
+ },
+ "timeline": [
+  "25s p1_made_room PASS AVRG2W",
+  "55s everyone_sees_everyone PASS 1,1",
+  "98s p1_sees_others_moving_running PASS moved 1/1 (34 m), run clip during the move 1/1",
+  "98s stopped_idle_where_they_are PASS idle 1/1, worst 0.00 m from their own position",
+  "98s all_pairs_agree PASS 2/2 views within 0.5 m",
+  "118s refresh_back_no_duplicates PASS max seen 1, now 1"
+ ],
+ "room": "AVRG2W",
+ "join_ms_p2": 18284,
+ "seen_moved_m": [
+  34
+ ],
+ "stop_error_m": 0,
+ "p1_sync_last": {
+  "at": 113547,
+  "remotes": [
+   {
+    "n": 2,
+    "x": 512.5,
+    "z": 525.5,
+    "anim": "idle"
+   }
+  ],
+  "self": {
+   "x": 516.4,
+   "z": 496.7
+  },
+  "delay": 702,
+  "me": 1,
+  "count": 1,
+  "sent": 26,
+  "recv": 36,
+  "snaps": 0,
+  "late": 0,
+  "buf": 1,
+  "lag": 627,
+  "send_hz": 0,
+  "recv_hz": 0
+ },
+ "rates": [
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 702,
+   "lag": 627
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 150,
+   "lag": 0
+  }
+ ],
+ "net_lines": [
+  [
+   "8s NET_PANEL true",
+   "25s NET_JOINED AVRG2W 1 0",
+   "43s NET_PRESENCE join Tester 2",
+   "99s NET_PRESENCE away Tester 2",
+   "112s NET_PRESENCE back Wanderer 2"
+  ],
+  [
+   "33s NET_PANEL true",
+   "43s NET_JOINED AVRG2W 2 0",
+   "104s NET_PANEL true",
+   "111s NET_JOINED AVRG2W 2 0"
+  ]
+ ],
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 5,
+ "ok": true
+}

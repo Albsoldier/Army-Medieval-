@@ -1,0 +1,236 @@
+{
+ "players": 8,
+ "steps": {
+  "p1_made_room": true,
+  "everyone_sees_everyone": true,
+  "p1_sees_others_moving_running": true,
+  "stopped_idle_where_they_are": true,
+  "all_pairs_agree": true,
+  "refresh_back_no_duplicates": true,
+  "closed_player_removed": true
+ },
+ "timeline": [
+  "25s p1_made_room PASS TPQSR2",
+  "321s everyone_sees_everyone PASS 7,7,7,7,7,7,7,7",
+  "495s p1_sees_others_moving_running PASS moved 7/7 (27.8, 26.2, 13.7, 23.5, 26, 29.6, 21.6 m), run clip during the move 7/7",
+  "495s stopped_idle_where_they_are PASS idle 7/7, worst 0.00 m from their own position",
+  "495s all_pairs_agree PASS 56/56 views within 0.5 m",
+  "573s refresh_back_no_duplicates PASS max seen 7, now 7",
+  "614s closed_player_removed PASS p1 sees 6"
+ ],
+ "room": "TPQSR2",
+ "join_ms_p2": 18965,
+ "join_ms_p3": 24863,
+ "join_ms_p4": 29360,
+ "join_ms_p5": 36126,
+ "join_ms_p6": 43112,
+ "join_ms_p7": 53188,
+ "join_ms_p8": 62409,
+ "seen_moved_m": [
+  27.8,
+  26.2,
+  13.7,
+  23.5,
+  26,
+  29.6,
+  21.6
+ ],
+ "stop_error_m": 0,
+ "p1_sync_last": {
+  "at": 614308,
+  "remotes": [
+   {
+    "n": 3,
+    "x": 486.3,
+    "z": 511.3,
+    "anim": "idle"
+   },
+   {
+    "n": 4,
+    "x": 526,
+    "z": 514.7,
+    "anim": "idle"
+   },
+   {
+    "n": 5,
+    "x": 498.4,
+    "z": 493.7,
+    "anim": "idle"
+   },
+   {
+    "n": 6,
+    "x": 531.3,
+    "z": 494.6,
+    "anim": "idle"
+   },
+   {
+    "n": 7,
+    "x": 492.3,
+    "z": 534.2,
+    "anim": "idle"
+   },
+   {
+    "n": 2,
+    "x": 512.5,
+    "z": 512.5,
+    "anim": "idle"
+   }
+  ],
+  "self": {
+   "x": 516.6,
+   "z": 498.9
+  },
+  "delay": 800,
+  "me": 1,
+  "count": 6,
+  "sent": 25,
+  "recv": 237,
+  "snaps": 0,
+  "late": 0,
+  "buf": 1,
+  "lag": 3096,
+  "send_hz": 0,
+  "recv_hz": 0
+ },
+ "rates": [
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 3096
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 150,
+   "lag": 0
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 2331
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 5134
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 1395
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 1871
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 2724
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 707
+  }
+ ],
+ "net_lines": [
+  [
+   "8s NET_PANEL true",
+   "24s NET_JOINED TPQSR2 1 0",
+   "43s NET_PRESENCE join Tester 2",
+   "68s NET_PRESENCE join Tester 3",
+   "97s NET_PRESENCE join Tester 4",
+   "136s NET_PRESENCE join Tester 5",
+   "181s NET_PRESENCE join Tester 6",
+   "232s NET_PRESENCE join Tester 7",
+   "295s NET_PRESENCE join Tester 8",
+   "502s NET_PRESENCE away Tester 8",
+   "538s NET_PRESENCE back Wanderer 8",
+   "575s NET_PRESENCE away Tester 8"
+  ],
+  [
+   "34s NET_PANEL true",
+   "43s NET_JOINED TPQSR2 2 0",
+   "68s NET_PRESENCE join Tester 3",
+   "97s NET_PRESENCE join Tester 4",
+   "134s NET_PRESENCE join Tester 5",
+   "177s NET_PRESENCE join Tester 6",
+   "232s NET_PRESENCE join Tester 7",
+   "291s NET_PRESENCE join Tester 8",
+   "517s NET_PANEL true",
+   "537s NET_JOINED TPQSR2 8 0",
+   "574s NET_PRESENCE away Tester 8"
+  ],
+  [
+   "56s NET_PANEL true",
+   "68s NET_JOINED TPQSR2 3 0",
+   "97s NET_PRESENCE join Tester 4",
+   "134s NET_PRESENCE join Tester 5",
+   "177s NET_PRESENCE join Tester 6",
+   "229s NET_PRESENCE join Tester 7",
+   "293s NET_PRESENCE join Tester 8",
+   "500s NET_PRESENCE away Tester 8",
+   "538s NET_PRESENCE back Wanderer 8",
+   "576s NET_PRESENCE away Tester 8"
+  ],
+  [
+   "82s NET_PANEL true",
+   "98s NET_JOINED TPQSR2 4 0",
+   "133s NET_PRESENCE join Tester 5",
+   "176s NET_PRESENCE join Tester 6",
+   "229s NET_PRESENCE join Tester 7",
+   "293s NET_PRESENCE join Tester 8",
+   "508s NET_PRESENCE away Tester 8",
+   "541s NET_PRESENCE back Wanderer 8",
+   "576s NET_PRESENCE away Tester 8"
+  ],
+  [
+   "116s NET_PANEL true",
+   "134s NET_JOINED TPQSR2 5 0",
+   "176s NET_PRESENCE join Tester 6",
+   "232s NET_PRESENCE join Tester 7",
+   "291s NET_PRESENCE join Tester 8",
+   "502s NET_PRESENCE away Tester 8",
+   "538s NET_PRESENCE back Wanderer 8",
+   "576s NET_PRESENCE away Tester 8"
+  ],
+  [
+   "156s NET_PANEL true",
+   "177s NET_JOINED TPQSR2 6 0",
+   "229s NET_PRESENCE join Tester 7",
+   "294s NET_PRESENCE join Tester 8",
+   "499s NET_PRESENCE away Tester 8",
+   "536s NET_PRESENCE back Wanderer 8",
+   "574s NET_PRESENCE away Tester 8"
+  ],
+  [
+   "204s NET_PANEL true",
+   "230s NET_JOINED TPQSR2 7 0",
+   "293s NET_PRESENCE join Tester 8",
+   "499s NET_PRESENCE away Tester 8",
+   "539s NET_PRESENCE back Wanderer 8",
+   "579s NET_PRESENCE away Tester 8"
+  ],
+  [
+   "263s NET_PANEL true",
+   "293s NET_JOINED TPQSR2 8 0",
+   "503s NET_PRESENCE away Tester 8",
+   "537s NET_PRESENCE back Wanderer 8"
+  ]
+ ],
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 18,
+ "ok": true
+}

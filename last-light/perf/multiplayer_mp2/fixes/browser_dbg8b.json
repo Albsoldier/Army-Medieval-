@@ -1,0 +1,346 @@
+{
+ "players": 8,
+ "steps": {
+  "p1_made_room": true,
+  "everyone_sees_everyone": true,
+  "p1_sees_others_moving_running": true,
+  "stopped_idle_where_they_are": true,
+  "all_pairs_agree": true,
+  "refresh_back_no_duplicates": true,
+  "closed_player_removed": true
+ },
+ "timeline": [
+  "23s p1_made_room PASS JC3UYP",
+  "292s everyone_sees_everyone PASS 7,7,7,7,7,7,7,7",
+  "455s p1_sees_others_moving_running PASS moved 7/7 (27.4, 16.8, 13.6, 14, 18.1, 19.3, 18.7 m), run clip during the move 7/7",
+  "455s stopped_idle_where_they_are PASS idle 7/7, worst 0.00 m from their own position",
+  "455s all_pairs_agree PASS 56/56 views within 0.5 m",
+  "568s refresh_back_no_duplicates PASS max seen 7, now 7",
+  "610s closed_player_removed PASS p1 sees 6"
+ ],
+ "room": "JC3UYP",
+ "join_ms_p2": 18750,
+ "join_ms_p3": 22709,
+ "join_ms_p4": 26113,
+ "join_ms_p5": 32497,
+ "join_ms_p6": 41331,
+ "join_ms_p7": 45713,
+ "join_ms_p8": 59197,
+ "seen_moved_m": [
+  27.4,
+  16.8,
+  13.6,
+  14,
+  18.1,
+  19.3,
+  18.7
+ ],
+ "stop_error_m": 0,
+ "p1_sync_last": {
+  "at": 609676,
+  "remotes": [
+   {
+    "n": 3,
+    "x": 495.8,
+    "z": 510.8,
+    "anim": "idle"
+   },
+   {
+    "n": 4,
+    "x": 525.8,
+    "z": 515.3,
+    "anim": "idle"
+   },
+   {
+    "n": 5,
+    "x": 505.2,
+    "z": 500.5,
+    "anim": "idle"
+   },
+   {
+    "n": 6,
+    "x": 526,
+    "z": 500.4,
+    "anim": "idle"
+   },
+   {
+    "n": 7,
+    "x": 499.6,
+    "z": 526.9,
+    "anim": "idle"
+   },
+   {
+    "n": 2,
+    "x": 512.5,
+    "z": 521.9,
+    "anim": "idle"
+   }
+  ],
+  "self": {
+   "x": 515.8,
+   "z": 502.9
+  },
+  "delay": 800,
+  "me": 1,
+  "count": 6,
+  "sent": 18,
+  "recv": 184,
+  "snaps": 0,
+  "late": 0,
+  "buf": 1,
+  "lag": 2460,
+  "send_hz": 0,
+  "recv_hz": 0
+ },
+ "p1_syncs": [
+  [
+   17.9,
+   0,
+   "-",
+   0
+  ],
+  [
+   28,
+   0,
+   "-",
+   0
+  ],
+  [
+   39.5,
+   0,
+   "-",
+   0
+  ],
+  [
+   53.8,
+   1,
+   "512.5,512.5,idle",
+   1006
+  ],
+  [
+   70.8,
+   2,
+   "512.5,512.5,idle",
+   1833
+  ],
+  [
+   92,
+   2,
+   "512.5,512.5,idle",
+   1833
+  ],
+  [
+   121.9,
+   3,
+   "512.5,512.5,idle",
+   2197
+  ],
+  [
+   155.6,
+   4,
+   "512.5,512.5,idle",
+   2085
+  ],
+  [
+   194.7,
+   5,
+   "512.5,512.5,idle",
+   2540
+  ],
+  [
+   240,
+   6,
+   "512.5,512.5,idle",
+   8110
+  ],
+  [
+   292.2,
+   7,
+   "512.5,512.5,idle",
+   7406
+  ],
+  [
+   347.9,
+   7,
+   "512.5,518.5,run",
+   1627
+  ],
+  [
+   404.1,
+   7,
+   "509,539.7,idle",
+   6496
+  ],
+  [
+   455.4,
+   7,
+   "509,539.7,idle",
+   6496
+  ],
+  [
+   512.2,
+   6,
+   "495.8,510.8,idle",
+   6496
+  ],
+  [
+   564,
+   7,
+   "495.8,510.8,idle",
+   2460
+  ],
+  [
+   609.7,
+   6,
+   "495.8,510.8,idle",
+   2460
+  ]
+ ],
+ "move_window_s": [
+  333.2,
+  386
+ ],
+ "rates": [
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 2460
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 150,
+   "lag": 0
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 1717
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 1409
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 5182
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 1786
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 1761
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 5485
+  }
+ ],
+ "net_lines": [
+  [
+   "7s NET_PANEL true",
+   "23s NET_JOINED JC3UYP 1 0",
+   "42s NET_PRESENCE join Tester 2",
+   "64s NET_PRESENCE join Tester 3",
+   "90s NET_PRESENCE join Tester 4",
+   "126s NET_PRESENCE join Tester 5",
+   "164s NET_PRESENCE join Tester 6",
+   "216s NET_PRESENCE join Tester 7",
+   "276s NET_PRESENCE join Tester 8",
+   "463s NET_PRESENCE away Tester 8",
+   "519s NET_PRESENCE back Wanderer 8",
+   "576s NET_PRESENCE away Tester 8"
+  ],
+  [
+   "32s NET_PANEL true",
+   "42s NET_JOINED JC3UYP 2 0",
+   "64s NET_PRESENCE join Tester 3",
+   "92s NET_PRESENCE join Tester 4",
+   "124s NET_PRESENCE join Tester 5",
+   "164s NET_PRESENCE join Tester 6",
+   "210s NET_PRESENCE join Tester 7",
+   "270s NET_PRESENCE join Tester 8",
+   "489s NET_PANEL true",
+   "517s NET_JOINED JC3UYP 8 0",
+   "570s NET_PRESENCE away Tester 8"
+  ],
+  [
+   "53s NET_PANEL true",
+   "64s NET_JOINED JC3UYP 3 0",
+   "91s NET_PRESENCE join Tester 4",
+   "123s NET_PRESENCE join Tester 5",
+   "165s NET_PRESENCE join Tester 6",
+   "212s NET_PRESENCE join Tester 7",
+   "267s NET_PRESENCE join Tester 8",
+   "458s NET_PRESENCE away Tester 8",
+   "518s NET_PRESENCE back Wanderer 8",
+   "570s NET_PRESENCE away Tester 8",
+   "629s NET_PRESENCE leave Tester 7"
+  ],
+  [
+   "78s NET_PANEL true",
+   "91s NET_JOINED JC3UYP 4 0",
+   "123s NET_PRESENCE join Tester 5",
+   "163s NET_PRESENCE join Tester 6",
+   "210s NET_PRESENCE join Tester 7",
+   "268s NET_PRESENCE join Tester 8",
+   "460s NET_PRESENCE away Tester 8",
+   "520s NET_PRESENCE back Wanderer 8",
+   "570s NET_PRESENCE away Tester 8"
+  ],
+  [
+   "107s NET_PANEL true",
+   "123s NET_JOINED JC3UYP 5 0",
+   "164s NET_PRESENCE join Tester 6",
+   "210s NET_PRESENCE join Tester 7",
+   "267s NET_PRESENCE join Tester 8",
+   "461s NET_PRESENCE away Tester 8",
+   "517s NET_PRESENCE back Wanderer 8",
+   "570s NET_PRESENCE away Tester 8",
+   "629s NET_PRESENCE leave Tester 7"
+  ],
+  [
+   "145s NET_PANEL true",
+   "165s NET_JOINED JC3UYP 6 0",
+   "209s NET_PRESENCE join Tester 7",
+   "271s NET_PRESENCE join Tester 8",
+   "460s NET_PRESENCE away Tester 8",
+   "516s NET_PRESENCE back Wanderer 8",
+   "569s NET_PRESENCE away Tester 8"
+  ],
+  [
+   "189s NET_PANEL true",
+   "210s NET_JOINED JC3UYP 7 0",
+   "269s NET_PRESENCE join Tester 8",
+   "462s NET_PRESENCE away Tester 8",
+   "518s NET_PRESENCE back Wanderer 8",
+   "571s NET_PRESENCE away Tester 8"
+  ],
+  [
+   "237s NET_PANEL true",
+   "269s NET_JOINED JC3UYP 8 0",
+   "457s NET_PRESENCE away Tester 8",
+   "522s NET_PRESENCE back Wanderer 8"
+  ]
+ ],
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 17,
+ "ok": true
+}
