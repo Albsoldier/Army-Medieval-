@@ -9511,6 +9511,10 @@ func mp_start(room_arg: String, opts: Dictionary = {}) -> void:
 	add_child(shared_props)
 	shared_props.attach(net, self)
 	shared_props.log_lines = _net_log
+	if _net_log and OS.has_feature("web") and _js_test_hook == null:
+		# MP4 browser test only (?nettest=1): window.llTest("tree 3"), ("e"), ("inv").
+		_js_test_hook = JavaScriptBridge.create_callback(_on_js_test)
+		JavaScriptBridge.get_interface("window").llTest = _js_test_hook
 	if NetDebug.enabled():
 		_net_panel = NetDebug.new(net)
 		_net_panel.sync = remote_players
@@ -9559,6 +9563,37 @@ func _on_net_lobby(lobby: Dictionary) -> void:
 
 
 var _net_log := false   # ?nettest=1: lines for the browser test
+var _js_test_hook: Variant = null
+
+
+## MP4 browser test (?nettest=1 only): "tree k" stands you by the k-th tree from
+## the island's starting point (the same trees for every player), "e" presses E,
+## "inv" prints what you carry. The room still checks every jump and strike.
+func _on_js_test(args: Array) -> void:
+	var cmd := str(args[0]) if not args.is_empty() else ""
+	var parts := cmd.split(" ")
+	match parts[0]:
+		"tree":
+			var k := int(parts[1]) if parts.size() > 1 else 0
+			var found := 0
+			var origin := world.spawn_cell
+			for r in range(3, 160):
+				for dx in range(-r, r + 1):
+					for dz in [-r, r]:
+						var c := origin + Vector2i(dx, dz)
+						if world.prop_type(c) == "tree" and world.prop_type(c + Vector2i(0, 1)) == "" and world.is_walkable(world.cell_center(c + Vector2i(0, 1))) \
+								and world.prop_type(c + Vector2i(-1, 1)) == "" and world.prop_type(c + Vector2i(1, 1)) == "":
+							if found == k:
+								player.pos = world.cell_center(c) + Vector2(0, 9)
+								player.position = world.to_3d(player.pos)
+								print("NET_TEST tree %d at %d,%d" % [k, c.x, c.y])
+								return
+							found += 1
+		"e":
+			action_cooldown = 0.0
+			_interact()
+		"inv":
+			print("NET_TEST inv wood %d berries %d stone %d" % [int(player.count("wood")), int(player.count("berries")), int(player.count("stone"))])
 
 
 func _on_net_joined(code: String, _you: Dictionary, members: Array) -> void:

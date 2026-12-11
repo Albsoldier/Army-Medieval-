@@ -104,6 +104,14 @@ func _process(delta: float) -> void:
 		unsupported = true
 		if log_lines:
 			print("NET_PROPS no answer from the room: gathering stays local")
+	for id in _finds.keys():
+		if now >= float(_finds[id][0]):
+			if int(_finds[id][1]) >= FIND_TRIES:
+				_finds.erase(id)
+				continue
+			net.send_message({"t": "dc", "p": id})
+			_finds[id] = [now + 1.5, int(_finds[id][1]) + 1]
+			stats["finds_sent"] += 1
 	if not _pending.is_empty() and now - float(_pending["at"]) > ANSWER_WAIT:
 		_send_pending_again()
 	if net.is_host() and world_ready:
@@ -138,12 +146,18 @@ func request_search(place_id: String) -> bool:
 	return true
 
 
-## A place you found: news for the others.
+## A place you found: news for the others. The room checks you're near it, so
+## it's sent a moment later (the room hears where you are first) and again until
+## the room confirms it (after a jump, your new position can take a moment).
 func report_find(place_id: String) -> void:
-	if active() and supported:
+	if active() and supported and not found.has(place_id):
 		found[place_id] = str(net.you.get("name", ""))
-		net.send_message({"t": "dc", "p": place_id})
-		stats["finds_sent"] += 1
+		_finds[place_id] = [Time.get_ticks_msec() / 1000.0 + FIND_DELAY, 0]
+
+
+const FIND_DELAY := 0.8
+const FIND_TRIES := 6
+var _finds: Dictionary = {}   # place id -> [when to send, tries]
 
 
 func _send_request(msg: Dictionary, info: Dictionary) -> void:
@@ -195,6 +209,10 @@ func _on_message(m: Dictionary) -> void:
 			main.mp_place_taken(str(m.get("p", "")), int(m.get("n", 0)))
 		"dx":
 			var id := str(m.get("p", ""))
+			if _finds.has(id):
+				_finds.erase(id)   # (yours, confirmed; or someone found it first)
+				found[id] = str(m.get("name", ""))
+				return
 			if not found.has(id):
 				found[id] = str(m.get("name", ""))
 				stats["finds_heard"] += 1
@@ -233,6 +251,8 @@ func _apply_changes(rows: Variant) -> void:
 		if typeof(row) == TYPE_ARRAY and row.size() == 5:
 			main.mp_prop_changed(Vector2i(int(row[0]), int(row[1])), int(row[2]), int(row[3]), int(row[4]))
 			stats["changes_applied"] += 1
+			if log_lines:
+				print("NET_PROPS change %d,%d %d %d" % [int(row[0]), int(row[1]), int(row[2]), int(row[3])])
 
 
 func _on_strike_answer(m: Dictionary) -> void:
@@ -244,6 +264,8 @@ func _on_strike_answer(m: Dictionary) -> void:
 	if int(m.get("ok", 0)) == 1:
 		stats["strikes_ok"] += 1
 		main.mp_strike_done(p["cell"], str(m.get("i", "")), int(m.get("a", 0)))
+		if log_lines:
+			print("NET_PROPS strike ok %d,%d %s %d (%.0f ms)" % [p["cell"].x, p["cell"].y, m.get("i", ""), int(m.get("a", 0)), float(stats["last_answer_ms"])])
 	else:
 		stats["strikes_refused"] += 1
 		var w := str(m.get("w", ""))
@@ -251,7 +273,7 @@ func _on_strike_answer(m: Dictionary) -> void:
 		if text != "":
 			main.hud.toast(text)
 		if log_lines:
-			print("NET_PROPS strike at %s refused: %s" % [p["cell"], w])
+			print("NET_PROPS strike refused %d,%d %s" % [p["cell"].x, p["cell"].y, w])
 
 
 func _on_search_answer(m: Dictionary) -> void:

@@ -908,10 +908,10 @@ export class GameRoom {
     if (!pl) return this.send(ws, { t: "error", code: "no_such_place" });
     if (!att.mv || distToCell(att.mv.x, att.mv.z, pl.x, pl.z) > REACH_FIND_M) return this.send(ws, { t: "error", code: "too_far" });
     const wm = await this.worldMeta();
-    if (wm.dc?.[pl.id]) return;
+    if (wm.dc?.[pl.id]) return this.send(ws, { t: "dx", p: pl.id, n: wm.dc[pl.id].n, name: wm.dc[pl.id].name, again: 1 });
     wm.dc = { ...(wm.dc ?? {}), [pl.id]: { n: att.n, name: att.name } };
     await this.state.storage.put("wm", wm);
-    this.broadcast({ t: "dx", p: pl.id, n: att.n, name: att.name }, ws);
+    this.broadcast({ t: "dx", p: pl.id, n: att.n, name: att.name });   // (the finder too: it's their confirmation)
   }
 
   // The host's world's changes, sent in chunks when asked (wq).
