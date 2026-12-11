@@ -56,7 +56,11 @@ const fs = require('fs');
   // Swords in everyone's saved kit (the room reads it again), and night.
   await all('sword');
   await test(0, 'night');
-  const kits = await waitFor(() => pages.every((_, i) => lines(i, /^NET_PROPS kit .*"sw": 1/).length > 0), 90 * slow);
+  let kits = false;
+  for (let k = 0; k < 6 && !kits; k++) {
+    kits = await waitFor(() => pages.every((_, i) => lines(i, /^NET_PROPS kit .*"sw": 1/).length > 0), 15 * slow);
+    if (!kits) await Promise.all(pages.map((_, i) => (lines(i, /^NET_PROPS kit .*"sw": 1/).length ? null : test(i, 'sword'))));   // (again, once the room is ready)
+  }
   step('everyone_has_a_sword_in_kit', kits, pages.map((_, i) => lines(i, /^NET_PROPS kit/).length > 0).join(','));
   // 1. A dire wolf beside the host: everyone sees it.
   await test(0, 'wolf dire');
@@ -87,9 +91,14 @@ const fs = require('fs');
   await pages[0].page.screenshot({ path: `${out}-host-after.png`, timeout: 120000 });
   // 3. A grey wolf hunts the party: bites reach players through the room.
   const markB = pages.map((_, i) => logs[i].length);
-  await test(0, 'wolf grey');
+  await test(0, 'night');   // (night again: by day wolves flee)
+  await test(0, 'away');   // (the host steps away: the wolf, by another player, goes for them)
+  await sleep(1000 * slow);
+  await test(0, 'wolf grey party');
+  const dbg = setInterval(() => test(0, 'dbg').catch(() => {}), 4000);
   const bit = await waitFor(() => pages.slice(1).some((_, i) => lines(i + 1, /^NET_COMBAT bitten /, markB[i + 1]).length > 0)
     || lines(0, /^NET_COMBAT enemy \d+ grey/, markB[0]).length > 0 && pages.length === 1, 60 * slow);
+  clearInterval(dbg);
   const bitten = pages.map((_, i) => lines(i, /^NET_COMBAT bitten /, markB[i]).length);
   step('host_wolf_bites_through_room', bit, `bites taken by guests: ${bitten.slice(1).join(',')} (the host's own bites stay in its game)`);
   // 4. Player 2 refreshes mid-fight: back with the live grey wolf.

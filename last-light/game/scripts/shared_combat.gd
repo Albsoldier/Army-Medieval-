@@ -55,6 +55,9 @@ func attach(client: Node, game: Node) -> void:
 	main = game
 	net.message_received.connect(_on_message)
 	net.lobby_changed.connect(_on_lobby)
+	net.error_received.connect(func(code: String, _t: String) -> void:
+		if log_lines and (code.begins_with("bite") or code in ["no_such_enemy", "bad_blow", "not_host"]):
+			print("NET_COMBAT refused %s" % code))
 	net.closed.connect(func(_c, _t): _end())
 
 
@@ -174,6 +177,8 @@ func send_bite(wolf, t: RemoteTarget) -> void:
 		return
 	net.send_message({"t": "bt", "e": wolf.net_id, "n": t.seat})
 	stats["bites_sent"] += 1
+	if log_lines:
+		print("NET_COMBAT bite %d on seat %d" % [wolf.net_id, t.seat])
 
 
 ## The host's soldiers and defences strike (wolf.gd hurt, routed here): the room applies it.

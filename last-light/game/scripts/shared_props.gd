@@ -151,7 +151,7 @@ func request_search(place_id: String) -> bool:
 ## Your saved tools and skills, read again by the room (after the game saved to
 ## the cloud: a new axe, a new rank). At most once every 20 seconds.
 func refresh_kit() -> void:
-	if not active() or not supported:
+	if not active() or unsupported:
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _kit_at < 20.0:

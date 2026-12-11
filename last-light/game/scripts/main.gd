@@ -1159,6 +1159,10 @@ func _process(delta: float) -> void:
 		_update_build_preview()
 		if player.health <= 0.0:
 			_die()
+	elif started and shared_combat != null and shared_combat.is_host():
+		# MP5: the host's game runs the party's enemies even while its own survivor
+		# is down or a menu is open (the others are still fighting them).
+		_tick_wolves(delta)
 	# Phase 9A: the player's stance: on guard near an enemy or just after a fight, blocking.
 	player.combat_near = started and alive and (_nearest(wolves, player.pos, 150.0) != null or Time.get_ticks_msec() - _fought_ms < 2500)
 	player.block_pose = blocking
@@ -1796,7 +1800,9 @@ func _tick_wolves(delta: float) -> void:
 					_on_settler_fallen(villager)
 			else:
 				audio.play("hit" if raider else "wolf_bite", wolf.position, -2.0)
-				if victim == null and _block(wolf.pos):
+				if victim == null and not alive:
+					pass   # (MP5: the host is down; its game still runs the fight for the others)
+				elif victim == null and _block(wolf.pos):
 					pass   # blocked: no harm, it cost stamina
 				elif victim == null:
 					# Armour stops part of every blow.
@@ -1937,7 +1943,7 @@ func _enemy_target(wolf, delta: float) -> Node:
 	if valid and wolf.ai_think > 0.0:
 		return cur
 	wolf.ai_think = ENEMY_THINK * randf_range(0.8, 1.2)
-	var cands: Array = [player]
+	var cands: Array = [player] if alive else []   # (MP5: a fallen host isn't a target; the party may still be)
 	if shared_combat != null:
 		for t in shared_combat.party_targets():
 			if not t.dead:
@@ -9674,13 +9680,32 @@ func _on_js_test(args: Array) -> void:
 				shared_props.refresh_kit()   # (the room reads the kit again: dev tickets carry it)
 			print("NET_TEST sword")
 		"night":
-			clock = DAY_LENGTH * 0.92
+			clock = DAY_LENGTH * 0.8
 			wolf_spawn_timer = 1e9
+		"dbg":
+			var pt := []
+			if shared_combat != null:
+				for x in shared_combat.party_targets():
+					pt.append("%d@%.0f,%.0f%s" % [x.seat, x.pos.x, x.pos.y, " dead" if x.dead else ""])
+			print("NET_TEST dbg started %s alive %s modal %s %s" % [started, alive, hud.is_modal(), hud.get("_dialog_title") if hud.get("_dialog_title") != null else ""])
+			for w in wolves:
+				var tg = w.ai_target
+				print("NET_TEST dbg wolf %d %s at %.0f,%.0f night %s target %s d %.0f party %s me %.0f,%.0f" % [w.net_id, w.kind, w.pos.x, w.pos.y, is_night(),
+					("seat %d" % tg.seat) if tg is SharedCombat.RemoteTarget else (str(tg.get_class()) if tg != null else "-"),
+					w.pos.distance_to(tg.pos) if tg != null else -1.0, pt, player.pos.x, player.pos.y])
+		"away":
+			var to := world.random_walkable_near(player.pos, 260.0, 320.0, rng)
+			if to != Vector2.INF:
+				player.pos = to
+				player.position = world.to_3d(to)
 		"wolf":
 			var w: Wolf = Wolf.new()
 			w.world = world
 			w.kind = parts[1] if parts.size() > 1 else "dire"
-			w.pos = world.random_walkable_near(player.pos, 20.0, 40.0, rng)
+			var near := player.pos
+			if parts.size() > 2 and parts[2] == "party" and shared_combat != null and not shared_combat.party_targets().is_empty():
+				near = (shared_combat.party_targets()[0] as Node).pos   # (by another player: it goes for them)
+			w.pos = world.random_walkable_near(near, 20.0, 40.0, rng)
 			entities.add_child(w)
 			wolves.append(w)
 			print("NET_TEST wolf %s" % w.kind)
