@@ -104,6 +104,8 @@ func _peer(pid: String, pname: String) -> NetClient:
 			(c.get_meta("worlds") as Array).append(JSON.parse_string(text)))
 	c.build_request.connect(func(m: Dictionary) -> void: (c.get_meta("requests") as Array).append(m))
 	c.build_answer.connect(func(m: Dictionary) -> void: (c.get_meta("answers") as Array).append(m))
+	c.set_meta("other", [])
+	c.message_received.connect(func(m: Dictionary) -> void: (c.get_meta("other") as Array).append(m))
 	return c
 
 
@@ -200,9 +202,29 @@ func _part_guest(cells: Array) -> void:
 	var settlers_saved: Array = saved.get("village", {}).get("settlers", [])
 	_check(own_saved and settlers_saved.size() == 1, "save_keeps_own_settlement",
 		"own wall saved %s, host's not %s; settlers saved %d" % [_has_row(saved, own_cell, "wood_wall"), not _has_row(saved, cells[0], "wood_wall"), settlers_saved.size()])
-	# The host's chest is the host's.
-	m._open_chest(m.buildings[cells[3]])
-	_check(not m.hud.is_modal(), "host_chest_not_opened", "a panel opened: %s" % m.hud.is_modal())
+	# MP4: the host's chest, through the host's game: putting in leaves your pack at
+	# once (shown in the chest); taking out arrives when the host's game says how many.
+	var chest: Node = m.buildings[cells[3]]
+	m._open_chest(chest)
+	var opened: bool = m.hud.is_inventory_open()
+	var w_in: int = m.player.count("wood")
+	m._on_storage_action("move:in:wood:5")
+	var cq_ok := await _until(func(): return (h.get_meta("other") as Array).any(func(x): return x["t"] == "cq"), 5.0)
+	var cq: Dictionary = (h.get_meta("other") as Array).filter(func(x): return x["t"] == "cq").back() if cq_ok else {}
+	var paid: bool = m.player.count("wood") == w_in - 5 and int(chest.items.get("wood", 0)) == 12
+	h.send_message({"t": "ca", "to": int(cq.get("n", 0)), "r": int(cq.get("r", 0)), "ok": 1, "a": 5})
+	await _until(func(): return false, 0.5)
+	m._on_storage_action("move:out:wood:3")
+	var cq2_ok := await _until(func(): return (h.get_meta("other") as Array).filter(func(x): return x["t"] == "cq").size() >= 2, 5.0)
+	var cq2: Dictionary = (h.get_meta("other") as Array).filter(func(x): return x["t"] == "cq").back() if cq2_ok else {}
+	var before_take: int = m.player.count("wood")
+	h.send_message({"t": "ca", "to": int(cq2.get("n", 0)), "r": int(cq2.get("r", 0)), "ok": 1, "a": 3})
+	var took := await _until(func(): return m.player.count("wood") == before_take + 3, 5.0)
+	_check(opened and cq_ok and str(cq.get("o", "")) == "put" and int(cq.get("a", 0)) == 5 and paid and cq2_ok and str(cq2.get("o", "")) == "take" and took
+		and int(chest.items.get("wood", 0)) == 9, "guest_chest_through_host",
+		"opened %s; put 5: asked %s, paid at once %s; take 3: asked %s, arrived on the answer %s (before it: %d); chest now %d" % [opened, cq_ok, paid, cq2_ok, took,
+		before_take - (w_in - 5), int(chest.items.get("wood", 0))])
+	m.hud.close_inventory()
 	# Building: paid at once, the request reaches the host.
 	m.player.pos = m.world.cell_center(cells[4]) + Vector2(48, 0)
 	var wood0: int = m.player.count("wood")
@@ -238,12 +260,15 @@ func _part_guest(cells: Array) -> void:
 	m._try_build("wood_wall", cells[2])
 	var away := await _until(func(): return m.player.count("wood") == wood2 and int(m.shared_world.stats["requests_refused"]) >= 2, 10.0)
 	_check(away, "host_away_refunded", "wood %d (was %d); refused %d" % [m.player.count("wood"), wood2, m.shared_world.stats["requests_refused"]])
-	# MP3: the host leaves for good: the lobby passes to the guest (the game), whose
-	# own settlement is then the shared one again.
+	# MP3/MP4: the host leaves for good: the lobby passes to the guest (the game),
+	# which takes charge of the same settlement (its own stays set aside).
 	await _until(func(): return h.is_joined(), 15.0)
+	var sent0 := int(m.shared_world.stats["snapshots_sent"])
 	h.leave()
-	var handed := await _until(func(): return m.net.is_host() and not m.mp_is_visiting() and m.buildings.has(own_cell), 10.0)
-	_check(handed, "host_leaves_lobby_passes_on", "the game is host %s; own settlement back %s" % [m.net.is_host(), m.buildings.has(own_cell)])
+	var handed := await _until(func(): return m.net.is_host() and int(m.shared_world.stats["snapshots_sent"]) > sent0, 10.0)
+	_check(handed and m.mp_is_visiting() and m.buildings.has(cells[1]) and not m.buildings.has(own_cell), "host_leaves_world_carries_on",
+		"the game is host %s and sends the settlement %s; the same settlement %s; own still set aside %s" % [m.net.is_host(),
+		int(m.shared_world.stats["snapshots_sent"]) > sent0, m.buildings.has(cells[1]), not m.buildings.has(own_cell)])
 	# Leaving the room: the guest's own settlement back.
 	m.net.leave()
 	var own := await _until(func(): return not m.mp_is_visiting(), 5.0)

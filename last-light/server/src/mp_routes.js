@@ -71,7 +71,7 @@ export async function handleMultiplayer(request, env) {
       const body = await readJson(request);
       const name = String(body.name ?? "Tester").replace(/[^\w ]/g, "").slice(0, 20) || "Tester";
       const pid = typeof body.pid === "string" && /^[\w-]{1,40}$/.test(body.pid) ? body.pid : "dev-" + crypto.randomUUID();
-      return json(201, { ticket: await signTicket(env.MP_TICKET_SECRET, { pid, name, room: body.room ?? "*" }), pid, dev: true });
+      return json(201, { ticket: await signTicket(env.MP_TICKET_SECRET, { pid, name, room: body.room ?? "*", kit: body.kit }), pid, dev: true });
     }
     return json(404, { error: "not_found" });
   } catch (e) {

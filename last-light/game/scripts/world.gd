@@ -858,6 +858,18 @@ func harvest(cell: Vector2i, day: int) -> Dictionary:
 	return gained
 
 
+## MP4: a change the room made (index into CHANGE_TYPES, or -1: back as it grew).
+func set_change(cell: Vector2i, type_index: int, hp: int, regrow_day: int) -> void:
+	if type_index < 0:
+		prop_changes.erase(cell)
+	elif type_index < CHANGE_TYPES.size():
+		prop_changes[cell] = {"type": CHANGE_TYPES[type_index], "hp": hp, "regrow_day": regrow_day}
+	else:
+		return
+	_mark_props_dirty(cell)
+	_grass_changed(cell)
+
+
 ## Felled trees, broken rocks and picked bushes grow back after a few days.
 func regrow(day: int) -> void:
 	for cell in prop_changes.keys():

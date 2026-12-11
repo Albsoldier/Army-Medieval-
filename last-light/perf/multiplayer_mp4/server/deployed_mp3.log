@@ -1,0 +1,50 @@
+(node:2306) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+MP_TEST connections_1 PASS welcomed 1/1, members 1, presence heard 1/1, pongs 40/40
+MP_TEST connections_2 PASS welcomed 2/2, members 2, presence heard 2/2, pongs 80/80
+MP_TEST connections_4 PASS welcomed 4/4, members 4, presence heard 4/4, pongs 160/160
+MP_TEST connections_8 PASS welcomed 8/8, members 8, presence heard 8/8, pongs 320/320
+MP_TEST private_lobby_created PASS room E8NJU3, invite E8NJU3-Z…
+MP_TEST host_in_lobby PASS {"phase":"lobby","name":"Ember Hall","min":2}
+MP_TEST join_with_invite PASS welcome
+MP_TEST join_without_invite_refused PASS bad_invite
+MP_TEST wrong_invite_refused PASS bad_invite
+MP_TEST private_not_listed PASS 0 listed
+MP_TEST lobby_shows_players PASS [["LHost",true,false,false],["LGuest1",false,false,false]]
+MP_TEST guest_cannot_start PASS not_host
+MP_TEST start_waits_for_ready PASS Waiting for LGuest1.
+MP_TEST ready_and_not_ready PASS ready seen true, not ready seen true
+MP_TEST start_needs_minimum PASS 3 needed, 2 here.
+MP_TEST guest_cannot_change_settings PASS not_host
+MP_TEST no_movement_before_start PASS not_started
+MP_TEST host_starts_session PASS playing
+MP_TEST movement_after_start PASS [512,3,512]
+MP_TEST renewed_invite_replaces_old PASS old bad_invite, new welcome
+MP_TEST revoked_invite_refused PASS invite_revoked
+MP_TEST member_reconnects_without_invite PASS welcome, same seat true
+MP_TEST kick_removes_and_bars PASS kicked true, gone true, back again: kicked
+MP_TEST host_handover PASS new host seat 3; old host refused true
+MP_TEST host_leaving_passes_lobby_on PASS host now seat 1
+MP_TEST close_lobby PASS closed true; joining after: no_such_room
+MP_TEST public_lobby_listed_2 PASS {"code":"PQMXD8","name":"Open Shore 2","host":"PHost","players":1,"max":8,"seats":7,"status":"open"}
+MP_TEST public_lobby_2_players PASS 2/2 in
+MP_TEST public_lobby_2_launch PASS 1/1 told in 81 ms; listing in_game
+MP_TEST late_join_refused_in_game_2 PASS in_game
+MP_TEST closed_lobby_unlisted_2 PASS 0 listed
+MP_TEST public_lobby_listed_4 PASS {"code":"5H3M5Y","name":"Open Shore 4","host":"PHost","players":1,"max":8,"seats":7,"status":"open"}
+MP_TEST public_lobby_4_players PASS 4/4 in
+MP_TEST public_lobby_4_launch PASS 3/3 told in 81 ms; listing in_game
+MP_TEST late_join_refused_in_game_4 PASS in_game
+MP_TEST closed_lobby_unlisted_4 PASS 0 listed
+MP_TEST public_lobby_listed_8 PASS {"code":"AZMVZM","name":"Open Shore 8","host":"PHost","players":1,"max":8,"seats":7,"status":"open"}
+MP_TEST public_lobby_8_players PASS 8/8 in
+MP_TEST lobby_ninth_refused PASS room_full
+MP_TEST listing_shows_full PASS {"code":"AZMVZM","name":"Open Shore 8","host":"PHost","players":8,"max":8,"seats":0,"status":"full"}
+MP_TEST public_lobby_8_launch PASS 7/7 told in 81 ms; listing in_game
+MP_TEST closed_lobby_unlisted_8 PASS 0 listed
+MP_TEST invite_guessing_limited PASS bad_invite,bad_invite,bad_invite,bad_invite,bad_invite,too_many_attempts,too_many_attempts; then the right one: too_many_attempts
+MP_TEST other_players_unaffected PASS welcome
+MP_TEST movement_2_players PASS errors {}; relayed 240/240; latency p50 38.43 ms, p95 53.96 ms, max 69.31 ms
+MP_TEST movement_4_players PASS errors {}; relayed 1440/1440; latency p50 37.9 ms, p95 49.97 ms, max 88.81 ms
+MP_TEST movement_8_players PASS errors {}; relayed 6720/6720; latency p50 39.13 ms, p95 51.1 ms, max 247.4 ms
+MP_TEST_DONE 47/47

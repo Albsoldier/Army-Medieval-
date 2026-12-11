@@ -15,10 +15,18 @@
 // carry play; this object stays the room's coordinator either way.
 import {
   CLOSE, MAX_PLAYERS, HEARTBEAT_MS, TIMEOUT_MS, AUTH_TIMEOUT_MS, GRACE_MS, EMPTY_ROOM_MS, MAX_BAD,
-  PROTOCOL_MAX, parseMessage, takeToken, verifyTicket, negotiate, validateMove, validateLook, validateBuild,
+  PROTOCOL_MAX, parseMessage, takeToken, verifyTicket, negotiate, validateMove, validateLook, validateBuild, validateChest,
   MAX_WORLD_CHUNKS, INVITE_TTL_MS, INVITE_SECRET, FAIL_WINDOW_MS, FAIL_PID_MAX, FAIL_ROOM_MAX, DIRECTORY,
   DIRECTORY_PAGE, DIRECTORY_STALE_MS, newInviteSecret, cleanLobbyName, validateSettings,
 } from "./mp.js";
+import {
+  CHANGE_TYPES, LOOT, REACH_GATHER_M, REACH_LOOT_M, REACH_FIND_M, STRIKE_MIN_MS, inWorld, cellIndex, propAt, strike,
+  regrown, cleanChange, place, distToCell, fullYield, DAY_LENGTH_S,
+} from "./world.js";
+import { WORLD_SIZE } from "./world_table.js";
+
+const WORLD_CHUNK_TEXT = 12000;   // MP4: characters of the room's world snapshot per message
+const MAX_CHANGES = 80000;        // ... and at most this many changed cells in it
 
 const SWEEP_MS = 2_500;
 const ROOM_CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
@@ -161,6 +169,19 @@ export class GameRoom {
         return this.onBuildRequest(ws, att, msg);
       case "ba":
         return this.onBuildAnswer(ws, att, msg);
+      case "ga":
+      case "lt":
+      case "dc":
+      case "pw":
+      case "pk":
+      case "dy":
+        return this.state.blockConcurrencyWhile(() => this.onShared(ws, att, msg, now));
+      case "kt":
+        return this.state.blockConcurrencyWhile(() => this.onKit(ws, att, msg));
+      case "cq":
+        return this.onChestRequest(ws, att, msg);
+      case "ca":
+        return this.onChestAnswer(ws, att, msg);
       case "leave": {
         att.stage = "left";
         ws.serializeAttachment(att);
@@ -394,6 +415,7 @@ export class GameRoom {
     att.v = v;
     att.n = n;
     att.play = meta.phase === "playing";
+    att.kit = ticket.k ?? null;   // MP4: tools and gathering skills, from the cloud save (signed)
     delete att.mv;
     ws.serializeAttachment(att);
     const list = this.listOf(members);
@@ -403,6 +425,7 @@ export class GameRoom {
     this.broadcast({ t: "presence", event, who: { id: ticket.pid, name: ticket.name, n }, members: list }, ws);
     await this.lobbyChanged(meta, members);
     if (ticket.pid !== hostOf(meta) && meta.phase === "playing") await this.sendWorld(ws);   // MP2: the host's world, as last sent
+    if (meta.phase === "playing") await this.sharedOnSeat(ws, meta);   // MP4: the shared trees, rocks and finds
     await this.ensureAlarm();
   }
 
@@ -492,6 +515,7 @@ export class GameRoom {
       } else if (now - meta.emptySince > this.t.empty) {
         await this.unpublish(meta);
         await this.state.storage.deleteAll();   // the room is gone; its code is free again
+        this.changes = null;   // (MP4: the shared world goes with it)
         return;
       }
     } else if (meta.emptySince) {
@@ -539,7 +563,8 @@ export class GameRoom {
             other.serializeAttachment(a);
           }
         }
-        return this.lobbyChanged(meta, members);
+        await this.lobbyChanged(meta, members);
+        return this.askHostForWorld(meta);   // MP4
       }
       case "kick": {
         const hit = target(msg.n);
@@ -578,6 +603,7 @@ export class GameRoom {
           this.close(other, CLOSE.room_closed, "room_closed");
         }
         await this.state.storage.deleteAll();
+        this.changes = null;   // (MP4: the shared world goes with it)
         return;
       }
       case "set": {
@@ -610,9 +636,14 @@ export class GameRoom {
     meta.host = pid ?? null;
     meta.hostName = pid ? members[pid]?.name ?? "" : "";
     await this.state.storage.put("meta", meta);
-    const keys = ["wd_meta"];
-    for (let i = 0; i < MAX_WORLD_CHUNKS; i++) keys.push(`wd:${i}`);
-    await this.state.storage.delete(keys);
+    // MP4: the shared world carries on: the settlement (as last sent), the felled
+    // trees, searched places and finds stay as they are, and the new host's game
+    // takes charge of that same world (it already shows it, as a guest).
+    const wm = await this.worldMeta();
+    if (wm.from) {
+      wm.from = meta.host;
+      await this.state.storage.put("wm", wm);
+    }
   }
 
   lobbyState(meta, members) {
@@ -733,6 +764,310 @@ export class GameRoom {
 
   listOf(members) {
     return Object.entries(members).map(([id, m]) => ({ id, name: m.name, away: !!m.away, n: m.n ?? 0 }));
+  }
+
+  // ---------- MP4: the shared world ----------
+  // The room decides every strike, search and find. It knows what grew where
+  // (world.js, from the game's own generation) and keeps what has changed since:
+  // the host's world as its game sent it when the session started (pw), and every
+  // change made in the room after that. Changes are kept in the object's storage
+  // (by 32 x 32 area), so a reconnecting player, or the room after an eviction,
+  // finds them as they were. Nothing goes to the database: the host's game keeps
+  // its world in its own save (cloud save included), as before.
+
+  async worldMeta() {
+    return (await this.state.storage.get("wm")) ?? { from: null, day: 0, se: 0, lo: {}, dc: {}, seq: 0 };
+  }
+
+  async loadChanges() {
+    if (this.changes) return this.changes;
+    this.changes = new Map();
+    const all = await this.state.storage.list({ prefix: "p:" });
+    for (const v of all.values()) for (const [i, c] of Object.entries(v)) this.changes.set(Number(i), c);
+    return this.changes;
+  }
+
+  areaKey(i) {
+    const x = i % WORLD_SIZE;
+    const z = Math.floor(i / WORLD_SIZE);
+    return `p:${(z >> 5) * 32 + (x >> 5)}`;
+  }
+
+  // The stored areas holding these cells, rebuilt from memory.
+  areasOf(indices) {
+    const keys = new Set(indices.map((i) => this.areaKey(i)));
+    const out = {};
+    for (const k of keys) out[k] = {};
+    for (const [i, c] of this.changes) {
+      const k = this.areaKey(i);
+      if (out[k]) out[k][i] = c;
+    }
+    return out;
+  }
+
+  async forgetSharedWorld() {
+    const wm = await this.worldMeta();
+    const keys = [...(await this.state.storage.list({ prefix: "p:" })).keys(), ...(await this.state.storage.list({ prefix: "pw:" })).keys()];
+    for (let i = 0; i < keys.length; i += 128) await this.state.storage.delete(keys.slice(i, i + 128));
+    this.changes = new Map();
+    await this.state.storage.put("wm", { ...wm, from: null, lo: {}, seq: (wm.seq ?? 0) + 1 });
+  }
+
+  // The host's game is asked for its world's changes when the room has none of its.
+  async askHostForWorld(meta) {
+    const wm = await this.worldMeta();
+    if (wm.from && wm.from === hostOf(meta)) return;
+    this.broadcast({ t: "pn" });   // (everyone: the shared world is on its way; gathering waits for it)
+    const host = this.hostSocket(meta);
+    if (host) this.send(host, { t: "wq" });
+  }
+
+  async sharedOnSeat(ws, meta) {
+    const att = ws.deserializeAttachment();
+    const wm = await this.worldMeta();
+    if (att?.pid === hostOf(meta) && wm.from !== att.pid) return this.send(ws, { t: "wq" });
+    if (wm.from) await this.sendSharedWorld(ws, wm);
+    else this.send(ws, { t: "pn" });
+    const tm = this.worldTime(wm);
+    if (tm && att?.pid !== hostOf(meta)) this.send(ws, { t: "tm", ...tm });
+  }
+
+  // The host's day and clock as of now (it moves on while the host is quiet).
+  worldTime(wm) {
+    if (wm.clock === undefined) return null;
+    let c = wm.clock + (Date.now() - (wm.clockAt ?? Date.now())) / 1000;
+    let d = wm.day ?? 0;
+    while (c >= DAY_LENGTH_S) {
+      c -= DAY_LENGTH_S;
+      d += 1;
+    }
+    return { d, se: wm.se ?? 0, c: Math.round(c * 10) / 10 };
+  }
+
+  // A fresh ticket for the same player in this room: the kit as their latest cloud
+  // save has it (after they saved a new tool or skill). Good once, like a join.
+  async onKit(ws, att, msg) {
+    const meta = await this.state.storage.get("meta");
+    let t;
+    try {
+      t = await verifyTicket(this.env.MP_TICKET_SECRET, msg.ticket, { room: meta?.code });
+    } catch (e) {
+      return this.send(ws, { t: "error", code: e.message });
+    }
+    if (t.pid !== att.pid) return this.send(ws, { t: "error", code: "not_you" });
+    const nkey = "n:" + t.n;
+    if (await this.state.storage.get(nkey)) return this.send(ws, { t: "error", code: "ticket_used" });
+    await this.state.storage.put(nkey, t.exp);
+    att.kit = t.k ?? null;
+    ws.serializeAttachment(att);
+    this.send(ws, { t: "kk", kit: att.kit });
+  }
+
+  // MP4: a guest's chest move, passed to the host's game (whose settlement it is)
+  // with the guest's seat; the host's game does it and answers how many moved.
+  async onChestRequest(ws, att, msg) {
+    const why = validateChest(msg);
+    if (why) return this.send(ws, { t: "error", code: why });
+    const meta = await this.state.storage.get("meta");
+    const no = (w) => this.send(ws, { t: "ca", r: msg.r, ok: 0, a: 0, w });
+    if (meta?.phase !== "playing") return no("not_started");
+    if (att.pid === hostOf(meta)) return no("you_are_host");
+    const host = this.hostSocket(meta);
+    if (!host) return no("host_away");
+    this.send(host, { t: "cq", n: att.n, o: msg.o, c: msg.c, k: msg.k, a: msg.a, r: msg.r });
+  }
+
+  async onChestAnswer(ws, att, msg) {
+    const meta = await this.state.storage.get("meta");
+    if (att.pid !== hostOf(meta)) return this.send(ws, { t: "error", code: "not_host" });
+    for (const other of this.state.getWebSockets()) {
+      const a = other.deserializeAttachment();
+      if (a?.stage === "in" && a.n === msg.to) {
+        return this.send(other, { t: "ca", r: msg.r, ok: msg.ok ? 1 : 0, a: Math.max(0, Math.min(100000, msg.a ?? 0)), w: (msg.w ?? "").slice(0, 120) });
+      }
+    }
+  }
+
+  // Everything changed in the room's world, to one player (on joining, or when a host's world arrives).
+  async sendSharedWorld(ws, wm) {
+    const ch = await this.loadChanges();
+    const p = [];
+    for (const [i, c] of ch) p.push([i % WORLD_SIZE, Math.floor(i / WORLD_SIZE), ...c]);
+    const text = JSON.stringify({ p, lo: Object.keys(wm.lo ?? {}), dc: Object.entries(wm.dc ?? {}).map(([id, d]) => [id, d.n, d.name]), d: wm.day, se: wm.se });
+    const of = Math.max(1, Math.ceil(text.length / WORLD_CHUNK_TEXT));
+    this.sentWorld = (this.sentWorld ?? 0) + 1;
+    for (let i = 0; i < of; i++) this.send(ws, { t: "ps", s: this.sentWorld, i, of, d: text.slice(i * WORLD_CHUNK_TEXT, (i + 1) * WORLD_CHUNK_TEXT) });
+  }
+
+  async onShared(ws, att, msg, now) {
+    const meta = await this.state.storage.get("meta");
+    const isHost = att.pid === hostOf(meta);
+    const answer = msg.t === "ga" ? "gr" : msg.t === "lt" ? "lr" : null;
+    if (meta?.phase !== "playing") {
+      return this.send(ws, answer ? { t: answer, r: msg.r, ok: 0, w: "not_started" } : { t: "error", code: "not_started" });
+    }
+    switch (msg.t) {
+      case "pw": return isHost ? this.onHostWorld(ws, att, msg) : this.send(ws, { t: "error", code: "not_host" });
+      case "pk": return isHost ? this.onCleared(ws, att, msg) : this.send(ws, { t: "error", code: "not_host" });
+      case "dy": return isHost ? this.onDay(ws, msg) : this.send(ws, { t: "error", code: "not_host" });
+      case "dc": return this.onDiscover(ws, att, msg);
+    }
+    // A strike or a search: once per request. Each player's requests are
+    // numbered upwards (r); the room keeps the last one and its answer, so a
+    // request sent again (after a reconnect) gets the same answer and changes nothing.
+    const gkey = `g:${att.pid}`;
+    const last = await this.state.storage.get(gkey);
+    if (last && msg.r === last.r) return this.send(ws, { ...last.ans, again: 1 });
+    if (last && msg.r < last.r) return this.send(ws, { t: answer, r: msg.r, ok: 0, w: "old_request" });
+    const wm = await this.worldMeta();
+    const res = msg.t === "ga" ? await this.gather(att, msg, wm, now) : await this.searchPlace(att, msg, wm);
+    const ans = { t: answer, r: msg.r, ...res.ans };
+    await this.state.storage.put({ [gkey]: { r: msg.r, ans }, ...(res.put ?? {}) });
+    this.send(ws, ans);
+    if (res.tell) this.broadcast(res.tell);
+  }
+
+  async gather(att, msg, wm, now) {
+    const fail = (w) => ({ ans: { ok: 0, w } });
+    if (!wm.from) return fail("world_loading");
+    if (msg.c.length !== 2 || !inWorld(msg.c[0], msg.c[1])) return fail("bad_cell");
+    if (!att.mv) return fail("no_position");
+    const [x, z] = msg.c;
+    if (distToCell(att.mv.x, att.mv.z, x, z) > REACH_GATHER_M) return fail("too_far");
+    this.lastStrike ??= new Map();
+    if (now - (this.lastStrike.get(att.pid) ?? 0) < STRIKE_MIN_MS) return fail("too_fast");
+    this.lastStrike.set(att.pid, now);
+    const ch = await this.loadChanges();
+    const s = strike(propAt(ch, x, z), wm.day ?? 0, ["spring", "summer", "autumn", "winter"][wm.se ?? 0]);
+    if (s.why) return fail(s.why);
+    const i = cellIndex(x, z);
+    ch.set(i, s.entry);
+    // The full yield: the tool in hand, if the saved kit has it, and the skills.
+    this.carry ??= new Map();
+    if (!this.carry.has(att.pid)) this.carry.set(att.pid, {});
+    const y = fullYield(s.item, s.amount, msg.h ?? 0, att.kit, this.carry.get(att.pid));
+    return {
+      ans: { ok: 1, i: s.item, a: y.amount, b: s.amount, c: [x, z], ...(y.toolMissing ? { nt: 1 } : {}) },
+      put: this.areasOf([i]),
+      tell: { t: "pc", n: att.n, c: [[x, z, ...s.entry]] },
+    };
+  }
+
+  async searchPlace(att, msg, wm) {
+    const fail = (w) => ({ ans: { ok: 0, w, p: msg.p } });
+    const pl = place(msg.p);
+    if (!pl) return fail("no_such_place");
+    const loot = LOOT[pl.kind] ?? {};
+    if (!Object.keys(loot).length) return fail("nothing_to_take");
+    if (!wm.from) return fail("world_loading");
+    if (!att.mv) return fail("no_position");
+    if (distToCell(att.mv.x, att.mv.z, pl.x, pl.z) > REACH_LOOT_M) return fail("too_far");
+    if (wm.lo?.[pl.id]) return fail("already_taken");
+    wm.lo = { ...(wm.lo ?? {}), [pl.id]: att.pid };
+    return {
+      ans: { ok: 1, p: pl.id, it: loot },
+      put: { wm },
+      tell: { t: "lx", p: pl.id, n: att.n },
+    };
+  }
+
+  // A place found: shared with everyone as news (each player's own record of
+  // what they found, and its reward, stays theirs: see the report, section 4).
+  async onDiscover(ws, att, msg) {
+    const pl = place(msg.p);
+    if (!pl) return this.send(ws, { t: "error", code: "no_such_place" });
+    if (!att.mv || distToCell(att.mv.x, att.mv.z, pl.x, pl.z) > REACH_FIND_M) return this.send(ws, { t: "error", code: "too_far" });
+    const wm = await this.worldMeta();
+    if (wm.dc?.[pl.id]) return this.send(ws, { t: "dx", p: pl.id, n: wm.dc[pl.id].n, name: wm.dc[pl.id].name, again: 1 });
+    wm.dc = { ...(wm.dc ?? {}), [pl.id]: { n: att.n, name: att.name } };
+    await this.state.storage.put("wm", wm);
+    this.broadcast({ t: "dx", p: pl.id, n: att.n, name: att.name });   // (the finder too: it's their confirmation)
+  }
+
+  // The host's world's changes, sent in chunks when asked (wq).
+  async onHostWorld(ws, att, msg) {
+    if (msg.of < 1 || msg.of > MAX_WORLD_CHUNKS || msg.i < 0 || msg.i >= msg.of || msg.s < 0) return this.send(ws, { t: "error", code: "bad_world" });
+    await this.state.storage.put(`pw:${msg.i}`, { s: msg.s, d: msg.d });
+    if (msg.i !== msg.of - 1) return;
+    const keys = [];
+    for (let i = 0; i < msg.of; i++) keys.push(`pw:${i}`);
+    const parts = await this.state.storage.get(keys);
+    let text = "";
+    for (let i = 0; i < msg.of; i++) {
+      const c = parts.get(`pw:${i}`);
+      if (!c || c.s !== msg.s) return this.send(ws, { t: "error", code: "bad_world" });
+      text += c.d;
+    }
+    await this.state.storage.delete(keys);
+    let w;
+    try {
+      w = JSON.parse(text);
+    } catch {
+      return this.send(ws, { t: "error", code: "bad_world" });
+    }
+    if (!w || !Array.isArray(w.p) || w.p.length > MAX_CHANGES) return this.send(ws, { t: "error", code: "bad_world" });
+    await this.forgetSharedWorld();
+    const ch = await this.loadChanges();
+    for (const row of w.p) {
+      const c = cleanChange(row);
+      if (c) ch.set(cellIndex(c[0], c[1]), c.slice(2));
+    }
+    const areas = {};
+    for (const [i, c] of ch) (areas[this.areaKey(i)] ??= {})[i] = c;
+    const entries = Object.entries(areas);
+    for (let i = 0; i < entries.length; i += 64) await this.state.storage.put(Object.fromEntries(entries.slice(i, i + 64)));
+    const wm = await this.worldMeta();
+    wm.from = att.pid;
+    wm.day = Number.isInteger(w.d) && w.d >= 0 && w.d < 1e6 ? w.d : 0;
+    wm.se = [0, 1, 2, 3].includes(w.se) ? w.se : 0;
+    wm.lo = {};
+    for (const id of Array.isArray(w.lo) ? w.lo.slice(0, 200) : []) if (place(id)) wm.lo[id] = att.pid;
+    await this.state.storage.put("wm", wm);
+    for (const other of this.state.getWebSockets()) {
+      const a = other.deserializeAttachment();
+      if (a?.stage === "in" && other !== ws) await this.sendSharedWorld(other, wm);
+    }
+    this.send(ws, { t: "pa", n: ch.size });   // (the host: the room has it)
+  }
+
+  // Ground the host's game cleared (a building, its road): no longer gatherable.
+  async onCleared(ws, att, msg) {
+    const ch = await this.loadChanges();
+    const done = [];
+    for (const [x, z] of msg.c) {
+      if (!inWorld(x, z)) continue;
+      ch.set(cellIndex(x, z), [CHANGE_TYPES.indexOf("cleared"), 0, 0]);
+      done.push(cellIndex(x, z));
+    }
+    if (!done.length) return;
+    await this.state.storage.put(this.areasOf(done));
+    this.broadcast({ t: "pc", n: att.n, c: done.map((i) => [i % WORLD_SIZE, Math.floor(i / WORLD_SIZE), ...this.changes.get(i)]) }, ws);
+  }
+
+  // The host's day and season: what grows back, and whether bushes bear.
+  async onDay(ws, msg) {
+    if (msg.d < 0 || msg.d >= 1e6 || ![0, 1, 2, 3].includes(msg.se)) return this.send(ws, { t: "error", code: "bad_day" });
+    if (msg.c !== undefined && (msg.c < 0 || msg.c > DAY_LENGTH_S)) return this.send(ws, { t: "error", code: "bad_day" });
+    const wm = await this.worldMeta();
+    // The host's clock: everyone's time of day, season and weather follow it (tm).
+    if (msg.c !== undefined) {
+      wm.clock = msg.c;
+      wm.clockAt = Date.now();
+      this.broadcast({ t: "tm", d: msg.d, se: msg.se, c: msg.c }, ws);
+    }
+    if (wm.day === msg.d && wm.se === msg.se) {
+      if (msg.c !== undefined) await this.state.storage.put("wm", wm);
+      return;
+    }
+    wm.day = msg.d;
+    wm.se = msg.se;
+    await this.state.storage.put("wm", wm);
+    const ch = await this.loadChanges();
+    const back = regrown(ch, msg.d);
+    if (!back.length) return;
+    for (const i of back) ch.delete(i);
+    await this.state.storage.put(this.areasOf(back));
+    this.broadcast({ t: "pc", c: back.map((i) => [i % WORLD_SIZE, Math.floor(i / WORLD_SIZE), -1, 0, 0]) });
   }
 
   send(ws, data) {

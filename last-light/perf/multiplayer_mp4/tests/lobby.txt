@@ -1,0 +1,17 @@
+LOBBY_TEST host_creates_private_lobby PASS menu true; lobby screen true; name Test Hall; invite AYWNMN-7PWCT4F4CF; can start false
+LOBBY_TEST guests_join_with_invitation PASS 3 in the lobby true; can start before ready false
+LOBBY_TEST everyone_ready_start_allowed PASS Players (3 of 8), 3 ready
+LOBBY_TEST guest_cannot_start PASS phase lobby
+LOBBY_TEST host_starts_session PASS playing true, menu closed true
+LOBBY_TEST host_removes_guest PASS guest told kicked true; gone from the lobby true
+LOBBY_TEST host_leaves PASS connection <null>; screen mp
+LOBBY_TEST wrong_invitation_explained PASS That invitation isn't right. Check it, or ask for a new one.
+LOBBY_TEST malformed_invitation_refused PASS That isn't an invitation: it looks like ABC234-K7QX9MPT2W.
+LOBBY_TEST browser_lists_public_lobby PASS { "code": "C4WNN3", "name": "Hale\'s Open Shore", "host": "Hale", "players": 1.0, "max": 8.0, "seats": 7.0, "status": "open" }
+LOBBY_TEST guest_joins_from_browser PASS players 2
+LOBBY_TEST guest_ready_from_lobby_screen PASS host sees ready true
+LOBBY_TEST host_starts_guest_enters_game PASS playing true; menu closed true
+LOBBY_TEST handover_to_game PASS the game is host true
+LOBBY_TEST_DONE 14/14
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+exit 0

@@ -1,0 +1,146 @@
+{
+ "players": 2,
+ "steps": {
+  "p1_made_room": true,
+  "everyone_sees_everyone": true,
+  "p1_sees_others_moving_running": true,
+  "stopped_idle_where_they_are": true,
+  "all_pairs_agree": true,
+  "refresh_back_no_duplicates": true
+ },
+ "timeline": [
+  "24s p1_made_room PASS NN8REF",
+  "52s everyone_sees_everyone PASS 1,1",
+  "95s p1_sees_others_moving_running PASS moved 1/1 (32.2 m), run clip during the move 1/1",
+  "95s stopped_idle_where_they_are PASS idle 1/1, worst 0.10 m from their own position",
+  "95s all_pairs_agree PASS 2/2 views within 0.5 m",
+  "117s refresh_back_no_duplicates PASS max seen 1, now 1"
+ ],
+ "room": "NN8REF",
+ "join_ms_p2": 17618,
+ "seen_moved_m": [
+  32.2
+ ],
+ "stop_error_m": 0.1,
+ "p1_sync_last": {
+  "at": 112638,
+  "remotes": [
+   {
+    "n": 2,
+    "x": 512.5,
+    "z": 525.7,
+    "anim": "idle"
+   }
+  ],
+  "self": {
+   "x": 516.4,
+   "z": 496.7
+  },
+  "delay": 800,
+  "me": 1,
+  "count": 1,
+  "sent": 26,
+  "recv": 34,
+  "snaps": 0,
+  "late": 0,
+  "buf": 1,
+  "lag": 1184,
+  "send_hz": 0,
+  "recv_hz": 0
+ },
+ "p1_syncs": [
+  [
+   18.6,
+   0,
+   "-",
+   0
+  ],
+  [
+   29.1,
+   0,
+   "-",
+   0
+  ],
+  [
+   40.3,
+   0,
+   "-",
+   0
+  ],
+  [
+   52.1,
+   1,
+   "512.5,512.5,idle",
+   550
+  ],
+  [
+   63.9,
+   1,
+   "512.5,523.2,run",
+   828
+  ],
+  [
+   76.8,
+   1,
+   "504.8,542.8,run",
+   798
+  ],
+  [
+   89.4,
+   1,
+   "504.9,543.8,idle",
+   2201
+  ],
+  [
+   100.5,
+   0,
+   "-",
+   2201
+  ],
+  [
+   112.6,
+   1,
+   "512.5,525.7,idle",
+   1184
+  ]
+ ],
+ "move_window_s": [
+  57.5,
+  79.2
+ ],
+ "rates": [
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 1184
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 150,
+   "lag": 0
+  }
+ ],
+ "net_lines": [
+  [
+   "6s NET_PANEL false",
+   "24s NET_JOINED NN8REF 1 0",
+   "42s NET_PRESENCE join Tester 2",
+   "96s NET_PRESENCE away Tester 2",
+   "109s NET_PRESENCE back Wanderer 2"
+  ],
+  [
+   "31s NET_PANEL false",
+   "41s NET_JOINED NN8REF 2 0",
+   "101s NET_PANEL false",
+   "109s NET_JOINED NN8REF 2 0"
+  ]
+ ],
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 5,
+ "ok": true
+}

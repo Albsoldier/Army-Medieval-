@@ -124,9 +124,11 @@ async function hmacKey(secret) {
   return crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
 
-export async function signTicket(secret, { pid, name, room = "*", now = Date.now(), ttl = TICKET_TTL_MS, nonce }) {
+export async function signTicket(secret, { pid, name, room = "*", now = Date.now(), ttl = TICKET_TTL_MS, nonce, kit }) {
   if (!secret || secret.length < 16) throw new Error("ticket secret missing or too short");
   const payload = { v: 1, pid, name, room, exp: now + ttl, n: nonce ?? b64url(crypto.getRandomValues(new Uint8Array(12))) };
+  const k = cleanKit(kit);
+  if (k) payload.k = k;   // MP4: the tools and gathering skills in the player's cloud save
   const body = b64url(enc.encode(JSON.stringify(payload)));
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(secret), enc.encode(body)));
   return `${body}.${b64url(sig)}`;
@@ -153,7 +155,25 @@ export async function verifyTicket(secret, ticket, { room, now = Date.now() } = 
   if (!p || p.v !== 1 || typeof p.pid !== "string" || typeof p.name !== "string" || typeof p.n !== "string" || !Number.isFinite(p.exp)) throw new Error("bad_ticket");
   if (p.exp < now) throw new Error("ticket_expired");
   if (room && p.room !== "*" && p.room !== room) throw new Error("wrong_room");
+  p.k = cleanKit(p.k);
   return p;
+}
+
+// ---------- MP4: a player's gathering kit ----------
+// What the room needs to work out a strike's full yield, as the game does: the
+// tools owned (axe a, pickaxe p: 0/1) and the gathering skills' ranks
+// (woodcutter w 0-3, quarryman q 0-3, forager f 0-2). Read from the player's
+// cloud save by the Worker when it issues a ticket, and signed into it.
+export function cleanKit(k) {
+  if (!k || typeof k !== "object") return null;
+  const r = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 0);
+  return { a: r(k.a, 1), p: r(k.p, 1), w: r(k.w, 3), q: r(k.q, 3), f: r(k.f, 2) };
+}
+
+export function kitFromSave(save) {
+  const tools = Array.isArray(save?.player?.tools) ? save.player.tools : [];
+  const ranks = save?.progression?.ranks && typeof save.progression.ranks === "object" ? save.progression.ranks : {};
+  return cleanKit({ a: tools.includes("axe") ? 1 : 0, p: tools.includes("pickaxe") ? 1 : 0, w: ranks.woodcutter, q: ranks.quarryman, f: ranks.forager });
 }
 
 // ---------- Messages ----------
@@ -207,6 +227,21 @@ export const CLIENT_TYPES = {
   close: {},
   set: { name: "string?", pv: "int?", min: "int?", jig: "int?" },
   inv: { o: "string" },
+  // MP4: the shared world. Anyone playing: ga (a strike on the prop at cell c,
+  // request r), lt (search place p, request r), dc (found place p). The host
+  // only: pw (its world's starting changes, in chunks, when the room asks: wq),
+  // pk (ground its game cleared since, for buildings and roads), dy (its day and season).
+  ga: { c: "ints", r: "int", h: "int?" },   // h: in hand (0 nothing, 1 axe, 2 pickaxe)
+  lt: { p: "string", r: "int" },
+  dc: { p: "string" },
+  pw: { s: "int", i: "int", of: "int", d: "text" },
+  pk: { c: "cells" },
+  dy: { d: "int", se: "int", c: "num?" },   // c: the host's clock (seconds into the day)
+  kt: { ticket: "string" },                // a fresh ticket: the kit as the player's latest cloud save has it
+  // A guest's chest: put in (o "put") or take out ("take") a of item k at chest c,
+  // done by the host's game (cq), which answers (ca) with how many moved.
+  cq: { o: "string", c: "ints", k: "string", a: "int", r: "int" },
+  ca: { to: "int", r: "int", ok: "int", a: "int?", w: "string?" },
 };
 
 // Validates a raw incoming message (a string). Returns {msg} or {error}.
@@ -225,7 +260,7 @@ export function parseMessage(raw) {
   if (msg.v < PROTOCOL_MIN || msg.v > PROTOCOL_MAX) return { error: "unsupported_version" };
   const spec = CLIENT_TYPES[msg.t];
   if (!spec) return { error: "unknown_type" };
-  if (msg.t !== "wd" && size > MAX_MESSAGE) return { error: "too_large" };   // (only world chunks may be larger)
+  if (msg.t !== "wd" && msg.t !== "pw" && size > MAX_MESSAGE) return { error: "too_large" };   // (only world chunks may be larger)
   if (msg.id !== undefined && !(Number.isInteger(msg.id) && msg.id >= 0 && msg.id < 2 ** 31)) return { error: "bad_field" };
   const allowed = new Set(["v", "t", "id", ...Object.keys(spec)]);
   for (const k of Object.keys(msg)) if (!allowed.has(k)) return { error: "unknown_field" };
@@ -242,6 +277,7 @@ export function parseMessage(raw) {
       : base === "num" ? typeof val === "number" && Number.isFinite(val)
       : base === "ints" ? Array.isArray(val) && val.length <= 8 && val.every((x) => Number.isInteger(x) && Math.abs(x) <= 1e6)
       : base === "text" ? typeof val === "string" && val.length <= MAX_WORLD_MESSAGE
+      : base === "cells" ? Array.isArray(val) && val.length <= 200 && val.every((c) => Array.isArray(c) && c.length === 2 && c.every((x) => Number.isInteger(x) && x >= 0 && x < 1e5))
       : base === "vec3" ? Array.isArray(val) && val.length === 3 && val.every((x) => typeof x === "number" && Number.isFinite(x))
       : false;
     if (!good) return { error: "bad_field" };
@@ -339,6 +375,13 @@ export function validateLook(msg) {
 
 // MP2: a guest's request to the host to build (o "b": kind k on tile c, facing f)
 // or take down (o "d": whatever stands on tile c). The host's game decides.
+export function validateChest(msg) {
+  if (!["put", "take"].includes(msg.o) || !/^[a-z_]{1,24}$/.test(msg.k)) return "bad_request";
+  if (msg.c.length !== 2 || msg.c.some((v) => v < 0 || v > 1023)) return "bad_request";
+  if (msg.a < 1 || msg.a > 100000 || msg.r < 0 || msg.r >= 2 ** 31) return "bad_request";
+  return "";
+}
+
 export function validateBuild(msg) {
   if (!["b", "d"].includes(msg.o)) return "bad_request";
   if (!/^[a-z_]{1,24}$/.test(msg.k) && msg.o === "b") return "bad_request";

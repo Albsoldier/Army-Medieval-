@@ -6,7 +6,7 @@ import { checkQuests } from "./quests.js";
 import { checkUnlocks } from "./unlocks.js";
 import { checkRewards } from "./rewards.js";
 import { checkUpgrades } from "./upgrades.js";
-import { signTicket, ROOM_CODE, TICKET_TTL_MS } from "./mp.js";
+import { signTicket, ROOM_CODE, TICKET_TTL_MS, kitFromSave } from "./mp.js";
 
 export const DAY_SECONDS = 960; // must match DAY_LENGTH in game/scripts/main.gd
 export const WORLD_PX = 1024 * 16; // island size in pixels (World.SIZE * World.TILE)
@@ -434,7 +434,16 @@ async function mpTicket(ctx, env) {
   const body = await readBody(ctx);
   const room = body.room === undefined ? "*" : String(body.room);
   if (room !== "*" && !ROOM_CODE.test(room)) throw new HttpError(400, "bad_room_code");
-  const ticket = await signTicket(env.MP_TICKET_SECRET, { pid: me.id, name: me.name, room, now: ctx.now });
+  // MP4: the tools and gathering skills in the player's cloud save (one read per
+  // ticket), so the room works out a strike's yield from the save, not the player.
+  let kit = null;
+  try {
+    const rs = await ctx.db.execute({ sql: "SELECT data FROM saves WHERE player_id = ?", args: [me.id] });
+    kit = rs.rows[0] ? kitFromSave(JSON.parse(rs.rows[0].data)) : null;
+  } catch {
+    kit = null;   // (no save, or unreadable: bare hands)
+  }
+  const ticket = await signTicket(env.MP_TICKET_SECRET, { pid: me.id, name: me.name, room, now: ctx.now, kit });
   return { ticket, expires_in: TICKET_TTL_MS / 1000 };
 }
 

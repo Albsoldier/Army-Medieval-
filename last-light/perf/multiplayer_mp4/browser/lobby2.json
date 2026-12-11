@@ -1,0 +1,26 @@
+{
+ "players": 2,
+ "steps": {
+  "p1_lobby_made": true,
+  "everyone_in_lobby": true,
+  "guests_ready": true,
+  "host_starts_everyone_playing": true,
+  "everyone_sees_everyone_in_game": true,
+  "refresh_returns_once": true
+ },
+ "timeline": [
+  "25s p1_lobby_made PASS EGWTDK-C…",
+  "44s everyone_in_lobby PASS 2,2",
+  "56s guests_ready PASS 1:H 2:R",
+  "65s host_starts_everyone_playing PASS 2.8 s to reach all 2",
+  "74s everyone_sees_everyone_in_game PASS 1,1",
+  "92s refresh_returns_once PASS back true; host sees 2 (H,)"
+ ],
+ "start_to_all_playing_ms": 2804,
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 5,
+ "ok": true
+}

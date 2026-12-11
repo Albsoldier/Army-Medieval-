@@ -713,6 +713,368 @@ async function scenarioMoveFlood() {
 }
 
 // Looks, the host's world and build requests (the shared world), over the wire.
+// ---------- MP4: the shared world ----------
+
+import { baseProps, CHANGE_TYPES as MP4_TYPES } from "../src/world.js";
+import { PROP_KINDS, PLACES, WORLD_SIZE } from "../src/world_table.js";
+
+// Cells of one kind in a 40 x 40 area holding at least `n` of them (the first such area).
+function findProps(kind, n) {
+  const b = baseProps();
+  const code = PROP_KINDS.indexOf(kind);
+  for (let z0 = 200; z0 < WORLD_SIZE - 40; z0 += 40) {
+    for (let x0 = 200; x0 < WORLD_SIZE - 40; x0 += 40) {
+      const out = [];
+      for (let z = z0; z < z0 + 40; z++) for (let x = x0; x < x0 + 40; x++) if (b[z * WORLD_SIZE + x] === code) out.push([x, z]);
+      if (out.length >= n) return out.slice(0, n);
+    }
+  }
+  return [];
+}
+
+// Puts a client at a cell's middle (a jump: the room takes one every 2 s per player).
+async function standAt(c, x, z) {
+  c.mvq = (c.mvq ?? 0) + 1;
+  const wait = Math.max(0, (c.tpAt ?? 0) + 2100 - Date.now());
+  if (wait) await sleep(wait);
+  c.tpAt = Date.now();
+  c.send({ v: 1, t: "mv", p: [x + 0.5, 3, z + 0.5], y: 0, s: 0, f: 8, q: c.mvq });
+  await sleep(150);
+}
+
+let reqNo = 1_000_000;
+function strikeOf(c, x, z, r = ++reqNo) {
+  c.send({ v: 1, t: "ga", c: [x, z], r });
+  return c.wait((m) => m.t === "gr" && m.r === r && !m.again, 5000);
+}
+
+// A shared-world room: the host's game sends its world when asked.
+async function sharedRoom(n, prefix) {
+  const hostP = await newPlayer(`${prefix}Host`);
+  const room = await createRoom(hostP, { quick: true, public: true });
+  const host = new Client(`${prefix}host`);
+  const hw = await host.join(room, hostP);
+  const wq = await host.wait((m) => m.t === "wq");
+  const guests = await joinMany(room, n - 1, `${prefix}G`);
+  return { room, host, hw, wq, guests };
+}
+
+async function scenarioSharedGather(n) {
+  const { host, wq, guests } = await sharedRoom(n, `S${n}`);
+  if (n === 2) check("room_asks_host_for_world", !!wq, wq ? "wq" : "none");
+  const all = [host, ...guests.map((g) => g.c)];
+  const trees = findProps("tree", n * 2 + 2);
+  const shared = trees[0];
+  // Before the host's world arrives: refused, nothing changes.
+  if (n === 2) {
+    await standAt(guests[0].c, shared[0], shared[1]);
+    const early = await strikeOf(guests[0].c, shared[0], shared[1]);
+    check("strike_waits_for_world", early?.ok === 0 && early.w === "world_loading", JSON.stringify(early));
+    const pn = guests[0].c.msgs.some((m) => m.t === "pn");
+    check("guest_told_world_pending", pn, `pn ${pn}`);
+  }
+  // The host's world: one tree of its own already felled (a stump) and a place searched.
+  const felled = trees[trees.length - 1];
+  const t0 = performance.now();
+  const baseline = JSON.stringify({ p: [[felled[0], felled[1], MP4_TYPES.indexOf("stump"), 0, 8]], lo: [], d: 3, se: 1 });
+  host.send({ v: 1, t: "pw", s: 1, i: 0, of: 1, d: baseline });
+  const pa = await host.wait((m) => m.t === "pa");
+  const ps = await Promise.all(guests.map((g) => g.c.wait((m) => m.t === "ps")));
+  const psMs = performance.now() - t0;
+  const snap = ps[0] ? JSON.parse(ps[0].d) : {};
+  check(`world_reaches_everyone_${n}`, pa?.n === 1 && ps.every((m) => m) && snap.p?.[0]?.[0] === felled[0] && snap.d === 3,
+    `host acked ${pa?.n}; ${ps.filter(Boolean).length}/${n - 1} guests in ${psMs.toFixed(0)} ms; ${ps[0]?.d.length} bytes`);
+  results.measurements[`shared_world_${n}`] = { snapshot_bytes: ps[0]?.d.length ?? 0, all_had_it_ms: Math.round(psMs) };
+  // Everyone at the same tree (3 strikes in it), striking at once: three get wood, the rest find nothing.
+  await Promise.all(all.map((c) => standAt(c, shared[0], shared[1])));
+  const answers = await Promise.all(all.map((c) => strikeOf(c, shared[0], shared[1])));
+  const ok = answers.filter((a) => a?.ok === 1);
+  const gone = answers.filter((a) => a?.ok === 0 && a.w === "nothing_there");
+  await sleep(300);
+  const seen = all.map((c) => c.msgs.filter((m) => m.t === "pc" && m.c.some((r) => r[0] === shared[0] && r[1] === shared[1])).length);
+  check(`same_tree_at_once_${n}`, ok.length === Math.min(n, 3) && gone.length === n - ok.length && ok.every((a) => a.i === "wood" && a.a === 1) && seen.every((s) => s === ok.length),
+    `${n} at once: ${ok.length} got wood, ${gone.length} nothing left; changes seen by each: ${seen.join(",")}`);
+  // Each at their own tree, three strikes each: all felled, nothing refused.
+  const own = trees.slice(1, 1 + n);
+  await Promise.all(all.map((c, i) => standAt(c, own[i][0], own[i][1])));
+  const lat = [];
+  const b0 = all.map((c) => [c.bytesOut, c.bytesIn, c.sent ?? 0]);
+  const w0 = workerdStats();
+  const tA = performance.now();
+  const each = await Promise.all(all.map(async (c, i) => {
+    const got = [];
+    for (let k = 0; k < 3; k++) {
+      const s = performance.now();
+      const a = await strikeOf(c, own[i][0], own[i][1]);
+      lat.push(performance.now() - s);
+      got.push(a);
+      await sleep(260);
+    }
+    return got;
+  }));
+  const allOk = each.every((g) => g.every((a) => a?.ok === 1 && a.i === "wood"));
+  await sleep(300);
+  const secs = (performance.now() - tA) / 1000;
+  const w1 = workerdStats();
+  const up = all.map((c, i) => (c.bytesOut - b0[i][0]) / secs);
+  const down = all.map((c, i) => (c.bytesIn - b0[i][1]) / secs);
+  const pings = secs * all.length / 5;   // (heartbeats in the window: about 25 B up, 60 B down each, every 5 s)
+  results.measurements[`gather_bandwidth_${n}`] = {
+    seconds: +secs.toFixed(1), strikes_per_player: 3, strikes_per_s_room: +((3 * n) / secs).toFixed(1),
+    per_player_bytes_per_s: { up: +(up.reduce((a, b) => a + b, 0) / n).toFixed(0), down: +(down.reduce((a, b) => a + b, 0) / n).toFixed(0) },
+    room_bytes_per_s: { in: +up.reduce((a, b) => a + b, 0).toFixed(0), out: +down.reduce((a, b) => a + b, 0).toFixed(0) },
+    heartbeats_in_window: Math.round(pings),
+    server: w0 && w1 ? { cpu_ms: (w1.cpu_ticks - w0.cpu_ticks) * 10, rss_mb: w1.rss_mb } : null,
+  };
+  const stumps = all.map((c) => own.filter(([x, z]) => c.msgs.some((m) => m.t === "pc" && m.c.some((r) => r[0] === x && r[1] === z && r[2] === MP4_TYPES.indexOf("stump")))).length);
+  lat.sort((a, b) => a - b);
+  check(`different_trees_${n}`, allOk && stumps.every((s) => s === n),
+    `${n} x 3 strikes ok ${allOk}; each saw ${stumps.join(",")} of ${n} felled; answer p50 ${lat[Math.floor(lat.length / 2)].toFixed(1)} ms, max ${lat[lat.length - 1].toFixed(1)} ms`);
+  results.measurements[`strike_${n}`] = { answer_ms: stats(lat) };
+  for (const c of all) c.close();
+}
+
+async function scenarioSharedRules() {
+  const { room, host, guests } = await sharedRoom(3, "SR");
+  const [a, b] = guests.map((g) => g.c);
+  const trees = findProps("tree", 6);
+  const bushes = findProps("bush", 2);
+  host.send({ v: 1, t: "pw", s: 1, i: 0, of: 1, d: JSON.stringify({ p: [], lo: [], d: 10, se: 1 }) });
+  await host.wait((m) => m.t === "pa");
+  await a.wait((m) => m.t === "ps");
+  const [tx, tz] = trees[0];
+  await standAt(a, tx, tz);
+  // A request sent again (as after a reconnect) gets the same answer and changes nothing.
+  const r = ++reqNo;
+  const first = await strikeOf(a, tx, tz, r);
+  await sleep(300);
+  const pcBefore = b.msgs.filter((m) => m.t === "pc").length;
+  a.send({ v: 1, t: "ga", c: [tx, tz], r });
+  const again = await a.wait((m) => m.t === "gr" && m.r === r && m.again === 1);
+  await sleep(300);
+  check("duplicate_request_same_answer", first?.ok === 1 && again?.ok === 1 && again.a === first.a && b.msgs.filter((m) => m.t === "pc").length === pcBefore,
+    `first ${first?.ok}, again ${again?.ok} (again flag), changes seen after: ${b.msgs.filter((m) => m.t === "pc").length - pcBefore}`);
+  a.send({ v: 1, t: "ga", c: [tx, tz], r: r - 5 });
+  const old = await a.wait((m) => m.t === "gr" && m.r === r - 5);
+  check("older_request_refused", old?.w === "old_request", old?.w);
+  // Too quick, too far, nothing there, off the island, a made-up amount.
+  await sleep(250);
+  const q1 = strikeOf(a, tx, tz);
+  const q2 = strikeOf(a, tx, tz);
+  const [, quick] = await Promise.all([q1, q2]);
+  check("strikes_too_quick_refused", quick?.w === "too_fast", quick?.w);
+  const far = trees.find(([x, z]) => Math.hypot(x - tx, z - tz) > 8) ?? [tx + 30, tz];
+  await sleep(250);
+  const tooFar = await strikeOf(a, far[0], far[1]);
+  check("strike_too_far_refused", tooFar?.w === "too_far", `${tooFar?.w} (${Math.hypot(far[0] - tx, far[1] - tz).toFixed(1)} m)`);
+  const b0 = baseProps();
+  let empty = null;
+  for (let dz = -2; dz <= 2 && !empty; dz++) for (let dx = -2; dx <= 2 && !empty; dx++) if (!b0[(tz + dz) * WORLD_SIZE + tx + dx]) empty = [tx + dx, tz + dz];
+  await sleep(250);
+  const nothing = await strikeOf(a, empty[0], empty[1]);
+  check("strike_on_nothing_refused", nothing?.w === "nothing_there", nothing?.w);
+  await sleep(250);
+  const offIsland = await strikeOf(a, -3, 5);
+  check("strike_off_the_island_refused", offIsland?.w === "bad_cell", offIsland?.w);
+  a.send({ v: 1, t: "ga", c: [tx, tz], r: ++reqNo, a: 500 });
+  const made = await a.wait((m) => m.t === "error" && m.code === "unknown_field");
+  check("made_up_amount_refused", !!made, made?.code);
+  // Seasons: no berries in winter; the host's day makes stumps grow back.
+  const [bx, bz] = bushes[0];
+  await standAt(a, bx, bz);
+  host.send({ v: 1, t: "dy", d: 10, se: 3 });
+  await sleep(200);
+  const winter = await strikeOf(a, bx, bz);
+  host.send({ v: 1, t: "dy", d: 10, se: 2 });
+  await sleep(250);
+  const autumn = await strikeOf(a, bx, bz);
+  check("bushes_follow_the_season", winter?.w === "winter" && autumn?.ok === 1 && autumn.i === "berries" && autumn.a === 5, `winter ${winter?.w}; autumn ${autumn?.i} x${autumn?.a}`);
+  // Fell a tree, then the day it grows back: everyone told.
+  const [fx, fz] = trees[1];
+  await standAt(a, fx, fz);
+  for (let k = 0, ok = 0; ok < 3 && k < 8; k++) {
+    const s = await strikeOf(a, fx, fz);
+    if (s?.ok) ok++;
+    else results.notes = [...(results.notes ?? []), `fell: ${s?.w}`];
+    await sleep(300);
+  }
+  b.send({ v: 1, t: "dy", d: 20, se: 0 });
+  const nh = await b.wait((m) => m.t === "error" && m.code === "not_host");
+  host.send({ v: 1, t: "dy", d: 15, se: 0 });
+  const back = await b.wait((m) => m.t === "pc" && m.c.some((r) => r[0] === fx && r[1] === fz && r[2] === -1));
+  check("felled_tree_grows_back_on_host_day", !!back && !!nh, `back ${!!back} on day 15 (felled day 10 + 5); guest's day refused ${!!nh}`);
+  // Ground the host cleared (a building) can't be gathered; a guest can't clear.
+  const [cx, cz] = trees[2];
+  host.send({ v: 1, t: "pk", c: [[cx, cz]] });
+  await a.wait((m) => m.t === "pc" && m.c.some((r) => r[0] === cx && r[1] === cz));
+  await standAt(a, cx, cz);
+  const cleared = await strikeOf(a, cx, cz);
+  a.send({ v: 1, t: "pk", c: [[trees[3][0], trees[3][1]]] });
+  const nh2 = await a.wait((m) => m.t === "error" && m.code === "not_host" && m !== nh);
+  check("cleared_ground_not_gatherable", cleared?.w === "nothing_there" && !!nh2, `${cleared?.w}; guest clearing: ${nh2?.code}`);
+  // Places: found (news for the others, once); searched once in the room; checked.
+  const cave = PLACES.find(([, k]) => k === "cave" || k === "ruins" || k === "shipwreck");
+  const shrine = PLACES.find(([, k]) => k === "shrine");
+  await standAt(a, cave[2], cave[3]);
+  await standAt(b, cave[2], cave[3]);
+  a.send({ v: 1, t: "dc", p: cave[0] });
+  const dx = await b.wait((m) => m.t === "dx" && m.p === cave[0]);
+  a.send({ v: 1, t: "dc", p: cave[0] });
+  b.send({ v: 1, t: "dc", p: cave[0] });
+  await sleep(400);
+  const dxCount = host.msgs.filter((m) => m.t === "dx" && m.p === cave[0]).length;
+  check("find_told_once", dx?.name === "SRG0" && dxCount === 1, `${dx?.name} found ${cave[0]}; host told ${dxCount} time(s)`);
+  const lr = ++reqNo;
+  a.send({ v: 1, t: "lt", p: cave[0], r: lr });
+  b.send({ v: 1, t: "lt", p: cave[0], r: ++reqNo });
+  const la = await a.wait((m) => m.t === "lr" && m.r === lr);
+  const lb = await b.wait((m) => m.t === "lr");
+  const lx = await host.wait((m) => m.t === "lx" && m.p === cave[0]);
+  check("place_searched_once", la?.ok === 1 && Object.keys(la.it).length > 0 && lb?.ok === 0 && lb.w === "already_taken" && !!lx,
+    `first: ${JSON.stringify(la?.it)}; second: ${lb?.w}; others told ${!!lx}`);
+  a.send({ v: 1, t: "lt", p: shrine[0], r: ++reqNo });
+  const sh = await a.wait((m) => m.t === "lr" && m.p === shrine[0]);
+  a.send({ v: 1, t: "lt", p: "nowhere-1", r: ++reqNo });
+  const nw = await a.wait((m) => m.t === "lr" && m.p === "nowhere-1");
+  const farPlace = PLACES.find(([id, , x, z]) => id !== cave[0] && Math.hypot(x - cave[2], z - cave[3]) > 30 && LOOT_KINDS.includes(PLACES.find((p) => p[0] === id)[1]));
+  a.send({ v: 1, t: "lt", p: farPlace[0], r: ++reqNo });
+  const fp = await a.wait((m) => m.t === "lr" && m.p === farPlace[0]);
+  check("place_search_checked", sh?.w === "nothing_to_take" && nw?.w === "no_such_place" && fp?.w === "too_far", `shrine ${sh?.w}; unknown ${nw?.w}; far ${fp?.w}`);
+  // Reconnecting: the room's world as it is now (felled, picked, searched, found), not replayed.
+  b.close();
+  const back2 = new Client("SRback");
+  const t0 = performance.now();
+  const bw = await back2.join(room, guests[1].c.player);
+  const snap = await back2.wait((m) => m.t === "ps");
+  const ms = performance.now() - t0;
+  const s = snap ? JSON.parse(snap.d) : {};
+  check("reconnect_gets_current_world", bw?.t === "welcome" && s.lo?.includes(cave[0]) && s.dc?.some((d) => d[0] === cave[0]) && s.p?.some((p) => p[0] === trees[0][0] && p[1] === trees[0][1]) && !back2.msgs.some((m) => m.t === "gr" || m.t === "lr"),
+    `${s.p?.length} changes, ${s.lo?.length} searched, ${s.dc?.length} found, in ${ms.toFixed(0)} ms (${snap?.d.length} bytes); no old answers replayed`);
+  results.measurements.reconnect_recovery = { ms: Math.round(ms), snapshot_bytes: snap?.d.length ?? 0, changes: s.p?.length ?? 0 };
+  // A new host: the world carries on (nothing forgotten, nothing asked for);
+  // the new host's game takes charge of it (its day, cleared ground).
+  host.send({ v: 1, t: "leave" });
+  const lobby = await a.wait((m) => m.t === "lobby" && m.host?.n === guests[0].w.you.n, 8000);
+  await sleep(500);
+  const asked = a.msgs.some((m) => m.t === "wq") || back2.msgs.some((m) => m.t === "pn" && m._at > (lobby?._at ?? 0));
+  await standAt(back2, trees[4][0], trees[4][1]);
+  const carryOn = await strikeOf(back2, trees[4][0], trees[4][1]);
+  a.send({ v: 1, t: "dy", d: 40, se: 0, c: 100 });
+  const tm = await back2.wait((m) => m.t === "tm" && m.d === 40, 4000);
+  check("world_carries_on_with_new_host", !!lobby && !asked && carryOn?.ok === 1 && !!tm,
+    `new host seat ${lobby?.host?.n}; world asked for again ${asked}; strike after: ${carryOn?.ok ? "ok" : carryOn?.w}; new host's clock reaches others ${!!tm}`);
+  for (const c of [a, back2, host]) c.close();
+}
+// An old, busy settlement: 5000 felled trees and cleared cells, sent in chunks;
+// everyone gets the whole of it, and a newcomer too.
+async function scenarioSharedBigWorld() {
+  const { room, host, guests } = await sharedRoom(4, "SB");
+  const trees = findProps("tree", 1);
+  const rows = [];
+  const b = baseProps();
+  for (let i = 0; i < b.length && rows.length < 5000; i++) if (b[i] === PROP_KINDS.indexOf("tree")) rows.push([i % WORLD_SIZE, Math.floor(i / WORLD_SIZE), MP4_TYPES.indexOf("stump"), 0, 30]);
+  const text = JSON.stringify({ p: rows, lo: [], d: 25, se: 0 });
+  const of = Math.ceil(text.length / 12000);
+  const t0 = performance.now();
+  for (let i = 0; i < of; i++) host.send({ v: 1, t: "pw", s: 7, i, of, d: text.slice(i * 12000, (i + 1) * 12000) });
+  const pa = await host.wait((m) => m.t === "pa", 15000);
+  const got = await Promise.all(guests.map(async (g) => {
+    const last = await g.c.wait((m) => m.t === "ps" && m.i === m.of - 1, 15000);
+    const parts = g.c.msgs.filter((m) => m.t === "ps" && m.s === last?.s).sort((x, y) => x.i - y.i);
+    return parts.length ? JSON.parse(parts.map((m) => m.d).join("")) : null;
+  }));
+  const ms = performance.now() - t0;
+  const late = new Client("SBlate");
+  const t1 = performance.now();
+  await late.join(room, await newPlayer("SBlate"));
+  const ll = await late.wait((m) => m.t === "ps" && m.i === m.of - 1, 15000);
+  const lateMs = performance.now() - t1;
+  const lateParts = late.msgs.filter((m) => m.t === "ps" && m.s === ll?.s);
+  const lateBytes = lateParts.reduce((n, m) => n + m.d.length, 0);
+  check("big_world_reaches_everyone", pa?.n === 5000 && got.every((s) => s?.p.length === 5000) && lateParts.length === ll?.of,
+    `5000 changes, ${text.length} bytes in ${of} chunks: room has ${pa?.n}; ${got.filter((s) => s?.p.length === 5000).length}/3 guests in ${ms.toFixed(0)} ms; newcomer ${lateBytes} bytes in ${lateParts.length} chunks, ${lateMs.toFixed(0)} ms`);
+  results.measurements.big_world = { changes: 5000, host_upload_bytes: text.length, chunks: of, everyone_ms: Math.round(ms), newcomer_bytes: lateBytes, newcomer_ms: Math.round(lateMs) };
+  for (const c of [host, late, ...guests.map((g) => g.c)]) c.close();
+  void trees;
+}
+// MP4 fixes: yields worked out by the room from the kit in the ticket (the
+// cloud save's tools and skills), a fresh kit, the host's clock, guests' chests.
+async function scenarioSharedKit() {
+  const hostP = await newPlayer("KHost");
+  const room = await createRoom(hostP, { quick: true, public: true });
+  const host = new Client("Khost");
+  await host.join(room, hostP);
+  await host.wait((m) => m.t === "wq");
+  const aP = await newPlayer("KAxe");
+  const a = new Client("Kaxe");
+  const aw = await a.join(room, aP, { kit: { a: 1, w: 2, f: 2 } });
+  const bP = await newPlayer("KBare");
+  const b = new Client("Kbare");
+  const bw = await b.join(room, bP);
+  host.send({ v: 1, t: "pw", s: 1, i: 0, of: 1, d: JSON.stringify({ p: [], lo: [], d: 4, se: 1 }) });
+  await host.wait((m) => m.t === "pa");
+  const trees = findProps("tree", 3);
+  const bush = findProps("bush", 1)[0];
+  await standAt(a, trees[0][0], trees[0][1]);
+  await standAt(b, trees[1][0], trees[1][1]);
+  const ra = ++reqNo;
+  a.send({ v: 1, t: "ga", c: trees[0], r: ra, h: 1 });
+  const ya = await a.wait((m) => m.t === "gr" && m.r === ra);
+  const rb = ++reqNo;
+  b.send({ v: 1, t: "ga", c: trees[1], r: rb, h: 1 });
+  const yb = await b.wait((m) => m.t === "gr" && m.r === rb);
+  check("yield_from_saved_kit", ya?.a === 24 && ya.b === 1 && !ya.nt && yb?.a === 1 && yb.nt === 1,
+    `axe + Woodcutter 2 in the save: ${ya?.a} wood (20 + 20%); axe in hand but not in the save: ${yb?.a} (told: ${yb?.nt === 1})`);
+  // A fresh ticket after saving the axe: counted from then on. Someone else's ticket: refused.
+  b.send({ v: 1, t: "kt", ticket: await ticketFor(bP, room, { kit: { a: 1 } }) });
+  const kk = await b.wait((m) => m.t === "kk");
+  await sleep(250);
+  const rb2 = ++reqNo;
+  b.send({ v: 1, t: "ga", c: trees[1], r: rb2, h: 1 });
+  const yb2 = await b.wait((m) => m.t === "gr" && m.r === rb2);
+  b.send({ v: 1, t: "kt", ticket: await ticketFor(aP, room, { kit: { a: 1, w: 3 } }) });
+  const notYou = await b.wait((m) => m.t === "error" && m.code === "not_you");
+  check("kit_refreshed_from_new_ticket", kk?.kit?.a === 1 && yb2?.a === 20 && !!notYou, `kit now ${JSON.stringify(kk?.kit)}; strike ${yb2?.a} wood; another player's ticket: ${notYou?.code}`);
+  await standAt(a, bush[0], bush[1]);
+  const rbe = ++reqNo;
+  a.send({ v: 1, t: "ga", c: bush, r: rbe, h: 0 });
+  const yberries = await a.wait((m) => m.t === "gr" && m.r === rbe);
+  check("forager_from_saved_kit", yberries?.i === "berries" && yberries.a === 5, `${yberries?.a} berries (3 in summer + Forager 2)`);
+  // The host's clock reaches everyone, and a newcomer gets it (moved on) when joining.
+  host.send({ v: 1, t: "dy", d: 4, se: 1, c: 300 });
+  const tmA = await a.wait((m) => m.t === "tm" && m.c === 300);
+  await sleep(1500);
+  const late = new Client("Klate");
+  await late.join(room, await newPlayer("KLate"));
+  const tmL = await late.wait((m) => m.t === "tm");
+  check("host_clock_shared", tmA?.d === 4 && tmA.se === 1 && !host.msgs.some((m) => m.t === "tm") && tmL?.c >= 301 && tmL.c < 304,
+    `guests told day ${tmA?.d}, clock ${tmA?.c}; a newcomer 1.5 s later: ${tmL?.c} s`);
+  // A guest's chest: the host's game gets it with the guest's seat; the answer goes to that guest.
+  a.send({ v: 1, t: "cq", o: "put", c: [500, 500], k: "wood", a: 24, r: 7 });
+  const cq = await host.wait((m) => m.t === "cq");
+  host.send({ v: 1, t: "ca", to: cq?.n ?? 0, r: 7, ok: 1, a: 24 });
+  const ca = await a.wait((m) => m.t === "ca" && m.r === 7);
+  await sleep(200);
+  b.send({ v: 1, t: "cq", o: "steal", c: [500, 500], k: "wood", a: 1, r: 8 });
+  const bad = await b.wait((m) => m.t === "error" && m.code === "bad_request");
+  b.send({ v: 1, t: "ca", to: aw.you.n, r: 7, ok: 1, a: 999 });
+  const nh = await b.wait((m) => m.t === "error" && m.code === "not_host");
+  host.send({ v: 1, t: "cq", o: "take", c: [500, 500], k: "wood", a: 1, r: 9 });
+  const self = await host.wait((m) => m.t === "ca" && m.r === 9);
+  check("guest_chest_through_host", cq?.n === aw.you.n && cq.k === "wood" && cq.a === 24 && ca?.ok === 1 && ca.a === 24 && !b.msgs.some((m) => m.t === "ca" && m.r === 7) && !!bad && !!nh && self?.w === "you_are_host",
+    `host got seat ${cq?.n} put 24 wood; answer to that guest only ${ca?.a}; bad move ${bad?.code}; a guest answering ${nh?.code}; host asking ${self?.w}`);
+  host.close();
+  await sleep(500);
+  a.send({ v: 1, t: "cq", o: "take", c: [500, 500], k: "wood", a: 5, r: 10 });
+  const away = await a.wait((m) => m.t === "ca" && m.r === 10);
+  check("guest_chest_host_away", away?.ok === 0 && away.w === "host_away", away?.w);
+  for (const c of [a, b, late]) c.close();
+  void bw;
+}
+
+const LOOT_KINDS = ["lighthouse", "shipwreck", "ruins", "cave", "camp", "hoard"];
+
+
 async function scenarioSharedWorld() {
   const hostP = await newPlayer("WHost");
   const room = await createRoom(hostP);
@@ -1008,6 +1370,10 @@ const run = async () => {
     if (only("public")) for (const n of [2, 4, 8]) await scenarioLobbyPublic(n);
     if (only("guess")) await scenarioInviteGuessing();
     if (only("movement")) for (const n of [2, 4, 8]) await scenarioMovement(n);
+    if (only("gather")) for (const n of [2, 4, 8]) await scenarioSharedGather(n);
+    if (only("rules")) await scenarioSharedRules();
+    if (only("bigworld")) await scenarioSharedBigWorld();
+    if (only("kit")) await scenarioSharedKit();
   }
   results.passed = pass;
   results.failed = fail;

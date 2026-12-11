@@ -1,0 +1,434 @@
+{
+ "base": "https://<worker host>",
+ "deployed": true,
+ "short_timings": false,
+ "started": "2026-12-11T12:36:47.579Z",
+ "scenarios": [
+  {
+   "name": "connections_1",
+   "ok": true,
+   "detail": "welcomed 1/1, members 1, presence heard 1/1, pongs 40/40"
+  },
+  {
+   "name": "connections_2",
+   "ok": true,
+   "detail": "welcomed 2/2, members 2, presence heard 2/2, pongs 80/80"
+  },
+  {
+   "name": "connections_4",
+   "ok": true,
+   "detail": "welcomed 4/4, members 4, presence heard 4/4, pongs 160/160"
+  },
+  {
+   "name": "connections_8",
+   "ok": true,
+   "detail": "welcomed 8/8, members 8, presence heard 8/8, pongs 320/320"
+  },
+  {
+   "name": "private_lobby_created",
+   "ok": true,
+   "detail": "room E8NJU3, invite E8NJU3-Z…"
+  },
+  {
+   "name": "host_in_lobby",
+   "ok": true,
+   "detail": "{\"phase\":\"lobby\",\"name\":\"Ember Hall\",\"min\":2}"
+  },
+  {
+   "name": "join_with_invite",
+   "ok": true,
+   "detail": "welcome"
+  },
+  {
+   "name": "join_without_invite_refused",
+   "ok": true,
+   "detail": "bad_invite"
+  },
+  {
+   "name": "wrong_invite_refused",
+   "ok": true,
+   "detail": "bad_invite"
+  },
+  {
+   "name": "private_not_listed",
+   "ok": true,
+   "detail": "0 listed"
+  },
+  {
+   "name": "lobby_shows_players",
+   "ok": true,
+   "detail": "[[\"LHost\",true,false,false],[\"LGuest1\",false,false,false]]"
+  },
+  {
+   "name": "guest_cannot_start",
+   "ok": true,
+   "detail": "not_host"
+  },
+  {
+   "name": "start_waits_for_ready",
+   "ok": true,
+   "detail": "Waiting for LGuest1."
+  },
+  {
+   "name": "ready_and_not_ready",
+   "ok": true,
+   "detail": "ready seen true, not ready seen true"
+  },
+  {
+   "name": "start_needs_minimum",
+   "ok": true,
+   "detail": "3 needed, 2 here."
+  },
+  {
+   "name": "guest_cannot_change_settings",
+   "ok": true,
+   "detail": "not_host"
+  },
+  {
+   "name": "no_movement_before_start",
+   "ok": true,
+   "detail": "not_started"
+  },
+  {
+   "name": "host_starts_session",
+   "ok": true,
+   "detail": "playing"
+  },
+  {
+   "name": "movement_after_start",
+   "ok": true,
+   "detail": "[512,3,512]"
+  },
+  {
+   "name": "renewed_invite_replaces_old",
+   "ok": true,
+   "detail": "old bad_invite, new welcome"
+  },
+  {
+   "name": "revoked_invite_refused",
+   "ok": true,
+   "detail": "invite_revoked"
+  },
+  {
+   "name": "member_reconnects_without_invite",
+   "ok": true,
+   "detail": "welcome, same seat true"
+  },
+  {
+   "name": "kick_removes_and_bars",
+   "ok": true,
+   "detail": "kicked true, gone true, back again: kicked"
+  },
+  {
+   "name": "host_handover",
+   "ok": true,
+   "detail": "new host seat 3; old host refused true"
+  },
+  {
+   "name": "host_leaving_passes_lobby_on",
+   "ok": true,
+   "detail": "host now seat 1"
+  },
+  {
+   "name": "close_lobby",
+   "ok": true,
+   "detail": "closed true; joining after: no_such_room"
+  },
+  {
+   "name": "public_lobby_listed_2",
+   "ok": true,
+   "detail": "{\"code\":\"PQMXD8\",\"name\":\"Open Shore 2\",\"host\":\"PHost\",\"players\":1,\"max\":8,\"seats\":7,\"status\":\"open\"}"
+  },
+  {
+   "name": "public_lobby_2_players",
+   "ok": true,
+   "detail": "2/2 in"
+  },
+  {
+   "name": "public_lobby_2_launch",
+   "ok": true,
+   "detail": "1/1 told in 81 ms; listing in_game"
+  },
+  {
+   "name": "late_join_refused_in_game_2",
+   "ok": true,
+   "detail": "in_game"
+  },
+  {
+   "name": "closed_lobby_unlisted_2",
+   "ok": true,
+   "detail": "0 listed"
+  },
+  {
+   "name": "public_lobby_listed_4",
+   "ok": true,
+   "detail": "{\"code\":\"5H3M5Y\",\"name\":\"Open Shore 4\",\"host\":\"PHost\",\"players\":1,\"max\":8,\"seats\":7,\"status\":\"open\"}"
+  },
+  {
+   "name": "public_lobby_4_players",
+   "ok": true,
+   "detail": "4/4 in"
+  },
+  {
+   "name": "public_lobby_4_launch",
+   "ok": true,
+   "detail": "3/3 told in 81 ms; listing in_game"
+  },
+  {
+   "name": "late_join_refused_in_game_4",
+   "ok": true,
+   "detail": "in_game"
+  },
+  {
+   "name": "closed_lobby_unlisted_4",
+   "ok": true,
+   "detail": "0 listed"
+  },
+  {
+   "name": "public_lobby_listed_8",
+   "ok": true,
+   "detail": "{\"code\":\"AZMVZM\",\"name\":\"Open Shore 8\",\"host\":\"PHost\",\"players\":1,\"max\":8,\"seats\":7,\"status\":\"open\"}"
+  },
+  {
+   "name": "public_lobby_8_players",
+   "ok": true,
+   "detail": "8/8 in"
+  },
+  {
+   "name": "lobby_ninth_refused",
+   "ok": true,
+   "detail": "room_full"
+  },
+  {
+   "name": "listing_shows_full",
+   "ok": true,
+   "detail": "{\"code\":\"AZMVZM\",\"name\":\"Open Shore 8\",\"host\":\"PHost\",\"players\":8,\"max\":8,\"seats\":0,\"status\":\"full\"}"
+  },
+  {
+   "name": "public_lobby_8_launch",
+   "ok": true,
+   "detail": "7/7 told in 81 ms; listing in_game"
+  },
+  {
+   "name": "closed_lobby_unlisted_8",
+   "ok": true,
+   "detail": "0 listed"
+  },
+  {
+   "name": "invite_guessing_limited",
+   "ok": true,
+   "detail": "bad_invite,bad_invite,bad_invite,bad_invite,bad_invite,too_many_attempts,too_many_attempts; then the right one: too_many_attempts"
+  },
+  {
+   "name": "other_players_unaffected",
+   "ok": true,
+   "detail": "welcome"
+  },
+  {
+   "name": "movement_2_players",
+   "ok": true,
+   "detail": "errors {}; relayed 240/240; latency p50 38.43 ms, p95 53.96 ms, max 69.31 ms"
+  },
+  {
+   "name": "movement_4_players",
+   "ok": true,
+   "detail": "errors {}; relayed 1440/1440; latency p50 37.9 ms, p95 49.97 ms, max 88.81 ms"
+  },
+  {
+   "name": "movement_8_players",
+   "ok": true,
+   "detail": "errors {}; relayed 6720/6720; latency p50 39.13 ms, p95 51.1 ms, max 247.4 ms"
+  }
+ ],
+ "measurements": {
+  "connections_1": {
+   "connect_ms": {
+    "n": 1,
+    "min": 1050.53,
+    "p50": 1050.53,
+    "p95": 1050.53,
+    "max": 1050.53,
+    "mean": 1050.53
+   },
+   "rtt_ms": {
+    "n": 40,
+    "min": 35.14,
+    "p50": 36.66,
+    "p95": 41.71,
+    "max": 83.88,
+    "mean": 39.08
+   },
+   "server": {
+    "before": null,
+    "during": null
+   }
+  },
+  "connections_2": {
+   "connect_ms": {
+    "n": 2,
+    "min": 687.83,
+    "p50": 687.83,
+    "p95": 687.83,
+    "max": 1137.21,
+    "mean": 912.52
+   },
+   "rtt_ms": {
+    "n": 80,
+    "min": 41.21,
+    "p50": 56.08,
+    "p95": 66.26,
+    "max": 84.92,
+    "mean": 53.16
+   },
+   "server": {
+    "before": null,
+    "during": null
+   }
+  },
+  "connections_4": {
+   "connect_ms": {
+    "n": 4,
+    "min": 401.44,
+    "p50": 683.62,
+    "p95": 728.89,
+    "max": 1122.94,
+    "mean": 734.22
+   },
+   "rtt_ms": {
+    "n": 160,
+    "min": 33.05,
+    "p50": 36.88,
+    "p95": 55.38,
+    "max": 108.04,
+    "mean": 39.46
+   },
+   "server": {
+    "before": null,
+    "during": null
+   }
+  },
+  "connections_8": {
+   "connect_ms": {
+    "n": 8,
+    "min": 458.8,
+    "p50": 710.25,
+    "p95": 804.12,
+    "max": 1335.54,
+    "mean": 765.05
+   },
+   "rtt_ms": {
+    "n": 320,
+    "min": 39.44,
+    "p50": 43.95,
+    "p95": 67.55,
+    "max": 105.94,
+    "mean": 47.7
+   },
+   "server": {
+    "before": null,
+    "during": null
+   }
+  },
+  "lobby_launch_2": {
+   "players": 2,
+   "all_told_ms": 81
+  },
+  "lobby_launch_4": {
+   "players": 4,
+   "all_told_ms": 81.1
+  },
+  "lobby_launch_8": {
+   "players": 8,
+   "all_told_ms": 81.4
+  },
+  "movement_2": {
+   "players": 2,
+   "hz": 12,
+   "seconds": 10.5,
+   "sent": 240,
+   "relayed": 240,
+   "expected_relayed": 240,
+   "relay_latency_ms": {
+    "n": 240,
+    "min": 35.89,
+    "p50": 38.43,
+    "p95": 53.96,
+    "max": 69.31,
+    "mean": 40.7
+   },
+   "per_player": {
+    "up_bytes_s": 1199.1,
+    "down_bytes_s": 1114.3,
+    "msgs_out_s": 11.4,
+    "msgs_in_s": 11.5
+   },
+   "room": {
+    "bytes_s_in": 2398,
+    "bytes_s_out": 2229,
+    "msgs_s_in": 22.8,
+    "msgs_s_out": 23
+   },
+   "server": null
+  },
+  "movement_4": {
+   "players": 4,
+   "hz": 12,
+   "seconds": 10.6,
+   "sent": 480,
+   "relayed": 1440,
+   "expected_relayed": 1440,
+   "relay_latency_ms": {
+    "n": 1440,
+    "min": 34,
+    "p50": 37.9,
+    "p95": 49.97,
+    "max": 88.81,
+    "mean": 39.31
+   },
+   "per_player": {
+    "up_bytes_s": 1194.4,
+    "down_bytes_s": 3268.8,
+    "msgs_out_s": 11.4,
+    "msgs_in_s": 34.2
+   },
+   "room": {
+    "bytes_s_in": 4778,
+    "bytes_s_out": 13075,
+    "msgs_s_in": 45.6,
+    "msgs_s_out": 136.8
+   },
+   "server": null
+  },
+  "movement_8": {
+   "players": 8,
+   "hz": 12,
+   "seconds": 10.5,
+   "sent": 960,
+   "relayed": 6720,
+   "expected_relayed": 6720,
+   "relay_latency_ms": {
+    "n": 6720,
+    "min": 33.34,
+    "p50": 39.13,
+    "p95": 51.1,
+    "max": 247.4,
+    "mean": 41.49
+   },
+   "per_player": {
+    "up_bytes_s": 1194.5,
+    "down_bytes_s": 7622.1,
+    "msgs_out_s": 11.4,
+    "msgs_in_s": 79.8
+   },
+   "room": {
+    "bytes_s_in": 9556,
+    "bytes_s_out": 60977,
+    "msgs_s_in": 91.2,
+    "msgs_s_out": 638.4
+   },
+   "server": null
+  }
+ },
+ "passed": 47,
+ "failed": 0
+}
