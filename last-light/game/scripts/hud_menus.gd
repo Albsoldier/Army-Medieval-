@@ -281,6 +281,19 @@ func _lobby(vp: Vector2) -> void:
 	var left := Rect2(r.position.x + 18, y, (r.size.x - 54) * 0.55 if wide else r.size.x - 36, 0)
 	var right_x := left.end.x + 18 if wide else left.position.x
 	var right_w := r.size.x - 36 - left.size.x - 18 if wide else left.size.x
+	# (The main buttons first: they come first for the arrow keys and Enter, so
+	# Enter means Ready or Start, never a player's Remove.)
+	# The invitation and the buttons.
+	var cy0 := y + 14.0 if wide else y + 20 + players.size() * (row_h + 4) + 10.0
+	var inv := str(model.get("invite", ""))
+	_text(_font, Vector2(right_x, cy0), str(model.get("invite_label", "Invitation")), 12, DIM)
+	_text(_title, Vector2(right_x, cy0 + 24), inv if inv != "" else "No invitation", 18 if right_w > 330 else 15, GOLD if inv != "" else DIM)
+	var by := cy0 + 40.0
+	var bw := (right_w - 6) * 0.5
+	for i in buttons.size():
+		var b: Dictionary = buttons[i]
+		var br := Rect2(right_x + (i % 2) * (bw + 6), by + floori(i / 2.0) * (btn_h + 6), bw, btn_h)
+		_item(br, str(b.get("icon", "")), str(b["label"]), "", str(b["action"]), bool(b.get("enabled", true)), bool(b.get("danger", false)))
 	# Players.
 	_text(_font, Vector2(left.position.x, y + 12), str(model.get("count_text", "")), 12, DIM)
 	var py := y + 20
@@ -304,17 +317,6 @@ func _lobby(vp: Vector2) -> void:
 			_small(Rect2(row.end.x - 112, row.position.y + 4, 52, row_h - 8), "Remove", "lb_kick:%d" % int(p.get("n", 0)), true)
 			_small(Rect2(row.end.x - 56, row.position.y + 4, 52, row_h - 8), "Host", "lb_host:%d" % int(p.get("n", 0)))
 		py += row_h + 4
-	# The invitation and the buttons.
-	var cy0 := y + 14.0 if wide else py + 10.0
-	var inv := str(model.get("invite", ""))
-	_text(_font, Vector2(right_x, cy0), str(model.get("invite_label", "Invitation")), 12, DIM)
-	_text(_title, Vector2(right_x, cy0 + 24), inv if inv != "" else "No invitation", 18 if right_w > 330 else 15, GOLD if inv != "" else DIM)
-	var by := cy0 + 40.0
-	var bw := (right_w - 6) * 0.5
-	for i in buttons.size():
-		var b: Dictionary = buttons[i]
-		var br := Rect2(right_x + (i % 2) * (bw + 6), by + floori(i / 2.0) * (btn_h + 6), bw, btn_h)
-		_item(br, str(b.get("icon", "")), str(b["label"]), "", str(b["action"]), bool(b.get("enabled", true)), bool(b.get("danger", false)))
 	_message(Vector2(r.position.x, r.end.y - 34), r.size.x)
 	_hint(r, str(model.get("hint", "Arrow keys  choose   ·   Enter  select")))
 

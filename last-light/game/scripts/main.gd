@@ -9429,6 +9429,12 @@ func _setup_multiplayer() -> void:
 			room_arg = arg.trim_prefix("--room=")
 		elif arg.begins_with("--invite="):
 			room_arg = arg.trim_prefix("--invite=")
+	# MP3, screenshots and tests: ?mpmenu=menu|create|join|browse opens that screen.
+	var mpmenu := PerfOverlay.url_value("mpmenu")
+	if mpmenu != "":
+		(func() -> void:
+			await get_tree().create_timer(1.0).timeout
+			lobby_ui.on_action({"menu": "mp_open", "create": "mp_create", "join": "mp_join", "browse": "mp_browse"}.get(mpmenu, "mp_open"))).call()
 	if mp_flag != "1":
 		return
 	# MP3: ?mp=1&lobby=new makes a lobby straight away (&lobbyname=, &public=1, &min=N).
