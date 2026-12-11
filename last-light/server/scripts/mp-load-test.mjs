@@ -526,7 +526,7 @@ async function scenarioMalformedAndRate() {
 async function scenarioTimings() {
   // Needs the short timings (--short).
   const host = await newPlayer("Host");
-  const room = await createRoom(host);
+  const room = await createRoom(host, { quick: true, public: true });
   // No auth at all: closed.
   const idle = new Client("idle");
   await idle.open(room);
