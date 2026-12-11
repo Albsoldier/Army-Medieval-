@@ -3,15 +3,27 @@
 Branch `claude/multiplayer-mp2-player-sync`, from `main` at `dd731c4` (the merge
 of MP1, PR #90).
 
-Players in the same room now see one another: each other player is drawn as a
-survivor (the same model, jacket, held tool, torch and armour as your own),
-moving, turning and switching between the idle, walk and run clips, with their
-name above them. They appear when they join (or when you join and they're
-already there) and disappear when they leave or lose their connection.
+Players in the same room now see one another:
+- **Movement:** each other player moves, turns and switches between the idle,
+  walk and run clips, with their name above them.
+- **Look and gear:** they have their own look (hood, skin, outfit, backpack)
+  and their own gear (which spear, sword, armour and shield), on their own horse
+  or at the helm of their own raft or galley.
+- **Joining and leaving:** they appear when they join (or when you join and
+  they're already there) and disappear when they leave or lose their connection.
 
-**Nothing else is shared.** No combat, trading, building, enemies or world
-state: that's MP3 and later. Each player still has their own save, buildings
-and progress on the same island.
+**One shared settlement per room: the host's** (the player who made the room).
+- **Seeing it:** everyone sees and walks in the host's buildings.
+- **Changing it:** guests can build and take down there; the host's game checks
+  and does it, and everyone sees the change.
+- **Guests' own settlements** are set aside, not lost. They are what the
+  guest's game keeps saving, and they come back when the guest leaves the room.
+- **The room checks the island's outline:** nobody can be shown walking on the
+  open sea.
+
+**Still not shared:** combat, enemies, trading, settlers and soldiers, chests'
+contents, building improvements, and each player's own progress and inventory.
+That's MP3 and later.
 
 **Single player is unchanged**: nothing new happens without `?mp=1`.
 
@@ -91,6 +103,27 @@ No movement goes to Turso or the room's storage. The last accepted state of
 each player lives in their socket's attachment, so a newcomer can be told where
 everyone is even after the room was evicted from memory between messages.
 
+### The shared settlement: the host's game in charge
+
+Each player's save holds their own settlement. For a room to share one, its
+**host** (the player who made the room) has the only copy that counts:
+
+- **The host's game** keeps building exactly as in single player. It sends its
+  buildings to the room whenever they change. It's the only one that may, and
+  the room keeps the latest copy for newcomers and for while the host is away.
+- **A guest's game** shows that settlement in place of the guest's own:
+  - the guest's own buildings, where they wake and their settlers are set
+    aside, not deleted;
+  - saving while in the room still writes the guest's own settlement;
+  - leaving the room brings it back.
+- **A guest building or taking something down** sends a request. The host's
+  game checks the tile in its world, does it or says why not, and everyone sees
+  the result in the next snapshot. The guest pays (or gets the refund) in their
+  own game, as with everything in their inventory.
+
+This uses the same server as movement (the room only checks and relays),
+adds no simulation server, and keeps every player's save their own.
+
 ---
 
 ## 3. Files created and modified
@@ -106,11 +139,21 @@ everyone is even after the room was evicted from memory between messages.
 | `game/scripts/player.gd` | changed (+34) | A remote mode (off by default): no lights, stands at a given point, plays a given clip |
 | `game/scripts/main.gd` | changed (+12) | Creates the remote players with the connection (only with `?mp=1`) |
 | `game/scripts/hud_netdebug.gd` | changed (+13) | Sync lines |
-| `game/tools/sync_test.gd`, `sync_fake.gd` | **new** | Godot test: interpolation under jitter; real rooms of 2, 4 and 8; events |
+| `game/tools/sync_test.gd`, `sync_fake.gd` | **new** | Godot test: interpolation under jitter; looks, horses and boats; real rooms of 2, 4 and 8; events |
 | `perf/run_mp_sync_test.cjs` | **new** | N players in N browsers |
+| `server/src/island_mask.js` | **new** (generated) | The island's outline: 256 × 256 squares of 4 m (open sea, shallows, land), 22 KB |
+| `game/tools/export_island_mask.gd` | **new** | Makes `island_mask.js` from the game's own world generation |
+| `game/scripts/shared_world.gd` | **new** | The shared settlement: the host sends it when it changes; guests show it and send build requests |
+| `game/tools/shared_test.gd` | **new** | Godot test: the game as host and as guest |
 
-Not changed: movement, combat, AI, world generation, building, saves, Turso,
-authentication, ticket signing, the deployment workflow.
+The fixes after review also touched `mp.js` (looks, world chunks, build requests,
+the island check), `room.js` (their handling), `net_client.gd` (their signals),
+`remote_players.gd` (looks, horses, boats) and `main.gd` (showing the host's
+settlement, setting the guest's own aside, saving it, guest building).
+
+Not changed: movement, combat, AI, world generation, the save format, Turso,
+authentication, ticket signing, the deployment workflow. Building is unchanged
+for single player and for the host; a guest's build goes through the host.
 
 ---
 
@@ -156,12 +199,43 @@ are kept to the centimetre, facing to a thousandth of a radian. About 85 bytes.
 - On (re)joining, a client sends its position at once (flagged as a jump), so
   the others see it immediately, even if it then stands still.
 
+### Looks: `lk` → `pl`
+
+Sent on joining and whenever it changes (checked once a second), never with
+movement:
+
+```json
+{"v":1,"t":"lk","a":[1,2,0,1],"g":[2,1,1,0],"h":3}
+```
+
+- `a`: hood (0/1), skin (0-7), outfit (0-7), backpack (0/1).
+- `g`: spear, sword, armour and shield tiers (−1 for none, up to 9).
+- `h`: the horse's coat (0-15).
+
+The room checks the ranges, keeps the look in the sender's socket attachment,
+passes it on as `pl` with the sender's seat, and puts everyone's in the
+welcome (`looks`). Which raft or galley someone is on travels in the movement
+flags (bit 11: the galley).
+
+### The shared settlement: `wd`, `bq`, `ba`
+
+| Message | From → to | Content | Checked by the room |
+|---|---|---|---|
+| `wd` | Host → everyone | Chunk `i` of `of` of snapshot `s`: the host's buildings as the save stores them (`structures`, `facings`, `upgrades`), as JSON text | Only the host may send (else `not_host`); up to 16 KB a chunk, 48 chunks; the latest complete snapshot kept in the room's storage and sent to anyone who joins |
+| `bq` | Guest → host | Build (`o` "b": kind `k`, tile `c`, facing `f`) or take down (`o` "d": tile `c`), request id `r` | Shape and ranges; the guest's seat added by the room; if the host isn't connected, the room answers `host_away` itself |
+| `ba` | Host → that guest | `r`, `ok`, and why not (`w`) | Only the host may send; delivered only to the guest with seat `to` |
+
+The host's game checks for changes to its buildings once a second and sends a
+new snapshot only when something changed (built, taken down, damaged,
+improved). A settlement of 400 walls is about 9.6 KB, one chunk.
+
 ### Refusals
 
 A refused move is not relayed and doesn't count towards the socket's
 bad-message limit. The sender gets `error bad_move` with the reason
 (`out_of_bounds`, `bad_rotation`, `bad_state`, `bad_flags`, `stale`,
-`too_often`, `too_fast`, `teleport_too_often`), at most once a second.
+`too_often`, `too_fast`, `teleport_too_often`, `in_the_sea`), at most once a
+second.
 
 ---
 
@@ -254,9 +328,17 @@ animation assets changed; no combat clips are sent.
 | Malformed | `parseMessage` (MP1) plus `vec3` | Unit tests |
 | Overwriting others | Each player's state lives in their own socket's attachment; nothing a client sends names another player | By construction |
 
-**What isn't checked:** whether a position is reachable on the island (inside a
-wall, on water without a boat). The room doesn't know the terrain. A modified
-game could still walk through walls in the others' view, at walking speed.
+| On the open sea without a boat | The island's outline (`island_mask.js`, made from the game's own world generation): a position whose 4 m square and the eight round it are all open sea is refused unless the boat flag is set | `open_sea_on_foot_refused`; `open_sea_in_a_boat_relayed`; unit tests |
+| Looks | `validateLook`: four appearance values and four tiers in range, coat 0-15 | `bad_look_refused`; unit tests |
+| The shared settlement | Only the host sends it and answers requests (`not_host` otherwise); answers reach only the asking guest; the guest's seat on a request is the room's | `guest_cannot_send_world`, `guest_cannot_answer`, `build_answer_to_that_guest_only` |
+| Building in the host's settlement | The host's game checks the tile in its own world (free, room space, water for a dock, limits on torch posts and beacons); the guest's own game checks the guest's resources and unlocks and pays; a refusal refunds | Godot `shared_test` |
+
+**What isn't checked:**
+- **Walls:** the room doesn't know where the buildings are, so a modified
+  game could still be shown walking through a wall, at walking speed.
+- **Shallow water:** it's allowed on foot, because it freezes in winter.
+- **A guest's resources** are checked by the guest's own game, as all of a
+  player's inventory is today; a modified game could build without paying.
 
 ---
 
@@ -472,16 +554,18 @@ jacket and appearance (appearance isn't sent yet).
 - **Not deployed.** MP2 is tested locally; the live Worker refuses movement
   until this branch is merged and deployed. Until then an MP2 game connected to
   it simply doesn't send movement (it notices the refusal) and keeps working.
-- **Positions only, per player's own world.** Each player keeps their own save,
-  buildings and world state. Someone indoors in their cottage appears to others
-  standing where that cottage is in *their* world, which may not exist in yours.
-- **Horses and boats aren't drawn** for others: a rider or sailor appears on
-  foot at their position (running on the water for a boat). The flags are sent,
-  so MP3 can draw them.
-- **Appearance and gear tiers aren't sent:** others look like your own survivor
-  and hold the basic version of what they hold.
-- **No terrain check on the room:** it checks speed and bounds, not walls or
-  water.
+- **The shared settlement is buildings only.** Everyone sees the host's
+  buildings, but not the host's settlers, soldiers or boats. Chests' contents
+  stay the host's (guests can't open them), and improving buildings is the
+  host's alone.
+- **Guests' own soldiers come with them** into the host's settlement (they're
+  part of the player, as before).
+- **A guest's quests** count what they see: a quest asking for buildings could
+  count the host's while visiting.
+- **When the host leaves,** guests keep the last settlement they saw, but can't
+  change it until the host is back. There's no handover to another player.
+- **The room checks the island's outline, not walls**, and not shallow water,
+  which is walkable in winter.
 - **Timestamps are the room's:** the sender's own network jitter shows up as
   small position error (about 0.1-0.2 m).
 - **Combat and blocking clips aren't sent:** a player who blocks while moving
@@ -491,7 +575,6 @@ jacket and appearance (appearance isn't sent yet).
   tested on a GPU, a phone, across real networks between players, or on the
   deployed Worker with MP2.
 
-
 ---
 
 ## 13. Recommended next steps for MP3
@@ -499,18 +582,14 @@ jacket and appearance (appearance isn't sent yet).
 1. **Merge and deploy MP2**, then repeat the 2/4/8-player browser test against
    the live Worker (`run_mp_sync_test.cjs` with the deployed URL and real
    accounts, not `--dev`).
-2. **Shared world state for co-op:** decide what is shared first (one host's
-   world, or each player's own) before shared building or combat. The
-   recommendation stays a host-authoritative world, relayed and checked by the
-   room, rather than a simulation server.
-3. **Draw mounts and boats** for others from the flags already sent.
-4. **Send appearance and gear** once on joining (and on change), not in every
-   update.
-5. **Combat-state sync** (attacks, blocks, hits, deaths) as events, separate
+2. **Grow the shared settlement:** the host's settlers, soldiers and boats seen
+   by everyone; chests and improvements usable by guests through the host's
+   game; a handover when the host leaves.
+3. **Combat-state sync** (attacks, blocks, hits, deaths) as events, separate
    from movement; any damage between players checked by the host.
-6. **A lobby screen:** make or join a room from the title screen, see who is in
+4. **A lobby screen:** make or join a room from the title screen, see who is in
    it, copy the invite link.
-7. **Cost:** at 11 updates a second per moving player, the room is billed per
+5. **Cost:** at 11 updates a second per moving player, the room is billed per
    update. If needed, cut idle cost further and reduce the rate when far from
    others.
 
