@@ -438,11 +438,11 @@ These runs registered about 60 test players in the `players` table.
 
 | Test | Result |
 |---|---|
-| Smoke test, default (single player) | SMOKE_ON |
-| Smoke test, `--mp=1` with no server (falls back to single player) | SMOKE_MP |
-| MP1 network test (Godot) | NETTEST |
+| Smoke test, default (single player) | 396/396 |
+| Smoke test, `--mp=1` with no server (falls back to single player) | 396/396 |
+| MP1 network test (Godot) | 10/10 |
 | 16C dialogue test | 13/13 |
-| Server unit tests | SERVERT |
+| Server unit tests | 51/51 |
 
 
 ---
