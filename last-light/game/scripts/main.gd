@@ -287,7 +287,9 @@ var dialogue = Dialogue.new()   # the memory (saved)
 ## world is shared yet (that is MP2).
 const NetClient = preload("res://scripts/net_client.gd")
 const NetDebug = preload("res://scripts/hud_netdebug.gd")
+const RemotePlayers = preload("res://scripts/remote_players.gd")   # MP2
 var net: Node = null
+var remote_players: Node3D = null   # MP2: the other players in the room
 var _dialogue_raw: Variant = null
 var _talk = null                # the conversation under way, or null
 var _talk_npc: Node3D = null
@@ -9378,8 +9380,16 @@ func _setup_multiplayer() -> void:
 	net.presence.connect(_on_net_presence)
 	net.closed.connect(_on_net_closed)
 	_net_log = PerfOverlay.url_value("nettest") == "1" or "--nettest=1" in OS.get_cmdline_user_args()
+	# MP2: you and the others, moving (remote_players.gd).
+	remote_players = RemotePlayers.new()
+	remote_players.name = "RemotePlayers"
+	add_child(remote_players)
+	remote_players.attach(net, world, player)
+	remote_players.log_lines = _net_log
 	if NetDebug.enabled():
-		add_child(NetDebug.new(net))
+		var panel = NetDebug.new(net)
+		panel.sync = remote_players
+		add_child(panel)
 	if _net_log:
 		print("NET_PANEL %s" % NetDebug.enabled())
 	if room_arg == "" or room_arg.to_lower() == "new":

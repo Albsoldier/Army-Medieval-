@@ -10,6 +10,7 @@ extends CanvasLayer
 const REFRESH := 0.25
 
 var net: Node   # the NetClient
+var sync: Node  # MP2: remote_players.gd (null before MP2 or in tests)
 var _label: Label
 var _panel: PanelContainer
 var _refresh := 0.0
@@ -103,7 +104,8 @@ func text() -> String:
 			away += 1
 	lines.append("Players: %d / 8%s" % [net.members.size(), (" (%d away)" % away) if away > 0 else ""])
 	if not net.you.is_empty():
-		lines.append("You: %s" % str(net.you.get("name", "?")))
+		lines.append("You: %s  (seat %d, id %s)" % [str(net.you.get("name", "?")), int(net.you.get("n", 0)),
+			str(net.you.get("id", "?")).left(12)])
 	var rtt := float(s["rtt_ms"])
 	lines.append("Ping: %s (avg %s)" % ["-" if rtt < 0.0 else "%.0f ms" % rtt,
 		"-" if float(s["rtt_avg_ms"]) < 0.0 else "%.0f ms" % float(s["rtt_avg_ms"])])
@@ -112,6 +114,15 @@ func text() -> String:
 	lines.append("Reconnects: %d (attempt %d)" % [int(s["reconnects"]), int(s["attempt"])])
 	if float(s["connect_ms"]) >= 0.0:
 		lines.append("Joined in: %.0f ms" % float(s["connect_ms"]))
+	if sync != null:
+		var ss: Dictionary = sync.stats
+		lines.append("Remote players: %d  %s" % [sync.remote_count(), str(sync.seats())])
+		lines.append("Moves: %.1f/s sent, %.1f/s received%s" % [float(ss["send_rate"]), float(ss["recv_rate"]),
+			"" if net.movement_supported else "  (room doesn't take movement)"])
+		lines.append("Interp: %d ms behind, buffer %.1f, extrapolating %d, waiting %d" % [int(sync.delay_ms),
+			float(ss["buffer_avg"]), int(ss["extrapolating"]), int(ss["holding"])])
+		lines.append("Update age: %.0f ms; snaps %d; late %d; refused %d" % [float(ss["last_lag_ms"]), int(ss["snaps"]),
+			int(ss["late_dropped"]), int(s.get("mv_refused", 0))])
 	var errs: Array = s["errors"]
 	if errs.is_empty():
 		lines.append("Errors: none")
