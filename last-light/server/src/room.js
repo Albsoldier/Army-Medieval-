@@ -1024,23 +1024,24 @@ export class GameRoom {
       if (res.died) deaths.push([id, e]);
     }
     let loot = null;
-    for (const [id, e] of deaths) loot = await this.enemyDied(id, e, att.n, loot ?? {});
+    for (const [id, e] of deaths) loot = await this.enemyDied(id, e, att.n, loot ?? {}, true);
     if (!deaths.length && hits.length) await this.saveEnemies();
     const ans = { t: "ar", r: msg.r, h: hits, x: missed, ...(loot && Object.keys(loot).length ? { l: loot } : {}) };
     this.lastAttack.set(att.pid, { r: msg.r, ans, at: now });
-    this.send(ws, ans);
+    this.send(ws, ans);   // (the answer first: the striker's game credits the kill, then hears it fell)
+    for (const [id, e] of deaths) this.broadcast({ t: "ed", e: id, n: att.n, k: e.k });
     this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "ax", n: att.n, w: msg.w }), ws);   // (the swing, for everyone's view)
     if (hits.length) this.broadcast({ t: "eh", n: att.n, w: msg.w, h: hits.map((h) => h.slice(0, 3)) }, ws);
   }
 
   // A death, once: everyone told (the host's game takes it out of its fight),
   // its loot to whoever struck it (the host's own, for its soldiers and defences).
-  async enemyDied(id, e, seat, loot) {
+  async enemyDied(id, e, seat, loot, later = false) {
     this.enemies.delete(id);
     this.deadIds.add(id);
     this.combatStats.deaths++;
     await this.saveEnemies();
-    this.broadcast({ t: "ed", e: id, n: seat, k: e.k });
+    if (!later) this.broadcast({ t: "ed", e: id, n: seat, k: e.k });
     if (loot) for (const [item, n] of Object.entries(enemyInfo(e.k).loot)) loot[item] = (loot[item] ?? 0) + n;
     return loot;
   }

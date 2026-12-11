@@ -101,6 +101,8 @@ func _host_tick(delta: float) -> void:
 			continue
 		if w.net_id < 0:
 			w.net_id = _new_id()
+			if log_lines:
+				print("NET_COMBAT enemy %d %s hp %d" % [w.net_id, w.kind, w.hp])
 		live[w.net_id] = true
 		var x := int(round(w.pos.x / 16.0 * 10.0))
 		var z := int(round(w.pos.y / 16.0 * 10.0))
@@ -212,6 +214,8 @@ func _proxy(id: int, kind: String, x: int, z: int, hp: int) -> void:
 		p.hp = hp
 	proxies[id] = p
 	stats["proxies"] = proxies.size()
+	if log_lines:
+		print("NET_COMBAT enemy %d %s hp %d" % [id, kind, p.hp])
 
 
 ## Enemies near `at` within `reach` (game pixels) that a strike could hit: the
@@ -275,6 +279,8 @@ func _on_answer(m: Dictionary) -> void:
 	var loot: Dictionary = m.get("l", {}) if typeof(m.get("l", {})) == TYPE_DICTIONARY else {}
 	if not loot.is_empty():
 		main.mp_kill_loot(loot)
+		if log_lines:
+			print("NET_COMBAT loot %s" % [loot])
 
 
 # ---------- From the room ----------
@@ -319,6 +325,8 @@ func _on_message(m: Dictionary) -> void:
 			_on_death(int(m.get("e", -1)), int(m.get("n", 0)))
 		"hb":
 			stats["bites_taken"] += 1
+			if log_lines:
+				print("NET_COMBAT bitten %s" % [m.get("d", 0)])
 			var e = _enemy(int(m.get("e", -1)))
 			main.mp_bitten(e.pos if e != null else main.player.pos, float(m.get("d", 0.0)), str(m.get("k", "")).begins_with("raider"))
 		"ax":

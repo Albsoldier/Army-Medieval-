@@ -9665,6 +9665,40 @@ func _on_js_test(args: Array) -> void:
 			_interact()
 		"inv":
 			print("NET_TEST inv wood %d berries %d stone %d" % [int(player.count("wood")), int(player.count("berries")), int(player.count("stone"))])
+		# MP5 (combat browser test):
+		"sword":
+			player.sword_tier = 1
+			player.equipped = "sword"
+			if shared_props != null:
+				shared_props._kit_at = -100.0
+				shared_props.refresh_kit()   # (the room reads the kit again: dev tickets carry it)
+			print("NET_TEST sword")
+		"night":
+			clock = DAY_LENGTH * 0.92
+			wolf_spawn_timer = 1e9
+		"wolf":
+			var w: Wolf = Wolf.new()
+			w.world = world
+			w.kind = parts[1] if parts.size() > 1 else "dire"
+			w.pos = world.random_walkable_near(player.pos, 20.0, 40.0, rng)
+			entities.add_child(w)
+			wolves.append(w)
+			print("NET_TEST wolf %s" % w.kind)
+		"hitnear":
+			var best = null
+			var pool: Array = shared_combat.proxies.values() if shared_combat != null and shared_combat.guest_mode() else wolves
+			for e in pool:
+				if is_instance_valid(e) and not e.dead and (best == null or e.pos.distance_to(player.pos) < best.pos.distance_to(player.pos)):
+					best = e
+			if best != null and parts.size() > 1 and parts[1] == "go":
+				player.pos = best.pos + Vector2(0, 10)
+				player.position = world.to_3d(player.pos)
+				print("NET_TEST went to %d" % best.net_id)
+			elif best != null:
+				attack_cooldown = 0.0
+				blocking = false
+				_attack()
+				print("NET_TEST struck near %d (%.0f px)" % [best.net_id, best.pos.distance_to(player.pos)])
 
 
 func _on_net_joined(code: String, _you: Dictionary, members: Array) -> void:
