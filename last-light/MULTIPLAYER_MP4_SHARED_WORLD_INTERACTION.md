@@ -308,8 +308,8 @@ Local means the room server on this machine; deployed means the live Worker.
 
 | Run | Result |
 |---|---|
-| Server unit tests (5 new for MP4: the island table's count and checksum, strike rules, regrowth, host changes and places, message validation) | **60/60** |
-| Full suite, MP1–MP4 | **121/121** (93 from MP1–MP3, 28 new) |
+| Server unit tests (7 new for MP4: the island table's count and checksum, strike rules, regrowth, host changes and places, message validation, the kit in tickets, yields) | **62/62** |
+| Full suite, MP1–MP4 | **127/127** (93 from MP1–MP3, 34 new) |
 
 | Brief item | Check | Result |
 |---|---|---|
@@ -324,7 +324,10 @@ Local means the room server on this machine; deployed means the live Worker.
 | Searching once | `place_searched_once` | PASS: the second searcher `already_taken`; everyone told |
 | World before it's ready | `strike_waits_for_world`, `guest_told_world_pending` | PASS |
 | Reconnection and recovery | `reconnect_gets_current_world` | PASS: changes, searched places and finds back; nothing replayed |
-| New host | `new_host_world_asked_for` | PASS |
+| New host | `world_carries_on_with_new_host` | PASS: nothing forgotten or asked for again; strikes carry on; the new host's clock reaches the others |
+| Yields from the saved kit | `yield_from_saved_kit`, `kit_refreshed_from_new_ticket`, `forager_from_saved_kit` | PASS: axe + Woodcutter 2 → 24 wood; axe in hand but not saved → 1 (told); after a fresh ticket → 20; another player's ticket refused; Forager 2 → 5 berries |
+| The host's clock | `host_clock_shared` | PASS: guests told; a newcomer 1.5 s later gets it moved on (301.5 s) |
+| Guests' chests | `guest_chest_through_host`, `guest_chest_host_away` | PASS: the host's game gets it with the guest's seat, the answer goes to that guest only; bad moves, guests answering and the host asking all refused; host away refused |
 | Large world | `big_world_reaches_everyone` | PASS (5,000 changes) |
 | Full room, duplicate join, 8 players | MP1–MP3's checks in the same suite | PASS |
 
@@ -332,21 +335,31 @@ Local means the room server on this machine; deployed means the live Worker.
 
 | Test | Result |
 |---|---|
-| New shared-world test (`tools/props_test.gd`), the real game as host and as guest | **11/11** |
-| MP1 network / MP2 sync / MP2 shared settlement / MP3 lobby | 10/10, 24/24, 15/15, 14/14 |
+| New shared-world test (`tools/props_test.gd`), the real game as host and as guest | **15/15** |
+| MP1 network / MP2 sync / MP2 shared settlement (with the chest and handover checks) / MP3 lobby | 10/10, 24/24, 15/15, 14/14 |
 | Dialogue / objectives / progression (gathering feeds both) | 13/13, 38/38, 61/61 |
 | Smoke test: single player; `--mp=1` with no server | 396/396 each |
 
 The shared-world test checks:
 - the host's world goes to the room when asked;
-- a strike with E gives nothing until the room answers, then exactly 1 wood;
+- a strike with E gives nothing until the room answers, then the room's count
+  (20 with the host's axe);
 - the other side sees every strike;
 - a guest's find reaches the host's map, still the host's own to find;
 - cleared ground is told to the room;
 - a guest is shown the room's world, its own set aside;
 - **a guest's save keeps its own world** (felled trees and searched places), not the host's;
 - a guest's strike, find and search go through the room, and the host's later search is refused;
-- **leaving brings the guest's own world back.**
+- the host's clock reaches the guest; the guest's clock, season and weather's day
+  follow it, its own day count stays;
+- a new axe the room doesn't know yet counts as by hand, the game sends a fresh
+  ticket, then the axe counts (1, then 20);
+- **leaving brings the guest's own world and time back.**
+
+The shared-settlement test adds: a guest's chest move (put 5 paid at once; take 3
+arriving only with the host's answer), and the host leaving: the game becomes
+host of the **same** settlement, keeps its own set aside, and sends the
+settlement's snapshots.
 
 Found while testing, fixed: a find made right after a jump reached the room
 before the jump's position did, and was refused as too far. Finds are now sent
@@ -366,7 +379,10 @@ hook (`?nettest=1`: stand by the k-th tree, press E).
 | 4 | PASS | PASS: 3 got wood, 1 told it was gone | PASS: 4 of 4 seen by each | PASS |
 | 8 | PASS | PASS: 3 got wood, 5 told it was gone | PASS: 8 of 8 seen by each | PASS |
 
-All passed on their first run. MP2's 2-browser sync test and MP3's 2-browser
+All passed on their first run, and again on the final code (with the fixes).
+One earlier server run failed a single check (a felled tree's regrowth) on a
+freshly started local server; it didn't recur in three reruns or the final full
+run, and the check now records any strike refused while felling. MP2's 2-browser sync test and MP3's 2-browser
 lobby test, on the same build: PASS. The only console errors were the known 404
 for the optional `wasm-gz.js` and 500s from `/api/players`, which needs Turso
 (none locally).

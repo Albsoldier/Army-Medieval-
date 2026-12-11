@@ -2,7 +2,7 @@
  "base": "http://127.0.0.1:8787",
  "deployed": false,
  "short_timings": false,
- "started": "2026-12-11T12:36:31.146Z",
+ "started": "2026-12-11T13:19:07.437Z",
  "scenarios": [
   {
    "name": "connections_1",
@@ -142,12 +142,12 @@
   {
    "name": "newcomer_state_reaches_others",
    "ok": true,
-   "detail": "{\"v\":1,\"t\":\"pm\",\"n\":3,\"p\":[305,4,305],\"y\":0,\"s\":0,\"f\":8,\"q\":1,\"st\":1796992647452,\"_at\":56348.519444}"
+   "detail": "{\"v\":1,\"t\":\"pm\",\"n\":3,\"p\":[305,4,305],\"y\":0,\"s\":0,\"f\":8,\"q\":1,\"st\":1796995203714,\"_at\":56305.89158}"
   },
   {
    "name": "leave_names_the_seat",
    "ok": true,
-   "detail": "{\"id\":\"test-2250-64\",\"name\":\"Late\",\"n\":3}"
+   "detail": "{\"id\":\"test-1395-64\",\"name\":\"Late\",\"n\":3}"
   },
   {
    "name": "impersonation_field_refused",
@@ -192,7 +192,7 @@
   {
    "name": "teleport_relayed_with_server_seat",
    "ok": true,
-   "detail": "{\"v\":1,\"t\":\"pm\",\"n\":1,\"p\":[300,2,310],\"y\":0,\"s\":0,\"f\":8,\"q\":10,\"st\":1796992655811,\"_at\":64707.164537}"
+   "detail": "{\"v\":1,\"t\":\"pm\",\"n\":1,\"p\":[300,2,310],\"y\":0,\"s\":0,\"f\":8,\"q\":10,\"st\":1796995212067,\"_at\":64658.906238}"
   },
   {
    "name": "open_sea_in_a_boat_relayed",
@@ -212,7 +212,7 @@
   {
    "name": "look_relayed",
    "ok": true,
-   "detail": "{\"v\":1,\"t\":\"pl\",\"n\":1,\"a\":[1,3,1,0],\"g\":[2,-1,1,0],\"h\":5,\"_at\":67854.436681}"
+   "detail": "{\"v\":1,\"t\":\"pl\",\"n\":1,\"a\":[1,3,1,0],\"g\":[2,-1,1,0],\"h\":5,\"_at\":67812.501853}"
   },
   {
    "name": "bad_look_refused",
@@ -237,12 +237,12 @@
   {
    "name": "build_request_reaches_host",
    "ok": true,
-   "detail": "{\"v\":1,\"t\":\"bq\",\"n\":2,\"o\":\"b\",\"k\":\"cottage\",\"c\":[510,490],\"f\":1,\"r\":42,\"_at\":67869.163429}"
+   "detail": "{\"v\":1,\"t\":\"bq\",\"n\":2,\"o\":\"b\",\"k\":\"cottage\",\"c\":[510,490],\"f\":1,\"r\":42,\"_at\":67829.093234}"
   },
   {
    "name": "build_answer_to_that_guest_only",
    "ok": true,
-   "detail": "{\"v\":1,\"t\":\"ba\",\"r\":42,\"ok\":1,\"w\":\"\",\"_at\":67870.331571}"
+   "detail": "{\"v\":1,\"t\":\"ba\",\"r\":42,\"ok\":1,\"w\":\"\",\"_at\":67829.92315}"
   },
   {
    "name": "guest_cannot_answer",
@@ -252,12 +252,12 @@
   {
    "name": "host_away_answered",
    "ok": true,
-   "detail": "{\"v\":1,\"t\":\"ba\",\"r\":43,\"ok\":0,\"w\":\"host_away\",\"_at\":68676.126416}"
+   "detail": "{\"v\":1,\"t\":\"ba\",\"r\":43,\"ok\":0,\"w\":\"host_away\",\"_at\":68633.520973}"
   },
   {
    "name": "private_lobby_created",
    "ok": true,
-   "detail": "room ZDGTJ5, invite ZDGTJ5-K…"
+   "detail": "room 68FYRM, invite 68FYRM-P…"
   },
   {
    "name": "host_in_lobby",
@@ -282,7 +282,7 @@
   {
    "name": "private_not_listed",
    "ok": true,
-   "detail": "4 listed"
+   "detail": "6 listed"
   },
   {
    "name": "lobby_shows_players",
@@ -367,7 +367,7 @@
   {
    "name": "public_lobby_listed_2",
    "ok": true,
-   "detail": "{\"code\":\"HQCBXE\",\"name\":\"Open Shore 2\",\"host\":\"PHost\",\"players\":1,\"max\":8,\"seats\":7,\"status\":\"open\"}"
+   "detail": "{\"code\":\"6WHCN4\",\"name\":\"Open Shore 2\",\"host\":\"PHost\",\"players\":1,\"max\":8,\"seats\":7,\"status\":\"open\"}"
   },
   {
    "name": "public_lobby_2_players",
@@ -377,7 +377,7 @@
   {
    "name": "public_lobby_2_launch",
    "ok": true,
-   "detail": "1/1 told in 41 ms; listing in_game"
+   "detail": "1/1 told in 40 ms; listing in_game"
   },
   {
    "name": "late_join_refused_in_game_2",
@@ -387,12 +387,12 @@
   {
    "name": "closed_lobby_unlisted_2",
    "ok": true,
-   "detail": "4 listed"
+   "detail": "5 listed"
   },
   {
    "name": "public_lobby_listed_4",
    "ok": true,
-   "detail": "{\"code\":\"2QDM8D\",\"name\":\"Open Shore 4\",\"host\":\"PHost\",\"players\":1,\"max\":8,\"seats\":7,\"status\":\"open\"}"
+   "detail": "{\"code\":\"5CFF9H\",\"name\":\"Open Shore 4\",\"host\":\"PHost\",\"players\":1,\"max\":8,\"seats\":7,\"status\":\"open\"}"
   },
   {
    "name": "public_lobby_4_players",
@@ -402,7 +402,7 @@
   {
    "name": "public_lobby_4_launch",
    "ok": true,
-   "detail": "3/3 told in 40 ms; listing in_game"
+   "detail": "3/3 told in 41 ms; listing in_game"
   },
   {
    "name": "late_join_refused_in_game_4",
@@ -412,12 +412,12 @@
   {
    "name": "closed_lobby_unlisted_4",
    "ok": true,
-   "detail": "4 listed"
+   "detail": "5 listed"
   },
   {
    "name": "public_lobby_listed_8",
    "ok": true,
-   "detail": "{\"code\":\"S9YK89\",\"name\":\"Open Shore 8\",\"host\":\"PHost\",\"players\":1,\"max\":8,\"seats\":7,\"status\":\"open\"}"
+   "detail": "{\"code\":\"ZQKPFN\",\"name\":\"Open Shore 8\",\"host\":\"PHost\",\"players\":1,\"max\":8,\"seats\":7,\"status\":\"open\"}"
   },
   {
    "name": "public_lobby_8_players",
@@ -432,7 +432,7 @@
   {
    "name": "listing_shows_full",
    "ok": true,
-   "detail": "{\"code\":\"S9YK89\",\"name\":\"Open Shore 8\",\"host\":\"PHost\",\"players\":8,\"max\":8,\"seats\":0,\"status\":\"full\"}"
+   "detail": "{\"code\":\"ZQKPFN\",\"name\":\"Open Shore 8\",\"host\":\"PHost\",\"players\":8,\"max\":8,\"seats\":0,\"status\":\"full\"}"
   },
   {
    "name": "public_lobby_8_launch",
@@ -442,7 +442,7 @@
   {
    "name": "closed_lobby_unlisted_8",
    "ok": true,
-   "detail": "4 listed"
+   "detail": "5 listed"
   },
   {
    "name": "invite_guessing_limited",
@@ -457,17 +457,17 @@
   {
    "name": "movement_2_players",
    "ok": true,
-   "detail": "errors {}; relayed 240/240; latency p50 1.64 ms, p95 3.58 ms, max 10.83 ms"
+   "detail": "errors {}; relayed 240/240; latency p50 1.64 ms, p95 3.27 ms, max 4.67 ms"
   },
   {
    "name": "movement_4_players",
    "ok": true,
-   "detail": "errors {}; relayed 1440/1440; latency p50 2.79 ms, p95 5.77 ms, max 10.26 ms"
+   "detail": "errors {}; relayed 1440/1440; latency p50 2.74 ms, p95 5.35 ms, max 8.3 ms"
   },
   {
    "name": "movement_8_players",
    "ok": true,
-   "detail": "errors {}; relayed 6720/6720; latency p50 5.88 ms, p95 10.46 ms, max 23.95 ms"
+   "detail": "errors {}; relayed 6720/6720; latency p50 5.46 ms, p95 10.1 ms, max 14.95 ms"
   },
   {
    "name": "room_asks_host_for_world",
@@ -477,7 +477,7 @@
   {
    "name": "strike_waits_for_world",
    "ok": true,
-   "detail": "{\"v\":1,\"t\":\"gr\",\"r\":1000001,\"ok\":0,\"w\":\"world_loading\",\"_at\":106939.820324}"
+   "detail": "{\"v\":1,\"t\":\"gr\",\"r\":1000001,\"ok\":0,\"w\":\"world_loading\",\"_at\":106836.5642}"
   },
   {
    "name": "guest_told_world_pending",
@@ -487,7 +487,7 @@
   {
    "name": "world_reaches_everyone_2",
    "ok": true,
-   "detail": "host acked 1; 1/1 guests in 4 ms; 52 bytes"
+   "detail": "host acked 1; 1/1 guests in 2 ms; 52 bytes"
   },
   {
    "name": "same_tree_at_once_2",
@@ -497,12 +497,12 @@
   {
    "name": "different_trees_2",
    "ok": true,
-   "detail": "2 x 3 strikes ok true; each saw 2,2 of 2 felled; answer p50 4.1 ms, max 7.2 ms"
+   "detail": "2 x 3 strikes ok true; each saw 2,2 of 2 felled; answer p50 3.1 ms, max 3.9 ms"
   },
   {
    "name": "world_reaches_everyone_4",
    "ok": true,
-   "detail": "host acked 1; 3/3 guests in 2 ms; 52 bytes"
+   "detail": "host acked 1; 3/3 guests in 3 ms; 52 bytes"
   },
   {
    "name": "same_tree_at_once_4",
@@ -512,12 +512,12 @@
   {
    "name": "different_trees_4",
    "ok": true,
-   "detail": "4 x 3 strikes ok true; each saw 4,4,4,4 of 4 felled; answer p50 4.1 ms, max 6.8 ms"
+   "detail": "4 x 3 strikes ok true; each saw 4,4,4,4 of 4 felled; answer p50 3.1 ms, max 7.5 ms"
   },
   {
    "name": "world_reaches_everyone_8",
    "ok": true,
-   "detail": "host acked 1; 7/7 guests in 4 ms; 52 bytes"
+   "detail": "host acked 1; 7/7 guests in 2 ms; 52 bytes"
   },
   {
    "name": "same_tree_at_once_8",
@@ -527,7 +527,7 @@
   {
    "name": "different_trees_8",
    "ok": true,
-   "detail": "8 x 3 strikes ok true; each saw 8,8,8,8,8,8,8,8 of 8 felled; answer p50 5.6 ms, max 16.6 ms"
+   "detail": "8 x 3 strikes ok true; each saw 8,8,8,8,8,8,8,8 of 8 felled; answer p50 9.0 ms, max 17.1 ms"
   },
   {
    "name": "duplicate_request_same_answer",
@@ -597,46 +597,76 @@
   {
    "name": "reconnect_gets_current_world",
    "ok": true,
-   "detail": "2 changes, 1 searched, 1 found, in 14 ms (106 bytes); no old answers replayed"
+   "detail": "2 changes, 1 searched, 1 found, in 9 ms (106 bytes); no old answers replayed"
   },
   {
-   "name": "new_host_world_asked_for",
+   "name": "world_carries_on_with_new_host",
    "ok": true,
-   "detail": "new host asked true; others told true; strikes wait: world_loading"
+   "detail": "new host seat 2; world asked for again false; strike after: ok; new host's clock reaches others true"
   },
   {
    "name": "big_world_reaches_everyone",
    "ok": true,
-   "detail": "5000 changes, 84973 bytes in 8 chunks: room has 5000; 3/3 guests in 42 ms; newcomer 84981 bytes in 8 chunks, 15 ms"
+   "detail": "5000 changes, 84973 bytes in 8 chunks: room has 5000; 3/3 guests in 36 ms; newcomer 84981 bytes in 8 chunks, 13 ms"
+  },
+  {
+   "name": "yield_from_saved_kit",
+   "ok": true,
+   "detail": "axe + Woodcutter 2 in the save: 24 wood (20 + 20%); axe in hand but not in the save: 1 (told: true)"
+  },
+  {
+   "name": "kit_refreshed_from_new_ticket",
+   "ok": true,
+   "detail": "kit now {\"a\":1,\"p\":0,\"w\":0,\"q\":0,\"f\":0}; strike 20 wood; another player's ticket: not_you"
+  },
+  {
+   "name": "forager_from_saved_kit",
+   "ok": true,
+   "detail": "5 berries (3 in summer + Forager 2)"
+  },
+  {
+   "name": "host_clock_shared",
+   "ok": true,
+   "detail": "guests told day 4, clock 300; a newcomer 1.5 s later: 301.5 s"
+  },
+  {
+   "name": "guest_chest_through_host",
+   "ok": true,
+   "detail": "host got seat 2 put 24 wood; answer to that guest only 24; bad move bad_request; a guest answering not_host; host asking you_are_host"
+  },
+  {
+   "name": "guest_chest_host_away",
+   "ok": true,
+   "detail": "host_away"
   }
  ],
  "measurements": {
   "connections_1": {
    "connect_ms": {
     "n": 1,
-    "min": 19.81,
-    "p50": 19.81,
-    "p95": 19.81,
-    "max": 19.81,
-    "mean": 19.81
+    "min": 11.9,
+    "p50": 11.9,
+    "p95": 11.9,
+    "max": 11.9,
+    "mean": 11.9
    },
    "rtt_ms": {
     "n": 40,
-    "min": 1.22,
-    "p50": 1.54,
-    "p95": 2.93,
-    "max": 3.3,
-    "mean": 1.77
+    "min": 1.41,
+    "p50": 1.78,
+    "p95": 2.29,
+    "max": 6.91,
+    "mean": 1.93
    },
    "server": {
     "before": {
-     "rss_mb": 261.2,
-     "cpu_ticks": 270,
+     "rss_mb": 275.5,
+     "cpu_ticks": 379,
      "processes": 3
     },
     "during": {
-     "rss_mb": 261.9,
-     "cpu_ticks": 282,
+     "rss_mb": 276.3,
+     "cpu_ticks": 390,
      "processes": 3
     }
    }
@@ -644,29 +674,29 @@
   "connections_2": {
    "connect_ms": {
     "n": 2,
-    "min": 7,
-    "p50": 7,
-    "p95": 7,
-    "max": 17.66,
-    "mean": 12.33
+    "min": 8.66,
+    "p50": 8.66,
+    "p95": 8.66,
+    "max": 11.9,
+    "mean": 10.28
    },
    "rtt_ms": {
     "n": 80,
-    "min": 0.63,
-    "p50": 1.84,
-    "p95": 3.07,
-    "max": 4.23,
-    "mean": 1.92
+    "min": 0.56,
+    "p50": 1.51,
+    "p95": 3.08,
+    "max": 4.04,
+    "mean": 1.65
    },
    "server": {
     "before": {
-     "rss_mb": 262.3,
-     "cpu_ticks": 283,
+     "rss_mb": 276.6,
+     "cpu_ticks": 393,
      "processes": 3
     },
     "during": {
-     "rss_mb": 264.3,
-     "cpu_ticks": 302,
+     "rss_mb": 277.8,
+     "cpu_ticks": 409,
      "processes": 3
     }
    }
@@ -674,29 +704,29 @@
   "connections_4": {
    "connect_ms": {
     "n": 4,
-    "min": 9.65,
-    "p50": 10.82,
-    "p95": 14.01,
-    "max": 19.6,
-    "mean": 13.52
+    "min": 6.47,
+    "p50": 7.22,
+    "p95": 7.44,
+    "max": 7.71,
+    "mean": 7.21
    },
    "rtt_ms": {
     "n": 160,
-    "min": 0.63,
-    "p50": 2.09,
-    "p95": 4.04,
-    "max": 5.43,
-    "mean": 2.24
+    "min": 0.58,
+    "p50": 1.59,
+    "p95": 3.45,
+    "max": 4.31,
+    "mean": 1.76
    },
    "server": {
     "before": {
-     "rss_mb": 265,
-     "cpu_ticks": 304,
+     "rss_mb": 278.2,
+     "cpu_ticks": 412,
      "processes": 3
     },
     "during": {
-     "rss_mb": 269.6,
-     "cpu_ticks": 329,
+     "rss_mb": 281.8,
+     "cpu_ticks": 437,
      "processes": 3
     }
    }
@@ -704,29 +734,29 @@
   "connections_8": {
    "connect_ms": {
     "n": 8,
-    "min": 7.2,
-    "p50": 9.11,
-    "p95": 11.09,
-    "max": 11.86,
-    "mean": 9.67
+    "min": 8.13,
+    "p50": 9.24,
+    "p95": 9.62,
+    "max": 40.8,
+    "mean": 12.96
    },
    "rtt_ms": {
     "n": 320,
-    "min": 0.57,
-    "p50": 1.74,
-    "p95": 4.04,
-    "max": 11.01,
-    "mean": 2.11
+    "min": 0.56,
+    "p50": 1.65,
+    "p95": 4.32,
+    "max": 21.25,
+    "mean": 2.18
    },
    "server": {
     "before": {
-     "rss_mb": 270.4,
-     "cpu_ticks": 333,
+     "rss_mb": 282.3,
+     "cpu_ticks": 438,
      "processes": 3
     },
     "during": {
-     "rss_mb": 279.2,
-     "cpu_ticks": 378,
+     "rss_mb": 292.9,
+     "cpu_ticks": 483,
      "processes": 3
     }
    }
@@ -739,16 +769,16 @@
    },
    "server": {
     "before": {
-     "rss_mb": 321.7,
-     "cpu_ticks": 454,
+     "rss_mb": 333,
+     "cpu_ticks": 564,
      "processes": 3
     },
     "after": {
-     "rss_mb": 323.2,
-     "cpu_ticks": 490,
+     "rss_mb": 334.2,
+     "cpu_ticks": 601,
      "processes": 3
     },
-    "cpu_ticks_used": 36
+    "cpu_ticks_used": 37
    }
   },
   "throughput_8x15": {
@@ -759,34 +789,34 @@
    "messages_per_s_in": 114.5,
    "messages_per_s_out": 114.5,
    "per_player_bytes_per_s": {
-    "up": 699.7,
-    "down": 971.6
+    "up": 699.9,
+    "down": 971.9
    },
    "server": {
     "before": {
-     "rss_mb": 323.2,
-     "cpu_ticks": 490,
+     "rss_mb": 334.2,
+     "cpu_ticks": 601,
      "processes": 3
     },
     "after": {
-     "rss_mb": 335.6,
-     "cpu_ticks": 584,
+     "rss_mb": 346.9,
+     "cpu_ticks": 693,
      "processes": 3
     },
-    "cpu_ticks_used": 94
+    "cpu_ticks_used": 92
    }
   },
   "lobby_launch_2": {
    "players": 2,
-   "all_told_ms": 41
+   "all_told_ms": 39.8
   },
   "lobby_launch_4": {
    "players": 4,
-   "all_told_ms": 40.5
+   "all_told_ms": 40.9
   },
   "lobby_launch_8": {
    "players": 8,
-   "all_told_ms": 39.8
+   "all_told_ms": 40
   },
   "movement_2": {
    "players": 2,
@@ -797,36 +827,36 @@
    "expected_relayed": 240,
    "relay_latency_ms": {
     "n": 240,
-    "min": 0.88,
+    "min": 1.04,
     "p50": 1.64,
-    "p95": 3.58,
-    "max": 10.83,
-    "mean": 2
+    "p95": 3.27,
+    "max": 4.67,
+    "mean": 1.89
    },
    "per_player": {
-    "up_bytes_s": 1197,
-    "down_bytes_s": 1119.5,
+    "up_bytes_s": 1197.5,
+    "down_bytes_s": 1118.7,
     "msgs_out_s": 11.4,
     "msgs_in_s": 11.6
    },
    "room": {
-    "bytes_s_in": 2394,
-    "bytes_s_out": 2239,
+    "bytes_s_in": 2395,
+    "bytes_s_out": 2237,
     "msgs_s_in": 22.8,
     "msgs_s_out": 23.2
    },
    "server": {
     "before": {
-     "rss_mb": 348.7,
-     "cpu_ticks": 673,
+     "rss_mb": 359,
+     "cpu_ticks": 788,
      "processes": 3
     },
     "after": {
-     "rss_mb": 350.2,
-     "cpu_ticks": 719,
+     "rss_mb": 361,
+     "cpu_ticks": 833,
      "processes": 3
     },
-    "cpu_ticks_used": 46
+    "cpu_ticks_used": 45
    }
   },
   "movement_4": {
@@ -838,33 +868,33 @@
    "expected_relayed": 1440,
    "relay_latency_ms": {
     "n": 1440,
-    "min": 1.28,
-    "p50": 2.79,
-    "p95": 5.77,
-    "max": 10.26,
-    "mean": 3.16
+    "min": 1.11,
+    "p50": 2.74,
+    "p95": 5.35,
+    "max": 8.3,
+    "mean": 3.05
    },
    "per_player": {
-    "up_bytes_s": 1194.9,
-    "down_bytes_s": 3290,
+    "up_bytes_s": 1195.3,
+    "down_bytes_s": 3269.4,
     "msgs_out_s": 11.4,
     "msgs_in_s": 34.3
    },
    "room": {
-    "bytes_s_in": 4780,
-    "bytes_s_out": 13160,
+    "bytes_s_in": 4781,
+    "bytes_s_out": 13078,
     "msgs_s_in": 45.6,
     "msgs_s_out": 137.2
    },
    "server": {
     "before": {
-     "rss_mb": 349.7,
-     "cpu_ticks": 724,
+     "rss_mb": 361.6,
+     "cpu_ticks": 838,
      "processes": 3
     },
     "after": {
-     "rss_mb": 355.6,
-     "cpu_ticks": 791,
+     "rss_mb": 368.2,
+     "cpu_ticks": 905,
      "processes": 3
     },
     "cpu_ticks_used": 67
@@ -873,88 +903,142 @@
   "movement_8": {
    "players": 8,
    "hz": 12,
-   "seconds": 10.6,
+   "seconds": 10.5,
    "sent": 960,
    "relayed": 6720,
    "expected_relayed": 6720,
    "relay_latency_ms": {
     "n": 6720,
-    "min": 1.21,
-    "p50": 5.88,
-    "p95": 10.46,
-    "max": 23.95,
-    "mean": 5.93
+    "min": 1.11,
+    "p50": 5.46,
+    "p95": 10.1,
+    "max": 14.95,
+    "mean": 5.56
    },
    "per_player": {
-    "up_bytes_s": 1192.4,
-    "down_bytes_s": 7621.7,
+    "up_bytes_s": 1196.8,
+    "down_bytes_s": 7652,
     "msgs_out_s": 11.4,
-    "msgs_in_s": 79.8
+    "msgs_in_s": 80
    },
    "room": {
-    "bytes_s_in": 9539,
-    "bytes_s_out": 60974,
+    "bytes_s_in": 9574,
+    "bytes_s_out": 61216,
     "msgs_s_in": 91.2,
-    "msgs_s_out": 638.4
+    "msgs_s_out": 640
    },
    "server": {
     "before": {
-     "rss_mb": 356.5,
-     "cpu_ticks": 797,
-     "processes": 3
-    },
-    "after": {
-     "rss_mb": 377.2,
+     "rss_mb": 369.8,
      "cpu_ticks": 911,
      "processes": 3
     },
-    "cpu_ticks_used": 114
+    "after": {
+     "rss_mb": 393.6,
+     "cpu_ticks": 1028,
+     "processes": 3
+    },
+    "cpu_ticks_used": 117
    }
   },
   "shared_world_2": {
    "snapshot_bytes": 52,
-   "all_had_it_ms": 4
+   "all_had_it_ms": 2
+  },
+  "gather_bandwidth_2": {
+   "seconds": 1.1,
+   "strikes_per_player": 3,
+   "strikes_per_s_room": 5.5,
+   "per_player_bytes_per_s": {
+    "up": 115,
+    "down": 440
+   },
+   "room_bytes_per_s": {
+    "in": 231,
+    "out": 879
+   },
+   "heartbeats_in_window": 0,
+   "server": {
+    "cpu_ms": 20,
+    "rss_mb": 395.5
+   }
   },
   "strike_2": {
    "answer_ms": {
     "n": 6,
-    "min": 2.95,
-    "p50": 3.55,
-    "p95": 5.94,
-    "max": 7.16,
-    "mean": 4.47
+    "min": 2.12,
+    "p50": 2.65,
+    "p95": 3.66,
+    "max": 3.86,
+    "mean": 2.94
    }
   },
   "shared_world_4": {
    "snapshot_bytes": 52,
-   "all_had_it_ms": 2
+   "all_had_it_ms": 3
+  },
+  "gather_bandwidth_4": {
+   "seconds": 1.1,
+   "strikes_per_player": 3,
+   "strikes_per_s_room": 11,
+   "per_player_bytes_per_s": {
+    "up": 115,
+    "down": 679
+   },
+   "room_bytes_per_s": {
+    "in": 460,
+    "out": 2716
+   },
+   "heartbeats_in_window": 1,
+   "server": {
+    "cpu_ms": 40,
+    "rss_mb": 396.7
+   }
   },
   "strike_4": {
    "answer_ms": {
     "n": 12,
-    "min": 1.41,
-    "p50": 3.09,
-    "p95": 5.75,
-    "max": 6.83,
-    "mean": 3.83
+    "min": 1.25,
+    "p50": 2.73,
+    "p95": 6.18,
+    "max": 7.51,
+    "mean": 3.81
    }
   },
   "shared_world_8": {
    "snapshot_bytes": 52,
-   "all_had_it_ms": 4
+   "all_had_it_ms": 2
+  },
+  "gather_bandwidth_8": {
+   "seconds": 1.1,
+   "strikes_per_player": 3,
+   "strikes_per_s_room": 21.6,
+   "per_player_bytes_per_s": {
+    "up": 113,
+    "down": 1143
+   },
+   "room_bytes_per_s": {
+    "in": 905,
+    "out": 9141
+   },
+   "heartbeats_in_window": 2,
+   "server": {
+    "cpu_ms": 70,
+    "rss_mb": 396.8
+   }
   },
   "strike_8": {
    "answer_ms": {
     "n": 24,
-    "min": 3.38,
-    "p50": 4.86,
-    "p95": 13.46,
-    "max": 16.58,
-    "mean": 6.69
+    "min": 1.74,
+    "p50": 7.8,
+    "p95": 15.92,
+    "max": 17.09,
+    "mean": 8.32
    }
   },
   "reconnect_recovery": {
-   "ms": 14,
+   "ms": 9,
    "snapshot_bytes": 106,
    "changes": 2
   },
@@ -962,11 +1046,11 @@
    "changes": 5000,
    "host_upload_bytes": 84973,
    "chunks": 8,
-   "everyone_ms": 42,
+   "everyone_ms": 36,
    "newcomer_bytes": 84981,
-   "newcomer_ms": 15
+   "newcomer_ms": 13
   }
  },
- "passed": 121,
+ "passed": 127,
  "failed": 0
 }

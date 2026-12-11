@@ -175,7 +175,7 @@
   ok   recruited archers
   ok   recruited a horseman
   ok   one centurion per barracks
-  ok   every soldier has a Roman name (Servius Licinius)
+  ok   every soldier has a Roman name (Lucius Valerius)
   ok   kills make veterans, elites and heroes
   ok   the soldier who killed the wolf is credited
   ok   an elite has more health and hits harder
