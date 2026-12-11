@@ -1,0 +1,311 @@
+## MP4: the shared world's trees, rocks, bushes and places, in a multiplayer
+## session (MULTIPLAYER_MP4_SHARED_WORLD_INTERACTION.md).
+##
+## The room decides. A strike, a search or a find is a request; only the room's
+## answer gives anything, and every change it makes reaches everyone ("pc", "lx",
+## "dx"). The room knows what grew where from the game's own world generation
+## and keeps every change since; the host's game sends its world's changes once
+## (when the room asks, "wq"), then any ground it clears for buildings ("pk")
+## and its day and season ("dy"). A guest's own felled trees and searched places
+## are set aside while visiting (main.gd) and come back when they leave.
+##
+## An older room (before MP4) doesn't answer any of this: after a few seconds of
+## silence, gathering stays in each player's own world, as in MP3.
+extends Node
+
+const CHUNK := 12000
+const ANSWER_WAIT := 4.0       # seconds before a request is sent again
+const SUPPORT_WAIT := 5.0      # seconds of silence from the room before it's taken as an older one
+const CHECK_EVERY := 1.0
+const SEASONS := ["spring", "summer", "autumn", "winter"]
+const WHY := {
+	"nothing_there": "Someone got there first: there's nothing left to take.",
+	"too_far": "Too far away to reach.",
+	"too_fast": "",
+	"winter": "The bush is bare. Nothing grows in winter.",
+	"world_loading": "The shared world is still on its way. Try again in a moment.",
+	"no_position": "The room doesn't know where you are yet. Move a step and try again.",
+	"already_taken": "Someone in your party already took what was here.",
+	"not_started": "The session hasn't started.",
+	"bad_cell": "There's nothing there.",
+	"no_such_place": "There's nothing to search here.",
+	"nothing_to_take": "There's nothing to take here.",
+}
+
+var net: Node
+var main: Node
+var log_lines := false
+
+## For tests and the debug panel.
+var stats := {"strikes_sent": 0, "strikes_ok": 0, "strikes_refused": 0, "changes_applied": 0, "snapshots_applied": 0,
+	"searches_ok": 0, "searches_refused": 0, "finds_sent": 0, "finds_heard": 0, "baseline_sent": 0, "cleared_sent": 0,
+	"resent": 0, "last_snapshot_bytes": 0, "last_answer_ms": 0.0}
+
+var supported := false        # the room answers MP4 (heard pn, ps, wq or pa)
+var unsupported := false      # an older room: gathering stays local
+var world_ready := false            # the shared world has arrived (or, the host, the room has yours)
+var found := {}               # place id -> who found it first in the room (name)
+
+var _playing_since := -1.0
+var _pending: Dictionary = {} # the one request awaiting its answer: {msg, kind, at, sent_ms}
+var _last_r := 0
+var _parts := {}
+var _check_t := 0.0
+var _cleared_sent := {}       # host: cells already told as cleared
+var _day_sent := -1
+var _season_sent := ""
+
+
+func attach(client: Node, game: Node) -> void:
+	net = client
+	main = game
+	net.message_received.connect(_on_message)
+	net.joined.connect(_on_joined)
+	net.error_received.connect(_on_error)
+	net.closed.connect(_on_closed)
+
+
+## Whether strikes, searches and finds go through the room now.
+func active() -> bool:
+	return net != null and net.is_playing() and not unsupported
+
+
+func _on_joined(_room: String, _you: Dictionary, _members: Array) -> void:
+	world_ready = false
+	_parts.clear()
+	_day_sent = -1
+	if not _pending.is_empty():
+		_send_pending_again()
+
+
+func _on_closed(_code: String, _text: String) -> void:
+	if not _pending.is_empty():
+		_pending = {}
+	world_ready = false
+	found.clear()
+	main.mp_restore_own_props()
+
+
+func _on_error(code: String, _text: String) -> void:
+	if code == "unknown_type" and not supported:
+		unsupported = true   # an older room
+		if log_lines:
+			print("NET_PROPS room has no shared world: gathering stays local")
+
+
+func _process(delta: float) -> void:
+	if net == null or not net.is_playing():
+		_playing_since = -1.0
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if _playing_since < 0.0:
+		_playing_since = now
+	if not supported and not unsupported and now - _playing_since > SUPPORT_WAIT:
+		unsupported = true
+		if log_lines:
+			print("NET_PROPS no answer from the room: gathering stays local")
+	if not _pending.is_empty() and now - float(_pending["at"]) > ANSWER_WAIT:
+		_send_pending_again()
+	if net.is_host() and world_ready:
+		_check_t -= delta
+		if _check_t <= 0.0:
+			_check_t = CHECK_EVERY
+			_host_tell_changes()
+
+
+# ---------- Requests ----------
+
+## A strike on the prop at `cell`. Returns false if one is still awaiting its answer.
+func request_strike(cell: Vector2i, kind: String) -> bool:
+	if not _pending.is_empty():
+		return false
+	if not world_ready:
+		main.hud.toast(WHY["world_loading"])
+		return false
+	_send_request({"t": "ga", "c": [cell.x, cell.y]}, {"what": "strike", "cell": cell, "kind": kind})
+	stats["strikes_sent"] += 1
+	return true
+
+
+## Taking what a place holds.
+func request_search(place_id: String) -> bool:
+	if not _pending.is_empty():
+		return false
+	if not world_ready:
+		main.hud.toast(WHY["world_loading"])
+		return false
+	_send_request({"t": "lt", "p": place_id}, {"what": "search", "place": place_id})
+	return true
+
+
+## A place you found: news for the others.
+func report_find(place_id: String) -> void:
+	if active() and supported:
+		found[place_id] = str(net.you.get("name", ""))
+		net.send_message({"t": "dc", "p": place_id})
+		stats["finds_sent"] += 1
+
+
+func _send_request(msg: Dictionary, info: Dictionary) -> void:
+	# Numbered upwards, and above anything sent before a page refresh (the room
+	# answers a number it has already seen with the same answer, once).
+	_last_r = maxi(_last_r + 1, int(Time.get_unix_time_from_system() * 1000.0))
+	msg["r"] = _last_r
+	info["msg"] = msg
+	info["at"] = Time.get_ticks_msec() / 1000.0
+	info["sent_ms"] = Time.get_ticks_usec() / 1000.0
+	_pending = info
+	net.send_message(msg)
+
+
+func _send_pending_again() -> void:
+	_pending["at"] = Time.get_ticks_msec() / 1000.0
+	stats["resent"] += 1
+	net.send_message(_pending["msg"])
+	if log_lines:
+		print("NET_PROPS request %d sent again" % int(_pending["msg"]["r"]))
+
+
+# ---------- From the room ----------
+
+func _on_message(m: Dictionary) -> void:
+	match str(m.get("t", "")):
+		"pn":
+			supported = true
+			world_ready = false
+		"wq":
+			supported = true
+			if net.is_host():
+				_send_baseline()
+		"pa":
+			supported = true
+			world_ready = true
+			if log_lines:
+				print("NET_PROPS room has the host's world: %d changes" % int(m.get("n", 0)))
+		"ps":
+			supported = true
+			_on_snapshot_chunk(m)
+		"pc":
+			_apply_changes(m.get("c", []))
+		"gr":
+			_on_strike_answer(m)
+		"lr":
+			_on_search_answer(m)
+		"lx":
+			main.mp_place_taken(str(m.get("p", "")), int(m.get("n", 0)))
+		"dx":
+			var id := str(m.get("p", ""))
+			if not found.has(id):
+				found[id] = str(m.get("name", ""))
+				stats["finds_heard"] += 1
+				main.mp_place_found_by(id, str(m.get("name", "")))
+
+
+func _on_snapshot_chunk(m: Dictionary) -> void:
+	var s := int(m.get("s", 0))
+	if not _parts.has(s):
+		_parts[s] = {"of": int(m.get("of", 1)), "chunks": {}}
+	_parts[s]["chunks"][int(m.get("i", 0))] = str(m.get("d", ""))
+	if (_parts[s]["chunks"] as Dictionary).size() < int(_parts[s]["of"]):
+		return
+	var text := ""
+	for k in int(_parts[s]["of"]):
+		text += str(_parts[s]["chunks"].get(k, ""))
+	_parts.clear()
+	var snap: Variant = JSON.parse_string(text)
+	if typeof(snap) != TYPE_DICTIONARY:
+		return
+	for row in snap.get("dc", []):
+		if typeof(row) == TYPE_ARRAY and row.size() >= 3:
+			found[str(row[0])] = str(row[2])
+	main.mp_apply_shared_props(snap)
+	world_ready = true
+	stats["snapshots_applied"] += 1
+	stats["last_snapshot_bytes"] = text.length()
+	if log_lines:
+		print("NET_PROPS snapshot applied: %d changes, %d places taken, %d found, %d bytes" % [(snap.get("p", []) as Array).size(), (snap.get("lo", []) as Array).size(), found.size(), text.length()])
+
+
+func _apply_changes(rows: Variant) -> void:
+	if typeof(rows) != TYPE_ARRAY:
+		return
+	for row in rows:
+		if typeof(row) == TYPE_ARRAY and row.size() == 5:
+			main.mp_prop_changed(Vector2i(int(row[0]), int(row[1])), int(row[2]), int(row[3]), int(row[4]))
+			stats["changes_applied"] += 1
+
+
+func _on_strike_answer(m: Dictionary) -> void:
+	if _pending.is_empty() or _pending.get("what") != "strike" or int(m.get("r", -1)) != int(_pending["msg"]["r"]):
+		return
+	var p := _pending
+	_pending = {}
+	stats["last_answer_ms"] = Time.get_ticks_usec() / 1000.0 - float(p["sent_ms"])
+	if int(m.get("ok", 0)) == 1:
+		stats["strikes_ok"] += 1
+		main.mp_strike_done(p["cell"], str(m.get("i", "")), int(m.get("a", 0)))
+	else:
+		stats["strikes_refused"] += 1
+		var w := str(m.get("w", ""))
+		var text: String = WHY.get(w, "The room said no (%s)." % w)
+		if text != "":
+			main.hud.toast(text)
+		if log_lines:
+			print("NET_PROPS strike at %s refused: %s" % [p["cell"], w])
+
+
+func _on_search_answer(m: Dictionary) -> void:
+	if _pending.is_empty() or _pending.get("what") != "search" or int(m.get("r", -1)) != int(_pending["msg"]["r"]):
+		return
+	var p := _pending
+	_pending = {}
+	if int(m.get("ok", 0)) == 1:
+		stats["searches_ok"] += 1
+		var items: Dictionary = m.get("it", {}) if typeof(m.get("it", {})) == TYPE_DICTIONARY else {}
+		main.mp_search_done(str(p["place"]), items)
+	else:
+		stats["searches_refused"] += 1
+		var w := str(m.get("w", ""))
+		main.hud.toast(WHY.get(w, "The room said no (%s)." % w))
+
+
+# ---------- The host ----------
+
+func _send_baseline() -> void:
+	main.mp_restore_own_props()   # (a guest who became host: its own world is the shared one now)
+	var snap: Dictionary = main.mp_props_snapshot()
+	_cleared_sent.clear()
+	for row in snap["p"]:
+		if int(row[2]) == World_CLEARED:
+			_cleared_sent[Vector2i(int(row[0]), int(row[1]))] = true
+	var text := JSON.stringify(snap)
+	var of := maxi(1, ceili(float(text.length()) / CHUNK))
+	var s := int(Time.get_unix_time_from_system()) % 1000000
+	for i in of:
+		net.send_message({"t": "pw", "s": s, "i": i, "of": of, "d": text.substr(i * CHUNK, CHUNK)})
+	_day_sent = int(snap["d"])
+	_season_sent = SEASONS[int(snap["se"])]
+	stats["baseline_sent"] += 1
+	if log_lines:
+		print("NET_PROPS host world sent: %d changes, %d bytes in %d chunks" % [(snap["p"] as Array).size(), text.length(), of])
+
+
+const World_CLEARED := 7   # world.js CHANGE_TYPES index of "cleared"
+
+
+## Ground your game cleared since (a building, its road), and your day and season.
+func _host_tell_changes() -> void:
+	var new_cells := []
+	for cell in main.world.prop_changes:
+		if str(main.world.prop_changes[cell].get("type", "")) == "cleared" and not _cleared_sent.has(cell):
+			new_cells.append([cell.x, cell.y])
+			_cleared_sent[cell] = true
+	for i in range(0, new_cells.size(), 150):
+		net.send_message({"t": "pk", "c": new_cells.slice(i, i + 150)})
+		stats["cleared_sent"] += mini(150, new_cells.size() - i)
+	var day: int = main.day
+	var season: String = main.world.season
+	if day != _day_sent or season != _season_sent:
+		_day_sent = day
+		_season_sent = season
+		net.send_message({"t": "dy", "d": day, "se": maxi(0, SEASONS.find(season))})

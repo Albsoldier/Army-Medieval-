@@ -289,12 +289,15 @@ const NetClient = preload("res://scripts/net_client.gd")
 const NetDebug = preload("res://scripts/hud_netdebug.gd")
 const RemotePlayers = preload("res://scripts/remote_players.gd")   # MP2
 const SharedWorld = preload("res://scripts/shared_world.gd")       # MP2
+const SharedProps = preload("res://scripts/shared_props.gd")       # MP4
 const LobbyUI = preload("res://scripts/lobby_ui.gd")               # MP3: the multiplayer menus
 var lobby_ui: Node = null
 var _net_panel: Node = null
 var net: Node = null
 var remote_players: Node3D = null   # MP2: the other players in the room
 var shared_world: Node = null       # MP2: the host's world, shared with everyone in the room
+var shared_props: Node = null       # MP4: its trees, rocks and places: the room decides every strike
+var _mp_props_own: Dictionary = {}  # MP4: a guest's own felled trees and searched places, set aside
 ## MP2: in someone else's room, you're in the host's settlement; your own is set
 ## aside here (buildings, where you wake, settlers) and is what gets saved.
 var _mp_visiting := false
@@ -1314,7 +1317,8 @@ func _advance_clock(delta: float) -> void:
 		clock -= DAY_LENGTH
 		day += 1
 		howled_tonight = false
-		world.regrow(day)
+		if _mp_props_own.is_empty():
+			world.regrow(day)   # (MP4: a guest's visited world grows back with the room's day)
 		player.sanity = minf(player.sanity + 10.0, 100.0)
 		hud.toast("Dawn of day %d. You made it through the night." % day)
 		if alive and use_progression and day > prog.dawn_day:
@@ -2212,22 +2216,33 @@ func _interact() -> void:
 		if kind == "bush" and world.season == "winter":
 			hud.toast("The bush is bare. Nothing grows in winter.")
 			return
+		if shared_props != null and shared_props.active():
+			# MP4: the room decides; the swing shows now, the gain when it answers.
+			if shared_props.request_strike(cell, kind):
+				player.swing()
+				audio.play({"tree": "chop", "bush": "pick"}.get(kind, "mine"), world.to_3d(world.cell_center(cell)))
+			return
 		player.swing()
 		audio.play({"tree": "chop", "bush": "pick"}.get(kind, "mine"), world.to_3d(world.cell_center(cell)))
-		var _inv_before := player.inventory.duplicate()   # (Phase 12B: what the strike really gave, skills included)
-		var gained := world.harvest(cell, day)
-		for item in gained:
-			var amount := int(gained[item])
-			amount *= _tool_bonus(item)
-			amount += _skill_yield(item, amount)   # Phase 12A: Woodcutter, Quarryman, Forager
-			player.add_item(item, amount)
-			# Phase 8F: the gain rises off what you gathered; the notifications add it up.
-			hud.feedback_gain(item, amount, ITEM_NAMES[item], world.to_3d(world.cell_center(cell)))
-		for item in gained:
-			_xp("gathering", int(Progression.XP_GATHER.get(item, 1)))   # (per strike or bush, not per piece)
-			break
-		for item in gained:
-			_obj_event("gather", item, int(player.count(item)) - int(_inv_before.get(item, 0)))
+		_gain_from_strike(cell, world.harvest(cell, day))
+
+
+## What a strike gave (`gained`, e.g. {"wood": 1}): your tool and skills added,
+## shown, and counted for experience and objectives.
+func _gain_from_strike(cell: Vector2i, gained: Dictionary) -> void:
+	var _inv_before := player.inventory.duplicate()   # (Phase 12B: what the strike really gave, skills included)
+	for item in gained:
+		var amount := int(gained[item])
+		amount *= _tool_bonus(item)
+		amount += _skill_yield(item, amount)   # Phase 12A: Woodcutter, Quarryman, Forager
+		player.add_item(item, amount)
+		# Phase 8F: the gain rises off what you gathered; the notifications add it up.
+		hud.feedback_gain(item, amount, ITEM_NAMES[item], world.to_3d(world.cell_center(cell)))
+	for item in gained:
+		_xp("gathering", int(Progression.XP_GATHER.get(item, 1)))   # (per strike or bush, not per piece)
+		break
+	for item in gained:
+		_obj_event("gather", item, int(player.count(item)) - int(_inv_before.get(item, 0)))
 
 
 ## How much you gather per hit with the right tool in hand: an axe gives 20 wood,
@@ -4689,6 +4704,8 @@ func _update_pois(delta: float, force: bool = false) -> void:
 				poi_nodes[id].discovered = true
 			audio.play("discover")
 			hud.toast("Discovered: %s" % data["name"])
+			if shared_props != null:
+				shared_props.report_find(id)   # MP4: news for the party
 			_xp("exploration", Progression.XP_PLACE_FOUND, "place:" + id)
 			_obj_refresh()
 			_rewards_check()   # Phase 12E: every place of a kind found
@@ -4731,7 +4748,13 @@ func _use_poi(place: Poi) -> void:
 func _on_poi_loot(_choice: int, _text: String, place: Poi) -> void:
 	if not is_instance_valid(place) or poi_looted.has(place.poi_id()):
 		return
-	var loot := place.loot()
+	if shared_props != null and shared_props.active():
+		shared_props.request_search(place.poi_id())   # MP4: the room decides who takes it
+		return
+	_take_loot(place, place.loot())
+
+
+func _take_loot(place: Poi, loot: Dictionary) -> void:
 	for item in loot:
 		player.add_item(item, int(loot[item]))
 	poi_looted[place.poi_id()] = true
@@ -4757,7 +4780,7 @@ func _map_markers() -> Dictionary:
 	for t in traces:
 		items.append([t.kind, t.pos])
 	for data in world.pois:
-		if poi_found.has(data["id"]):
+		if poi_found.has(data["id"]) or (shared_props != null and shared_props.found.has(data["id"])):   # (MP4: or the party's)
 			items.append(["poi_looted" if poi_looted.has(data["id"]) else "poi", world.cell_center(data["cell"]), data["name"]])
 	if home != Vector2.INF:
 		items.append(["home", home])
@@ -9138,6 +9161,10 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		data["run_id"] = ""
 		data["sailing"] = -1
 		data["life_start_day"] = day
+	if not _mp_props_own.is_empty():
+		# MP4: your own felled trees and searched places are what's saved, not the host's.
+		data["props"] = _mp_props_own["props"]
+		data["places"]["looted"] = _mp_props_own["looted"].keys()
 	if _mp_visiting:
 		# MP2: in the host's settlement, your own is what's saved (as it was set aside).
 		for key in ["structures", "facings", "upgrades"]:
@@ -9479,6 +9506,11 @@ func mp_start(room_arg: String, opts: Dictionary = {}) -> void:
 	add_child(shared_world)
 	shared_world.attach(net, self)
 	shared_world.log_lines = _net_log
+	shared_props = SharedProps.new()
+	shared_props.name = "SharedProps"
+	add_child(shared_props)
+	shared_props.attach(net, self)
+	shared_props.log_lines = _net_log
 	if NetDebug.enabled():
 		_net_panel = NetDebug.new(net)
 		_net_panel.sync = remote_players
@@ -9507,11 +9539,13 @@ func mp_stop() -> void:
 		net.leave()
 	if _mp_visiting:
 		mp_restore_own_world()
-	for node in [remote_players, shared_world, _net_panel, net]:
+	mp_restore_own_props()
+	for node in [remote_players, shared_world, shared_props, _net_panel, net]:
 		if node != null and is_instance_valid(node):
 			node.queue_free()
 	remote_players = null
 	shared_world = null
+	shared_props = null
 	_net_panel = null
 	net = null
 
@@ -9716,3 +9750,119 @@ func _exit_tree() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and started and alive:
 		save_game()
+
+
+# ---------- MP4: the shared world's trees, rocks and places (shared_props.gd) ----------
+
+const _SEASON_INDEX := {"spring": 0, "summer": 1, "autumn": 2, "winter": 3}
+
+
+## The host: your world's changes as the room starts from them.
+func mp_props_snapshot() -> Dictionary:
+	var rows := []
+	for cell in world.prop_changes:
+		var p: Dictionary = world.prop_changes[cell]
+		var t := World.CHANGE_TYPES.find(str(p["type"]))
+		if t >= 0:
+			rows.append([cell.x, cell.y, t, clampi(int(p["hp"]), 0, 3), maxi(0, int(p["regrow_day"]))])
+	return {"p": rows, "lo": poi_looted.keys(), "d": day, "se": int(_SEASON_INDEX.get(world.season, 0))}
+
+
+## The room's world arrives (joining, or a new host's). A guest's own felled
+## trees and searched places are set aside first (they're what's saved, and come
+## back on leaving); the host keeps any ground its game cleared that the room
+## hasn't heard of yet.
+func mp_apply_shared_props(snap: Dictionary) -> void:
+	var host: bool = net != null and net.is_host()
+	if not host and _mp_props_own.is_empty():
+		_mp_props_own = {"props": world.export_changes(), "looted": poi_looted.duplicate()}
+	var keep := {}
+	for cell in world.prop_changes:
+		if str(world.prop_changes[cell]["type"]) == "cleared" and (host or world.structures.has(cell)):
+			keep[cell] = world.prop_changes[cell]
+	var data := {}
+	for row in snap.get("p", []):
+		if typeof(row) == TYPE_ARRAY and row.size() == 5 and int(row[2]) >= 0 and int(row[2]) < World.CHANGE_TYPES.size():
+			data["%d,%d" % [int(row[0]), int(row[1])]] = [World.CHANGE_TYPES[int(row[2])], int(row[3]), int(row[4])]
+	world.import_changes(data)
+	for cell in keep:
+		if not world.prop_changes.has(cell):
+			world.prop_changes[cell] = keep[cell]
+	if not host:
+		poi_looted = {}
+	for id in snap.get("lo", []):
+		poi_looted[str(id)] = true
+	for id in poi_nodes:
+		poi_nodes[id].looted = poi_looted.has(id)
+		poi_nodes[id].refresh()
+
+
+## Leaving the room: your own felled trees and searched places back.
+func mp_restore_own_props() -> void:
+	if _mp_props_own.is_empty():
+		return
+	world.import_changes(_mp_props_own["props"])
+	poi_looted = _mp_props_own["looted"]
+	_mp_props_own = {}
+	for id in poi_nodes:
+		poi_nodes[id].looted = poi_looted.has(id)
+		poi_nodes[id].refresh()
+
+
+## A change the room made: someone's strike, ground cleared, or something grown back.
+func mp_prop_changed(cell: Vector2i, type_index: int, hp: int, regrow_day: int) -> void:
+	world.set_change(cell, type_index, hp, regrow_day)
+
+
+## The room gave you a strike: what it gave, with your tool and skills, as alone.
+func mp_strike_done(cell: Vector2i, item: String, amount: int) -> void:
+	if not ITEM_NAMES.has(item) or amount <= 0:
+		return
+	_gain_from_strike(cell, {item: amount})
+
+
+## The room gave you what a place held.
+func mp_search_done(place_id: String, items: Dictionary) -> void:
+	var place: Poi = poi_nodes.get(place_id)
+	var loot := {}
+	for item in items:
+		if ITEM_NAMES.has(str(item)) and int(items[item]) > 0:
+			loot[str(item)] = int(items[item])
+	if place == null:
+		for item in loot:
+			player.add_item(item, int(loot[item]))
+		poi_looted[place_id] = true
+		hud.toast("You take: %s." % _items_text(loot))
+		return
+	_take_loot(place, loot)
+
+
+## Someone in the party took what a place held.
+func mp_place_taken(place_id: String, seat: int) -> void:
+	if poi_looted.has(place_id):
+		return
+	poi_looted[place_id] = true
+	if poi_nodes.has(place_id):
+		poi_nodes[place_id].looted = true
+		poi_nodes[place_id].refresh()
+	var who := _seat_name(seat)
+	if who != "":
+		hud.toast("%s took the finds at %s." % [who, _place_name(place_id)])
+
+
+## Someone in the party found a place first: news, and a mark on your map. It's
+## still yours to find (and be rewarded for) when you get there.
+func mp_place_found_by(place_id: String, who: String) -> void:
+	if poi_found.has(place_id):
+		return
+	audio.play("discover")
+	hud.toast("%s found %s. It's on your map." % [who if who != "" else "Someone", _place_name(place_id)])
+
+
+func _seat_name(seat: int) -> String:
+	if net == null:
+		return ""
+	for m in net.members:
+		if typeof(m) == TYPE_DICTIONARY and int(m.get("n", -1)) == seat:
+			return "" if str(m.get("id", "")) == str(net.you.get("id", "-")) else str(m.get("name", ""))
+	return ""

@@ -807,6 +807,7 @@ export class GameRoom {
   async askHostForWorld(meta) {
     const wm = await this.worldMeta();
     if (wm.from && wm.from === hostOf(meta)) return;
+    this.broadcast({ t: "pn" });   // (everyone: the shared world is on its way; gathering waits for it)
     const host = this.hostSocket(meta);
     if (host) this.send(host, { t: "wq" });
   }
@@ -816,6 +817,7 @@ export class GameRoom {
     const wm = await this.worldMeta();
     if (att?.pid === hostOf(meta) && wm.from !== att.pid) return this.send(ws, { t: "wq" });
     if (wm.from) await this.sendSharedWorld(ws, wm);
+    else this.send(ws, { t: "pn" });
   }
 
   // Everything changed in the room's world, to one player (on joining, or when a host's world arrives).
