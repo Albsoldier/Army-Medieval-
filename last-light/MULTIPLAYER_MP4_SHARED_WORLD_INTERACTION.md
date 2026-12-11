@@ -189,22 +189,200 @@ or result in anything a player sends.
 | A new host | its world becomes the shared one; others get it as a snapshot |
 | An older room (before MP4) | no `pn`/`ps`/`wq` within 5 s, or `unknown_type`: gathering stays local, as in MP3 |
 
+## Files created and modified
+
+| File | Change |
+|---|---|
+| `server/src/world.js` | **New.** The shared world's rules: decoding the island table, strikes, regrowth, places, reach |
+| `server/src/world_table.js` | **New, generated.** The island's starting trees, bushes, rocks and places |
+| `server/src/room.js` | The shared world in `GameRoom`: requests, answers, snapshots, storage, the host's world, day and cleared ground |
+| `server/src/mp.js` | The new messages' validation |
+| `server/test/world.test.js` | **New.** Unit tests |
+| `server/scripts/mp-load-test.mjs` | Shared-world scenarios (gather 2/4/8, rules, big world) and measurements |
+| `game/scripts/shared_props.gd` | **New.** The game's side: requests, answers, snapshots, the host's part |
+| `game/scripts/main.gd` | E, searching and finding go through the room in a session; guests' own world set aside and saved; map marks; host's fields; the `?nettest` browser hook |
+| `game/scripts/world.gd` | `set_change()`: a change from the room |
+| `game/tools/export_world_table.gd` | **New.** Makes `world_table.js` from the game's generation |
+| `game/tools/props_test.gd` | **New.** Godot test |
+| `perf/run_mp_gather_test.cjs` | **New.** Browser test |
+
 ## 9. Performance measurements
 
-PERF_PLACEHOLDER
+All local measurements are on this machine (4 cores) against `wrangler dev --local`,
+the Worker's own code in workerd, not Cloudflare. Browser figures are on a
+software renderer, not a GPU.
+
+### Messages and bandwidth
+
+| Measure | 2 players | 4 players | 8 players |
+|---|---|---|---|
+| Strikes a second in the room (each player 3 strikes, ~0.36 s apart) | 5.5 | 11 | 21 |
+| Up per player | 115 B/s | 115 B/s | 111 B/s |
+| Down per player | 423 B/s | 663 B/s | 1,104 B/s |
+| Room in / out | 231 / 846 B/s | 460 / 2,651 B/s | 887 / 8,829 B/s |
+| Answer time (room server, local) p50 / max | 2.7 / 4.8 ms | 3.6 / 6.8 ms | 7.2 / 35 ms |
+| Server CPU in that window (whole local process) | 20 ms | 20 ms | 90 ms |
+
+- **A strike costs:** 48 B up; 72 B back to the striker; 44 B to each player
+  (`pc`). Nothing is sent while nobody gathers; nothing per frame.
+- **Worst case, 8 players all striking as fast as the game allows** (one every
+  0.3 s): about 160 B/s up and 1.5 KB/s down per player, 12 KB/s out for the room.
+  Worked out from the measured sizes, not measured.
+- **Database writes: none.** Per strike, one Durable Object storage write (the
+  changed area and the player's last request, together).
+
+### Snapshots and recovery
+
+| Measure | Result |
+|---|---|
+| Room's world to everyone, a fresh host world | 52 B, everyone within 2–8 ms |
+| A busy settlement: 5,000 changes | 85 KB from the host in 8 chunks; 3 guests had it in 28 ms; a newcomer got it (85 KB, 8 chunks) in 15 ms |
+| Reconnect (the rules test's room) | world back in 13 ms (106 B) |
+| Browser refresh (2 / 4 / 8 players) | world back 18 / 26 / 45 s after the reload, almost all of it the page loading the game on a software renderer with 2–8 games on 4 cores |
+| `world_table.js` in the Worker | 156 KB of base64 (1 MB decoded, once, when a room first needs it) |
+
+### In the game
+
+- **Answer time seen in the game, native:** 8 ms (Godot test, local).
+- **In the browsers** the game handles network messages once a frame, and 2–8
+  software-rendered games on 4 cores ran at about 1 frame a second or slower
+  (frames of 1.5 s on the host's page), so the answer times the pages logged
+  (p50 1.0 s with 2, 1.7 s with 4, 4.5 s with 8, worst 58 s) are this machine's
+  frame times, not the network. The room answered in milliseconds throughout.
+- **No per-frame cost:** strikes, searches and finds are sent only when they
+  happen; the host checks for newly cleared ground and its day once a second.
+- **Download:** the game gains one 11 KB script (`shared_props.gd`).
 
 ## 10. Tests with 2, 4 and 8 players
 
-TESTS_PLACEHOLDER
+Local means the room server on this machine; deployed means the live Worker.
+**MP4 isn't deployed, so every MP4 result is local** (10.4: what was checked live).
+
+### 10.1 Room server (Node clients, local)
+
+| Run | Result |
+|---|---|
+| Server unit tests (5 new for MP4: the island table's count and checksum, strike rules, regrowth, host changes and places, message validation) | **60/60** |
+| Full suite, MP1–MP4 | **121/121** (93 from MP1–MP3, 28 new) |
+
+| Brief item | Check | Result |
+|---|---|---|
+| Two players, same resource at once | `same_tree_at_once_2/4/8` | PASS: 2 / 3 / 3 got wood (a tree has 3 strikes), the rest `nothing_there`; everyone saw exactly those strikes |
+| Different resources | `different_trees_2/4/8` | PASS: every player felled their own tree in 3 strikes; everyone saw all 2 / 4 / 8 fall |
+| Depletion and regrowth | `felled_tree_grows_back_on_host_day`, `bushes_follow_the_season` | PASS: back on day 15 (felled day 10 + 5); no berries in winter, 5 in autumn |
+| Duplicate requests | `duplicate_request_same_answer`, `older_request_refused` | PASS: same answer, nothing changed, no one told twice |
+| Invalid distance | `strike_too_far_refused`, `place_search_checked` | PASS (`too_far` at 9.2 m) |
+| Quantity manipulation | `made_up_amount_refused` | PASS (`unknown_field`) |
+| Other invalid requests | `strikes_too_quick_refused`, `strike_on_nothing_refused`, `strike_off_the_island_refused`, `cleared_ground_not_gatherable` | PASS |
+| Shared discovery | `find_told_once` | PASS: told once, even when reported three times |
+| Searching once | `place_searched_once` | PASS: the second searcher `already_taken`; everyone told |
+| World before it's ready | `strike_waits_for_world`, `guest_told_world_pending` | PASS |
+| Reconnection and recovery | `reconnect_gets_current_world` | PASS: changes, searched places and finds back; nothing replayed |
+| New host | `new_host_world_asked_for` | PASS |
+| Large world | `big_world_reaches_everyone` | PASS (5,000 changes) |
+| Full room, duplicate join, 8 players | MP1–MP3's checks in the same suite | PASS |
+
+### 10.2 The game (Godot, native, against the local server)
+
+| Test | Result |
+|---|---|
+| New shared-world test (`tools/props_test.gd`), the real game as host and as guest | **11/11** |
+| MP1 network / MP2 sync / MP2 shared settlement / MP3 lobby | 10/10, 24/24, 15/15, 14/14 |
+| Dialogue / objectives / progression (gathering feeds both) | 13/13, 38/38, 61/61 |
+| Smoke test: single player; `--mp=1` with no server | 396/396 each |
+
+The shared-world test checks:
+- the host's world goes to the room when asked;
+- a strike with E gives nothing until the room answers, then exactly 1 wood;
+- the other side sees every strike;
+- a guest's find reaches the host's map, still the host's own to find;
+- cleared ground is told to the room;
+- a guest is shown the room's world, its own set aside;
+- **a guest's save keeps its own world** (felled trees and searched places), not the host's;
+- a guest's strike, find and search go through the room, and the host's later search is refused;
+- **leaving brings the guest's own world back.**
+
+Found while testing, fixed: a find made right after a jump reached the room
+before the jump's position did, and was refused as too far. Finds are now sent
+a moment later and again until the room confirms them (the room now tells the
+finder too).
+
+### 10.3 Browsers: 2, 4 and 8 players (local)
+
+`perf/run_mp_gather_test.cjs`, release web build, one headless Chromium per
+player (software renderer, not a GPU). Player 1 makes the room; the others
+join with its invitation. Gathering uses the game's own E, through a test-only
+hook (`?nettest=1`: stand by the k-th tree, press E).
+
+| Players | Shared world reaches all | Same tree at once | Own trees, 3 strikes each | Refresh |
+|---|---|---|---|---|
+| 2 | PASS | PASS: 2 got wood, everyone saw 2 strikes | PASS: everyone saw 2 of 2 felled | PASS: world back, nothing replayed |
+| 4 | PASS | PASS: 3 got wood, 1 told it was gone | PASS: 4 of 4 seen by each | PASS |
+| 8 | PASS | PASS: 3 got wood, 5 told it was gone | PASS: 8 of 8 seen by each | PASS |
+
+All passed on their first run. MP2's 2-browser sync test and MP3's 2-browser
+lobby test, on the same build: PASS. The only console errors were the known 404
+for the optional `wasm-gz.js` and 500s from `/api/players`, which needs Turso
+(none locally).
+
+### 10.4 Deployed (the live Worker)
+
+- **MP3 is now live** (CI deployed PR #92 during this phase). The lobby,
+  public, guessing, connection and movement checks ran against it with real
+  accounts: **47/47**, including 2/4/8-player lobbies (all told of the start in
+  81 ms) and 8 players moving (p50 39 ms through this environment's proxy). This
+  was MP3's open item. They registered more test players in your `players` table.
+- **MP4 is not deployed.** A probe of the live room: a strike is answered
+  `unknown_type`, the case where the game keeps gathering in each player's own
+  world (as in MP3) rather than waiting.
 
 ## 11. Screenshots
 
-SHOTS_PLACEHOLDER
+In `perf/multiplayer_mp4/browser/` (browser, software renderer, debug overlay
+on because the test runs with `?perf=1`):
+
+| Screenshot | Shows |
+|---|---|
+| `gather4-felled.png` | Player 1 (the host) after the gathering: "+1" wood rising, "+3 wood", a party member's find ("Tester found Mara's Camp. It's on your map."), and the refusal from the shared tree |
+| `gather4-too-late.png` | A player who reached the shared tree after its last strike: "Someone got there first: there's nothing left to take." |
+| `gather8-felled.png`, `gather8-too-late.png` | The same with 8 players |
+| `gather2-felled.png` | 2 players |
 
 ## 12. Known limitations
 
-LIMITS_PLACEHOLDER
+- **Not deployed.** Every MP4 result is local; merging deploys it (CI). The
+  gathering checks should then be run against the live Worker
+  (`--deployed --only gather,rules,bigworld`).
+- **Tools and skills are each player's own.** The room decides a strike happened
+  and its base yield; an axe's 20 wood and skill bonuses are added by the
+  player's game, as alone. A modified game could inflate its own inventory (its
+  own save), but can't take more from the shared world than the strikes the room
+  grants. Checking tools server-side would need inventories on the server.
+- **Discoveries are shared as news only** (section 4); whether a party should
+  share one record is your decision.
+- **Day and season are the host's** for regrowth and berries; the guests' own
+  clocks, skies and seasons aren't synchronized yet.
+- **Not shared yet:** chests and storage (still the host's, as in MP2), the
+  host's fields (guests can't harvest them now), fires, notes and stashes (these
+  use MP1's online traces), animals (none), and the hoard's raider guards (each
+  game's own; the room doesn't check them).
+- **A new host's world replaces the shared one.** Changes made in the room under
+  the old host stay in the old host's save, not the new one's.
+- **Rooms last while they're in use.** A room's changes are kept until it has
+  been empty for 2 minutes; after that they live only in the host's save.
+- **The browser hook** `window.llTest` exists only with `?nettest=1` (test
+  builds); the room still checks every jump and strike made with it.
+- **Software renderer only;** browser answer times are this machine's frame times.
 
 ## 13. Recommendations for MP5
 
-NEXT_PLACEHOLDER
+1. **Deploy and verify:** merge, let CI deploy, run the gathering scenarios
+   against the live Worker with real accounts.
+2. **Shared time:** send the host's clock as well as its day, so everyone has
+   the same time of day, season and weather.
+3. **Shared storage:** chests and the host's fields through the room, the same
+   way as strikes (request numbers, one answer).
+4. **Co-op combat:** wolves and raiders run by the host's game, damage requests
+   checked by the room with the reach and rate checks used here.
+5. **Discovery records:** if wanted, credit the whole party at once.
+6. **Server-side inventories** if tools and skills need checking.

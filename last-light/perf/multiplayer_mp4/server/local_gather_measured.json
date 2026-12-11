@@ -1,0 +1,181 @@
+{
+ "base": "http://127.0.0.1:8787",
+ "deployed": false,
+ "short_timings": false,
+ "started": "2026-12-11T12:57:56.335Z",
+ "scenarios": [
+  {
+   "name": "room_asks_host_for_world",
+   "ok": true,
+   "detail": "wq"
+  },
+  {
+   "name": "strike_waits_for_world",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"gr\",\"r\":1000001,\"ok\":0,\"w\":\"world_loading\",\"_at\":263.533057}"
+  },
+  {
+   "name": "guest_told_world_pending",
+   "ok": true,
+   "detail": "pn true"
+  },
+  {
+   "name": "world_reaches_everyone_2",
+   "ok": true,
+   "detail": "host acked 1; 1/1 guests in 2 ms; 52 bytes"
+  },
+  {
+   "name": "same_tree_at_once_2",
+   "ok": true,
+   "detail": "2 at once: 2 got wood, 0 nothing left; changes seen by each: 2,2"
+  },
+  {
+   "name": "different_trees_2",
+   "ok": true,
+   "detail": "2 x 3 strikes ok true; each saw 2,2 of 2 felled; answer p50 3.1 ms, max 4.8 ms"
+  },
+  {
+   "name": "world_reaches_everyone_4",
+   "ok": true,
+   "detail": "host acked 1; 3/3 guests in 3 ms; 52 bytes"
+  },
+  {
+   "name": "same_tree_at_once_4",
+   "ok": true,
+   "detail": "4 at once: 3 got wood, 1 nothing left; changes seen by each: 3,3,3,3"
+  },
+  {
+   "name": "different_trees_4",
+   "ok": true,
+   "detail": "4 x 3 strikes ok true; each saw 4,4,4,4 of 4 felled; answer p50 3.9 ms, max 6.8 ms"
+  },
+  {
+   "name": "world_reaches_everyone_8",
+   "ok": true,
+   "detail": "host acked 1; 7/7 guests in 8 ms; 52 bytes"
+  },
+  {
+   "name": "same_tree_at_once_8",
+   "ok": true,
+   "detail": "8 at once: 3 got wood, 5 nothing left; changes seen by each: 3,3,3,3,3,3,3,3"
+  },
+  {
+   "name": "different_trees_8",
+   "ok": true,
+   "detail": "8 x 3 strikes ok true; each saw 8,8,8,8,8,8,8,8 of 8 felled; answer p50 7.2 ms, max 35.0 ms"
+  },
+  {
+   "name": "big_world_reaches_everyone",
+   "ok": true,
+   "detail": "5000 changes, 84973 bytes in 8 chunks: room has 5000; 3/3 guests in 28 ms; newcomer 84981 bytes in 8 chunks, 15 ms"
+  }
+ ],
+ "measurements": {
+  "shared_world_2": {
+   "snapshot_bytes": 52,
+   "all_had_it_ms": 2
+  },
+  "gather_bandwidth_2": {
+   "seconds": 1.1,
+   "strikes_per_player": 3,
+   "strikes_per_s_room": 5.5,
+   "per_player_bytes_per_s": {
+    "up": 115,
+    "down": 423
+   },
+   "room_bytes_per_s": {
+    "in": 231,
+    "out": 846
+   },
+   "heartbeats_in_window": 0,
+   "server": {
+    "cpu_ms": 20,
+    "rss_mb": 392.9
+   }
+  },
+  "strike_2": {
+   "answer_ms": {
+    "n": 6,
+    "min": 2.27,
+    "p50": 2.74,
+    "p95": 3.86,
+    "max": 4.76,
+    "mean": 3.24
+   }
+  },
+  "shared_world_4": {
+   "snapshot_bytes": 52,
+   "all_had_it_ms": 3
+  },
+  "gather_bandwidth_4": {
+   "seconds": 1.1,
+   "strikes_per_player": 3,
+   "strikes_per_s_room": 11,
+   "per_player_bytes_per_s": {
+    "up": 115,
+    "down": 663
+   },
+   "room_bytes_per_s": {
+    "in": 460,
+    "out": 2651
+   },
+   "heartbeats_in_window": 1,
+   "server": {
+    "cpu_ms": 20,
+    "rss_mb": 393.4
+   }
+  },
+  "strike_4": {
+   "answer_ms": {
+    "n": 12,
+    "min": 2.69,
+    "p50": 3.6,
+    "p95": 5.43,
+    "max": 6.82,
+    "mean": 4.04
+   }
+  },
+  "shared_world_8": {
+   "snapshot_bytes": 52,
+   "all_had_it_ms": 8
+  },
+  "gather_bandwidth_8": {
+   "seconds": 1.1,
+   "strikes_per_player": 3,
+   "strikes_per_s_room": 21.1,
+   "per_player_bytes_per_s": {
+    "up": 111,
+    "down": 1104
+   },
+   "room_bytes_per_s": {
+    "in": 887,
+    "out": 8829
+   },
+   "heartbeats_in_window": 2,
+   "server": {
+    "cpu_ms": 90,
+    "rss_mb": 393.8
+   }
+  },
+  "strike_8": {
+   "answer_ms": {
+    "n": 24,
+    "min": 2.6,
+    "p50": 7.17,
+    "p95": 33.74,
+    "max": 35,
+    "mean": 13.22
+   }
+  },
+  "big_world": {
+   "changes": 5000,
+   "host_upload_bytes": 84973,
+   "chunks": 8,
+   "everyone_ms": 28,
+   "newcomer_bytes": 84981,
+   "newcomer_ms": 15
+  }
+ },
+ "passed": 13,
+ "failed": 0
+}

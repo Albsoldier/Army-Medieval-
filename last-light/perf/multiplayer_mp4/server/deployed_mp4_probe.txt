@@ -1,0 +1,4 @@
+Probe of the live Worker (MP3 deployed), 2026-12-11:
+quick room, joined, sent {"t":"ga","c":[500,500],"r":1}
+messages received: ["welcome","lobby","error:unknown_type"]
+=> the live room does not know MP4 messages yet; the game then keeps gathering local (shared_props.gd: unknown_type / 5 s of silence).

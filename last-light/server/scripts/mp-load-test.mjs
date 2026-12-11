@@ -798,6 +798,9 @@ async function scenarioSharedGather(n) {
   const own = trees.slice(1, 1 + n);
   await Promise.all(all.map((c, i) => standAt(c, own[i][0], own[i][1])));
   const lat = [];
+  const b0 = all.map((c) => [c.bytesOut, c.bytesIn, c.sent ?? 0]);
+  const w0 = workerdStats();
+  const tA = performance.now();
   const each = await Promise.all(all.map(async (c, i) => {
     const got = [];
     for (let k = 0; k < 3; k++) {
@@ -811,6 +814,18 @@ async function scenarioSharedGather(n) {
   }));
   const allOk = each.every((g) => g.every((a) => a?.ok === 1 && a.i === "wood"));
   await sleep(300);
+  const secs = (performance.now() - tA) / 1000;
+  const w1 = workerdStats();
+  const up = all.map((c, i) => (c.bytesOut - b0[i][0]) / secs);
+  const down = all.map((c, i) => (c.bytesIn - b0[i][1]) / secs);
+  const pings = secs * all.length / 5;   // (heartbeats in the window: about 25 B up, 60 B down each, every 5 s)
+  results.measurements[`gather_bandwidth_${n}`] = {
+    seconds: +secs.toFixed(1), strikes_per_player: 3, strikes_per_s_room: +((3 * n) / secs).toFixed(1),
+    per_player_bytes_per_s: { up: +(up.reduce((a, b) => a + b, 0) / n).toFixed(0), down: +(down.reduce((a, b) => a + b, 0) / n).toFixed(0) },
+    room_bytes_per_s: { in: +up.reduce((a, b) => a + b, 0).toFixed(0), out: +down.reduce((a, b) => a + b, 0).toFixed(0) },
+    heartbeats_in_window: Math.round(pings),
+    server: w0 && w1 ? { cpu_ms: (w1.cpu_ticks - w0.cpu_ticks) * 10, rss_mb: w1.rss_mb } : null,
+  };
   const stumps = all.map((c) => own.filter(([x, z]) => c.msgs.some((m) => m.t === "pc" && m.c.some((r) => r[0] === x && r[1] === z && r[2] === MP4_TYPES.indexOf("stump")))).length);
   lat.sort((a, b) => a - b);
   check(`different_trees_${n}`, allOk && stumps.every((s) => s === n),

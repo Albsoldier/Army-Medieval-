@@ -1,0 +1,5 @@
+238s everyone_has_shared_world PASS true,true,true,true,true,true,true,true
+273s same_tree_at_once PASS tree 504,524: 3 got wood, 5 told it was gone; strikes seen by each: 3,3,3,3,3,3,3,3
+415s own_trees_felled_seen_by_all PASS strikes each 3,3,3,3,3,3,3,3; trees seen felled by each 8,8,8,8,8,8,8,8 of 8; answers p50 4458 ms, max 58150 ms (software-rendered pages)
+494s refresh_gets_world_as_it_is PASS snapshot applied: 9 changes, 0 places taken, 1 found, 201 bytes; strikes replayed 0; 44.8 s from reload
+{"ok":true,"steps":{"everyone_has_shared_world":true,"same_tree_at_once":true,"own_trees_felled_seen_by_all":true,"refresh_gets_world_as_it_is":true}}

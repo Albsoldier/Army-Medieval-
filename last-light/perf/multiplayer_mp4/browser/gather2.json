@@ -1,0 +1,67 @@
+{
+ "players": 2,
+ "steps": {
+  "everyone_has_shared_world": true,
+  "same_tree_at_once": true,
+  "own_trees_felled_seen_by_all": true,
+  "refresh_gets_world_as_it_is": true
+ },
+ "timeline": [
+  "42s everyone_has_shared_world PASS true,true",
+  "49s same_tree_at_once PASS tree 504,524: 2 got wood, 0 told it was gone; strikes seen by each: 2,2",
+  "61s own_trees_felled_seen_by_all PASS strikes each 3,3; trees seen felled by each 2,2 of 2; answers p50 1041 ms, max 2007 ms (software-rendered pages)",
+  "86s refresh_gets_world_as_it_is PASS snapshot applied: 3 changes, 0 places taken, 0 found, 84 bytes; strikes replayed 0; 18.0 s from reload"
+ ],
+ "room": "BSA5FK",
+ "answer_ms": {
+  "n": 6,
+  "p50": 1041,
+  "max": 2007
+ },
+ "refresh_ms": 17967,
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 5,
+ "props_lines": [
+  [
+   "24s NET_PROPS host world sent: 0 changes, 29 bytes in 1 chunks",
+   "25s NET_PROPS room has the host's world: 0 changes",
+   "42s NET_TEST tree 0 at 504,524",
+   "48s NET_PROPS strike ok 504,524 wood 1 (684 ms)",
+   "49s NET_PROPS change 504,524 0 2",
+   "49s NET_PROPS change 504,524 0 1",
+   "49s NET_TEST tree 1 at 509,499",
+   "54s NET_PROPS change 512,499 0 2",
+   "55s NET_PROPS strike ok 509,499 wood 1 (979 ms)",
+   "55s NET_PROPS change 509,499 0 2",
+   "57s NET_PROPS strike ok 509,499 wood 1 (1030 ms)",
+   "58s NET_PROPS change 509,499 0 1",
+   "58s NET_PROPS change 512,499 0 1",
+   "59s NET_PROPS change 512,499 1 0",
+   "60s NET_PROPS strike ok 509,499 wood 1 (2007 ms)",
+   "60s NET_PROPS change 509,499 1 0",
+   "62s NET_TEST inv wood 4 berries 0 stone 0"
+  ],
+  [
+   "42s NET_PROPS snapshot applied: 0 changes, 0 places taken, 0 found, 37 bytes",
+   "43s NET_TEST tree 0 at 504,524",
+   "48s NET_PROPS change 504,524 0 2",
+   "49s NET_PROPS strike ok 504,524 wood 1 (1539 ms)",
+   "49s NET_PROPS change 504,524 0 1",
+   "50s NET_TEST tree 2 at 512,499",
+   "55s NET_PROPS strike ok 512,499 wood 1 (1041 ms)",
+   "56s NET_PROPS change 512,499 0 2",
+   "56s NET_PROPS change 509,499 0 2",
+   "56s NET_PROPS change 509,499 0 1",
+   "57s NET_PROPS strike ok 512,499 wood 1 (986 ms)",
+   "58s NET_PROPS change 512,499 0 1",
+   "59s NET_PROPS strike ok 512,499 wood 1 (1078 ms)",
+   "60s NET_PROPS change 512,499 1 0",
+   "60s NET_PROPS change 509,499 1 0",
+   "86s NET_PROPS snapshot applied: 3 changes, 0 places taken, 0 found, 84 bytes"
+  ]
+ ],
+ "ok": true
+}
