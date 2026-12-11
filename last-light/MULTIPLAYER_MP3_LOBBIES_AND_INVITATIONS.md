@@ -297,11 +297,14 @@ starts; then one guest refreshes the page.
 | Players | Lobby made | All in lobby | All ready | Start → all playing | All see each other | Refresh returns once |
 |---|---|---|---|---|---|---|
 | 2 | PASS | PASS | PASS | PASS (2.4 s) | PASS | PASS |
-| 4 | PASS | PASS | PASS | PASS (4.2 s) | PASS | PASS |
+| 4 | PASS | PASS | PASS | PASS (4.2 s; 6.4 s in the repeat) | PASS | PASS |
 | 8, first run | PASS | PASS | PASS | PASS (18.7 s) | PASS (7 each) | **FAIL**: the test read the host's view before it updated |
 | 8, rerun after fixing the test | PASS | PASS | PASS | PASS (9.5 s) | PASS (7 each) | PASS |
 
-- The 4-player run was repeated after the last UI fixes, for the screenshots.
+- The 4-player run was repeated after the last UI fixes, for the screenshots;
+  every step passed again (`lobby4.json`; the first run is `lobby4-first.json`).
+- The "Offline: couldn't reach the island server" line in the in-game shots is
+  the cloud save, which needs Turso and so is off against the local server.
 - The start-to-playing times are the slowest page reaching the game on this
   4-core machine drawing 8 software-rendered games at once; the room tells
   everyone within 40 ms (10.1).
@@ -350,7 +353,7 @@ These include this environment's outbound proxy.
 | Measure | Result (local unless marked) |
 |---|---|
 | Launch: room tells all players | 40 ms for 2, 4 and 8 |
-| Launch: slowest browser in the game | 2.4 s (2), 4.2 s (4), 9.5 s (8), software renderer, all pages on one 4-core machine |
+| Launch: slowest browser in the game | 2.4 s (2), 4.2–6.4 s (4), 9.5 s (8), software renderer, all pages on one 4-core machine |
 | Lobby updates | Sent only when something changes (join, leave, ready, settings); no polling |
 | Public listing | One request when the browser opens or Refresh is pressed; 20 a page; rooms refresh their entry every 2 minutes, not per change of every player |
 | Movement after start | Unchanged from MP2: 8 players relayed 6720/6720, p50 5.5 ms local, 57 ms deployed |

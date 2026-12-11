@@ -1,0 +1,7 @@
+21s p1_made_room PASS JHP256
+50s everyone_sees_everyone PASS 1,1
+91s p1_sees_others_moving_running PASS moved 1/1 (33.2 m), run clip during the move 1/1
+91s stopped_idle_where_they_are PASS idle 1/1, worst 0.00 m from their own position
+91s all_pairs_agree PASS 2/2 views within 0.5 m
+111s refresh_back_no_duplicates PASS max seen 1, now 1
+{"ok":true,"steps":{"p1_made_room":true,"everyone_sees_everyone":true,"p1_sees_others_moving_running":true,"stopped_idle_where_they_are":true,"all_pairs_agree":true,"refresh_back_no_duplicates":true}}
