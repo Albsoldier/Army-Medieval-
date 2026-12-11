@@ -6,7 +6,7 @@
 //   POST /api/mp/dev-ticket         {name}    local development only (MP_DEV_TICKETS=1 and a
 //                                             localhost request): a ticket without an account
 // Returns a Response, or null for any other path.
-import { ROOM_CODE, newRoomCode, verifyTicket, signTicket, MAX_PLAYERS } from "./mp.js";
+import { ROOM_CODE, newRoomCode, verifyTicket, signTicket, MAX_PLAYERS, DIRECTORY } from "./mp.js";
 
 export async function handleMultiplayer(request, env) {
   const url = new URL(request.url);
@@ -34,8 +34,18 @@ export async function handleMultiplayer(request, env) {
       for (let tries = 0; tries < 5; tries++) {
         const code = newRoomCode();
         const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-        const res = await stub.fetch("https://room/init", { method: "POST", body: JSON.stringify({ code, creator: ticket.pid, now: Date.now() }) });
-        if (res.status === 200) return json(201, { room: code, max: MAX_PLAYERS });
+        // MP3: the lobby's settings (name, public or private, fewest players to start,
+        // whether people may join once it has started); the room makes its invitation.
+        const res = await stub.fetch("https://room/init", { method: "POST", body: JSON.stringify({
+          code, creator: ticket.pid, creatorName: ticket.name, now: Date.now(),
+          name: typeof body.name === "string" ? body.name.slice(0, 64) : "", pv: body.public ? 1 : 0,
+          min: Number.isInteger(body.min) ? body.min : 1, jig: body.join_in_game === false ? 0 : 1,
+          quick: body.quick === true,   // started at once, no lobby (MP2's ?room=new, and tests)
+        }) });
+        if (res.status === 200) {
+          const made = await res.json();
+          return json(201, { room: code, max: MAX_PLAYERS, invite: made.invite, invite_exp: made.invite_exp });
+        }
       }
       return json(503, { error: "no_free_code" });
     }
@@ -46,6 +56,13 @@ export async function handleMultiplayer(request, env) {
       if (request.headers.get("Upgrade") !== "websocket") return json(426, { error: "expected_websocket" });
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
       return stub.fetch(new Request("https://room/ws", request));
+    }
+    // MP3: public lobbies, a page at a time (from the directory, not the rooms).
+    if (parts[2] === "lobbies" && parts.length === 3 && request.method === "GET") {
+      const after = url.searchParams.get("after") ?? "";
+      const dir = env.ROOMS.get(env.ROOMS.idFromName(DIRECTORY));
+      const res = await dir.fetch(`https://dir/dir/list?after=${encodeURIComponent(ROOM_CODE.test(after) ? after : "")}`);
+      return json(200, await res.json());
     }
     // Local development only.
     if (parts[2] === "dev-ticket" && request.method === "POST") {
