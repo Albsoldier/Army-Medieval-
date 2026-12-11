@@ -1,0 +1,1226 @@
+{
+ "base": "http://127.0.0.1:8787",
+ "deployed": false,
+ "short_timings": false,
+ "started": "2026-12-11T20:41:01.715Z",
+ "scenarios": [
+  {
+   "name": "connections_1",
+   "ok": true,
+   "detail": "welcomed 1/1, members 1, presence heard 1/1, pongs 40/40"
+  },
+  {
+   "name": "connections_2",
+   "ok": true,
+   "detail": "welcomed 2/2, members 2, presence heard 2/2, pongs 80/80"
+  },
+  {
+   "name": "connections_4",
+   "ok": true,
+   "detail": "welcomed 4/4, members 4, presence heard 4/4, pongs 160/160"
+  },
+  {
+   "name": "connections_8",
+   "ok": true,
+   "detail": "welcomed 8/8, members 8, presence heard 8/8, pongs 320/320"
+  },
+  {
+   "name": "auth_forged_signature_refused",
+   "ok": true,
+   "detail": "bad_ticket, close 4401"
+  },
+  {
+   "name": "auth_expired_refused",
+   "ok": true,
+   "detail": "ticket_expired, close 4401"
+  },
+  {
+   "name": "auth_wrong_room_refused",
+   "ok": true,
+   "detail": "wrong_room, close 4401"
+  },
+  {
+   "name": "auth_garbage_refused",
+   "ok": true,
+   "detail": "bad_ticket, close 4401"
+  },
+  {
+   "name": "auth_ticket_replay_refused",
+   "ok": true,
+   "detail": "ticket_used"
+  },
+  {
+   "name": "message_before_auth_refused",
+   "ok": true,
+   "detail": "not_authenticated"
+  },
+  {
+   "name": "unsupported_version_refused",
+   "ok": true,
+   "detail": "unsupported_version"
+  },
+  {
+   "name": "invalid_room_code_refused",
+   "ok": true,
+   "detail": "opened false, http 400"
+  },
+  {
+   "name": "unknown_room_refused",
+   "ok": true,
+   "detail": "no_such_room, close 4404 no_such_room"
+  },
+  {
+   "name": "create_room_needs_a_ticket",
+   "ok": true,
+   "detail": "401"
+  },
+  {
+   "name": "ninth_player_refused_room_full",
+   "ok": true,
+   "detail": "room_full, close 4403"
+  },
+  {
+   "name": "duplicate_join_replaces_old_session",
+   "ok": true,
+   "detail": "welcome welcome, members 8, old closed 4409"
+  },
+  {
+   "name": "simultaneous_joins_never_exceed_8",
+   "ok": true,
+   "detail": "seated 8, refused room_full 4, room has 8"
+  },
+  {
+   "name": "open_socket_cap",
+   "ok": true,
+   "detail": "socket 25 refused (24 open)"
+  },
+  {
+   "name": "disconnect_and_reconnect_keep_the_seat",
+   "ok": true,
+   "detail": "away true, rejoined welcome with 2, back true"
+  },
+  {
+   "name": "browser_refresh_takes_over_the_seat",
+   "ok": true,
+   "detail": "members 2, old closed 4409"
+  },
+  {
+   "name": "network_interruption_then_reconnect",
+   "ok": true,
+   "detail": "away true, rejoined welcome"
+  },
+  {
+   "name": "malformed_messages_refused",
+   "ok": true,
+   "detail": "malformed,unknown_type,bad_field,unknown_field"
+  },
+  {
+   "name": "oversized_message_refused",
+   "ok": true,
+   "detail": "too_large"
+  },
+  {
+   "name": "repeated_bad_messages_close_the_socket",
+   "ok": true,
+   "detail": "4400"
+  },
+  {
+   "name": "excessive_rate_limited_then_closed",
+   "ok": true,
+   "detail": "pongs 39, limited true, close 4429"
+  },
+  {
+   "name": "throughput_8_players_15_per_s",
+   "ok": true,
+   "detail": "1200/1200 answered, 0 limited"
+  },
+  {
+   "name": "snapshot_for_newcomer",
+   "ok": true,
+   "detail": "states [[2,[302,4,312],1],[1,[300,4,310],0]], seats 1,2,3"
+  },
+  {
+   "name": "newcomer_state_reaches_others",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"pm\",\"n\":3,\"p\":[305,4,305],\"y\":0,\"s\":0,\"f\":8,\"q\":1,\"st\":1797021718130,\"_at\":56451.611162}"
+  },
+  {
+   "name": "leave_names_the_seat",
+   "ok": true,
+   "detail": "{\"id\":\"test-1570-64\",\"name\":\"Late\",\"n\":3}"
+  },
+  {
+   "name": "impersonation_field_refused",
+   "ok": true,
+   "detail": "unknown_field "
+  },
+  {
+   "name": "out_of_bounds_refused",
+   "ok": true,
+   "detail": "bad_move out_of_bounds"
+  },
+  {
+   "name": "too_fast_refused",
+   "ok": true,
+   "detail": "bad_move too_fast"
+  },
+  {
+   "name": "open_sea_on_foot_refused",
+   "ok": true,
+   "detail": "bad_move in_the_sea"
+  },
+  {
+   "name": "bad_state_refused",
+   "ok": true,
+   "detail": "bad_move bad_state"
+  },
+  {
+   "name": "stale_sequence_refused",
+   "ok": true,
+   "detail": "bad_move stale"
+  },
+  {
+   "name": "nan_position_refused",
+   "ok": true,
+   "detail": "bad_field "
+  },
+  {
+   "name": "refused_moves_not_relayed",
+   "ok": true,
+   "detail": "relayed after the first: 0"
+  },
+  {
+   "name": "teleport_relayed_with_server_seat",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"pm\",\"n\":1,\"p\":[300,2,310],\"y\":0,\"s\":0,\"f\":8,\"q\":10,\"st\":1797021726480,\"_at\":64802.000878}"
+  },
+  {
+   "name": "open_sea_in_a_boat_relayed",
+   "ok": true,
+   "detail": "[500,0.5,20]"
+  },
+  {
+   "name": "move_before_auth_refused",
+   "ok": true,
+   "detail": "not_authenticated"
+  },
+  {
+   "name": "move_flood_limited_then_closed",
+   "ok": true,
+   "detail": "relayed 2 of 120, close 4429"
+  },
+  {
+   "name": "look_relayed",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"pl\",\"n\":1,\"a\":[1,3,1,0],\"g\":[2,-1,1,0],\"h\":5,\"_at\":67967.498114}"
+  },
+  {
+   "name": "bad_look_refused",
+   "ok": true,
+   "detail": "bad_look"
+  },
+  {
+   "name": "host_world_relayed",
+   "ok": true,
+   "detail": "9616 bytes in 2 chunks; same: true"
+  },
+  {
+   "name": "guest_cannot_send_world",
+   "ok": true,
+   "detail": "not_host"
+  },
+  {
+   "name": "newcomer_gets_host_world",
+   "ok": true,
+   "detail": "world same true; host seat 1; looks [{\"n\":1,\"a\":[1,3,1,0],\"g\":[2,-1,1,0],\"h\":5}]"
+  },
+  {
+   "name": "build_request_reaches_host",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"bq\",\"n\":2,\"o\":\"b\",\"k\":\"cottage\",\"c\":[510,490],\"f\":1,\"r\":42,\"_at\":67977.441542}"
+  },
+  {
+   "name": "build_answer_to_that_guest_only",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"ba\",\"r\":42,\"ok\":1,\"w\":\"\",\"_at\":67978.389334}"
+  },
+  {
+   "name": "guest_cannot_answer",
+   "ok": true,
+   "detail": "not_host"
+  },
+  {
+   "name": "host_away_answered",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"ba\",\"r\":43,\"ok\":0,\"w\":\"host_away\",\"_at\":68783.456885}"
+  },
+  {
+   "name": "private_lobby_created",
+   "ok": true,
+   "detail": "room V7HHHN, invite V7HHHN-A…"
+  },
+  {
+   "name": "host_in_lobby",
+   "ok": true,
+   "detail": "{\"phase\":\"lobby\",\"name\":\"Ember Hall\",\"min\":2}"
+  },
+  {
+   "name": "join_with_invite",
+   "ok": true,
+   "detail": "welcome"
+  },
+  {
+   "name": "join_without_invite_refused",
+   "ok": true,
+   "detail": "bad_invite"
+  },
+  {
+   "name": "wrong_invite_refused",
+   "ok": true,
+   "detail": "bad_invite"
+  },
+  {
+   "name": "private_not_listed",
+   "ok": true,
+   "detail": "6 listed"
+  },
+  {
+   "name": "lobby_shows_players",
+   "ok": true,
+   "detail": "[[\"LHost\",true,false,false],[\"LGuest1\",false,false,false]]"
+  },
+  {
+   "name": "guest_cannot_start",
+   "ok": true,
+   "detail": "not_host"
+  },
+  {
+   "name": "start_waits_for_ready",
+   "ok": true,
+   "detail": "Waiting for LGuest1."
+  },
+  {
+   "name": "ready_and_not_ready",
+   "ok": true,
+   "detail": "ready seen true, not ready seen true"
+  },
+  {
+   "name": "start_needs_minimum",
+   "ok": true,
+   "detail": "3 needed, 2 here."
+  },
+  {
+   "name": "guest_cannot_change_settings",
+   "ok": true,
+   "detail": "not_host"
+  },
+  {
+   "name": "no_movement_before_start",
+   "ok": true,
+   "detail": "not_started"
+  },
+  {
+   "name": "host_starts_session",
+   "ok": true,
+   "detail": "playing"
+  },
+  {
+   "name": "movement_after_start",
+   "ok": true,
+   "detail": "[512,3,512]"
+  },
+  {
+   "name": "renewed_invite_replaces_old",
+   "ok": true,
+   "detail": "old bad_invite, new welcome"
+  },
+  {
+   "name": "revoked_invite_refused",
+   "ok": true,
+   "detail": "invite_revoked"
+  },
+  {
+   "name": "member_reconnects_without_invite",
+   "ok": true,
+   "detail": "welcome, same seat true"
+  },
+  {
+   "name": "kick_removes_and_bars",
+   "ok": true,
+   "detail": "kicked true, gone true, back again: kicked"
+  },
+  {
+   "name": "host_handover",
+   "ok": true,
+   "detail": "new host seat 3; old host refused true"
+  },
+  {
+   "name": "host_leaving_passes_lobby_on",
+   "ok": true,
+   "detail": "host now seat 1"
+  },
+  {
+   "name": "close_lobby",
+   "ok": true,
+   "detail": "closed true; joining after: no_such_room"
+  },
+  {
+   "name": "public_lobby_listed_2",
+   "ok": true,
+   "detail": "{\"code\":\"SQFKJA\",\"name\":\"Open Shore 2\",\"host\":\"PHost\",\"players\":1,\"max\":8,\"seats\":7,\"status\":\"open\"}"
+  },
+  {
+   "name": "public_lobby_2_players",
+   "ok": true,
+   "detail": "2/2 in"
+  },
+  {
+   "name": "public_lobby_2_launch",
+   "ok": true,
+   "detail": "1/1 told in 40 ms; listing in_game"
+  },
+  {
+   "name": "late_join_refused_in_game_2",
+   "ok": true,
+   "detail": "in_game"
+  },
+  {
+   "name": "closed_lobby_unlisted_2",
+   "ok": true,
+   "detail": "6 listed"
+  },
+  {
+   "name": "public_lobby_listed_4",
+   "ok": true,
+   "detail": "{\"code\":\"7X8PTB\",\"name\":\"Open Shore 4\",\"host\":\"PHost\",\"players\":1,\"max\":8,\"seats\":7,\"status\":\"open\"}"
+  },
+  {
+   "name": "public_lobby_4_players",
+   "ok": true,
+   "detail": "4/4 in"
+  },
+  {
+   "name": "public_lobby_4_launch",
+   "ok": true,
+   "detail": "3/3 told in 41 ms; listing in_game"
+  },
+  {
+   "name": "late_join_refused_in_game_4",
+   "ok": true,
+   "detail": "in_game"
+  },
+  {
+   "name": "closed_lobby_unlisted_4",
+   "ok": true,
+   "detail": "6 listed"
+  },
+  {
+   "name": "public_lobby_listed_8",
+   "ok": true,
+   "detail": "{\"code\":\"AJAC7N\",\"name\":\"Open Shore 8\",\"host\":\"PHost\",\"players\":1,\"max\":8,\"seats\":7,\"status\":\"open\"}"
+  },
+  {
+   "name": "public_lobby_8_players",
+   "ok": true,
+   "detail": "8/8 in"
+  },
+  {
+   "name": "lobby_ninth_refused",
+   "ok": true,
+   "detail": "room_full"
+  },
+  {
+   "name": "listing_shows_full",
+   "ok": true,
+   "detail": "{\"code\":\"AJAC7N\",\"name\":\"Open Shore 8\",\"host\":\"PHost\",\"players\":8,\"max\":8,\"seats\":0,\"status\":\"full\"}"
+  },
+  {
+   "name": "public_lobby_8_launch",
+   "ok": true,
+   "detail": "7/7 told in 41 ms; listing in_game"
+  },
+  {
+   "name": "closed_lobby_unlisted_8",
+   "ok": true,
+   "detail": "6 listed"
+  },
+  {
+   "name": "invite_guessing_limited",
+   "ok": true,
+   "detail": "bad_invite,bad_invite,bad_invite,bad_invite,bad_invite,too_many_attempts,too_many_attempts; then the right one: too_many_attempts"
+  },
+  {
+   "name": "other_players_unaffected",
+   "ok": true,
+   "detail": "welcome"
+  },
+  {
+   "name": "movement_2_players",
+   "ok": true,
+   "detail": "errors {}; relayed 240/240; latency p50 1.72 ms, p95 3.29 ms, max 6.35 ms"
+  },
+  {
+   "name": "movement_4_players",
+   "ok": true,
+   "detail": "errors {}; relayed 1440/1440; latency p50 2.39 ms, p95 5.34 ms, max 7.13 ms"
+  },
+  {
+   "name": "movement_8_players",
+   "ok": true,
+   "detail": "errors {}; relayed 6720/6720; latency p50 5.24 ms, p95 9.34 ms, max 13.94 ms"
+  },
+  {
+   "name": "room_asks_host_for_world",
+   "ok": true,
+   "detail": "wq"
+  },
+  {
+   "name": "strike_waits_for_world",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"gr\",\"r\":1000001,\"ok\":0,\"w\":\"world_loading\",\"_at\":106935.921712}"
+  },
+  {
+   "name": "guest_told_world_pending",
+   "ok": true,
+   "detail": "pn true"
+  },
+  {
+   "name": "world_reaches_everyone_2",
+   "ok": true,
+   "detail": "host acked 1; 1/1 guests in 4 ms; 52 bytes"
+  },
+  {
+   "name": "same_tree_at_once_2",
+   "ok": true,
+   "detail": "2 at once: 2 got wood, 0 nothing left; changes seen by each: 2,2"
+  },
+  {
+   "name": "different_trees_2",
+   "ok": true,
+   "detail": "2 x 3 strikes ok true; each saw 2,2 of 2 felled; answer p50 2.5 ms, max 3.5 ms"
+  },
+  {
+   "name": "world_reaches_everyone_4",
+   "ok": true,
+   "detail": "host acked 1; 3/3 guests in 3 ms; 52 bytes"
+  },
+  {
+   "name": "same_tree_at_once_4",
+   "ok": true,
+   "detail": "4 at once: 3 got wood, 1 nothing left; changes seen by each: 3,3,3,3"
+  },
+  {
+   "name": "different_trees_4",
+   "ok": true,
+   "detail": "4 x 3 strikes ok true; each saw 4,4,4,4 of 4 felled; answer p50 4.0 ms, max 8.9 ms"
+  },
+  {
+   "name": "world_reaches_everyone_8",
+   "ok": true,
+   "detail": "host acked 1; 7/7 guests in 2 ms; 52 bytes"
+  },
+  {
+   "name": "same_tree_at_once_8",
+   "ok": true,
+   "detail": "8 at once: 3 got wood, 5 nothing left; changes seen by each: 3,3,3,3,3,3,3,3"
+  },
+  {
+   "name": "different_trees_8",
+   "ok": true,
+   "detail": "8 x 3 strikes ok true; each saw 8,8,8,8,8,8,8,8 of 8 felled; answer p50 8.9 ms, max 1398.0 ms"
+  },
+  {
+   "name": "duplicate_request_same_answer",
+   "ok": true,
+   "detail": "first 1, again 1 (again flag), changes seen after: 0"
+  },
+  {
+   "name": "older_request_refused",
+   "ok": true,
+   "detail": "old_request"
+  },
+  {
+   "name": "strikes_too_quick_refused",
+   "ok": true,
+   "detail": "too_fast"
+  },
+  {
+   "name": "strike_too_far_refused",
+   "ok": true,
+   "detail": "too_far (9.2 m)"
+  },
+  {
+   "name": "strike_on_nothing_refused",
+   "ok": true,
+   "detail": "nothing_there"
+  },
+  {
+   "name": "strike_off_the_island_refused",
+   "ok": true,
+   "detail": "bad_cell"
+  },
+  {
+   "name": "made_up_amount_refused",
+   "ok": true,
+   "detail": "unknown_field"
+  },
+  {
+   "name": "bushes_follow_the_season",
+   "ok": true,
+   "detail": "winter winter; autumn berries x5"
+  },
+  {
+   "name": "felled_tree_grows_back_on_host_day",
+   "ok": true,
+   "detail": "back true on day 15 (felled day 10 + 5); guest's day refused true"
+  },
+  {
+   "name": "cleared_ground_not_gatherable",
+   "ok": true,
+   "detail": "nothing_there; guest clearing: not_host"
+  },
+  {
+   "name": "find_told_once",
+   "ok": true,
+   "detail": "SRG0 found shipwreck-0; host told 1 time(s)"
+  },
+  {
+   "name": "place_searched_once",
+   "ok": true,
+   "detail": "first: {\"iron\":2,\"wood\":8,\"cooked_meat\":2}; second: already_taken; others told true"
+  },
+  {
+   "name": "place_search_checked",
+   "ok": true,
+   "detail": "shrine nothing_to_take; unknown no_such_place; far too_far"
+  },
+  {
+   "name": "reconnect_gets_current_world",
+   "ok": true,
+   "detail": "2 changes, 1 searched, 1 found, in 8 ms (106 bytes); no old answers replayed"
+  },
+  {
+   "name": "world_carries_on_with_new_host",
+   "ok": true,
+   "detail": "new host seat 2; world asked for again false; strike after: ok; new host's clock reaches others true"
+  },
+  {
+   "name": "big_world_reaches_everyone",
+   "ok": true,
+   "detail": "5000 changes, 84973 bytes in 8 chunks: room has 5000; 3/3 guests in 37 ms; newcomer 84981 bytes in 8 chunks, 15 ms"
+  },
+  {
+   "name": "yield_from_saved_kit",
+   "ok": true,
+   "detail": "axe + Woodcutter 2 in the save: 24 wood (20 + 20%); axe in hand but not in the save: 1 (told: true)"
+  },
+  {
+   "name": "kit_refreshed_from_new_ticket",
+   "ok": true,
+   "detail": "kit now {\"a\":1,\"p\":0,\"w\":0,\"q\":0,\"f\":0,\"sp\":-1,\"sw\":-1,\"qh\":0}; strike 20 wood; another player's ticket: not_you"
+  },
+  {
+   "name": "forager_from_saved_kit",
+   "ok": true,
+   "detail": "5 berries (3 in summer + Forager 2)"
+  },
+  {
+   "name": "host_clock_shared",
+   "ok": true,
+   "detail": "guests told day 4, clock 300; a newcomer 1.5 s later: 301.5 s"
+  },
+  {
+   "name": "guest_chest_through_host",
+   "ok": true,
+   "detail": "host got seat 2 put 24 wood; answer to that guest only 24; bad move bad_request; a guest answering not_host; host asking you_are_host"
+  },
+  {
+   "name": "guest_chest_host_away",
+   "ok": true,
+   "detail": "host_away"
+  },
+  {
+   "name": "enemy_reaches_everyone_2",
+   "ok": true,
+   "detail": "1/1 players got it, health 10"
+  },
+  {
+   "name": "enemy_moves_for_everyone_2",
+   "ok": true,
+   "detail": "updates seen 10 of 10 (1004 ms)"
+  },
+  {
+   "name": "same_enemy_at_once_2",
+   "ok": true,
+   "detail": "2 at once: 1 killing blow, 1 too late; death told 1,1; loot {\"hide\":2,\"raw_meat\":3} once"
+  },
+  {
+   "name": "blows_add_up_2",
+   "ok": true,
+   "detail": "6 spear blows of 5 brought down 26 health"
+  },
+  {
+   "name": "enemy_reaches_everyone_4",
+   "ok": true,
+   "detail": "3/3 players got it, health 10"
+  },
+  {
+   "name": "enemy_moves_for_everyone_4",
+   "ok": true,
+   "detail": "updates seen 10,10,10 of 10 (1002 ms)"
+  },
+  {
+   "name": "same_enemy_at_once_4",
+   "ok": true,
+   "detail": "4 at once: 1 killing blow, 3 too late; death told 1,1,1,1; loot {\"hide\":2,\"raw_meat\":3} once"
+  },
+  {
+   "name": "blows_add_up_4",
+   "ok": true,
+   "detail": "6 spear blows of 5 brought down 26 health"
+  },
+  {
+   "name": "enemy_reaches_everyone_8",
+   "ok": true,
+   "detail": "7/7 players got it, health 10"
+  },
+  {
+   "name": "enemy_moves_for_everyone_8",
+   "ok": true,
+   "detail": "updates seen 10,10,10,10,10,10,10 of 10 (1006 ms)"
+  },
+  {
+   "name": "same_enemy_at_once_8",
+   "ok": true,
+   "detail": "8 at once: 1 killing blow, 7 too late; death told 1,1,1,1,1,1,1,1; loot {\"hide\":2,\"raw_meat\":3} once"
+  },
+  {
+   "name": "blows_add_up_8",
+   "ok": true,
+   "detail": "6 spear blows of 5 brought down 26 health"
+  },
+  {
+   "name": "weapon_from_saved_kit",
+   "ok": true,
+   "detail": "sword: -10 (chief at 35); spear not saved: no_weapon; axe not saved: no_weapon"
+  },
+  {
+   "name": "strikes_checked",
+   "ok": true,
+   "detail": "too soon: too_soon; 35 m away: missed; no such enemy: missed"
+  },
+  {
+   "name": "duplicate_and_forged_strikes",
+   "ok": true,
+   "detail": "first left 15, the copy changed nothing (next blow left 5); older: old_request; damage from a player: unknown_field"
+  },
+  {
+   "name": "no_blows_on_the_dead",
+   "ok": true,
+   "detail": "blow on the dead: missed; death told once to each"
+  },
+  {
+   "name": "bites_checked",
+   "ok": true,
+   "detail": "bite reached that player only (14); too soon, too far and a guest's bite refused"
+  },
+  {
+   "name": "soldiers_blows_checked",
+   "ok": true,
+   "detail": "arrow from [3930,2050] for 3 (raider at 11); the copy not applied (1); 50 refused"
+  },
+  {
+   "name": "combat_states_passed_on",
+   "ok": true,
+   "detail": "gone: 5002; health 64 and blocking shown to the others"
+  },
+  {
+   "name": "reconnect_mid_fight",
+   "ok": true,
+   "detail": "back with 1 enemy (raider at 11), the dead and gone not among them"
+  },
+  {
+   "name": "enemy_stream_24_to_8",
+   "ok": true,
+   "detail": "24 enemies at 10 updates a second for 3 s: each of 7 players got 30/30; 5189 B/s each"
+  },
+  {
+   "name": "soldiers_seen_by_everyone",
+   "ok": true,
+   "detail": "the host sees 3 of a's soldiers; a newcomer 3; a not sent its own"
+  },
+  {
+   "name": "guest_soldiers_blows_checked",
+   "ok": true,
+   "detail": "legionary's blow: raider at 10; too soon, 30 m away, more than an archer can do, an unknown soldier, a guest's trap: refused"
+  },
+  {
+   "name": "army_kill_is_its_owners",
+   "ok": true,
+   "detail": "fell to a's archer: told once to all, as a's army's (seat 2, soldier 2)"
+  },
+  {
+   "name": "host_enemies_bite_guest_soldiers",
+   "ok": true,
+   "detail": "bite on a's legionary (12); on the one 30 m away: refused"
+  },
+  {
+   "name": "party_news_and_purge_requests",
+   "ok": true,
+   "detail": "wave news to all; a guest's news refused; unknown news refused; a guest's purge request reached the host"
+  },
+  {
+   "name": "soldiers_leave_with_their_player",
+   "ok": true,
+   "detail": "cleared for the others: true"
+  }
+ ],
+ "measurements": {
+  "connections_1": {
+   "connect_ms": {
+    "n": 1,
+    "min": 14.49,
+    "p50": 14.49,
+    "p95": 14.49,
+    "max": 14.49,
+    "mean": 14.49
+   },
+   "rtt_ms": {
+    "n": 40,
+    "min": 1.62,
+    "p50": 2.2,
+    "p95": 3.79,
+    "max": 7.7,
+    "mean": 2.43
+   },
+   "server": {
+    "before": {
+     "rss_mb": 248.1,
+     "cpu_ticks": 256,
+     "processes": 3
+    },
+    "during": {
+     "rss_mb": 248.9,
+     "cpu_ticks": 269,
+     "processes": 3
+    }
+   }
+  },
+  "connections_2": {
+   "connect_ms": {
+    "n": 2,
+    "min": 10.68,
+    "p50": 10.68,
+    "p95": 10.68,
+    "max": 12.67,
+    "mean": 11.67
+   },
+   "rtt_ms": {
+    "n": 80,
+    "min": 0.96,
+    "p50": 2.02,
+    "p95": 3.85,
+    "max": 6.08,
+    "mean": 2.19
+   },
+   "server": {
+    "before": {
+     "rss_mb": 249.3,
+     "cpu_ticks": 270,
+     "processes": 3
+    },
+    "during": {
+     "rss_mb": 251.9,
+     "cpu_ticks": 293,
+     "processes": 3
+    }
+   }
+  },
+  "connections_4": {
+   "connect_ms": {
+    "n": 4,
+    "min": 9.07,
+    "p50": 10.91,
+    "p95": 11.86,
+    "max": 12.61,
+    "mean": 11.11
+   },
+   "rtt_ms": {
+    "n": 160,
+    "min": 0.67,
+    "p50": 2.07,
+    "p95": 3.76,
+    "max": 13.71,
+    "mean": 2.26
+   },
+   "server": {
+    "before": {
+     "rss_mb": 252.3,
+     "cpu_ticks": 296,
+     "processes": 3
+    },
+    "during": {
+     "rss_mb": 255.7,
+     "cpu_ticks": 327,
+     "processes": 3
+    }
+   }
+  },
+  "connections_8": {
+   "connect_ms": {
+    "n": 8,
+    "min": 7.54,
+    "p50": 8.5,
+    "p95": 22.45,
+    "max": 30.93,
+    "mean": 13.04
+   },
+   "rtt_ms": {
+    "n": 320,
+    "min": 0.64,
+    "p50": 1.95,
+    "p95": 5.28,
+    "max": 9.44,
+    "mean": 2.34
+   },
+   "server": {
+    "before": {
+     "rss_mb": 256.4,
+     "cpu_ticks": 328,
+     "processes": 3
+    },
+    "during": {
+     "rss_mb": 267.5,
+     "cpu_ticks": 370,
+     "processes": 3
+    }
+   }
+  },
+  "bandwidth_idle_8": {
+   "seconds": 30,
+   "per_player_bytes_per_s": {
+    "up": 7.3,
+    "down": 10.5
+   },
+   "server": {
+    "before": {
+     "rss_mb": 308.6,
+     "cpu_ticks": 448,
+     "processes": 3
+    },
+    "after": {
+     "rss_mb": 310.2,
+     "cpu_ticks": 478,
+     "processes": 3
+    },
+    "cpu_ticks_used": 30
+   }
+  },
+  "throughput_8x15": {
+   "seconds": 10.5,
+   "sent": 1200,
+   "answered": 1200,
+   "rate_limited": 0,
+   "messages_per_s_in": 114.6,
+   "messages_per_s_out": 114.6,
+   "per_player_bytes_per_s": {
+    "up": 700.3,
+    "down": 972.4
+   },
+   "server": {
+    "before": {
+     "rss_mb": 310.2,
+     "cpu_ticks": 478,
+     "processes": 3
+    },
+    "after": {
+     "rss_mb": 326.6,
+     "cpu_ticks": 567,
+     "processes": 3
+    },
+    "cpu_ticks_used": 89
+   }
+  },
+  "lobby_launch_2": {
+   "players": 2,
+   "all_told_ms": 40.1
+  },
+  "lobby_launch_4": {
+   "players": 4,
+   "all_told_ms": 40.6
+  },
+  "lobby_launch_8": {
+   "players": 8,
+   "all_told_ms": 41.1
+  },
+  "movement_2": {
+   "players": 2,
+   "hz": 12,
+   "seconds": 10.5,
+   "sent": 240,
+   "relayed": 240,
+   "expected_relayed": 240,
+   "relay_latency_ms": {
+    "n": 240,
+    "min": 0.81,
+    "p50": 1.72,
+    "p95": 3.29,
+    "max": 6.35,
+    "mean": 1.95
+   },
+   "per_player": {
+    "up_bytes_s": 1198.4,
+    "down_bytes_s": 1120.3,
+    "msgs_out_s": 11.4,
+    "msgs_in_s": 11.6
+   },
+   "room": {
+    "bytes_s_in": 2397,
+    "bytes_s_out": 2241,
+    "msgs_s_in": 22.8,
+    "msgs_s_out": 23.2
+   },
+   "server": {
+    "before": {
+     "rss_mb": 337.2,
+     "cpu_ticks": 654,
+     "processes": 3
+    },
+    "after": {
+     "rss_mb": 340,
+     "cpu_ticks": 704,
+     "processes": 3
+    },
+    "cpu_ticks_used": 50
+   }
+  },
+  "movement_4": {
+   "players": 4,
+   "hz": 12,
+   "seconds": 10.5,
+   "sent": 480,
+   "relayed": 1440,
+   "expected_relayed": 1440,
+   "relay_latency_ms": {
+    "n": 1440,
+    "min": 1.04,
+    "p50": 2.39,
+    "p95": 5.34,
+    "max": 7.13,
+    "mean": 2.93
+   },
+   "per_player": {
+    "up_bytes_s": 1197,
+    "down_bytes_s": 3271.6,
+    "msgs_out_s": 11.4,
+    "msgs_in_s": 34.3
+   },
+   "room": {
+    "bytes_s_in": 4788,
+    "bytes_s_out": 13086,
+    "msgs_s_in": 45.6,
+    "msgs_s_out": 137.2
+   },
+   "server": {
+    "before": {
+     "rss_mb": 340.6,
+     "cpu_ticks": 709,
+     "processes": 3
+    },
+    "after": {
+     "rss_mb": 346.5,
+     "cpu_ticks": 777,
+     "processes": 3
+    },
+    "cpu_ticks_used": 68
+   }
+  },
+  "movement_8": {
+   "players": 8,
+   "hz": 12,
+   "seconds": 10.5,
+   "sent": 960,
+   "relayed": 6720,
+   "expected_relayed": 6720,
+   "relay_latency_ms": {
+    "n": 6720,
+    "min": 1.29,
+    "p50": 5.24,
+    "p95": 9.34,
+    "max": 13.94,
+    "mean": 5.24
+   },
+   "per_player": {
+    "up_bytes_s": 1195,
+    "down_bytes_s": 7640.3,
+    "msgs_out_s": 11.4,
+    "msgs_in_s": 79.9
+   },
+   "room": {
+    "bytes_s_in": 9560,
+    "bytes_s_out": 61122,
+    "msgs_s_in": 91.2,
+    "msgs_s_out": 639.2
+   },
+   "server": {
+    "before": {
+     "rss_mb": 348,
+     "cpu_ticks": 783,
+     "processes": 3
+    },
+    "after": {
+     "rss_mb": 371.5,
+     "cpu_ticks": 895,
+     "processes": 3
+    },
+    "cpu_ticks_used": 112
+   }
+  },
+  "shared_world_2": {
+   "snapshot_bytes": 52,
+   "all_had_it_ms": 4
+  },
+  "gather_bandwidth_2": {
+   "seconds": 1.1,
+   "strikes_per_player": 3,
+   "strikes_per_s_room": 5.5,
+   "per_player_bytes_per_s": {
+    "up": 116,
+    "down": 440
+   },
+   "room_bytes_per_s": {
+    "in": 231,
+    "out": 881
+   },
+   "heartbeats_in_window": 0,
+   "server": {
+    "cpu_ms": 10,
+    "rss_mb": 377.2
+   }
+  },
+  "strike_2": {
+   "answer_ms": {
+    "n": 6,
+    "min": 2.04,
+    "p50": 2.38,
+    "p95": 3.06,
+    "max": 3.48,
+    "mean": 2.6
+   }
+  },
+  "shared_world_4": {
+   "snapshot_bytes": 52,
+   "all_had_it_ms": 3
+  },
+  "gather_bandwidth_4": {
+   "seconds": 1.1,
+   "strikes_per_player": 3,
+   "strikes_per_s_room": 11,
+   "per_player_bytes_per_s": {
+    "up": 115,
+    "down": 679
+   },
+   "room_bytes_per_s": {
+    "in": 460,
+    "out": 2717
+   },
+   "heartbeats_in_window": 1,
+   "server": {
+    "cpu_ms": 50,
+    "rss_mb": 378.9
+   }
+  },
+  "strike_4": {
+   "answer_ms": {
+    "n": 12,
+    "min": 1.42,
+    "p50": 3.74,
+    "p95": 7.58,
+    "max": 8.94,
+    "mean": 4.3
+   }
+  },
+  "shared_world_8": {
+   "snapshot_bytes": 52,
+   "all_had_it_ms": 2
+  },
+  "gather_bandwidth_8": {
+   "seconds": 2.5,
+   "strikes_per_player": 3,
+   "strikes_per_s_room": 9.6,
+   "per_player_bytes_per_s": {
+    "up": 50,
+    "down": 509
+   },
+   "room_bytes_per_s": {
+    "in": 403,
+    "out": 4071
+   },
+   "heartbeats_in_window": 4,
+   "server": {
+    "cpu_ms": 70,
+    "rss_mb": 382.7
+   }
+  },
+  "strike_8": {
+   "answer_ms": {
+    "n": 24,
+    "min": 2.79,
+    "p50": 8.48,
+    "p95": 944.5,
+    "max": 1397.95,
+    "mean": 211.11
+   }
+  },
+  "reconnect_recovery": {
+   "ms": 8,
+   "snapshot_bytes": 106,
+   "changes": 2
+  },
+  "big_world": {
+   "changes": 5000,
+   "host_upload_bytes": 84973,
+   "chunks": 8,
+   "everyone_ms": 37,
+   "newcomer_bytes": 84981,
+   "newcomer_ms": 15
+  },
+  "combat_2": {
+   "strike_answer_ms": {
+    "n": 2,
+    "min": 3.48,
+    "p50": 3.48,
+    "p95": 3.48,
+    "max": 3.87,
+    "mean": 3.68
+   }
+  },
+  "combat_4": {
+   "strike_answer_ms": {
+    "n": 4,
+    "min": 3.54,
+    "p50": 4,
+    "p95": 6.15,
+    "max": 6.58,
+    "mean": 5.07
+   }
+  },
+  "combat_8": {
+   "strike_answer_ms": {
+    "n": 8,
+    "min": 3.08,
+    "p50": 7.77,
+    "p95": 8.7,
+    "max": 9.13,
+    "mean": 6.86
+   }
+  },
+  "combat_load_24_enemies": {
+   "seconds": 3.3,
+   "updates_per_s": 10,
+   "per_player_down_bytes_per_s": 5189
+  }
+ },
+ "passed": 154,
+ "failed": 0
+}

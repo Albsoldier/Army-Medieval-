@@ -167,13 +167,18 @@ export async function verifyTicket(secret, ticket, { room, now = Date.now() } = 
 export function cleanKit(k) {
   if (!k || typeof k !== "object") return null;
   const r = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 0);
-  return { a: r(k.a, 1), p: r(k.p, 1), w: r(k.w, 3), q: r(k.q, 3), f: r(k.f, 2) };
+  const tier = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : -1);
+  // MP5: the spear's and sword's tiers (-1: none) and Quick Hands, for combat.
+  return { a: r(k.a, 1), p: r(k.p, 1), w: r(k.w, 3), q: r(k.q, 3), f: r(k.f, 2), sp: tier(k.sp, 15), sw: tier(k.sw, 15), qh: r(k.qh, 3) };
 }
 
 export function kitFromSave(save) {
   const tools = Array.isArray(save?.player?.tools) ? save.player.tools : [];
   const ranks = save?.progression?.ranks && typeof save.progression.ranks === "object" ? save.progression.ranks : {};
-  return cleanKit({ a: tools.includes("axe") ? 1 : 0, p: tools.includes("pickaxe") ? 1 : 0, w: ranks.woodcutter, q: ranks.quarryman, f: ranks.forager });
+  const gear = save?.player?.gear && typeof save.player.gear === "object" ? save.player.gear : {};
+  const spear = tools.includes("spear") || tools.includes("iron_spear") ? gear.spear : -1;
+  return cleanKit({ a: tools.includes("axe") ? 1 : 0, p: tools.includes("pickaxe") ? 1 : 0, w: ranks.woodcutter, q: ranks.quarryman, f: ranks.forager,
+    sp: spear, sw: gear.sword, qh: ranks.quick_hands });
 }
 
 // ---------- Messages ----------
@@ -242,6 +247,24 @@ export const CLIENT_TYPES = {
   // done by the host's game (cq), which answers (ca) with how many moved.
   cq: { o: "string", c: "ints", k: "string", a: "int", r: "int" },
   ca: { to: "int", r: "int", ok: "int", a: "int?", w: "string?" },
+  // MP5: combat. The host only: es (enemies appear: [id, kind, x*10, z*10]),
+  // ev (where they are: [id, x*10, z*10, facing*100, state]), ex (gone, not
+  // killed: ids), bt (enemy e bites the player in seat n), ad (soldiers and
+  // defences: d damage to enemy e, s source, r numbered, f where from).
+  // Anyone playing: at (a strike: request r, weapon w, targets g), cs (your own
+  // health 0-100, blocking, down).
+  es: { e: "rows" },
+  ev: { e: "rows" },
+  ex: { e: "ids" },
+  bt: { e: "int", n: "int", so: "int?" },   // so: one of that player's soldiers (its id)
+  ad: { e: "int", d: "int", s: "int", r: "int", f: "ints?", o: "int?" },   // o: the striking soldier's id
+  // MP5+: every player's soldiers, for everyone to see ([id, kind, x*10, z*10,
+  // facing*100, state, health %]; f: the whole army, else only changes), and the
+  // host's news for the party (k: camp cleared, purge started, a wave, purge over).
+  so: { s: "rows", f: "int?" },
+  nw: { k: "string", d: "string?", a: "int?", b: "int?" },
+  at: { r: "int", w: "int", g: "ids" },
+  cs: { h: "int", b: "int", d: "int" },
 };
 
 // Validates a raw incoming message (a string). Returns {msg} or {error}.
@@ -277,6 +300,8 @@ export function parseMessage(raw) {
       : base === "num" ? typeof val === "number" && Number.isFinite(val)
       : base === "ints" ? Array.isArray(val) && val.length <= 8 && val.every((x) => Number.isInteger(x) && Math.abs(x) <= 1e6)
       : base === "text" ? typeof val === "string" && val.length <= MAX_WORLD_MESSAGE
+      : base === "rows" ? Array.isArray(val) && val.length <= 64 && val.every((row) => Array.isArray(row) && row.length >= 1 && row.length <= 8 && row.every((x) => Number.isInteger(x) && Math.abs(x) < 2 ** 31))
+      : base === "ids" ? Array.isArray(val) && val.length <= 64 && val.every((x) => Number.isInteger(x) && x >= 0 && x < 2 ** 31)
       : base === "cells" ? Array.isArray(val) && val.length <= 200 && val.every((c) => Array.isArray(c) && c.length === 2 && c.every((x) => Number.isInteger(x) && x >= 0 && x < 1e5))
       : base === "vec3" ? Array.isArray(val) && val.length === 3 && val.every((x) => typeof x === "number" && Number.isFinite(x))
       : false;
@@ -376,7 +401,7 @@ export function validateLook(msg) {
 // MP2: a guest's request to the host to build (o "b": kind k on tile c, facing f)
 // or take down (o "d": whatever stands on tile c). The host's game decides.
 export function validateChest(msg) {
-  if (!["put", "take"].includes(msg.o) || !/^[a-z_]{1,24}$/.test(msg.k)) return "bad_request";
+  if (!["put", "take", "purge"].includes(msg.o) || !/^[a-z_]{1,24}$/.test(msg.k)) return "bad_request";   // (MP5+: purge: start the host's)
   if (msg.c.length !== 2 || msg.c.some((v) => v < 0 || v > 1023)) return "bad_request";
   if (msg.a < 1 || msg.a > 100000 || msg.r < 0 || msg.r >= 2 ** 31) return "bad_request";
   return "";

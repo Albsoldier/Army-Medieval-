@@ -36,6 +36,18 @@ var _body: CharacterModel
 ## Developers: ?enemyAI=0 (or --enemyAI=0) is the wolves' and raiders' AI as
 ## before (set by main.gd before any enemy is made).
 static var use_ai := true
+
+# MP5 (shared_combat.gd): in a multiplayer session every enemy has the room's id;
+# blows from soldiers and defences go to the room (net_hurt) and come back as
+# its result (net_apply). A guest's copy (net_proxy) has no AI: it goes where
+# the host's says, and is struck only through the room.
+var net_id := -1
+var net_proxy := false
+static var net_hurt: Callable = Callable()
+static var net_source := 0      # who is striking (set by the striker): 0 a soldier, 1 an archer, 2 a trap, 3 boiling oil
+static var net_striker: Node = null   # MP5+: the soldier striking (its id goes to the room)
+var _net_bypass := false
+var _net_routed := false
 ## Who this enemy is after (you, a soldier or a settler), chosen by main.gd
 ## every few tenths of a second rather than every frame, and kept unless
 ## another is clearly closer.
@@ -118,7 +130,7 @@ func _ready() -> void:
 
 ## Moves the wolf. Returns true when it bites the player this frame.
 func tick(delta: float, target: Vector2, fires: Array, night: bool) -> bool:
-	if dead:
+	if dead or net_proxy:
 		_body.tick(delta)
 		return false
 	bite_cooldown = maxf(bite_cooldown - delta, 0.0)
@@ -157,6 +169,11 @@ func tick(delta: float, target: Vector2, fires: Array, night: bool) -> bool:
 
 
 func hurt(damage: int, from: Vector2) -> void:
+	_net_routed = false
+	if net_id >= 0 and not _net_bypass and net_hurt.is_valid():
+		_net_routed = true
+		net_hurt.call(self, damage, from)   # MP5: the room decides; its result comes back as net_apply
+		return
 	ai_hit_from = from
 	ai_hit_age = 0.0
 	hp -= damage
@@ -184,6 +201,33 @@ func _animate(delta: float) -> void:
 	_body.tick(delta)
 	_body.play("idle" if use_ai and _ai_still else "run")
 	_body.flash(hurt_flash > 0.0)
+
+
+## MP5: the room's result of a blow: the health it says, with the blow's
+## flinch and knock-back as if struck here.
+func net_apply(new_hp: int, from: Vector2) -> void:
+	if dead:
+		return
+	_net_bypass = true
+	hurt(maxi(hp - new_hp, 0), from)
+	_net_bypass = false
+	hp = new_hp
+
+
+## MP5, a guest's copy: what the host's is doing (0 standing, 1 moving, 2 biting).
+func net_state(s: int) -> void:
+	_ai_still = s == 0
+	if s == 2 and _body != null:
+		_body.play_once("attack", 1.5)
+
+
+func net_follow(delta: float) -> void:
+	if dead:
+		_body.tick(delta)
+		return
+	hurt_flash = maxf(hurt_flash - delta, 0.0)
+	knock = Vector2.ZERO
+	_animate(delta)
 
 
 ## Plays the death animation; the caller removes the wolf afterwards.

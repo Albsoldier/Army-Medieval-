@@ -1,0 +1,75 @@
+{
+ "players": 4,
+ "steps": {
+  "everyone_has_a_sword_in_kit": true,
+  "enemy_seen_by_everyone": true,
+  "struck_together_falls_once": true,
+  "host_wolf_bites_through_room": true,
+  "refresh_mid_fight": true
+ },
+ "timeline": [
+  "103s everyone_has_a_sword_in_kit PASS true,true,true,true",
+  "104s enemy_seen_by_everyone PASS dire wolf 10000001: true,true,true,true",
+  "132s struck_together_falls_once PASS 1 round(s): blows that landed 1,0,1,1 (3 needed for 26); fell once for each 1,1,1,1; loot to 1 player",
+  "159s host_wolf_bites_through_room PASS bites taken by guests: 1,0,0 (the host's own bites stay in its game)",
+  "186s refresh_mid_fight PASS back with the grey wolf 10000002 as it is"
+ ],
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 9,
+ "combat_lines": [
+  [
+   "80s NET_TEST sword",
+   "103s NET_TEST wolf dire",
+   "103s NET_COMBAT enemy 10000001 dire hp 26",
+   "105s NET_TEST went to 10000001",
+   "129s NET_TEST struck near 10000001 (10 px)",
+   "130s NET_COMBAT hit 10000001 -10 hp 0 died",
+   "130s NET_COMBAT loot { \"hide\": 3.0, \"raw_meat\": 5.0 }",
+   "130s NET_COMBAT died 10000001 by seat 1",
+   "144s NET_TEST wolf grey",
+   "144s NET_COMBAT enemy 10000002 grey hp 3",
+   "148s NET_TEST dbg started true alive true modal false @Label@108:<Label#111098728135>",
+   "148s NET_TEST dbg wolf 10000002 grey at 8202,8227 night true target seat 2 d 10 party [\"2@8195,8220\", \"3@8195,8220\", \"4@8195,8220\"] me 8111,8527",
+   "153s NET_TEST dbg started true alive true modal false @Label@108:<Label#111098728135>",
+   "153s NET_TEST dbg wolf 10000002 grey at 8202,8227 night true target seat 2 d 10 party [\"2@8195,8220\", \"3@8195,8220\", \"4@8195,8220\"] me 8111,8527",
+   "156s NET_TEST dbg started true alive true modal false @Label@108:<Label#111098728135>",
+   "156s NET_TEST dbg wolf 10000002 grey at 8202,8227 night true target seat 2 d 10 party [\"2@8195,8220\", \"3@8195,8220\", \"4@8195,8220\"] me 8111,8527",
+   "159s NET_COMBAT bite 10000002 on seat 2",
+   "176s NET_COMBAT bite 10000002 on seat 3"
+  ],
+  [
+   "80s NET_TEST sword",
+   "104s NET_COMBAT enemy 10000001 dire hp 26",
+   "105s NET_TEST went to 10000001",
+   "130s NET_TEST struck near 10000001 (10 px)",
+   "131s NET_COMBAT died 10000001 by seat 1",
+   "146s NET_COMBAT enemy 10000002 grey hp 3",
+   "159s NET_COMBAT bitten 12.0",
+   "186s NET_COMBAT enemy 10000002 grey hp 3"
+  ],
+  [
+   "79s NET_TEST sword",
+   "104s NET_COMBAT enemy 10000001 dire hp 26",
+   "105s NET_TEST went to 10000001",
+   "129s NET_TEST struck near 10000001 (10 px)",
+   "130s NET_COMBAT hit 10000001 -10 hp 6",
+   "130s NET_COMBAT died 10000001 by seat 1",
+   "145s NET_COMBAT enemy 10000002 grey hp 3",
+   "176s NET_COMBAT bitten 12.0"
+  ],
+  [
+   "80s NET_TEST sword",
+   "97s NET_TEST sword",
+   "104s NET_COMBAT enemy 10000001 dire hp 26",
+   "105s NET_TEST went to 10000001",
+   "129s NET_TEST struck near 10000001 (10 px)",
+   "130s NET_COMBAT hit 10000001 -10 hp 16",
+   "130s NET_COMBAT died 10000001 by seat 1",
+   "145s NET_COMBAT enemy 10000002 grey hp 3"
+  ]
+ ],
+ "ok": true
+}

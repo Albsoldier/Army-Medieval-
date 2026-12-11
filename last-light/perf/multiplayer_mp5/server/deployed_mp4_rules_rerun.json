@@ -1,0 +1,92 @@
+{
+ "base": "https://<worker host>",
+ "deployed": true,
+ "short_timings": false,
+ "started": "2026-12-11T14:35:11.282Z",
+ "scenarios": [
+  {
+   "name": "duplicate_request_same_answer",
+   "ok": true,
+   "detail": "first 1, again 1 (again flag), changes seen after: 0"
+  },
+  {
+   "name": "older_request_refused",
+   "ok": true,
+   "detail": "old_request"
+  },
+  {
+   "name": "strikes_too_quick_refused",
+   "ok": true,
+   "detail": "too_fast"
+  },
+  {
+   "name": "strike_too_far_refused",
+   "ok": true,
+   "detail": "too_far (9.2 m)"
+  },
+  {
+   "name": "strike_on_nothing_refused",
+   "ok": true,
+   "detail": "nothing_there"
+  },
+  {
+   "name": "strike_off_the_island_refused",
+   "ok": true,
+   "detail": "bad_cell"
+  },
+  {
+   "name": "made_up_amount_refused",
+   "ok": true,
+   "detail": "unknown_field"
+  },
+  {
+   "name": "bushes_follow_the_season",
+   "ok": true,
+   "detail": "winter winter; autumn berries x5"
+  },
+  {
+   "name": "felled_tree_grows_back_on_host_day",
+   "ok": true,
+   "detail": "back true on day 15 (felled day 10 + 5); guest's day refused true"
+  },
+  {
+   "name": "cleared_ground_not_gatherable",
+   "ok": true,
+   "detail": "nothing_there; guest clearing: not_host"
+  },
+  {
+   "name": "find_told_once",
+   "ok": true,
+   "detail": "SRG0 found shipwreck-0; host told 1 time(s)"
+  },
+  {
+   "name": "place_searched_once",
+   "ok": true,
+   "detail": "first: {\"iron\":2,\"wood\":8,\"cooked_meat\":2}; second: already_taken; others told true"
+  },
+  {
+   "name": "place_search_checked",
+   "ok": true,
+   "detail": "shrine nothing_to_take; unknown no_such_place; far too_far"
+  },
+  {
+   "name": "reconnect_gets_current_world",
+   "ok": true,
+   "detail": "2 changes, 1 searched, 1 found, in 1894 ms (106 bytes); no old answers replayed"
+  },
+  {
+   "name": "world_carries_on_with_new_host",
+   "ok": true,
+   "detail": "new host seat 2; world asked for again false; strike after: ok; new host's clock reaches others true"
+  }
+ ],
+ "measurements": {
+  "reconnect_recovery": {
+   "ms": 1894,
+   "snapshot_bytes": 106,
+   "changes": 2
+  }
+ },
+ "passed": 15,
+ "failed": 0
+}

@@ -138,7 +138,7 @@ func _piece() -> Node3D:
 ## Raiders ignore fires and daylight. Camp guards go back to camp when you
 ## run too far from it.
 func tick(delta: float, target: Vector2, _fires: Array, _night: bool) -> bool:
-	if dead:
+	if dead or net_proxy:
 		_body.tick(delta)
 		return false
 	bite_cooldown = maxf(bite_cooldown - delta, 0.0)
@@ -213,8 +213,18 @@ func _animate(delta: float) -> void:
 ## hit reaction; the damage and knock-back are wolf.gd's, unchanged).
 func hurt(damage: int, from: Vector2) -> void:
 	super.hurt(damage, from)
+	if _net_routed:
+		return   # (MP5: the room's result brings the flinch)
 	if CombatAnims.enabled and hp > 0 and _body.has_action("hit"):
 		_body.play_once("hit", 1.3)
+
+
+## MP5, a guest's copy: what the host's raider is doing.
+func net_state(s: int) -> void:
+	_moving = s == 1
+	_on_guard = s == 0
+	if s == 2 and _body != null and _body.has_action("attack"):
+		_body.play_once("attack", 1.4)
 
 
 func die() -> float:

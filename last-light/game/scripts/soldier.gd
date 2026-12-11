@@ -395,6 +395,8 @@ func tick(delta: float, leader: Vector2, leader_facing: Vector2, wolves: Array) 
 			if _cooldown <= 0.0:
 				_cooldown = float(stats["cooldown"])
 				_strike(target)
+				Wolf.net_source = 1 if kind == "archer" else 0   # (MP5: an archer's arrow, for the others' view)
+				Wolf.net_striker = self
 				target.hurt(damage(), pos)
 				if target.hp <= 0:
 					killed = target
@@ -420,6 +422,47 @@ func tick(delta: float, leader: Vector2, leader_facing: Vector2, wolves: Array) 
 			worked = true
 	_animate(delta)
 	return killed
+
+
+# ---------- MP5+: another player's soldier, as a copy (no AI) ----------
+
+var net_proxy := false
+
+
+## Goes where its player's game says (shared_combat.gd sets its goal).
+func net_follow(delta: float) -> void:
+	if dead:
+		_body.tick(delta)
+		return
+	var goal: Vector2 = get_meta("goal", pos)
+	_moving = pos.distance_to(goal) > 1.5
+	pos = goal if pos.distance_to(goal) > 120.0 else pos.lerp(goal, minf(delta * 8.0, 1.0))
+	_hurt = maxf(_hurt - delta, 0.0)
+	_thrust = maxf(_thrust - delta * 4.0, 0.0)
+	_animate(delta)
+
+
+## Its strike, as its player's game played it.
+func net_strike() -> void:
+	match kind:
+		"archer":
+			_body.play_once("slash", 2.2)
+		"cavalry":
+			_thrust = 1.0
+		_:
+			_engaged = true
+			if _ss:
+				_body.play_once("ss_thrust" if _strikes % 2 == 0 else "ss_thrust_high", 1.0)
+				_strikes += 1
+			elif _combat:
+				_body.play_once("thrust", 1.0)
+			else:
+				_body.play_once("slash", 1.6)
+
+
+## Public for MP5+: a kill counted for its rank (the room confirmed it).
+func count_kill() -> void:
+	_add_kill()
 
 
 func _add_kill() -> void:

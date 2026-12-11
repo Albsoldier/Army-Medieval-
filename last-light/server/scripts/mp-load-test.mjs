@@ -1072,6 +1072,257 @@ async function scenarioSharedKit() {
   void bw;
 }
 
+// ---------- MP5: cooperative combat ----------
+
+let atR = 5_000_000;
+const [bx, bz] = (() => { try { return findProps("tree", 1)[0]; } catch { return [500, 500]; } })();   // (land, from the island table)
+const X = (d) => bx * 10 + d;   // positions in tenths of a metre near where the players stand (bx, bz)
+const Z = (d) => bz * 10 + d;
+function strike(c, w, targets, r = ++atR) {
+  c.send({ v: 1, t: "at", r, w, g: targets });
+  return c.wait((m) => m.t === "ar" && m.r === r && !m.again, 5000);
+}
+
+// A started room: a host (running the enemies) and n-1 players, each with a kit.
+async function combatRoom(n, prefix, kit = { sp: 2, sw: 1, a: 1, qh: 0 }) {
+  const hostP = await newPlayer(`${prefix}Host`);
+  const room = await createRoom(hostP, { quick: true, public: true });
+  const host = new Client(`${prefix}host`);
+  const hw = await host.join(room, hostP, { kit });
+  const players = [host];
+  const seats = [hw.you.n];
+  for (let i = 1; i < n; i++) {
+    const p = await newPlayer(`${prefix}P${i}`);
+    const c = new Client(`${prefix}p${i}`);
+    c.player = p;
+    const w = await c.join(room, p, { kit });
+    players.push(c);
+    seats.push(w.you.n);
+  }
+  return { room, host, players, seats };
+}
+
+async function scenarioCombat(n) {
+  const { host, players, seats } = await combatRoom(n, `C${n}`);
+  // Everyone stands at (300, 300) m; the host's game has a timber wolf (10 health) beside them.
+  for (const c of players) await standAt(c, bx, bz);
+  const id = 1000 + n;
+  host.send({ v: 1, t: "es", e: [[id, 1, X(5), Z(8)]] });
+  const seen = await Promise.all(players.slice(1).map((c) => c.wait((m) => m.t === "es" && m.e.some((r) => r[0] === id))));
+  check(`enemy_reaches_everyone_${n}`, seen.every((m) => m && m.e.find((r) => r[0] === id)[4] === 10), `${seen.filter(Boolean).length}/${n - 1} players got it, health 10`);
+  // Where it is, ten times a second for a second: everyone sees it move.
+  const t0 = performance.now();
+  for (let k = 0; k < 10; k++) {
+    host.send({ v: 1, t: "ev", e: [[id, X(5) + k, Z(8), 157, 1]] });
+    await sleep(100);
+  }
+  const moved = players.slice(1).map((c) => c.msgs.filter((m) => m.t === "ev" && m.e.some((r) => r[0] === id)).length);
+  check(`enemy_moves_for_everyone_${n}`, moved.every((k) => k === 10), `updates seen ${moved.join(",")} of 10 (${(performance.now() - t0).toFixed(0)} ms)`);
+  // Everyone strikes it at once with a steel sword (10): one blow kills it; it dies once; its loot once.
+  const lat = [];
+  const answers = await Promise.all(players.map(async (c) => {
+    const s = performance.now();
+    const a = await strike(c, 3, [id]);
+    lat.push(performance.now() - s);
+    return a;
+  }));
+  await sleep(400);
+  const killed = answers.filter((a) => a?.h?.some((h) => h[0] === id && h[3] === 1));
+  const missed = answers.filter((a) => a?.x?.includes(id));
+  const deaths = players.map((c) => c.msgs.filter((m) => m.t === "ed" && m.e === id).length);
+  const loots = answers.filter((a) => a?.l);
+  check(`same_enemy_at_once_${n}`, killed.length === 1 && missed.length === n - 1 && deaths.every((d) => d === 1) && loots.length === 1 && loots[0].l.hide === 2,
+    `${n} at once: ${killed.length} killing blow, ${missed.length} too late; death told ${deaths.join(",")}; loot ${JSON.stringify(loots[0]?.l)} once`);
+  // A dire wolf (26): everyone with an iron spear (5): the blows add up; the right one kills.
+  const id2 = 2000 + n;
+  host.send({ v: 1, t: "es", e: [[id2, 2, X(4), Z(4)]] });
+  await sleep(300);
+  const rounds = [];
+  for (let k = 0; k < 6 && !rounds.some((r) => r.some((a) => a?.h?.some((h) => h[3] === 1))); k++) {
+    rounds.push(await Promise.all(players.map((c) => strike(c, 2, [id2]))));
+    await sleep(350);
+  }
+  const blows = rounds.flat().filter((a) => a?.h?.length).length;
+  const last = rounds.flat().find((a) => a?.h?.some((h) => h[3] === 1));
+  check(`blows_add_up_${n}`, blows === Math.ceil(26 / 5) && !!last, `${blows} spear blows of 5 brought down 26 health`);
+  results.measurements[`combat_${n}`] = { strike_answer_ms: stats(lat) };
+  for (const c of players) c.close();
+  void seats;
+}
+
+async function scenarioCombatRules() {
+  const { room, host, players, seats } = await combatRoom(3, "CR", { sp: -1, sw: 1, a: 0, qh: 0 });
+  const [, a, b] = players;
+  for (const c of players) await standAt(c, bx, bz);
+  host.send({ v: 1, t: "es", e: [[5001, 4, X(5), Z(5)], [5002, 0, X(350), Z(350)], [5003, 3, X(6), Z(2)]] });   // a raider chief (45), a far grey wolf, a raider
+  await a.wait((m) => m.t === "es");
+  // Weapons from the saved kit: a sword (10) yes; a spear and an axe not in the save: refused.
+  const sword = await strike(a, 3, [5001]);
+  await sleep(300);
+  const spear = await strike(a, 2, [5001]);
+  await sleep(300);
+  const axe = await strike(a, 1, [5001]);
+  check("weapon_from_saved_kit", sword?.h?.[0]?.[1] === 10 && sword.h[0][2] === 35 && spear?.w === "no_weapon" && axe?.w === "no_weapon",
+    `sword: -${sword?.h?.[0]?.[1]} (chief at ${sword?.h?.[0]?.[2]}); spear not saved: ${spear?.w}; axe not saved: ${axe?.w}`);
+  // Too soon after the last; out of reach; a target that isn't there.
+  await sleep(300);
+  const r1 = await strike(a, 3, [5001]);
+  const soon = await strike(a, 3, [5001]);
+  await sleep(300);
+  const far = await strike(a, 3, [5002]);
+  await sleep(300);
+  const ghost = await strike(a, 3, [99999]);
+  check("strikes_checked", r1?.h?.length === 1 && soon?.w === "too_soon" && far?.x?.includes(5002) && !far.h.length && ghost?.x?.includes(99999),
+    `too soon: ${soon?.w}; 35 m away: missed; no such enemy: missed`);
+  // The same request again: the same answer, no second blow; an older one refused; no damage from a player.
+  await sleep(300);
+  const r = ++atR;
+  const first = await strike(a, 3, [5001], r);
+  a.send({ v: 1, t: "at", r, w: 3, g: [5001] });
+  const again = await a.wait((m) => m.t === "ar" && m.r === r && m.again === 1);
+  await sleep(300);
+  const hpAfter = (await strike(b, 3, [5001]))?.h?.[0]?.[2];
+  a.send({ v: 1, t: "at", r: r - 100000, w: 3, g: [5001] });
+  const old = await a.wait((m) => m.t === "ar" && m.r === r - 100000);
+  a.send({ v: 1, t: "at", r: ++atR, w: 3, g: [5001], d: 999 });
+  const forged = await a.wait((m) => m.t === "error" && m.code === "unknown_field");
+  check("duplicate_and_forged_strikes", first?.h?.[0]?.[2] === 15 && again?.h?.[0]?.[2] === 15 && hpAfter === 5 && old?.w === "old_request" && !!forged,
+    `first left ${first?.h?.[0]?.[2]}, the copy changed nothing (next blow left ${hpAfter}); older: ${old?.w}; damage from a player: ${forged?.code}`);
+  // The chief falls to the next blow: then no more blows; one death told.
+  await sleep(300);
+  const kill = await strike(a, 3, [5001]);
+  await sleep(300);
+  const onDead = await strike(a, 3, [5001]);
+  check("no_blows_on_the_dead", kill?.h?.[0]?.[3] === 1 && onDead?.x?.includes(5001) && players.every((c) => c.msgs.filter((m) => m.t === "ed" && m.e === 5001).length === 1),
+    `blow on the dead: missed; death told once to each`);
+  // Bites: the host's raider bites player b (14): b's game told; too soon, too far, a guest biting: refused.
+  host.send({ v: 1, t: "bt", e: 5003, n: seats[2] });
+  const hb = await b.wait((m) => m.t === "hb");
+  host.send({ v: 1, t: "bt", e: 5003, n: seats[2] });
+  const soonBite = await host.wait((m) => m.t === "error" && m.code === "bite_too_soon");
+  host.send({ v: 1, t: "bt", e: 5002, n: seats[2] });
+  const farBite = await host.wait((m) => m.t === "error" && m.code === "bite_too_far");
+  a.send({ v: 1, t: "bt", e: 5003, n: seats[2] });
+  const guestBite = await a.wait((m) => m.t === "error" && m.code === "not_host");
+  check("bites_checked", hb?.d === 14 && hb.e === 5003 && !a.msgs.some((m) => m.t === "hb") && !!soonBite && !!farBite && !!guestBite,
+    `bite reached that player only (${hb?.d}); too soon, too far and a guest's bite refused`);
+  // The host's archer (3) and trap: the arrow's origin goes to everyone; a blow too big, a copy, a guest's: refused.
+  host.send({ v: 1, t: "ad", e: 5003, d: 3, s: 1, r: 1, f: [X(40), Z(10)] });
+  const eh = await a.wait((m) => m.t === "eh" && m.s === 1);
+  host.send({ v: 1, t: "ad", e: 5003, d: 3, s: 1, r: 1, f: [X(40), Z(10)] });
+  host.send({ v: 1, t: "ad", e: 5003, d: 50, s: 2, r: 2 });
+  const big = await host.wait((m) => m.t === "error" && m.code === "bad_blow");
+  a.send({ v: 1, t: "ad", e: 5003, d: 3, s: 0, r: 9 });
+  await sleep(400);
+  const archerHits = b.msgs.filter((m) => m.t === "eh" && m.s === 1).length;
+  check("soldiers_blows_checked", eh?.h?.[0]?.[2] === 11 && eh.a?.[0] === X(40) && archerHits === 1 && !!big,
+    `arrow from ${JSON.stringify(eh?.a)} for 3 (raider at ${eh?.h?.[0]?.[2]}); the copy not applied (${archerHits}); 50 refused`);
+  // Gone without falling (daylight): everyone told.
+  host.send({ v: 1, t: "ex", e: [5002] });
+  const ex = await b.wait((m) => m.t === "ex");
+  // Health, block and fall: passed on.
+  a.send({ v: 1, t: "cs", h: 64, b: 1, d: 0 });
+  const cp = await b.wait((m) => m.t === "cp" && m.n === seats[1]);
+  check("combat_states_passed_on", ex?.e?.[0] === 5002 && cp?.h === 64 && cp.b === 1, `gone: ${ex?.e}; health 64 and blocking shown to the others`);
+  // Reconnecting mid-fight: the enemies as they are now (the raider at 11).
+  b.close();
+  const back = new Client("CRback");
+  await back.join(room, players[2].player, { kit: { sw: 1 } });
+  const snap = await back.wait((m) => m.t === "es" && m.all === 1);
+  const row = snap?.e?.find((r) => r[0] === 5003);
+  check("reconnect_mid_fight", row?.[4] === 11 && !snap.e.some((r) => r[0] === 5001 || r[0] === 5002), `back with ${snap?.e?.length} enemy (raider at ${row?.[4]}), the dead and gone not among them`);
+  for (const c of [host, a, back]) c.close();
+}
+
+// MP5+: everyone's soldiers, and the party's news.
+async function scenarioArmies() {
+  const { room, host, players, seats } = await combatRoom(3, "CA");
+  const [, a, b] = players;
+  for (const c of players) await standAt(c, bx, bz);
+  host.send({ v: 1, t: "es", e: [[8001, 3, X(5), Z(5)]] });   // a raider (14)
+  await a.wait((m) => m.t === "es");
+  // Player a's army: a legionary beside the raider, an archer 7 m off, a legionary 30 m away.
+  a.send({ v: 1, t: "so", f: 1, s: [[1, 0, X(10), Z(5), 0, 1, 100], [2, 1, X(75), Z(5), 0, 0, 100], [3, 0, X(300), Z(300), 0, 0, 100]] });
+  const seenHost = await host.wait((m) => m.t === "sp" && m.n === seats[1]);
+  const late = new Client("CAlate");
+  await late.join(room, await newPlayer("CALate"));
+  const seenLate = await late.wait((m) => m.t === "sp" && m.n === seats[1] && m.f === 1);
+  check("soldiers_seen_by_everyone", seenHost?.s?.length === 3 && seenLate?.s?.length === 3 && !a.msgs.some((m) => m.t === "sp" && m.n === seats[1]),
+    `the host sees ${seenHost?.s?.length} of a's soldiers; a newcomer ${seenLate?.s?.length}; a not sent its own`);
+  // A guest's soldiers strike the host's raider: checked against each soldier.
+  a.send({ v: 1, t: "ad", e: 8001, d: 4, s: 0, r: 1, o: 1 });
+  const hit = await b.wait((m) => m.t === "eh" && m.o === 1);
+  a.send({ v: 1, t: "ad", e: 8001, d: 4, s: 0, r: 2, o: 1 });
+  const soon = await a.wait((m) => m.t === "error" && m.code === "too_soon");
+  a.send({ v: 1, t: "ad", e: 8001, d: 4, s: 0, r: 3, o: 3 });
+  const far = await a.wait((m) => m.t === "error" && m.code === "out_of_reach");
+  a.send({ v: 1, t: "ad", e: 8001, d: 6, s: 1, r: 4, o: 2 });
+  const big = await a.wait((m) => m.t === "error" && m.code === "bad_blow");
+  a.send({ v: 1, t: "ad", e: 8001, d: 4, s: 0, r: 5, o: 77 });
+  const ghost = await a.wait((m) => m.t === "error" && m.code === "no_such_soldier");
+  a.send({ v: 1, t: "ad", e: 8001, d: 5, s: 2, r: 6 });
+  const trap = await a.wait((m) => m.t === "error" && m.code === "bad_blow" && m !== big);
+  check("guest_soldiers_blows_checked", hit?.h?.[0]?.[2] === 10 && hit.n === seats[1] && !!soon && !!far && !!big && !!ghost && !!trap,
+    `legionary's blow: raider at ${hit?.h?.[0]?.[2]}; too soon, 30 m away, more than an archer can do, an unknown soldier, a guest's trap: refused`);
+  // The archer finishes it (4 + 4 + ... ): the death is the army's, its owner's.
+  let died = null;
+  for (let k = 0; k < 4 && !died; k++) {
+    await sleep(1000);
+    a.send({ v: 1, t: "ad", e: 8001, d: 4, s: 1, r: 10 + k, o: 2, f: [X(75), Z(5)] });
+    died = await a.wait((m) => m.t === "ed" && m.e === 8001, 1500);
+  }
+  await sleep(400);
+  check("army_kill_is_its_owners", died?.n === seats[1] && died.a === 1 && died.o === 2 && players.every((c) => c.msgs.filter((m) => m.t === "ed" && m.e === 8001).length === 1),
+    `fell to a's archer: told once to all, as a's army's (seat ${died?.n}, soldier ${died?.o})`);
+  // The host's wolf bites a's legionary: a's game told, with which soldier; too far: refused.
+  host.send({ v: 1, t: "es", e: [[8002, 0, X(11), Z(5)]] });
+  await a.wait((m) => m.t === "es" && m.e.some((r) => r[0] === 8002));
+  host.send({ v: 1, t: "bt", e: 8002, n: seats[1], so: 1 });
+  const hb = await a.wait((m) => m.t === "hb" && m.so === 1);
+  host.send({ v: 1, t: "bt", e: 8002, n: seats[1], so: 3 });
+  const tooFar = await host.wait((m) => m.t === "error" && m.code === "bite_too_far");
+  check("host_enemies_bite_guest_soldiers", hb?.d === 12 && !!tooFar, `bite on a's legionary (${hb?.d}); on the one 30 m away: refused`);
+  // The host's news reaches the party; a guest can't send news.
+  host.send({ v: 1, t: "nw", k: "wave", d: "north", a: 2, b: 4 });
+  const nw = await b.wait((m) => m.t === "nw" && m.k === "wave");
+  a.send({ v: 1, t: "nw", k: "purge", a: 9 });
+  const nh = await a.wait((m) => m.t === "error" && m.code === "not_host");
+  host.send({ v: 1, t: "nw", k: "lies" });
+  const bad = await host.wait((m) => m.t === "error" && m.code === "bad_news");
+  // A guest asks the host's game to start the purge.
+  b.send({ v: 1, t: "cq", o: "purge", c: [500, 500], k: "gold", a: 1, r: 3 });
+  const pq = await host.wait((m) => m.t === "cq" && m.o === "purge");
+  check("party_news_and_purge_requests", nw?.d === "north" && nw.a === 2 && !!nh && !!bad && pq?.n === seats[2],
+    `wave news to all; a guest's news refused; unknown news refused; a guest's purge request reached the host`);
+  // A player leaves: their soldiers go for everyone.
+  a.send({ v: 1, t: "leave" });
+  const gone = await host.wait((m) => m.t === "sp" && m.n === seats[1] && m.f === 1 && m.s.length === 0);
+  check("soldiers_leave_with_their_player", !!gone, `cleared for the others: ${!!gone}`);
+  for (const c of [host, b, late]) c.close();
+}
+
+// Many enemies moving: what the room passes on, per player.
+async function scenarioCombatLoad() {
+  const { host, players } = await combatRoom(8, "CL");
+  const ids = Array.from({ length: 24 }, (_, i) => 7000 + i);
+  host.send({ v: 1, t: "es", e: ids.slice(0, 20).map((id, i) => [id, i % 5, X(0) + i * 10, Z(0)]) });
+  host.send({ v: 1, t: "es", e: ids.slice(20).map((id, i) => [id, 0, X(300) + i * 10, Z(0)]) });
+  await sleep(300);
+  const b0 = players.map((c) => c.bytesIn);
+  const t0 = performance.now();
+  for (let k = 0; k < 30; k++) {
+    host.send({ v: 1, t: "ev", e: ids.map((id, i) => [id, X(0) + i * 10 + k, Z(0) + k, 157, 1]) });
+    await sleep(100);
+  }
+  await sleep(300);
+  const secs = (performance.now() - t0) / 1000;
+  const down = players.slice(1).map((c, i) => (c.bytesIn - b0[i + 1]) / secs);
+  const got = players.slice(1).map((c) => c.msgs.filter((m) => m.t === "ev").length);
+  results.measurements.combat_load_24_enemies = { seconds: +secs.toFixed(1), updates_per_s: 10, per_player_down_bytes_per_s: Math.round(down.reduce((a, b) => a + b, 0) / down.length) };
+  check("enemy_stream_24_to_8", got.every((g) => g === 30), `24 enemies at 10 updates a second for 3 s: each of 7 players got ${got[0]}/30; ${results.measurements.combat_load_24_enemies.per_player_down_bytes_per_s} B/s each`);
+  for (const c of players) c.close();
+}
+
 const LOOT_KINDS = ["lighthouse", "shipwreck", "ruins", "cave", "camp", "hoard"];
 
 
@@ -1374,6 +1625,10 @@ const run = async () => {
     if (only("rules")) await scenarioSharedRules();
     if (only("bigworld")) await scenarioSharedBigWorld();
     if (only("kit")) await scenarioSharedKit();
+    if (only("combat")) for (const n of [2, 4, 8]) await scenarioCombat(n);
+    if (only("crules")) await scenarioCombatRules();
+    if (only("cload")) await scenarioCombatLoad();
+    if (only("armies")) await scenarioArmies();
   }
   results.passed = pass;
   results.failed = fail;

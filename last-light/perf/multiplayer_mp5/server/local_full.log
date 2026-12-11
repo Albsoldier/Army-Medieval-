@@ -1,0 +1,155 @@
+MP_TEST connections_1 PASS welcomed 1/1, members 1, presence heard 1/1, pongs 40/40
+MP_TEST connections_2 PASS welcomed 2/2, members 2, presence heard 2/2, pongs 80/80
+MP_TEST connections_4 PASS welcomed 4/4, members 4, presence heard 4/4, pongs 160/160
+MP_TEST connections_8 PASS welcomed 8/8, members 8, presence heard 8/8, pongs 320/320
+MP_TEST auth_forged_signature_refused PASS bad_ticket, close 4401
+MP_TEST auth_expired_refused PASS ticket_expired, close 4401
+MP_TEST auth_wrong_room_refused PASS wrong_room, close 4401
+MP_TEST auth_garbage_refused PASS bad_ticket, close 4401
+MP_TEST auth_ticket_replay_refused PASS ticket_used
+MP_TEST message_before_auth_refused PASS not_authenticated
+MP_TEST unsupported_version_refused PASS unsupported_version
+MP_TEST invalid_room_code_refused PASS opened false, http 400
+MP_TEST unknown_room_refused PASS no_such_room, close 4404 no_such_room
+MP_TEST create_room_needs_a_ticket PASS 401
+MP_TEST ninth_player_refused_room_full PASS room_full, close 4403
+MP_TEST duplicate_join_replaces_old_session PASS welcome welcome, members 8, old closed 4409
+MP_TEST simultaneous_joins_never_exceed_8 PASS seated 8, refused room_full 4, room has 8
+MP_TEST open_socket_cap PASS socket 25 refused (24 open)
+MP_TEST disconnect_and_reconnect_keep_the_seat PASS away true, rejoined welcome with 2, back true
+MP_TEST browser_refresh_takes_over_the_seat PASS members 2, old closed 4409
+MP_TEST network_interruption_then_reconnect PASS away true, rejoined welcome
+MP_TEST malformed_messages_refused PASS malformed,unknown_type,bad_field,unknown_field
+MP_TEST oversized_message_refused PASS too_large
+MP_TEST repeated_bad_messages_close_the_socket PASS 4400
+MP_TEST excessive_rate_limited_then_closed PASS pongs 39, limited true, close 4429
+MP_TEST throughput_8_players_15_per_s PASS 1200/1200 answered, 0 limited
+MP_TEST snapshot_for_newcomer PASS states [[2,[302,4,312],1],[1,[300,4,310],0]], seats 1,2,3
+MP_TEST newcomer_state_reaches_others PASS {"v":1,"t":"pm","n":3,"p":[305,4,305],"y":0,"s":0,"f":8,"q":1,"st":1797021718130,"_at":56451.611162}
+MP_TEST leave_names_the_seat PASS {"id":"test-1570-64","name":"Late","n":3}
+MP_TEST impersonation_field_refused PASS unknown_field 
+MP_TEST out_of_bounds_refused PASS bad_move out_of_bounds
+MP_TEST too_fast_refused PASS bad_move too_fast
+MP_TEST open_sea_on_foot_refused PASS bad_move in_the_sea
+MP_TEST bad_state_refused PASS bad_move bad_state
+MP_TEST stale_sequence_refused PASS bad_move stale
+MP_TEST nan_position_refused PASS bad_field 
+MP_TEST refused_moves_not_relayed PASS relayed after the first: 0
+MP_TEST teleport_relayed_with_server_seat PASS {"v":1,"t":"pm","n":1,"p":[300,2,310],"y":0,"s":0,"f":8,"q":10,"st":1797021726480,"_at":64802.000878}
+MP_TEST open_sea_in_a_boat_relayed PASS [500,0.5,20]
+MP_TEST move_before_auth_refused PASS not_authenticated
+MP_TEST move_flood_limited_then_closed PASS relayed 2 of 120, close 4429
+MP_TEST look_relayed PASS {"v":1,"t":"pl","n":1,"a":[1,3,1,0],"g":[2,-1,1,0],"h":5,"_at":67967.498114}
+MP_TEST bad_look_refused PASS bad_look
+MP_TEST host_world_relayed PASS 9616 bytes in 2 chunks; same: true
+MP_TEST guest_cannot_send_world PASS not_host
+MP_TEST newcomer_gets_host_world PASS world same true; host seat 1; looks [{"n":1,"a":[1,3,1,0],"g":[2,-1,1,0],"h":5}]
+MP_TEST build_request_reaches_host PASS {"v":1,"t":"bq","n":2,"o":"b","k":"cottage","c":[510,490],"f":1,"r":42,"_at":67977.441542}
+MP_TEST build_answer_to_that_guest_only PASS {"v":1,"t":"ba","r":42,"ok":1,"w":"","_at":67978.389334}
+MP_TEST guest_cannot_answer PASS not_host
+MP_TEST host_away_answered PASS {"v":1,"t":"ba","r":43,"ok":0,"w":"host_away","_at":68783.456885}
+MP_TEST private_lobby_created PASS room V7HHHN, invite V7HHHN-A…
+MP_TEST host_in_lobby PASS {"phase":"lobby","name":"Ember Hall","min":2}
+MP_TEST join_with_invite PASS welcome
+MP_TEST join_without_invite_refused PASS bad_invite
+MP_TEST wrong_invite_refused PASS bad_invite
+MP_TEST private_not_listed PASS 6 listed
+MP_TEST lobby_shows_players PASS [["LHost",true,false,false],["LGuest1",false,false,false]]
+MP_TEST guest_cannot_start PASS not_host
+MP_TEST start_waits_for_ready PASS Waiting for LGuest1.
+MP_TEST ready_and_not_ready PASS ready seen true, not ready seen true
+MP_TEST start_needs_minimum PASS 3 needed, 2 here.
+MP_TEST guest_cannot_change_settings PASS not_host
+MP_TEST no_movement_before_start PASS not_started
+MP_TEST host_starts_session PASS playing
+MP_TEST movement_after_start PASS [512,3,512]
+MP_TEST renewed_invite_replaces_old PASS old bad_invite, new welcome
+MP_TEST revoked_invite_refused PASS invite_revoked
+MP_TEST member_reconnects_without_invite PASS welcome, same seat true
+MP_TEST kick_removes_and_bars PASS kicked true, gone true, back again: kicked
+MP_TEST host_handover PASS new host seat 3; old host refused true
+MP_TEST host_leaving_passes_lobby_on PASS host now seat 1
+MP_TEST close_lobby PASS closed true; joining after: no_such_room
+MP_TEST public_lobby_listed_2 PASS {"code":"SQFKJA","name":"Open Shore 2","host":"PHost","players":1,"max":8,"seats":7,"status":"open"}
+MP_TEST public_lobby_2_players PASS 2/2 in
+MP_TEST public_lobby_2_launch PASS 1/1 told in 40 ms; listing in_game
+MP_TEST late_join_refused_in_game_2 PASS in_game
+MP_TEST closed_lobby_unlisted_2 PASS 6 listed
+MP_TEST public_lobby_listed_4 PASS {"code":"7X8PTB","name":"Open Shore 4","host":"PHost","players":1,"max":8,"seats":7,"status":"open"}
+MP_TEST public_lobby_4_players PASS 4/4 in
+MP_TEST public_lobby_4_launch PASS 3/3 told in 41 ms; listing in_game
+MP_TEST late_join_refused_in_game_4 PASS in_game
+MP_TEST closed_lobby_unlisted_4 PASS 6 listed
+MP_TEST public_lobby_listed_8 PASS {"code":"AJAC7N","name":"Open Shore 8","host":"PHost","players":1,"max":8,"seats":7,"status":"open"}
+MP_TEST public_lobby_8_players PASS 8/8 in
+MP_TEST lobby_ninth_refused PASS room_full
+MP_TEST listing_shows_full PASS {"code":"AJAC7N","name":"Open Shore 8","host":"PHost","players":8,"max":8,"seats":0,"status":"full"}
+MP_TEST public_lobby_8_launch PASS 7/7 told in 41 ms; listing in_game
+MP_TEST closed_lobby_unlisted_8 PASS 6 listed
+MP_TEST invite_guessing_limited PASS bad_invite,bad_invite,bad_invite,bad_invite,bad_invite,too_many_attempts,too_many_attempts; then the right one: too_many_attempts
+MP_TEST other_players_unaffected PASS welcome
+MP_TEST movement_2_players PASS errors {}; relayed 240/240; latency p50 1.72 ms, p95 3.29 ms, max 6.35 ms
+MP_TEST movement_4_players PASS errors {}; relayed 1440/1440; latency p50 2.39 ms, p95 5.34 ms, max 7.13 ms
+MP_TEST movement_8_players PASS errors {}; relayed 6720/6720; latency p50 5.24 ms, p95 9.34 ms, max 13.94 ms
+MP_TEST room_asks_host_for_world PASS wq
+MP_TEST strike_waits_for_world PASS {"v":1,"t":"gr","r":1000001,"ok":0,"w":"world_loading","_at":106935.921712}
+MP_TEST guest_told_world_pending PASS pn true
+MP_TEST world_reaches_everyone_2 PASS host acked 1; 1/1 guests in 4 ms; 52 bytes
+MP_TEST same_tree_at_once_2 PASS 2 at once: 2 got wood, 0 nothing left; changes seen by each: 2,2
+MP_TEST different_trees_2 PASS 2 x 3 strikes ok true; each saw 2,2 of 2 felled; answer p50 2.5 ms, max 3.5 ms
+MP_TEST world_reaches_everyone_4 PASS host acked 1; 3/3 guests in 3 ms; 52 bytes
+MP_TEST same_tree_at_once_4 PASS 4 at once: 3 got wood, 1 nothing left; changes seen by each: 3,3,3,3
+MP_TEST different_trees_4 PASS 4 x 3 strikes ok true; each saw 4,4,4,4 of 4 felled; answer p50 4.0 ms, max 8.9 ms
+MP_TEST world_reaches_everyone_8 PASS host acked 1; 7/7 guests in 2 ms; 52 bytes
+MP_TEST same_tree_at_once_8 PASS 8 at once: 3 got wood, 5 nothing left; changes seen by each: 3,3,3,3,3,3,3,3
+MP_TEST different_trees_8 PASS 8 x 3 strikes ok true; each saw 8,8,8,8,8,8,8,8 of 8 felled; answer p50 8.9 ms, max 1398.0 ms
+MP_TEST duplicate_request_same_answer PASS first 1, again 1 (again flag), changes seen after: 0
+MP_TEST older_request_refused PASS old_request
+MP_TEST strikes_too_quick_refused PASS too_fast
+MP_TEST strike_too_far_refused PASS too_far (9.2 m)
+MP_TEST strike_on_nothing_refused PASS nothing_there
+MP_TEST strike_off_the_island_refused PASS bad_cell
+MP_TEST made_up_amount_refused PASS unknown_field
+MP_TEST bushes_follow_the_season PASS winter winter; autumn berries x5
+MP_TEST felled_tree_grows_back_on_host_day PASS back true on day 15 (felled day 10 + 5); guest's day refused true
+MP_TEST cleared_ground_not_gatherable PASS nothing_there; guest clearing: not_host
+MP_TEST find_told_once PASS SRG0 found shipwreck-0; host told 1 time(s)
+MP_TEST place_searched_once PASS first: {"iron":2,"wood":8,"cooked_meat":2}; second: already_taken; others told true
+MP_TEST place_search_checked PASS shrine nothing_to_take; unknown no_such_place; far too_far
+MP_TEST reconnect_gets_current_world PASS 2 changes, 1 searched, 1 found, in 8 ms (106 bytes); no old answers replayed
+MP_TEST world_carries_on_with_new_host PASS new host seat 2; world asked for again false; strike after: ok; new host's clock reaches others true
+MP_TEST big_world_reaches_everyone PASS 5000 changes, 84973 bytes in 8 chunks: room has 5000; 3/3 guests in 37 ms; newcomer 84981 bytes in 8 chunks, 15 ms
+MP_TEST yield_from_saved_kit PASS axe + Woodcutter 2 in the save: 24 wood (20 + 20%); axe in hand but not in the save: 1 (told: true)
+MP_TEST kit_refreshed_from_new_ticket PASS kit now {"a":1,"p":0,"w":0,"q":0,"f":0,"sp":-1,"sw":-1,"qh":0}; strike 20 wood; another player's ticket: not_you
+MP_TEST forager_from_saved_kit PASS 5 berries (3 in summer + Forager 2)
+MP_TEST host_clock_shared PASS guests told day 4, clock 300; a newcomer 1.5 s later: 301.5 s
+MP_TEST guest_chest_through_host PASS host got seat 2 put 24 wood; answer to that guest only 24; bad move bad_request; a guest answering not_host; host asking you_are_host
+MP_TEST guest_chest_host_away PASS host_away
+MP_TEST enemy_reaches_everyone_2 PASS 1/1 players got it, health 10
+MP_TEST enemy_moves_for_everyone_2 PASS updates seen 10 of 10 (1004 ms)
+MP_TEST same_enemy_at_once_2 PASS 2 at once: 1 killing blow, 1 too late; death told 1,1; loot {"hide":2,"raw_meat":3} once
+MP_TEST blows_add_up_2 PASS 6 spear blows of 5 brought down 26 health
+MP_TEST enemy_reaches_everyone_4 PASS 3/3 players got it, health 10
+MP_TEST enemy_moves_for_everyone_4 PASS updates seen 10,10,10 of 10 (1002 ms)
+MP_TEST same_enemy_at_once_4 PASS 4 at once: 1 killing blow, 3 too late; death told 1,1,1,1; loot {"hide":2,"raw_meat":3} once
+MP_TEST blows_add_up_4 PASS 6 spear blows of 5 brought down 26 health
+MP_TEST enemy_reaches_everyone_8 PASS 7/7 players got it, health 10
+MP_TEST enemy_moves_for_everyone_8 PASS updates seen 10,10,10,10,10,10,10 of 10 (1006 ms)
+MP_TEST same_enemy_at_once_8 PASS 8 at once: 1 killing blow, 7 too late; death told 1,1,1,1,1,1,1,1; loot {"hide":2,"raw_meat":3} once
+MP_TEST blows_add_up_8 PASS 6 spear blows of 5 brought down 26 health
+MP_TEST weapon_from_saved_kit PASS sword: -10 (chief at 35); spear not saved: no_weapon; axe not saved: no_weapon
+MP_TEST strikes_checked PASS too soon: too_soon; 35 m away: missed; no such enemy: missed
+MP_TEST duplicate_and_forged_strikes PASS first left 15, the copy changed nothing (next blow left 5); older: old_request; damage from a player: unknown_field
+MP_TEST no_blows_on_the_dead PASS blow on the dead: missed; death told once to each
+MP_TEST bites_checked PASS bite reached that player only (14); too soon, too far and a guest's bite refused
+MP_TEST soldiers_blows_checked PASS arrow from [3930,2050] for 3 (raider at 11); the copy not applied (1); 50 refused
+MP_TEST combat_states_passed_on PASS gone: 5002; health 64 and blocking shown to the others
+MP_TEST reconnect_mid_fight PASS back with 1 enemy (raider at 11), the dead and gone not among them
+MP_TEST enemy_stream_24_to_8 PASS 24 enemies at 10 updates a second for 3 s: each of 7 players got 30/30; 5189 B/s each
+MP_TEST soldiers_seen_by_everyone PASS the host sees 3 of a's soldiers; a newcomer 3; a not sent its own
+MP_TEST guest_soldiers_blows_checked PASS legionary's blow: raider at 10; too soon, 30 m away, more than an archer can do, an unknown soldier, a guest's trap: refused
+MP_TEST army_kill_is_its_owners PASS fell to a's archer: told once to all, as a's army's (seat 2, soldier 2)
+MP_TEST host_enemies_bite_guest_soldiers PASS bite on a's legionary (12); on the one 30 m away: refused
+MP_TEST party_news_and_purge_requests PASS wave news to all; a guest's news refused; unknown news refused; a guest's purge request reached the host
+MP_TEST soldiers_leave_with_their_player PASS cleared for the others: true
+MP_TEST_DONE 154/154
