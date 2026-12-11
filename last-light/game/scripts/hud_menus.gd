@@ -308,7 +308,12 @@ func _lobby(vp: Vector2) -> void:
 		var tags := PackedStringArray()
 		if p.get("host", false):
 			tags.append("Host")
-		tags.append("Away" if p.get("away", false) else ("Ready" if p.get("ready", false) else ("Playing" if model.get("playing", false) else "Not ready")))
+		if p.get("away", false):
+			tags.append("Away")
+		elif model.get("playing", false):
+			tags.append("Playing")
+		elif not p.get("host", false):   # (the host starts it: no need to be ready)
+			tags.append("Ready" if p.get("ready", false) else "Not ready")
 		var tag_col := DIM if p.get("away", false) else (GREEN if p.get("ready", false) or model.get("playing", false) else GOLD)
 		var tx := row.position.x + 30 + row.size.x * 0.42 + 6
 		_text(_font, Vector2(tx, cy - 1), " · ".join(tags), 12, tag_col)

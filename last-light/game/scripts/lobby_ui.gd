@@ -167,7 +167,7 @@ func _create_model() -> Dictionary:
 	var d := draft
 	return {"title": "Lobby settings" if editing else "Create a lobby",
 		"subtitle": "Only you, the host, can change these." if editing else "You'll be the host: you start the game when everyone's ready.",
-		"field": {"label": "The lobby's name", "placeholder": "%s's lobby" % main.api.player_name, "text": str(d["name"]), "max": 32, "submit": "mp_create_go"},
+		"field": {"label": "The lobby's name", "placeholder": ("%s's lobby" % main.api.player_name) if main.api.player_name != "" else "Your lobby", "text": str(d["name"]), "max": 32, "submit": "mp_create_go"},
 		"items": [
 			{"icon": "m_person", "label": "Public" if d["public"] else "Private", "action": "mp_opt_public",
 				"detail": "Anyone can find it and join" if d["public"] else "Only with your invitation"},

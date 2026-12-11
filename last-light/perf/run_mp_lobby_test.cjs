@@ -84,7 +84,9 @@ const fs = require('fs');
     await pages[1].page.reload({ waitUntil: 'load' });
     await pages[1].page.waitForFunction(() => window.llAmbience, null, { timeout: 300000 });
     const back = await waitFor(() => logs[1].slice(before).some((l) => l.text.startsWith('NET_JOINED ')), 120);
-    await sleep(3000);
+    // (the host's page hears it with its next frames: with many software-rendered
+    // browsers on one machine that can be many seconds)
+    await waitFor(() => (lastLobby(0)?.members ?? []).every((m) => !m.flags.includes('A')), 90);
     const l = lastLobby(0);
     step('refresh_returns_once', back && l?.members.length === N && l.members.every((m) => !m.flags.includes('A')), `back ${back}; host sees ${l?.members.length} (${l?.members.map((m) => m.flags).join(',')})`);
   }
