@@ -262,28 +262,255 @@ game could still walk through walls in the others' view, at walking speed.
 
 ## 9. Performance measurements
 
-PERF_PLACEHOLDER
+Three sources, kept apart:
+
+- **Room server, local:** Cloudflare's runtime (`workerd` via `wrangler dev`) on
+  this machine, Node clients (`mp-load-test.mjs`). This measures the room's own
+  cost and the protocol's size, not internet latency.
+- **Godot clients, local:** the real `NetClient` + `remote_players.gd` in the
+  engine (`sync_test.gd`).
+- **The deployed Worker:** MP1 behaviour only (connections and round trips over
+  the real internet), because MP2 isn't deployed.
+
+### Messages and bandwidth (8 players all moving)
+
+| | 2 players | 4 players | **8 players** |
+|---|---|---|---|
+| Moves sent per player (Godot client) | 11.1/s | 10.8/s | **10.9/s** |
+| Moves received per player (Godot) | 11.2/s | 32.8/s | **76.0/s** |
+| Upload per player (Godot, incl. heartbeat) | 770 B/s | 751 B/s | **757 B/s** |
+| Download per player (Godot) | 1.0 KB/s | 3.0 KB/s | **7.1 KB/s** |
+| Room: messages in / out (Node clients, 12/s each) | 22.8 / 22.8 | 45.6 / 136.8 | **91.2 / 638.4 per s** |
+| Room: bytes in / out (Node clients) | 2.4 / 2.1 KB/s | 4.8 / 13.0 KB/s | **9.6 / 60.2 KB/s** |
+
+A whole 8-player room moving all the time is about **6 KB/s in and 57 KB/s
+out** with the Godot client's rounding: under 0.5 Mbit/s. Standing still costs
+nothing beyond MP1's heartbeat (about 18 bytes/s per player), because no
+movement is sent while nothing changes (tested: 0 sent in 1 s of standing).
+
+Download grows with the number of others (n−1 updates each). Upload doesn't
+grow.
+
+### Latency
+
+| | Result |
+|---|---|
+| Relay time sender → room → other player, local, 2 players | p50 1.6 ms, p95 2.6 ms, max 4.9 ms |
+| Same, 4 players | p50 2.5 ms, p95 5.3 ms, max 8.1 ms |
+| Same, **8 players** | **p50 6.3 ms, p95 12.2 ms, max 20.7 ms** |
+| **Deployed Worker** round trip (MP1 ping/pong), 2 players | p50 36 ms, p95 40 ms, max 62 ms |
+| **Deployed Worker**, 4 players | p50 36 ms, p95 47 ms, max 54 ms |
+| **Deployed Worker**, 8 players | **p50 57 ms, p95 72 ms, max 124 ms** |
+| Deployed: joining (ticket + socket + welcome), 8 players | p50 696 ms, max 1,000 ms |
+
+The deployed figures go through this environment's outbound proxy, which adds
+some time; a player's own connection may be faster or slower. A remote player
+is drawn **delay_ms behind** on top of that: 130 ms on a good connection,
+rising with jitter (321 ms in the jitter test, up to 800 ms on a very slow
+machine).
+
+### Interpolation behaviour
+
+| Condition | Error vs where they really were | Other |
+|---|---|---|
+| Local room, 2 players (Godot) | p50 0.03 m, p95 0.03 m | delay 130 ms |
+| Local room, 4 players | p50 0.10 m, p95 0.11 m | delay 130 ms |
+| Local room, 8 players (8 clients in one engine) | p50 0.19 m, p95 0.22 m | delay 130 ms |
+| Jitter 25-230 ms, 10 % lost, 18 % out of order | p50 0.14 m, p95 0.20 m, max 0.25 m | largest frame step 0.16 m (walk 0.10 m); delay settled at 321 ms |
+| After stopping (all room sizes) | 0.006 m worst | idle clip |
+
+### Room resource use (local, whole `workerd` process)
+
+| Load | CPU | Memory |
+|---|---|---|
+| 2 players moving, 10.5 s | 38 ticks (~3.6 % of a core) | +0.1 MB |
+| 4 players | 62 ticks (~5.9 %) | no change |
+| **8 players** | **123 ticks (~11.7 % of a core)**: about 0.18 ms per message sent out, runtime included | +2.2 MB |
+
+This is the whole local process (with wrangler around it), not Cloudflare's
+per-object accounting. On Cloudflare, each update is a billed request to the
+room (11 a second per moving player); the relay out isn't.
+
+### In the browser (software renderer, not a GPU)
+
+All the browser runs used a software renderer, with up to 8 browsers sharing 4
+CPU cores. Frames took 0.7-3 s each, so these runs show that the sync is
+correct even when frames are very slow, not how smooth it looks on a real
+machine:
+
+- Each extra player costs one character model with no lights of its own (no
+  lanterns, torch lights or glow).
+- With 8 players, player 1's view had 385 draw calls against 368 with 4.
+
 
 ---
 
 ## 10. Tests with 2, 4 and 8 players
 
-TESTS_PLACEHOLDER
+**Local** means a room server in Cloudflare's runtime on this machine (the
+MP2 server code). **Deployed** means the live Worker, which runs MP1, so only
+MP1 behaviour could be tested there.
+
+### Server unit tests: 51/51
+
+The 49 from MP1 plus 2 for MP2: the movement message's shape (including that no
+player id can be sent), and validation (bounds, rotation, state, flags, order,
+rate, speed, teleports).
+
+### Room server, local: 42/42
+
+The 26 MP1 scenarios again, plus 16 for MP2:
+
+| Scenario | Result |
+|---|---|
+| `movement_2_players` / `_4_` / `_8_`: all walking circles at 12 Hz for 10 s | 240/240, 1,440/1,440, **6,720/6,720** relayed |
+| `snapshot_for_newcomer`: joining a room where two have moved | Both positions and clips in the welcome; seats 1, 2, 3 |
+| `newcomer_state_reaches_others` | Relayed with the newcomer's seat |
+| `leave_names_the_seat` | The leave carries the seat number |
+| `impersonation_field_refused` (`n` in a move) | `unknown_field` |
+| `out_of_bounds_refused`, `too_fast_refused`, `bad_state_refused`, `stale_sequence_refused`, `nan_position_refused` | Refused with the right reason |
+| `refused_moves_not_relayed` | 0 relayed |
+| `teleport_relayed_with_server_seat` | Relayed; seat set by the room |
+| `move_before_auth_refused` | `not_authenticated` |
+| `move_flood_limited_then_closed` (120 moves at once) | 2 relayed, socket closed 4429 |
+
+### Godot client, local: 21/21 (`sync_test.gd`)
+
+| Check | Result |
+|---|---|
+| Interpolation under jitter, loss and reordering | Within 0.25 m of the true path; no jumps; smooth turning; run clip |
+| Late updates | All 17 out-of-order updates ignored |
+| Teleport of 200 m | A jump, never drawn in between |
+| Stop | Idle, exactly in place |
+| Disconnect | Character removed, nothing left over |
+| **2, 4 and 8 players** in a real room, all moving | Everyone sees the other n−1, within 0.03 / 0.10 / 0.19 m (p50), running; after stopping idle within 0.006 m; nothing sent while still |
+| Newcomer joins players standing still | Sees both, exactly in place |
+| Connection drop, then reconnect | Removed for the others, then back once: same seat, no duplicate node |
+| A jump | Seen at the new place |
+| A move the room refuses | Not shown |
+| Leave | Removed for everyone |
+
+### Browsers, local: 2, 4 and 8 players, each in their own browser
+
+Real Web exports (debug, plus release for 2 players). Player 1 makes the room;
+the others join one by one (an empty room, then an occupied one). Everyone runs
+a different way (player 2 sprinting), turns, then stops; then player 2
+refreshes and the last player closes their browser.
+
+| Step | 2 (debug) | 2 (release) | 4 | **8** | 8 (screenshot run) |
+|---|---|---|---|---|---|
+| Room made; all joined | Pass | Pass | Pass (joins 18-23 s) | **Pass** (joins 19-62 s) | Pass |
+| Everyone sees everyone | Pass | Pass | Pass (3 each) | **Pass (7 each)** | Pass |
+| Player 1 sees the others move and run | Pass (34 m) | Pass (32 m) | Pass (14-29 m) | **Pass (14-30 m, run 7/7)** | Moved 7/7, **run clip 0/7: fail** |
+| Stopped: idle, where they say they are | Pass (0.00 m) | Pass | Pass (0.00 m) | **Pass (0.00 m)** | Pass |
+| Every pair of players agrees (within 0.5 m) | 2/2 | 2/2 | 12/12 | **56/56** | 56/56 |
+| Refresh: back once, no duplicates | Pass | Pass | Pass | **Pass** | Pass |
+| A closed browser is removed for the others | — | — | Pass | **Pass** | Pass |
+
+**The one failure:** in the 8-player screenshot run, all 7 moved as expected
+and ended exactly in place, but no "run" clip was logged inside the test's
+window. With 8 software-rendered browsers on 4 cores, player 1 drew a frame
+every 3 s or more. Its log lines and its view of the others fell behind by
+several seconds, past the window. The identical 8-player run before it passed
+every step.
+
+Console errors in every browser run were only the expected ones: the 404 for
+the optional `wasm-gz.js`, and a 500 from `/api/players` (the local server has
+no Turso database; the game shows "Offline" for it, as before).
+
+### Deployed Worker (live, MP1): 24/24
+
+With real accounts through `/api/players` and `/api/mp/ticket`, so **the
+account → ticket → room path now works end to end on Cloudflare** (open since
+MP1):
+- 1, 2, 4 and **8 players** connected, all heard each other, every heartbeat
+  answered;
+- every refusal, the full room, the 12-at-once race, the socket cap,
+  reconnects, the rate limit;
+- the expired-ticket check was skipped (it needs the secret).
+
+A direct check confirmed the live Worker answers `mv` with `unknown_type`: it
+doesn't have MP2 yet.
+
+These runs registered about 60 test players in the `players` table.
+
+### Single player and regression
+
+| Test | Result |
+|---|---|
+| Smoke test, default (single player) | SMOKE_ON |
+| Smoke test, `--mp=1` with no server (falls back to single player) | SMOKE_MP |
+| MP1 network test (Godot) | NETTEST |
+| 16C dialogue test | 13/13 |
+| Server unit tests | SERVERT |
+
 
 ---
 
 ## 11. Screenshots
 
-SHOTS_PLACEHOLDER
+All taken in the browser test from player 1's view (debug export, software
+renderer, 1280×720), in `perf/multiplayer_mp2/browser/`:
+
+| File | Shows |
+|---|---|
+| `shots8-spread.jpg` | **8 players**: player 1 in the middle, the other 7 around with their names, after a short walk apart |
+| `shots4-spread.jpg` | 4 players the same way (help panel hidden) |
+| `dbg8-moving.jpg` | 8 players running off in their own directions, with the network panel: 8/8 in the room, 7 remote players, moves sent and received, interpolation state |
+| `dbg2-moving.jpg` | 2 players: the other player moving off; the panel's MP2 lines |
+| `dbg4-stopped.jpg` | 4 players after stopping |
+| `rel2-together.jpg` | The release export (no network panel, as in production) |
+
+Every remote player is the same survivor model as your own, with the same
+jacket and appearance (appearance isn't sent yet).
+
 
 ---
 
 ## 12. Known limitations
 
-LIMITS_PLACEHOLDER
+- **Not deployed.** MP2 is tested locally; the live Worker refuses movement
+  until this branch is merged and deployed. Until then an MP2 game connected to
+  it simply doesn't send movement (it notices the refusal) and keeps working.
+- **Positions only, per player's own world.** Each player keeps their own save,
+  buildings and world state. Someone indoors in their cottage appears to others
+  standing where that cottage is in *their* world, which may not exist in yours.
+- **Horses and boats aren't drawn** for others: a rider or sailor appears on
+  foot at their position (running on the water for a boat). The flags are sent,
+  so MP3 can draw them.
+- **Appearance and gear tiers aren't sent:** others look like your own survivor
+  and hold the basic version of what they hold.
+- **No terrain check on the room:** it checks speed and bounds, not walls or
+  water.
+- **Timestamps are the room's:** the sender's own network jitter shows up as
+  small position error (about 0.1-0.2 m).
+- **Combat and blocking clips aren't sent:** a player who blocks while moving
+  shows the walk clip; attacks aren't shown.
+- **A player who dies** stops animating; no death clip.
+- **Browser tests used a software renderer** on a shared 4-core machine. Not
+  tested on a GPU, a phone, across real networks between players, or on the
+  deployed Worker with MP2.
+
 
 ---
 
 ## 13. Recommended next steps for MP3
 
-NEXT_PLACEHOLDER
+1. **Merge and deploy MP2**, then repeat the 2/4/8-player browser test against
+   the live Worker (`run_mp_sync_test.cjs` with the deployed URL and real
+   accounts, not `--dev`).
+2. **Shared world state for co-op:** decide what is shared first (one host's
+   world, or each player's own) before shared building or combat. The
+   recommendation stays a host-authoritative world, relayed and checked by the
+   room, rather than a simulation server.
+3. **Draw mounts and boats** for others from the flags already sent.
+4. **Send appearance and gear** once on joining (and on change), not in every
+   update.
+5. **Combat-state sync** (attacks, blocks, hits, deaths) as events, separate
+   from movement; any damage between players checked by the host.
+6. **A lobby screen:** make or join a room from the title screen, see who is in
+   it, copy the invite link.
+7. **Cost:** at 11 updates a second per moving player, the room is billed per
+   update. If needed, cut idle cost further and reduce the rate when far from
+   others.
+

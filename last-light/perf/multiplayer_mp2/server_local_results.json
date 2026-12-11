@@ -1,0 +1,510 @@
+{
+ "base": "http://127.0.0.1:8787",
+ "deployed": false,
+ "short_timings": false,
+ "started": "2026-12-11T08:26:07.286Z",
+ "scenarios": [
+  {
+   "name": "connections_1",
+   "ok": true,
+   "detail": "welcomed 1/1, members 1, presence heard 1/1, pongs 40/40"
+  },
+  {
+   "name": "connections_2",
+   "ok": true,
+   "detail": "welcomed 2/2, members 2, presence heard 2/2, pongs 80/80"
+  },
+  {
+   "name": "connections_4",
+   "ok": true,
+   "detail": "welcomed 4/4, members 4, presence heard 4/4, pongs 160/160"
+  },
+  {
+   "name": "connections_8",
+   "ok": true,
+   "detail": "welcomed 8/8, members 8, presence heard 8/8, pongs 320/320"
+  },
+  {
+   "name": "auth_forged_signature_refused",
+   "ok": true,
+   "detail": "bad_ticket, close 4401"
+  },
+  {
+   "name": "auth_expired_refused",
+   "ok": true,
+   "detail": "ticket_expired, close 4401"
+  },
+  {
+   "name": "auth_wrong_room_refused",
+   "ok": true,
+   "detail": "wrong_room, close 4401"
+  },
+  {
+   "name": "auth_garbage_refused",
+   "ok": true,
+   "detail": "bad_ticket, close 4401"
+  },
+  {
+   "name": "auth_ticket_replay_refused",
+   "ok": true,
+   "detail": "ticket_used"
+  },
+  {
+   "name": "message_before_auth_refused",
+   "ok": true,
+   "detail": "not_authenticated"
+  },
+  {
+   "name": "unsupported_version_refused",
+   "ok": true,
+   "detail": "unsupported_version"
+  },
+  {
+   "name": "invalid_room_code_refused",
+   "ok": true,
+   "detail": "opened false, http 400"
+  },
+  {
+   "name": "unknown_room_refused",
+   "ok": true,
+   "detail": "no_such_room, close 4404 no_such_room"
+  },
+  {
+   "name": "create_room_needs_a_ticket",
+   "ok": true,
+   "detail": "401"
+  },
+  {
+   "name": "ninth_player_refused_room_full",
+   "ok": true,
+   "detail": "room_full, close 4403"
+  },
+  {
+   "name": "duplicate_join_replaces_old_session",
+   "ok": true,
+   "detail": "welcome welcome, members 8, old closed 4409"
+  },
+  {
+   "name": "simultaneous_joins_never_exceed_8",
+   "ok": true,
+   "detail": "seated 8, refused room_full 4, room has 8"
+  },
+  {
+   "name": "open_socket_cap",
+   "ok": true,
+   "detail": "socket 25 refused (24 open)"
+  },
+  {
+   "name": "disconnect_and_reconnect_keep_the_seat",
+   "ok": true,
+   "detail": "away true, rejoined welcome with 2, back true"
+  },
+  {
+   "name": "browser_refresh_takes_over_the_seat",
+   "ok": true,
+   "detail": "members 2, old closed 4409"
+  },
+  {
+   "name": "network_interruption_then_reconnect",
+   "ok": true,
+   "detail": "away true, rejoined welcome"
+  },
+  {
+   "name": "malformed_messages_refused",
+   "ok": true,
+   "detail": "malformed,unknown_type,bad_field,unknown_field"
+  },
+  {
+   "name": "oversized_message_refused",
+   "ok": true,
+   "detail": "too_large"
+  },
+  {
+   "name": "repeated_bad_messages_close_the_socket",
+   "ok": true,
+   "detail": "4400"
+  },
+  {
+   "name": "excessive_rate_limited_then_closed",
+   "ok": true,
+   "detail": "pongs 39, limited true, close 4429"
+  },
+  {
+   "name": "throughput_8_players_15_per_s",
+   "ok": true,
+   "detail": "1200/1200 answered, 0 limited"
+  },
+  {
+   "name": "snapshot_for_newcomer",
+   "ok": true,
+   "detail": "states [[2,[302,4,312],1],[1,[300,4,310],0]], seats 1,2,3"
+  },
+  {
+   "name": "newcomer_state_reaches_others",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"pm\",\"n\":3,\"p\":[305,4,305],\"y\":0,\"s\":0,\"f\":8,\"q\":1,\"st\":1796977623457,\"_at\":56195.664431}"
+  },
+  {
+   "name": "leave_names_the_seat",
+   "ok": true,
+   "detail": "{\"id\":\"test-11984-64\",\"name\":\"Late\",\"n\":3}"
+  },
+  {
+   "name": "impersonation_field_refused",
+   "ok": true,
+   "detail": "unknown_field "
+  },
+  {
+   "name": "out_of_bounds_refused",
+   "ok": true,
+   "detail": "bad_move out_of_bounds"
+  },
+  {
+   "name": "too_fast_refused",
+   "ok": true,
+   "detail": "bad_move too_fast"
+  },
+  {
+   "name": "bad_state_refused",
+   "ok": true,
+   "detail": "bad_move bad_state"
+  },
+  {
+   "name": "stale_sequence_refused",
+   "ok": true,
+   "detail": "bad_move stale"
+  },
+  {
+   "name": "nan_position_refused",
+   "ok": true,
+   "detail": "bad_field "
+  },
+  {
+   "name": "refused_moves_not_relayed",
+   "ok": true,
+   "detail": "relayed after the first: 0"
+  },
+  {
+   "name": "teleport_relayed_with_server_seat",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"pm\",\"n\":1,\"p\":[100,2,100],\"y\":0,\"s\":0,\"f\":8,\"q\":10,\"st\":1796977630703,\"_at\":63442.360593}"
+  },
+  {
+   "name": "move_before_auth_refused",
+   "ok": true,
+   "detail": "not_authenticated"
+  },
+  {
+   "name": "move_flood_limited_then_closed",
+   "ok": true,
+   "detail": "relayed 2 of 120, close 4429"
+  },
+  {
+   "name": "movement_2_players",
+   "ok": true,
+   "detail": "errors {}; relayed 240/240; latency p50 1.59 ms, p95 2.64 ms, max 4.91 ms"
+  },
+  {
+   "name": "movement_4_players",
+   "ok": true,
+   "detail": "errors {}; relayed 1440/1440; latency p50 2.45 ms, p95 5.29 ms, max 8.1 ms"
+  },
+  {
+   "name": "movement_8_players",
+   "ok": true,
+   "detail": "errors {}; relayed 6720/6720; latency p50 6.27 ms, p95 12.23 ms, max 20.68 ms"
+  }
+ ],
+ "measurements": {
+  "connections_1": {
+   "connect_ms": {
+    "n": 1,
+    "min": 12.62,
+    "p50": 12.62,
+    "p95": 12.62,
+    "max": 12.62,
+    "mean": 12.62
+   },
+   "rtt_ms": {
+    "n": 40,
+    "min": 1.26,
+    "p50": 1.62,
+    "p95": 2.42,
+    "max": 2.8,
+    "mean": 1.7
+   },
+   "server": {
+    "before": {
+     "rss_mb": 375.9,
+     "cpu_ticks": 3829,
+     "processes": 3
+    },
+    "during": {
+     "rss_mb": 375.9,
+     "cpu_ticks": 3839,
+     "processes": 3
+    }
+   }
+  },
+  "connections_2": {
+   "connect_ms": {
+    "n": 2,
+    "min": 11.18,
+    "p50": 11.18,
+    "p95": 11.18,
+    "max": 12.36,
+    "mean": 11.77
+   },
+   "rtt_ms": {
+    "n": 80,
+    "min": 1.06,
+    "p50": 2.13,
+    "p95": 3.73,
+    "max": 5.13,
+    "mean": 2.34
+   },
+   "server": {
+    "before": {
+     "rss_mb": 376.1,
+     "cpu_ticks": 3840,
+     "processes": 3
+    },
+    "during": {
+     "rss_mb": 376.9,
+     "cpu_ticks": 3860,
+     "processes": 3
+    }
+   }
+  },
+  "connections_4": {
+   "connect_ms": {
+    "n": 4,
+    "min": 11.22,
+    "p50": 11.31,
+    "p95": 11.77,
+    "max": 12.67,
+    "mean": 11.74
+   },
+   "rtt_ms": {
+    "n": 160,
+    "min": 0.64,
+    "p50": 1.75,
+    "p95": 4.3,
+    "max": 9.95,
+    "mean": 2.06
+   },
+   "server": {
+    "before": {
+     "rss_mb": 377.1,
+     "cpu_ticks": 3862,
+     "processes": 3
+    },
+    "during": {
+     "rss_mb": 379,
+     "cpu_ticks": 3890,
+     "processes": 3
+    }
+   }
+  },
+  "connections_8": {
+   "connect_ms": {
+    "n": 8,
+    "min": 5.93,
+    "p50": 6.79,
+    "p95": 9.86,
+    "max": 18.84,
+    "mean": 8.8
+   },
+   "rtt_ms": {
+    "n": 320,
+    "min": 0.51,
+    "p50": 1.7,
+    "p95": 3.96,
+    "max": 7.72,
+    "mean": 1.99
+   },
+   "server": {
+    "before": {
+     "rss_mb": 379.5,
+     "cpu_ticks": 3894,
+     "processes": 3
+    },
+    "during": {
+     "rss_mb": 383.4,
+     "cpu_ticks": 3926,
+     "processes": 3
+    }
+   }
+  },
+  "bandwidth_idle_8": {
+   "seconds": 30,
+   "per_player_bytes_per_s": {
+    "up": 7.3,
+    "down": 10.5
+   },
+   "server": {
+    "before": {
+     "rss_mb": 405.7,
+     "cpu_ticks": 3995,
+     "processes": 3
+    },
+    "after": {
+     "rss_mb": 405.2,
+     "cpu_ticks": 4012,
+     "processes": 3
+    },
+    "cpu_ticks_used": 17
+   }
+  },
+  "throughput_8x15": {
+   "seconds": 10.5,
+   "sent": 1200,
+   "answered": 1200,
+   "rate_limited": 0,
+   "messages_per_s_in": 114.5,
+   "messages_per_s_out": 114.5,
+   "per_player_bytes_per_s": {
+    "up": 699.7,
+    "down": 971.6
+   },
+   "server": {
+    "before": {
+     "rss_mb": 405.2,
+     "cpu_ticks": 4012,
+     "processes": 3
+    },
+    "after": {
+     "rss_mb": 406.2,
+     "cpu_ticks": 4101,
+     "processes": 3
+    },
+    "cpu_ticks_used": 89
+   }
+  },
+  "movement_2": {
+   "players": 2,
+   "hz": 12,
+   "seconds": 10.5,
+   "sent": 240,
+   "relayed": 240,
+   "expected_relayed": 240,
+   "relay_latency_ms": {
+    "n": 240,
+    "min": 1,
+    "p50": 1.59,
+    "p95": 2.64,
+    "max": 4.91,
+    "mean": 1.7
+   },
+   "per_player": {
+    "up_bytes_s": 1196.5,
+    "down_bytes_s": 1070.6,
+    "msgs_out_s": 11.4,
+    "msgs_in_s": 11.4
+   },
+   "room": {
+    "bytes_s_in": 2393,
+    "bytes_s_out": 2141,
+    "msgs_s_in": 22.8,
+    "msgs_s_out": 22.8
+   },
+   "server": {
+    "before": {
+     "rss_mb": 406.5,
+     "cpu_ticks": 4121,
+     "processes": 3
+    },
+    "after": {
+     "rss_mb": 406.6,
+     "cpu_ticks": 4159,
+     "processes": 3
+    },
+    "cpu_ticks_used": 38
+   }
+  },
+  "movement_4": {
+   "players": 4,
+   "hz": 12,
+   "seconds": 10.5,
+   "sent": 480,
+   "relayed": 1440,
+   "expected_relayed": 1440,
+   "relay_latency_ms": {
+    "n": 1440,
+    "min": 0.75,
+    "p50": 2.45,
+    "p95": 5.29,
+    "max": 8.1,
+    "mean": 2.93
+   },
+   "per_player": {
+    "up_bytes_s": 1195.1,
+    "down_bytes_s": 3238.9,
+    "msgs_out_s": 11.4,
+    "msgs_in_s": 34.2
+   },
+   "room": {
+    "bytes_s_in": 4780,
+    "bytes_s_out": 12956,
+    "msgs_s_in": 45.6,
+    "msgs_s_out": 136.8
+   },
+   "server": {
+    "before": {
+     "rss_mb": 406.5,
+     "cpu_ticks": 4164,
+     "processes": 3
+    },
+    "after": {
+     "rss_mb": 404,
+     "cpu_ticks": 4226,
+     "processes": 3
+    },
+    "cpu_ticks_used": 62
+   }
+  },
+  "movement_8": {
+   "players": 8,
+   "hz": 12,
+   "seconds": 10.5,
+   "sent": 960,
+   "relayed": 6720,
+   "expected_relayed": 6720,
+   "relay_latency_ms": {
+    "n": 6720,
+    "min": 1.22,
+    "p50": 6.27,
+    "p95": 12.23,
+    "max": 20.68,
+    "mean": 6.5
+   },
+   "per_player": {
+    "up_bytes_s": 1195.7,
+    "down_bytes_s": 7522.2,
+    "msgs_out_s": 11.4,
+    "msgs_in_s": 79.8
+   },
+   "room": {
+    "bytes_s_in": 9566,
+    "bytes_s_out": 60178,
+    "msgs_s_in": 91.2,
+    "msgs_s_out": 638.4
+   },
+   "server": {
+    "before": {
+     "rss_mb": 404.4,
+     "cpu_ticks": 4234,
+     "processes": 3
+    },
+    "after": {
+     "rss_mb": 406.6,
+     "cpu_ticks": 4357,
+     "processes": 3
+    },
+    "cpu_ticks_used": 123
+   }
+  }
+ },
+ "passed": 42,
+ "failed": 0
+}

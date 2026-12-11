@@ -1,0 +1,23 @@
+SYNC_TEST interpolation_close PASS error vs the true path p50 0.135 m, p95 0.203 m, max 0.254 m (96 updates, 10 lost, 17 out of order)
+SYNC_TEST no_jumps_while_walking PASS largest frame step 0.161 m (a frame's walk is 0.100 m)
+SYNC_TEST smooth_turning_and_run_clip PASS largest turn in a frame 0.029 rad; clips ["run"]
+SYNC_TEST late_updates_ignored PASS 17 late dropped, 17 out of order
+SYNC_TEST teleport_is_a_jump PASS frames drawn in between 0; now at +200.0 m
+SYNC_TEST stops_where_stopped_idle PASS 0.000 m from the stop, clip idle
+SYNC_TEST removed_on_disconnect PASS remotes 0, nodes left 0
+SYNC_TEST room_2_players_see_each_other_moving PASS joined true; each sees 1 others: true; error p50 0.03 m p95 0.03 m; clips ["run"]; 11.1 moves/s sent each, 11.2 received
+SYNC_TEST room_2_stop_idle_in_place PASS worst 0.006 m from where they stopped; all idle true
+SYNC_TEST room_2_quiet_when_still PASS sent while still: 0
+SYNC_TEST room_4_players_see_each_other_moving PASS joined true; each sees 3 others: true; error p50 0.10 m p95 0.11 m; clips ["run"]; 10.8 moves/s sent each, 32.8 received
+SYNC_TEST room_4_stop_idle_in_place PASS worst 0.006 m from where they stopped; all idle true
+SYNC_TEST room_4_quiet_when_still PASS sent while still: 0
+SYNC_TEST room_8_players_see_each_other_moving PASS joined true; each sees 7 others: true; error p50 0.19 m p95 0.22 m; clips ["run"]; 10.9 moves/s sent each, 76.0 received
+SYNC_TEST room_8_stop_idle_in_place PASS worst 0.006 m from where they stopped; all idle true
+SYNC_TEST room_8_quiet_when_still PASS sent while still: 0
+SYNC_TEST newcomer_sees_players_standing_still PASS sees 2; Ann 0.000 m from where she stands
+SYNC_TEST reconnect_no_duplicates PASS removed true, back true, Ann sees 2 (nodes 2), same seat true
+SYNC_TEST teleport_seen PASS B sees A at the new place: true
+SYNC_TEST refused_move_not_shown PASS refused 1; B's view moved 0.00 m
+SYNC_TEST leave_removes_player PASS removed for Ann and Bram: true
+SYNC_TEST_RESULTS {"frame_step_m":{"expected":0.1,"max":0.161},"interp_error_m":{"max":0.254,"p50":0.135,"p95":0.203},"offline_conditions":{"delay_settled_ms":321.0,"lost":10,"out_of_order":17,"updates":96},"room_2":{"delay_ms":130.0,"moves_received_per_s":11.2,"moves_sent_per_s":11.1,"per_player_down_B_s":1036,"per_player_up_B_s":770,"position_error_m":{"max":0.06,"p50":0.03,"p95":0.03},"seconds":6.0},"room_4":{"delay_ms":130.0,"moves_received_per_s":32.8,"moves_sent_per_s":10.8,"per_player_down_B_s":3020,"per_player_up_B_s":751,"position_error_m":{"max":0.12,"p50":0.1,"p95":0.11},"seconds":6.0},"room_8":{"delay_ms":130.0,"moves_received_per_s":76.0,"moves_sent_per_s":10.9,"per_player_down_B_s":7115,"per_player_up_B_s":757,"position_error_m":{"max":0.23,"p50":0.19,"p95":0.22},"seconds":6.0}}
+SYNC_TEST_DONE 21/21

@@ -1,0 +1,130 @@
+{
+ "players": 4,
+ "steps": {
+  "p1_made_room": true,
+  "everyone_sees_everyone": true,
+  "p1_sees_others_moving_running": true,
+  "stopped_idle_where_they_are": true,
+  "all_pairs_agree": true,
+  "refresh_back_no_duplicates": true,
+  "closed_player_removed": true
+ },
+ "timeline": [
+  "22s p1_made_room PASS UNBKN4",
+  "95s everyone_sees_everyone PASS 3,3,3,3",
+  "181s p1_sees_others_moving_running PASS moved 3/3 (26.8, 19.8, 10.8 m), run clip during the move 3/3",
+  "181s stopped_idle_where_they_are PASS idle 3/3, worst 0.10 m from their own position",
+  "181s all_pairs_agree PASS 12/12 views within 0.5 m",
+  "201s refresh_back_no_duplicates PASS max seen 3, now 3",
+  "215s closed_player_removed PASS p1 sees 2"
+ ],
+ "room": "UNBKN4",
+ "join_ms_p2": 16707,
+ "join_ms_p3": 19342,
+ "join_ms_p4": 24352,
+ "seen_moved_m": [
+  26.8,
+  19.8,
+  10.8
+ ],
+ "stop_error_m": 0.1,
+ "p1_sync_last": {
+  "at": 215015,
+  "remotes": [
+   {
+    "n": 3,
+    "x": 490.4,
+    "z": 509.6,
+    "anim": "idle"
+   },
+   {
+    "n": 2,
+    "x": 512.5,
+    "z": 523.6,
+    "anim": "idle"
+   }
+  ],
+  "self": {
+   "x": 516.3,
+   "z": 501.6
+  },
+  "delay": 800,
+  "me": 1,
+  "count": 2,
+  "sent": 20,
+  "recv": 96,
+  "snaps": 0,
+  "late": 0,
+  "buf": 1,
+  "lag": 1423,
+  "send_hz": 0,
+  "recv_hz": 0
+ },
+ "rates": [
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 1423
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 150,
+   "lag": 0
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 334
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 287
+  }
+ ],
+ "net_lines": [
+  [
+   "6s NET_PANEL false",
+   "22s NET_JOINED UNBKN4 1 0",
+   "39s NET_PRESENCE join Tester 2",
+   "58s NET_PRESENCE join Tester 3",
+   "83s NET_PRESENCE join Tester 4",
+   "182s NET_PRESENCE away Tester 4",
+   "197s NET_PRESENCE back Wanderer 4",
+   "201s NET_PRESENCE away Tester 4"
+  ],
+  [
+   "29s NET_PANEL false",
+   "38s NET_JOINED UNBKN4 2 0",
+   "58s NET_PRESENCE join Tester 3",
+   "82s NET_PRESENCE join Tester 4",
+   "188s NET_PANEL false",
+   "197s NET_JOINED UNBKN4 4 0",
+   "201s NET_PRESENCE away Tester 4"
+  ],
+  [
+   "48s NET_PANEL false",
+   "58s NET_JOINED UNBKN4 3 0",
+   "82s NET_PRESENCE join Tester 4",
+   "183s NET_PRESENCE away Tester 4",
+   "197s NET_PRESENCE back Wanderer 4",
+   "201s NET_PRESENCE away Tester 4"
+  ],
+  [
+   "71s NET_PANEL false",
+   "82s NET_JOINED UNBKN4 4 0",
+   "182s NET_PRESENCE away Tester 4",
+   "197s NET_PRESENCE back Wanderer 4"
+  ]
+ ],
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 9,
+ "ok": true
+}
