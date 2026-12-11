@@ -290,6 +290,7 @@ const NetDebug = preload("res://scripts/hud_netdebug.gd")
 const RemotePlayers = preload("res://scripts/remote_players.gd")   # MP2
 const SharedWorld = preload("res://scripts/shared_world.gd")       # MP2
 const SharedProps = preload("res://scripts/shared_props.gd")       # MP4
+const SharedCombat = preload("res://scripts/shared_combat.gd")     # MP5
 const LobbyUI = preload("res://scripts/lobby_ui.gd")               # MP3: the multiplayer menus
 var lobby_ui: Node = null
 var _net_panel: Node = null
@@ -297,6 +298,7 @@ var net: Node = null
 var remote_players: Node3D = null   # MP2: the other players in the room
 var shared_world: Node = null       # MP2: the host's world, shared with everyone in the room
 var shared_props: Node = null       # MP4: its trees, rocks and places: the room decides every strike
+var shared_combat: Node = null      # MP5: the host's enemies for everyone; the room decides every blow
 var _mp_props_own: Dictionary = {}  # MP4: a guest's own felled trees and searched places, set aside
 ## MP2: in someone else's room, you're in the host's settlement; your own is set
 ## aside here (buildings, where you wake, settlers) and is what gets saved.
@@ -1696,6 +1698,12 @@ func _lights() -> Array:
 
 
 func _tick_wolves(delta: float) -> void:
+	if shared_combat != null and shared_combat.guest_mode():
+		# MP5: in a session the enemies are the host's (copies here); this game runs none.
+		for w in wolves:
+			w.queue_free()
+		wolves.clear()
+		return
 	var night := is_night()
 	if night:
 		wolf_spawn_timer -= delta
@@ -1703,7 +1711,10 @@ func _tick_wolves(delta: float) -> void:
 			wolf_spawn_timer = rng.randf_range(9.0, 16.0)
 			# Bigger armies draw bigger packs.
 			if _count_wolves() < mini(1 + day, 6) + soldiers.size() / 10:
-				var pos := world.random_walkable_near(player.pos, 300.0, 420.0, rng)
+				var origin := player.pos
+				if shared_combat != null and shared_combat.is_host() and not shared_combat.party_targets().is_empty() and rng.randf() < 0.5:
+					origin = (shared_combat.party_targets().pick_random() as Node).pos   # (MP5: near anyone in the party)
+				var pos := world.random_walkable_near(origin, 300.0, 420.0, rng)
 				if pos != Vector2.INF and not _near_base(pos, BASE_SAFE_RADIUS):
 					var wolf: Wolf = Wolf.new()
 					wolf.world = world
@@ -1726,7 +1737,7 @@ func _tick_wolves(delta: float) -> void:
 		if not wolves.has(wolf):
 			continue  # gone this frame (a purge ended)
 		var w_delta := delta
-		if ai_optimization and not wolf.dead and wolf.pos.distance_to(player.pos) > AI_FAR:
+		if ai_optimization and not wolf.dead and wolf.pos.distance_to(player.pos) > AI_FAR and not _near_party(wolf.pos, AI_FAR):
 			w_delta = _far_step(wolf, delta)
 			if w_delta < 0.0:
 				continue   # (Phase 10F: far from you, its turn comes soon, with this time)
@@ -1735,6 +1746,7 @@ func _tick_wolves(delta: float) -> void:
 		var target_pos := player.pos
 		var victim: Soldier = null
 		var villager: Settler = null
+		var mate: Node = null   # MP5: another player in the party
 		var best: float = wolf.pos.distance_to(player.pos)
 		if Wolf.use_ai:
 			# Phase 10B: the same choice (the closest), made every few tenths of a
@@ -1746,6 +1758,8 @@ func _tick_wolves(delta: float) -> void:
 				victim = t
 			elif t is Settler:
 				villager = t
+			elif t is SharedCombat.RemoteTarget:
+				mate = t
 		else:
 			for soldier in soldiers:
 				if not soldier.dead:
@@ -1774,6 +1788,8 @@ func _tick_wolves(delta: float) -> void:
 		if wolf.tick(w_delta, target_pos, lights, night):
 			if at_vault:
 				_purge_steal(wolf)
+			elif mate != null:
+				shared_combat.send_bite(wolf, mate)   # MP5: the room checks it; their game takes the bite
 			elif villager != null:
 				audio.play("hit" if raider else "wolf_bite", wolf.position, -2.0)
 				if villager.hurt(wolf.bite):
@@ -1798,6 +1814,9 @@ func _tick_wolves(delta: float) -> void:
 				hud.toast("Raiders broke through your %s!" % wall.display_name().to_lower())
 				_remove_structure(wall.cell)
 		var far: float = wolf.pos.distance_to(player.pos)
+		if shared_combat != null and shared_combat.is_host():
+			for t in shared_combat.party_targets():
+				far = minf(far, wolf.pos.distance_to(t.pos))   # (MP5: near anyone in the party, it stays)
 		if not raider and not night and far > 450.0:
 			wolves.erase(wolf)
 			wolf.queue_free()
@@ -1919,6 +1938,10 @@ func _enemy_target(wolf, delta: float) -> Node:
 		return cur
 	wolf.ai_think = ENEMY_THINK * randf_range(0.8, 1.2)
 	var cands: Array = [player]
+	if shared_combat != null:
+		for t in shared_combat.party_targets():
+			if not t.dead:
+				cands.append(t)   # MP5: the party, for the host's enemies
 	for so in soldiers:
 		if not so.dead:
 			cands.append(so)
@@ -3978,6 +4001,12 @@ func _attack() -> void:
 	audio.play("swing", player.position, -6.0)
 	var damage := player.attack_damage()
 	var reach := player.attack_reach()
+	if shared_combat != null and shared_combat.active():
+		# MP5: the room decides the blow (your weapon from your saved game, its reach,
+		# the enemy's health); the hits show when it answers.
+		var weapon := 2 if player.holding("spear") else (3 if player.holding("sword") else (1 if player.holding("axe") else 0))
+		shared_combat.request_attack(weapon, shared_combat.in_reach(player.pos, reach))
+		return
 	for wolf in wolves.duplicate():
 		if wolf.pos.distance_to(player.pos) <= reach:
 			wolf.hurt(damage, player.pos)
@@ -6829,6 +6858,7 @@ func _tick_defences(delta: float) -> void:
 
 
 func _defence_hit(foe: Wolf, amount: int, by: String) -> void:
+	Wolf.net_source = 3 if by.begins_with("Boiling") else 2   # (MP5)
 	foe.hurt(amount, foe.pos - foe.facing)
 	if foe.hp <= 0 and wolves.has(foe):
 		_kill_wolf(foe, true, by)
@@ -9536,7 +9566,15 @@ func mp_start(room_arg: String, opts: Dictionary = {}) -> void:
 	api.dev_kit_fn = func() -> Dictionary:   # MP4: local development only (a real ticket's kit is read from the cloud save)
 		return {"a": 1 if player.owns("axe") else 0, "p": 1 if player.owns("pickaxe") else 0,
 			"w": prog.rank("woodcutter") if use_progression else 0, "q": prog.rank("quarryman") if use_progression else 0,
-			"f": prog.rank("forager") if use_progression else 0}
+			"f": prog.rank("forager") if use_progression else 0,
+			"sp": player.spear_tier if player.owns("spear") else -1, "sw": player.sword_tier if player.owns("sword") else -1,
+			"qh": prog.rank("quick_hands") if use_progression else 0}   # (MP5)
+	shared_combat = SharedCombat.new()
+	shared_combat.name = "SharedCombat"
+	add_child(shared_combat)
+	shared_combat.attach(net, self)
+	shared_combat.log_lines = _net_log
+	Wolf.net_hurt = _mp_army_blow
 	if _net_log and OS.has_feature("web") and _js_test_hook == null:
 		# MP4 browser test only (?nettest=1): window.llTest("tree 3"), ("e"), ("inv").
 		_js_test_hook = JavaScriptBridge.create_callback(_on_js_test)
@@ -9571,9 +9609,15 @@ func mp_stop() -> void:
 		mp_restore_own_world()
 	mp_restore_own_props()
 	mp_restore_own_time()
-	for node in [remote_players, shared_world, shared_props, _net_panel, net]:
+	if shared_combat != null:
+		shared_combat._end()
+	Wolf.net_hurt = Callable()
+	for w in wolves:
+		w.net_id = -1   # (your own fight again)
+	for node in [remote_players, shared_world, shared_props, shared_combat, _net_panel, net]:
 		if node != null and is_instance_valid(node):
 			node.queue_free()
+	shared_combat = null
 	remote_players = null
 	shared_world = null
 	shared_props = null
@@ -9999,3 +10043,97 @@ func mp_guest_chest(o: String, cell: Vector2i, item: String, a: int) -> Array:
 func mp_chest_done() -> void:
 	if hud.is_inventory_open() and _store_kind == "chest" and _store_of != null and is_instance_valid(_store_of):
 		hud.show_storage(_storage_model(), _on_storage_action)
+
+
+
+# ---------- MP5: cooperative combat (shared_combat.gd) ----------
+
+## wolf.gd's blows from soldiers and defences in a session: the host's go to
+## the room (whose result comes back); anywhere else, as before.
+func _mp_army_blow(w, damage: int, from: Vector2) -> void:
+	var src := Wolf.net_source
+	Wolf.net_source = 0
+	if shared_combat != null and shared_combat.is_host():
+		shared_combat.army_blow(w, damage, from, src)
+		return
+	w._net_bypass = true
+	w.hurt(damage, from)
+	w._net_bypass = false
+
+
+## Your blow landed (the room's answer): its number and marker, as alone.
+func mp_hit_shown(e, damage: int, died: bool) -> void:
+	audio.play("hit", e.position)
+	hud.feedback_hit(e.position + Vector3(0, 0.8, 0), died)
+	hud.feedback_float("-%d" % damage, e.position + Vector3(0, 1.4, 0), Color(1.0, 0.88, 0.55), "", 20)
+	if died:
+		_xp("combat", int(Progression.XP_KILL.get(e.kind, 4)))   # (your own kills, as alone)
+		_obj_event("kill", e.kind, 1)
+
+
+## What your kills carried (the room's: the enemy's own loot, once).
+func mp_kill_loot(loot: Dictionary) -> void:
+	for item in loot:
+		if ITEM_NAMES.has(str(item)) and int(loot[item]) > 0:
+			player.add_item(str(item), int(loot[item]))
+	hud.toast("You bring it down. +%s" % _items_text(loot))
+
+
+## An enemy fell (the room says so, once): its fall here, and gone. The host's
+## soldiers' and defences' kills (seat 0) are the host's, with their loot, as alone.
+func mp_enemy_died(e, seat: int, i_am_host: bool) -> void:
+	if not is_instance_valid(e) or e.dead:
+		return
+	if seat == 0 and i_am_host and wolves.has(e):
+		_kill_wolf(e, true)
+		return
+	wolves.erase(e)
+	audio.play("hurt" if e.is_raider() else "wolf_yelp", e.position)
+	var fall_time: float = e.die()
+	get_tree().create_timer(fall_time + 1.0).timeout.connect(e.queue_free)
+	if seat != int(net.you.get("n", -1)):
+		var who := "Your party's soldiers" if seat == 0 else _seat_name(seat)
+		if who != "":
+			hud.toast("%s brings down the %s." % [who, e.display_name()])
+
+
+## A bite the room passed you (an enemy of the host's): your block and armour, as alone.
+func mp_bitten(from: Vector2, bite: float, raider: bool) -> void:
+	if not alive:
+		return
+	if _block(from):
+		return
+	_hurt(bite * (1.0 - player.armour_reduction()) * (1.0 - player.mod("thick_skin")), "raiders" if raider else "wolves", from)
+
+
+## An archer's arrow, from where it was shot to the enemy it struck.
+func mp_arrow(from: Vector2, e) -> void:
+	var arrow := Node3D.new()
+	arrow.top_level = true
+	entities.add_child(arrow)
+	Art.part(arrow, Art.cylinder(0.012, 0.012, 0.7, 4), Color("caa472"), Vector3.ZERO, Vector3(PI / 2, 0, 0))
+	var a := world.to_3d(from) + Vector3(0, 1.35, 0)
+	var b: Vector3 = e.position + Vector3(0, 0.4, 0)
+	arrow.global_position = a
+	if a.distance_to(b) > 0.1:
+		arrow.look_at(b, Vector3.UP, true)
+	var tw := arrow.create_tween()
+	tw.tween_property(arrow, "global_position", b, clampf(a.distance_to(b) / 30.0, 0.08, 0.4))
+	tw.tween_callback(arrow.queue_free)
+
+
+## You became host: the enemies are yours to run now (their AI starts here).
+func mp_take_over_enemies() -> void:
+	for w in wolves:
+		w.ai_target = null
+
+
+## MP5, the host: whether anyone else in the party is within `r` of `pos`
+## (enemies near them think as often as those near you).
+func _near_party(pos: Vector2, r: float) -> bool:
+	if shared_combat == null or not shared_combat.is_host():
+		return false
+	for t in shared_combat.party_targets():
+		if t.pos.distance_to(pos) <= r:
+			return true
+	return false

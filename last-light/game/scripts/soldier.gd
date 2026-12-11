@@ -395,6 +395,7 @@ func tick(delta: float, leader: Vector2, leader_facing: Vector2, wolves: Array) 
 			if _cooldown <= 0.0:
 				_cooldown = float(stats["cooldown"])
 				_strike(target)
+				Wolf.net_source = 1 if kind == "archer" else 0   # (MP5: an archer's arrow, for the others' view)
 				target.hurt(damage(), pos)
 				if target.hp <= 0:
 					killed = target
