@@ -25,7 +25,7 @@ const Player = preload("res://scripts/player.gd")
 const SEND_HZ := 12.0
 const INTERP_DELAY_MS := 150.0     # to start with: a little under two updates behind
 const MIN_DELAY_MS := 130.0        # one update's interval plus a margin
-const MAX_DELAY_MS := 400.0
+const MAX_DELAY_MS := 800.0        # (a slow machine or connection: wait longer rather than stop and go)
 const EXTRAPOLATE_MS := 250.0
 const SNAP_DIST := 12.0            # metres between two updates: a jump, not a walk
 const HOLD_GAP_MS := 300.0         # longer than this between updates: they had stopped
@@ -115,7 +115,7 @@ func _on_joined(_room: String, you: Dictionary, members: Array) -> void:
 
 func _on_states(states: Array) -> void:
 	for s in states:
-		_ingest(s)
+		_ingest(s, false)   # (their times are when each last moved: no measure of the network)
 
 
 func _on_presence(event: String, who: Dictionary, _members: Array) -> void:
@@ -131,7 +131,7 @@ func _on_presence(event: String, who: Dictionary, _members: Array) -> void:
 
 # ---------- Receiving ----------
 
-func _ingest(m: Dictionary) -> void:
+func _ingest(m: Dictionary, measure := true) -> void:
 	var n := int(m.get("n", 0))
 	if n <= 0 or n == _me:
 		return
@@ -144,7 +144,7 @@ func _ingest(m: Dictionary) -> void:
 	var f := int(m.get("f", 0))
 	var snap := {"t": t, "p": Vector3(float(p[0]), float(p[1]), float(p[2])), "y": float(m.get("y", 0.0)),
 		"s": clampi(int(m.get("s", 0)), 0, 2), "f": f, "jump": (f & F_TELEPORT) != 0}
-	if net != null:
+	if net != null and measure:
 		var lag: float = net.server_now_ms() - t
 		stats["last_lag_ms"] = lag
 		# How late updates arrive, and how unevenly (running mean and deviation).

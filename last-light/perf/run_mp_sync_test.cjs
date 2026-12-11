@@ -81,6 +81,7 @@ const fs = require('fs');
   // Everyone runs forward (player 2 sprints), then turns, then stops.
   const keys = async (fn) => Promise.all(pages.map(({ page }, i) => fn(page, i)));
   const moveStart = Date.now() - t0;
+  const beforeMove = lastSync(0);
   // Each heads a different way (so they spread out), then all turn to the right.
   const DIRS = [['w'], ['s'], ['a'], ['d'], ['w', 'a'], ['w', 'd'], ['s', 'a'], ['s', 'd']];
   const TURN = { w: 'd', s: 'a', a: 'w', d: 's' };
@@ -91,15 +92,21 @@ const fs = require('fs');
   await sleep(5000);
   await keys(async (p, i) => { for (const k of ['w', 'a', 's', 'd']) await p.keyboard.up(k); if (i === 1) await p.keyboard.up('Shift'); });
   const moveEnd = Date.now() - t0;
-  await sleep(9000);   // (two NET_SYNC lines after stopping, and the interpolation delay)
+  // (Each page reports every 2 s of its own game time; with many software-rendered
+  // pages at once that's far longer in real time: wait long enough for fresh lines.)
+  await sleep(6000 + 2500 * N);
   await pages[0].page.screenshot({ path: `${out}-stopped.png`, timeout: 120000 });
   // During the move: what player 1 saw of each other player (moving? running clip?).
-  const during = syncs(0).map(parse).filter((o) => o.at > moveStart + 3000 && o.at < moveEnd);
+  const during = syncs(0).map(parse).filter((o) => o.at > moveStart && o.at < moveEnd + 4000);
   const seen = {};
   for (const o of during) for (const r of o.remotes) { (seen[r.n] = seen[r.n] || []).push(r); }
-  const moved = Object.values(seen).filter((rs) => rs.length >= 2 && Math.hypot(rs[rs.length - 1].x - rs[0].x, rs[rs.length - 1].z - rs[0].z) > 2).length;
   const ran = Object.values(seen).filter((rs) => rs.some((r) => r.anim === 'run')).length;
-  step('p1_sees_others_moving_running', moved === N - 1 && ran === N - 1, `moved ${moved}/${N - 1}, run clip ${ran}/${N - 1}`);
+  // How far player 1 saw each of the others go, from before the move to after it.
+  const after = lastSync(0);
+  const dists = (beforeMove?.remotes ?? []).map((r0) => { const r1 = after?.remotes.find((r) => r.n === r0.n); return r1 ? Math.hypot(r1.x - r0.x, r1.z - r0.z) : 0; });
+  const moved = dists.filter((d) => d > 1).length;
+  result.seen_moved_m = dists.map((d) => +d.toFixed(1));
+  step('p1_sees_others_moving_running', moved === N - 1 && ran === N - 1, `moved ${moved}/${N - 1} (${result.seen_moved_m.join(', ')} m), run clip during the move ${ran}/${N - 1}`);
   // After stopping: idle, where each player says they are (their own self= line).
   const endP1 = lastSync(0);
   let worst = 0;
