@@ -1,0 +1,31 @@
+(node:13733) [UNDICI-EHPA] Warning: EnvHttpProxyAgent is experimental, expect them to change at any time.
+(Use `node --trace-warnings ...` to show where the warning was created)
+MP_TEST room_asks_host_for_world PASS wq
+MP_TEST strike_waits_for_world PASS {"v":1,"t":"gr","r":1000001,"ok":0,"w":"world_loading","_at":6133.237955}
+MP_TEST guest_told_world_pending PASS pn true
+MP_TEST world_reaches_everyone_2 PASS host acked 1; 1/1 guests in 129 ms; 52 bytes
+MP_TEST same_tree_at_once_2 PASS 2 at once: 2 got wood, 0 nothing left; changes seen by each: 2,2
+MP_TEST different_trees_2 PASS 2 x 3 strikes ok true; each saw 2,2 of 2 felled; answer p50 127.1 ms, max 129.0 ms
+MP_TEST world_reaches_everyone_4 PASS host acked 1; 3/3 guests in 113 ms; 52 bytes
+MP_TEST same_tree_at_once_4 PASS 4 at once: 3 got wood, 1 nothing left; changes seen by each: 3,3,3,3
+MP_TEST different_trees_4 PASS 4 x 3 strikes ok true; each saw 4,4,4,4 of 4 felled; answer p50 106.5 ms, max 109.5 ms
+MP_TEST world_reaches_everyone_8 PASS host acked 1; 7/7 guests in 140 ms; 52 bytes
+MP_TEST same_tree_at_once_8 PASS 8 at once: 3 got wood, 5 nothing left; changes seen by each: 3,3,3,3,3,3,3,3
+MP_TEST different_trees_8 PASS 8 x 3 strikes ok true; each saw 8,8,8,8,8,8,8,8 of 8 felled; answer p50 89.8 ms, max 134.7 ms
+MP_TEST duplicate_request_same_answer PASS first 1, again 1 (again flag), changes seen after: 0
+MP_TEST older_request_refused PASS old_request
+MP_TEST strikes_too_quick_refused PASS too_fast
+MP_TEST strike_too_far_refused PASS too_far (9.2 m)
+MP_TEST strike_on_nothing_refused PASS nothing_there
+MP_TEST strike_off_the_island_refused PASS bad_cell
+MP_TEST made_up_amount_refused PASS unknown_field
+MP_TEST bushes_follow_the_season PASS winter winter; autumn berries x5
+MP_TEST felled_tree_grows_back_on_host_day PASS back true on day 15 (felled day 10 + 5); guest's day refused true
+MP_TEST cleared_ground_not_gatherable PASS nothing_there; guest clearing: not_host
+MP_TEST find_told_once PASS SRG0 found shipwreck-0; host told 1 time(s)
+MP_TEST place_searched_once FAIL first: undefined; second: undefined; others told true
+MP_TEST place_search_checked PASS shrine nothing_to_take; unknown no_such_place; far too_far
+MP_TEST reconnect_gets_current_world PASS 2 changes, 1 searched, 1 found, in 1784 ms (106 bytes); no old answers replayed
+MP_TEST world_carries_on_with_new_host PASS new host seat 2; world asked for again false; strike after: ok; new host's clock reaches others true
+MP_TEST big_world_reaches_everyone PASS 5000 changes, 84973 bytes in 8 chunks: room has 5000; 3/3 guests in 276 ms; newcomer 84981 bytes in 8 chunks, 1425 ms
+MP_TEST_DONE 27/28

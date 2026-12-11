@@ -1,0 +1,11 @@
+COMBAT_TEST host_enemy_reaches_guest PASS dire wolf id 10000001 registered and sent true
+COMBAT_TEST host_strike_through_room PASS health 26 at once, 16 after the answer; the guest told true
+COMBAT_TEST guest_kill_falls_in_host_game PASS the host's wolf fell true; loot to the guest { "hide": 3.0, "raw_meat": 5.0 }; the host's meat unchanged true
+COMBAT_TEST host_wolf_bites_guest PASS went for the guest and bit: true ({ "v": 1.0, "t": "hb", "e": 10000002.0, "d": 12.0, "k": "grey" })
+COMBAT_TEST host_archer_arrow_shown PASS an arrow's blow told, with its origin [5233.0, 5125.0]
+COMBAT_TEST host_health_shown_to_guest PASS health 70 told true
+COMBAT_TEST guest_runs_no_enemies_shows_hosts PASS own wolves gone true; the host's shown true
+COMBAT_TEST guest_kill_through_room PASS moved true; fell true; loot (meat +3) true; the host told true; experience true
+COMBAT_TEST guest_bitten_through_room PASS health 86.0 (14 bite); the host sees it true
+COMBAT_TEST guest_blocks_a_bite PASS health 86.5 before, 86.6 after; stamina spent on the block 15
+COMBAT_TEST_DONE 10/10

@@ -1,0 +1,117 @@
+{
+ "players": 8,
+ "steps": {
+  "everyone_has_a_sword_in_kit": true,
+  "enemy_seen_by_everyone": true,
+  "struck_together_falls_once": true,
+  "host_wolf_bites_through_room": true,
+  "refresh_mid_fight": true
+ },
+ "timeline": [
+  "298s everyone_has_a_sword_in_kit PASS true,true,true,true,true,true,true,true",
+  "309s enemy_seen_by_everyone PASS dire wolf 10000001: true,true,true,true,true,true,true,true",
+  "389s struck_together_falls_once PASS 1 round(s): blows that landed 0,0,0,0,0,1,1,1 (3 needed for 26); fell once for each 1,1,1,1,1,1,1,1; loot to 1 player",
+  "482s host_wolf_bites_through_room PASS bites taken by guests: 0,0,0,1,0,0,0 (the host's own bites stay in its game)",
+  "519s refresh_mid_fight PASS back with the grey wolf 10000002 as it is"
+ ],
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 17,
+ "combat_lines": [
+  [
+   "231s NET_TEST sword",
+   "304s NET_TEST wolf dire",
+   "304s NET_COMBAT enemy 10000001 dire hp 26",
+   "313s NET_TEST went to 10000001",
+   "386s NET_TEST struck near 10000001 (10 px)",
+   "389s NET_COMBAT died 10000001 by seat 7",
+   "447s NET_TEST wolf grey",
+   "447s NET_COMBAT enemy 10000002 grey hp 3",
+   "453s NET_TEST dbg started true alive true modal false @Label@108:<Label#111098728135>",
+   "453s NET_TEST dbg wolf 10000002 grey at 8198,8221 night true target seat 5 d 12 party [\"2@8198,8197\", \"3@8198,8197\", \"4@8198,8197\", \"5@8200,8208\", \"6@8200,8208\", \"7@8200,8208\", \"8@8200,8208\"] me 8494,8140",
+   "456s NET_TEST dbg started true alive true modal false @Label@108:<Label#111098728135>",
+   "456s NET_TEST dbg wolf 10000002 grey at 8200,8211 night true target seat 5 d 2 party [\"2@8198,8197\", \"3@8198,8197\", \"4@8198,8197\", \"5@8200,8208\", \"6@8200,8208\", \"7@8200,8208\", \"8@8200,8208\"] me 8494,8140",
+   "463s NET_TEST dbg started true alive true modal false @Label@108:<Label#111098728135>",
+   "463s NET_TEST dbg wolf 10000002 grey at 8200,8211 night true target seat 5 d 2 party [\"2@8198,8197\", \"3@8198,8197\", \"4@8198,8197\", \"5@8200,8208\", \"6@8200,8208\", \"7@8200,8208\", \"8@8200,8208\"] me 8494,8140",
+   "470s NET_TEST dbg started true alive true modal false @Label@108:<Label#111098728135>",
+   "470s NET_TEST dbg wolf 10000002 grey at 8199,8212 night true target seat 5 d 4 party [\"2@8198,8197\", \"3@8198,8197\", \"4@8198,8197\", \"5@8200,8208\", \"6@8200,8208\", \"7@8200,8208\", \"8@8200,8208\"] me 8494,8140",
+   "470s NET_TEST dbg started true alive true modal false @Label@108:<Label#111098728135>",
+   "470s NET_TEST dbg wolf 10000002 grey at 8199,8212 night true target seat 5 d 4 party [\"2@8198,8197\", \"3@8198,8197\", \"4@8198,8197\", \"5@8200,8208\", \"6@8200,8208\", \"7@8200,8208\", \"8@8200,8208\"] me 8494,8140",
+   "474s NET_TEST dbg started true alive true modal false @Label@108:<Label#111098728135>",
+   "474s NET_TEST dbg wolf 10000002 grey at 8198,8221 night true target seat 5 d 13 party [\"2@8198,8197\", \"3@8198,8197\", \"4@8198,8197\", \"5@8200,8208\", \"6@8200,8208\", \"7@8200,8208\", \"8@8200,8208\"] me 8494,8140",
+   "477s NET_TEST dbg started true alive true modal false @Label@108:<Label#111098728135>",
+   "477s NET_TEST dbg wolf 10000002 grey at 8200,8211 night true target seat 5 d 3 party [\"2@8198,8197\", \"3@8198,8197\", \"4@8198,8197\", \"5@8200,8208\", \"6@8200,8208\", \"7@8200,8208\", \"8@8200,8208\"] me 8494,8140",
+   "481s NET_TEST dbg started true alive true modal false @Label@108:<Label#111098728135>",
+   "481s NET_TEST dbg wolf 10000002 grey at 8198,8220 night true target seat 5 d 12 party [\"2@8198,8197\", \"3@8198,8197\", \"4@8198,8197\", \"5@8200,8208\", \"6@8200,8208\", \"7@8200,8208\", \"8@8200,8208\"] me 8494,8140",
+   "481s NET_COMBAT bite 10000002 on seat 5",
+   "514s NET_COMBAT bite 10000002 on seat 5"
+  ],
+  [
+   "232s NET_TEST sword",
+   "306s NET_COMBAT enemy 10000001 dire hp 26",
+   "312s NET_TEST went to 10000001",
+   "380s NET_TEST struck near 10000001 (2 px)",
+   "383s NET_COMBAT died 10000001 by seat 7",
+   "449s NET_COMBAT enemy 10000002 grey hp 3",
+   "518s NET_COMBAT enemy 10000002 grey hp 3"
+  ],
+  [
+   "231s NET_TEST sword",
+   "304s NET_COMBAT enemy 10000001 dire hp 26",
+   "311s NET_TEST went to 10000001",
+   "380s NET_TEST struck near 10000001 (2 px)",
+   "382s NET_COMBAT died 10000001 by seat 7",
+   "448s NET_COMBAT enemy 10000002 grey hp 3"
+  ],
+  [
+   "232s NET_TEST sword",
+   "309s NET_COMBAT enemy 10000001 dire hp 26",
+   "313s NET_TEST went to 10000001",
+   "380s NET_TEST struck near 10000001 (2 px)",
+   "382s NET_COMBAT died 10000001 by seat 7",
+   "448s NET_COMBAT enemy 10000002 grey hp 3"
+  ],
+  [
+   "234s NET_TEST sword",
+   "307s NET_COMBAT enemy 10000001 dire hp 26",
+   "313s NET_TEST went to 10000001",
+   "382s NET_TEST struck near 10000001 (10 px)",
+   "384s NET_COMBAT died 10000001 by seat 7",
+   "448s NET_COMBAT enemy 10000002 grey hp 3",
+   "482s NET_COMBAT bitten 12.0",
+   "516s NET_COMBAT bitten 12.0"
+  ],
+  [
+   "233s NET_TEST sword",
+   "308s NET_COMBAT enemy 10000001 dire hp 26",
+   "314s NET_TEST went to 10000001",
+   "379s NET_TEST struck near 10000001 (10 px)",
+   "383s NET_COMBAT hit 10000001 -10 hp 16",
+   "383s NET_COMBAT died 10000001 by seat 7",
+   "449s NET_COMBAT enemy 10000002 grey hp 3"
+  ],
+  [
+   "234s NET_TEST sword",
+   "305s NET_COMBAT enemy 10000001 dire hp 26",
+   "313s NET_TEST went to 10000001",
+   "379s NET_TEST struck near 10000001 (10 px)",
+   "384s NET_COMBAT hit 10000001 -10 hp 0 died",
+   "384s NET_COMBAT loot { \"hide\": 3.0, \"raw_meat\": 5.0 }",
+   "384s NET_COMBAT died 10000001 by seat 7",
+   "448s NET_COMBAT enemy 10000002 grey hp 3"
+  ],
+  [
+   "233s NET_TEST sword",
+   "284s NET_TEST sword",
+   "309s NET_COMBAT enemy 10000001 dire hp 26",
+   "315s NET_TEST went to 10000001",
+   "379s NET_TEST struck near 10000001 (10 px)",
+   "384s NET_COMBAT hit 10000001 -10 hp 6",
+   "384s NET_COMBAT died 10000001 by seat 7",
+   "447s NET_COMBAT enemy 10000002 grey hp 3"
+  ]
+ ],
+ "ok": true
+}

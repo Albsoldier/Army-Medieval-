@@ -177,22 +177,192 @@ instant in the game, and the arrow is drawn flying to its target.
 
 No new loot, experience or reward was added; these are the game's existing ones.
 
+## Files created and modified
+
+| File | Change |
+|---|---|
+| `server/src/combat.js` | **New.** The room's combat rules |
+| `server/src/combat_table.js` | **New, generated.** The game's weapons, enemies and loot |
+| `server/src/room.js` | Enemy registry, strikes, bites, soldiers' blows, deaths once, combat states, snapshot on joining |
+| `server/src/mp.js` | The combat messages' validation; the kit also carries the spear's and sword's tiers and Quick Hands |
+| `server/test/combat.test.js` | **New.** Unit tests (and `world.test.js` updated for the longer kit) |
+| `server/scripts/mp-load-test.mjs` | Combat scenarios (2/4/8 at once, rules, load) |
+| `game/scripts/shared_combat.gd` | **New.** The game's side: the host's enemies registered and sent, guests' copies, strikes, results, bites, deaths, combat states, host changes |
+| `game/scripts/main.gd` | Attacks through the room; the party as the enemies' targets; guests run no enemies; the host keeps running them when down; bites, kills and loot; the dev kit; test hooks |
+| `game/scripts/wolf.gd`, `raider.gd` | The room's id; blows routed to the room and its results applied; a copy mode (no AI) |
+| `game/scripts/soldier.gd` | An archer's blow marked as one (for the arrow) |
+| `game/scripts/shared_props.gd` | The host's clock sent at once when it jumps |
+| `game/tools/export_combat_table.gd` | **New.** Makes `combat_table.js` from the game |
+| `game/tools/combat_test.gd` | **New.** Godot test |
+| `perf/run_mp_combat_test.cjs` | **New.** Browser test |
+
 ## 9. Performance measurements
 
-PERF_PLACEHOLDER
+Local measurements are on this machine (4 cores) against `wrangler dev --local`,
+the Worker's own code, not Cloudflare. Browser figures are on a software
+renderer, not a GPU.
+
+| Measure | Result |
+|---|---|
+| A strike's answer (room, local), p50 / max | 2 players 4.4 / 4.5 ms; 4 players 3.9 / 6.3 ms; 8 players 9.1 / 12 ms (all striking at once) |
+| Enemy updates | 10 a second, only those that moved or changed state |
+| 24 enemies moving, sent to 7 players | every update reached every player (30 of 30 in 3 s); **5.2 KB/s per player** |
+| One enemy's update | 49 B (184 B for six in one message) |
+| A strike | 55 B up; 66 B back; 51 B to each other player (`eh`) and 28 B for the swing (`ax`) |
+| A death | 46 B to everyone, once |
+| A bite | 35 B from the host; 47 B to that player only |
+| A soldier's or trap's blow | 64 B from the host; 51 B (plus the arrow's origin) to everyone |
+| A player's combat state | 35 B, only when health, blocking or being down changes, at most 4 a second |
+| Database writes | none (enemies live in the room: in memory, and in its storage when they appear, are struck or die) |
+| Enemies at once | up to 64 a room (the game spawns at most 6 wolves at night, plus camps and purges) |
+| Download | one new script (`shared_combat.gd`, 14 KB) |
+
+**Browser fights** (local, software renderer): one dire wolf brought down by 2, 4
+and 8 players in one or two rounds. The pages ran at under a frame a second (8
+software-rendered games on 4 cores), so in-game timings there are this
+machine's frame times; the room answered in milliseconds throughout.
 
 ## 10. Tests with 2, 4 and 8 players
 
-TESTS_PLACEHOLDER
+Local means the room server on this machine; deployed means the live Worker.
+**MP5 isn't deployed, so every combat result is local** (10.4: what was checked
+live).
+
+### 10.1 Room server (Node clients, local)
+
+| Run | Result |
+|---|---|
+| Server unit tests (3 new: weapons from the kit with the game's numbers, blows and deaths once, message validation) | **65/65** |
+| Full suite, MP1–MP5 | **148/148** (127 from MP1–MP4, 21 new) |
+
+| Brief item | Check | Result |
+|---|---|---|
+| 2 / 4 / 8 players on the same enemy at once | `same_enemy_at_once_2/4/8` | PASS: one killing blow, the others too late; the death told once to each; its loot once |
+| Fighting together | `blows_add_up_2/4/8` | PASS: six spear blows of 5 for 26 health, with 2, 4 and 8 players |
+| Enemy state to everyone | `enemy_reaches_everyone_N`, `enemy_moves_for_everyone_N` | PASS: health 10 for all; 10 of 10 updates to each |
+| Sword, spear, axe, hands | `weapon_from_saved_kit` | PASS: sword −10; a spear and an axe not in the saved game refused |
+| Cooldown, range, target | `strikes_checked` | PASS: too soon, 35 m away, no such enemy |
+| Duplicate and invalid requests | `duplicate_and_forged_strikes` | PASS: the copy changed nothing; older refused; damage from a player refused |
+| Enemy death | `no_blows_on_the_dead` | PASS |
+| Player damage | `bites_checked` | PASS: the bite (14) to that player only; too soon, too far, a guest's: refused |
+| Archery and defences | `soldiers_blows_checked` | PASS: the arrow's blow (3) with its origin; the copy not applied; 50 refused |
+| Combat states | `combat_states_passed_on` | PASS |
+| Reconnection during combat | `reconnect_mid_fight` | PASS: back with the live enemy at its health; the dead and gone not sent |
+| Load | `enemy_stream_24_to_8` | PASS |
+| Full room, duplicate joins | MP1–MP3's checks in the same suite | PASS |
+
+### 10.2 The game (Godot, native, against the local server)
+
+| Test | Result |
+|---|---|
+| New combat test (`tools/combat_test.gd`), the real game as host and as guest | **10/10** |
+| MP4 shared world / MP2 sync / MP2 shared settlement / MP1 network | 15/15, 24/24, 15/15, 10/10 |
+| MP3 lobby | 13/14 in the full run, 14/14 in two reruns (below) |
+| Dialogue / objectives / progression | 13/13, 38/38, 61/61 |
+| Smoke test: single player; `--mp=1` with no server | 396/396 each |
+
+The combat test checks:
+- **The game as host:**
+  - its dire wolf reaches the guest;
+  - its own attack goes through the room (health 26 until the answer, then 16);
+  - the guest's two sword blows bring the host's wolf down, once, with the loot to the guest and not the host;
+  - a wolf beside the guest goes for the guest, and the bite (12) reaches the guest;
+  - its archer's arrow is shown with its origin;
+  - its health reaches the guest.
+- **The game as guest:**
+  - its own wolves go when the session starts, and the host's enemy is shown and moves;
+  - its sword kills it through the room, with loot and experience, and the host is told;
+  - a raider's bite (14) hurts it;
+  - holding block, a bite does no harm and costs stamina.
+
+The lobby test's one failure was its public lobby missing from the first page of
+the public list. The full room suite had just made dozens of public test rooms,
+which stay listed for up to 6 minutes, 20 to a page. Run again on their own, it
+passed both times. MP5 doesn't touch the lobby list.
+
+### 10.3 Browsers: 2, 4 and 8 players (local)
+
+`perf/run_mp_combat_test.cjs`: one headless Chromium per player, release web
+build, software renderer. Player 1 makes the room (host); the others join with its
+invitation. Through the test-only `?nettest=1` hook: swords, night, a wolf by the
+host, step up to the nearest enemy, strike with the game's own attack.
+
+| Players | Sword in everyone's kit | Dire wolf seen by all | Struck together: falls once | Host's wolf bites a guest | Refresh mid-fight |
+|---|---|---|---|---|---|
+| 2 | PASS | PASS | PASS: 3 blows over 2 rounds; fell once for both; loot to 1 | PASS | PASS |
+| 4 | PASS | PASS | PASS: 3 blows in 1 round; fell once for all 4; loot to 1 | PASS | PASS |
+| 8 | PASS | PASS | PASS: 3 blows in 1 round (the other 5 were too late); fell once for all 8; loot to 1 | PASS | PASS |
+
+The 4-player run was repeated after the clock fix (below), passing every step.
+MP4's gathering, MP2's sync and MP3's lobby browser tests, on the same build: PASS.
+
+**Found by the browser tests, fixed:**
+- **The host's death froze every enemy:** with the host's death screen up, its
+  game stopped running the enemies for everyone. It now keeps running them while
+  its survivor is down or a menu is open.
+- **A guest's sword not yet in its kit:** the kit was refreshed before the shared
+  world had arrived and the refresh was skipped. It no longer waits for that.
+- **A sudden clock change reached guests up to 15 s late:** for example, night
+  set straight after joining. The host now sends its clock at once when it jumps.
+
+### 10.4 Deployed (the live Worker)
+
+- **MP4 is now live** (PR #93 deployed). Its gathering checks ran against the
+  live Worker with real accounts: **27/28** the first time. `place_searched_once`
+  failed: the other players were told of the search, but neither searcher's own
+  answer arrived within 5 s. Run again, the same scenario passed 15/15. The room
+  sends the answer before telling the others, so I can't explain it from the
+  logs; it was seen once and didn't recur. These runs registered more test
+  players in your `players` table.
+- **MP5 is not deployed**, so no combat was checked live.
 
 ## 11. Screenshots
 
-SHOTS_PLACEHOLDER
+In `perf/multiplayer_mp5/browser/` (browser, software renderer, `?perf=1` overlay
+on). The fights are at night (wolves hunt only then), so the scenes are dark.
+
+| Screenshot | Shows |
+|---|---|
+| `combat4b-host-fight.png` | The host (71/100 after the dire wolf's bites) with the party round the wolf, night |
+| `combat4b-guest-fight.png` | A guest's view at the same moment: night too (the host's clock), another player's health under their name ("41%") |
+| `combat4-host-after.png` | After the kill: "Tester brings down the dire wolf." on the others' screens |
+| `combat8-host-fight.png` | 8 players: the dire wolf's bite on the host ("−30") |
+| `combat2-*`, `combat8-host-after.png` | The same with 2 and 8 players |
 
 ## 12. Known limitations
 
-LIMITS_PLACEHOLDER
+- **Not deployed.** Every combat result is local; merging deploys it (CI).
+- **The host's game runs the enemies.** If the host's connection is slow or
+  drops, enemies stand still for everyone until it's back (strikes on them still
+  work). A real fix is a server that runs the AI (13).
+- **Enemies spawn and act round the party, through the host's game:** raider
+  camps and purges are still the host's (they start near the host).
+- **Soldiers aren't shared.** Guests don't see the host's soldiers (an archer's
+  arrow appears from where it was shot), and a guest's own soldiers don't fight
+  the host's enemies. A soldier's kill isn't counted towards its rank in a session.
+- **No player bow:** the only archery is the soldiers'.
+- **Blocking and armour are each player's own game's** (as health is): the room
+  checks the bite, not whether a block was held.
+- **The kit is as of the last cloud save** (as in MP4): a sword made since counts
+  once the game has saved (it sends a fresh ticket then).
+- **One live gathering check failed once** (10.4) and didn't recur.
+- **Software renderer only;** in-game browser timings are this machine's frame times.
 
 ## 13. Recommendations for MP6
 
-NEXT_PLACEHOLDER
+1. **Deploy and verify:** merge, let CI deploy, then run the combat scenarios
+   against the live Worker. They need test accounts whose cloud saves hold a
+   sword (on the live Worker the kit comes only from the save), so the script
+   should upload such a save for each test account first; that isn't written yet.
+2. **A dedicated simulation server**, if enemies must keep moving when the host
+   drops: a headless Godot build of the game's AI, per room, on a container
+   service (Cloudflare Containers or a small VM), with the Durable Object as the
+   gate that checks players and relays, as now. It needs: a server build of the
+   world and AI, about 50–100 MB of memory and part of a CPU core per busy
+   room, and a way to start one per room.
+3. **Share the armies:** the host's soldiers as copies for everyone (positions
+   like enemies, at a lower rate), and guests' soldiers fighting through the
+   room.
+4. **Camps and purges for the whole party.**
+5. **Show the room's numbers on screen** for everyone, not only the striker:
+   damage on others' blows, enemy health bars.

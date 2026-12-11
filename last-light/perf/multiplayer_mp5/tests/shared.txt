@@ -1,0 +1,18 @@
+SHARED_TEST game_is_host PASS joined true, host true
+SHARED_TEST host_world_reaches_guest PASS 2 buildings received (host has 2)
+SHARED_TEST guest_build_done_by_host PASS answer { "v": 1.0, "t": "ba", "r": 5.0, "ok": 1.0, "w": "" }; host has it true; guest sees it true
+SHARED_TEST guest_build_on_taken_tile_refused PASS [{ "v": 1.0, "t": "ba", "r": 6.0, "ok": 0.0, "w": "Something is in the way there now." }]
+SHARED_TEST guest_demolish_done_by_host PASS host still has it false; guest's view updated true
+SHARED_TEST guest_sees_host_settlement PASS visiting true; host's buildings true; own wall hidden true; settlers set aside true
+SHARED_TEST save_keeps_own_settlement PASS own wall saved true, host's not true; settlers saved 1
+SHARED_TEST guest_chest_through_host PASS opened true; put 5: asked true, paid at once true; take 3: asked true, arrived on the answer true (before it: 0); chest now 9
+SHARED_TEST guest_build_request PASS sent true; host got wood_wall with the guest's seat; wood 38 -> 34
+SHARED_TEST refused_build_refunded PASS wood back to 38
+SHARED_TEST guest_demolish_refund_on_answer PASS request d; wood 38 before the answer, 40 after
+SHARED_TEST host_change_seen_by_guest PASS wall gone true, torch post kept true
+SHARED_TEST host_away_refunded PASS wood 40 (was 40); refused 2
+SHARED_TEST host_leaves_world_carries_on PASS the game is host true and sends the settlement true; the same settlement true; own still set aside true
+SHARED_TEST leaving_brings_own_settlement_back PASS own wall true; host's gone true; settler back true
+SHARED_TEST_DONE 15/15
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+exit 0

@@ -1,0 +1,152 @@
+{
+ "base": "http://127.0.0.1:8787",
+ "deployed": false,
+ "short_timings": false,
+ "started": "2026-12-11T13:56:20.741Z",
+ "scenarios": [
+  {
+   "name": "enemy_reaches_everyone_2",
+   "ok": true,
+   "detail": "1/1 players got it, health 10"
+  },
+  {
+   "name": "enemy_moves_for_everyone_2",
+   "ok": true,
+   "detail": "updates seen 10 of 10 (1006 ms)"
+  },
+  {
+   "name": "same_enemy_at_once_2",
+   "ok": true,
+   "detail": "2 at once: 1 killing blow, 1 too late; death told 1,1; loot {\"hide\":2,\"raw_meat\":3} once"
+  },
+  {
+   "name": "blows_add_up_2",
+   "ok": true,
+   "detail": "6 spear blows of 5 brought down 26 health"
+  },
+  {
+   "name": "enemy_reaches_everyone_4",
+   "ok": true,
+   "detail": "3/3 players got it, health 10"
+  },
+  {
+   "name": "enemy_moves_for_everyone_4",
+   "ok": true,
+   "detail": "updates seen 10,10,10 of 10 (1008 ms)"
+  },
+  {
+   "name": "same_enemy_at_once_4",
+   "ok": true,
+   "detail": "4 at once: 1 killing blow, 3 too late; death told 1,1,1,1; loot {\"hide\":2,\"raw_meat\":3} once"
+  },
+  {
+   "name": "blows_add_up_4",
+   "ok": true,
+   "detail": "6 spear blows of 5 brought down 26 health"
+  },
+  {
+   "name": "enemy_reaches_everyone_8",
+   "ok": true,
+   "detail": "7/7 players got it, health 10"
+  },
+  {
+   "name": "enemy_moves_for_everyone_8",
+   "ok": true,
+   "detail": "updates seen 10,10,10,10,10,10,10 of 10 (1006 ms)"
+  },
+  {
+   "name": "same_enemy_at_once_8",
+   "ok": true,
+   "detail": "8 at once: 1 killing blow, 7 too late; death told 1,1,1,1,1,1,1,1; loot {\"hide\":2,\"raw_meat\":3} once"
+  },
+  {
+   "name": "blows_add_up_8",
+   "ok": true,
+   "detail": "6 spear blows of 5 brought down 26 health"
+  },
+  {
+   "name": "weapon_from_saved_kit",
+   "ok": true,
+   "detail": "sword: -10 (chief at 35); spear not saved: no_weapon; axe not saved: no_weapon"
+  },
+  {
+   "name": "strikes_checked",
+   "ok": true,
+   "detail": "too soon: too_soon; 35 m away: missed; no such enemy: missed"
+  },
+  {
+   "name": "duplicate_and_forged_strikes",
+   "ok": false,
+   "detail": "first left 15, the copy changed nothing (next blow left 5); older: too_soon; damage from a player: unknown_field"
+  },
+  {
+   "name": "no_blows_on_the_dead",
+   "ok": false,
+   "detail": "blow on the dead: missed; death told once to each"
+  },
+  {
+   "name": "bites_checked",
+   "ok": true,
+   "detail": "bite reached that player only (14); too soon, too far and a guest's bite refused"
+  },
+  {
+   "name": "soldiers_blows_checked",
+   "ok": true,
+   "detail": "arrow from [3930,2050] for 3 (raider at 11); the copy not applied (1); 50 refused"
+  },
+  {
+   "name": "combat_states_passed_on",
+   "ok": true,
+   "detail": "gone: 5002; health 64 and blocking shown to the others"
+  },
+  {
+   "name": "reconnect_mid_fight",
+   "ok": true,
+   "detail": "back with 1 enemy (raider at 11), the dead and gone not among them"
+  },
+  {
+   "name": "enemy_stream_24_to_8",
+   "ok": true,
+   "detail": "24 enemies at 10 updates a second for 3 s: each of 7 players got 30/30; 5180 B/s each"
+  }
+ ],
+ "measurements": {
+  "combat_2": {
+   "strike_answer_ms": {
+    "n": 2,
+    "min": 4.43,
+    "p50": 4.43,
+    "p95": 4.43,
+    "max": 4.51,
+    "mean": 4.47
+   }
+  },
+  "combat_4": {
+   "strike_answer_ms": {
+    "n": 4,
+    "min": 3.58,
+    "p50": 3.86,
+    "p95": 3.99,
+    "max": 6.32,
+    "mean": 4.44
+   }
+  },
+  "combat_8": {
+   "strike_answer_ms": {
+    "n": 8,
+    "min": 5.06,
+    "p50": 9.1,
+    "p95": 11.36,
+    "max": 12.01,
+    "mean": 9.2
+   }
+  },
+  "combat_load_24_enemies": {
+   "seconds": 3.3,
+   "updates_per_s": 10,
+   "per_player_down_bytes_per_s": 5180
+  }
+ },
+ "passed": 19,
+ "failed": 2
+}

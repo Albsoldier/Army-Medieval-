@@ -165,6 +165,8 @@ func refresh_kit() -> void:
 var _kit_at := -100.0
 var _told_no_tool := false
 const CLOCK_EVERY := 15.0
+var _clock_sent := 0.0
+var _clock_sent_at := -1.0
 var _clock_t := 0.0
 
 
@@ -361,7 +363,12 @@ func _host_tell_changes() -> void:
 	var day: int = main.weather_day()   # (the world's day: a guest who took over as host keeps the room's)
 	var season: String = main.world.season
 	_clock_t -= CHECK_EVERY
-	if day != _day_sent or season != _season_sent or _clock_t <= 0.0:
+	# (a jump in the clock, as sleeping makes: at once, not at the next 15 s)
+	var expected: float = fmod(_clock_sent + (Time.get_ticks_msec() / 1000.0 - _clock_sent_at), main.DAY_LENGTH)
+	var jumped: bool = _clock_sent_at >= 0.0 and absf(main.clock - expected) > 5.0 and absf(main.clock - expected) < main.DAY_LENGTH - 5.0
+	if day != _day_sent or season != _season_sent or _clock_t <= 0.0 or jumped:
+		_clock_sent = main.clock
+		_clock_sent_at = Time.get_ticks_msec() / 1000.0
 		_day_sent = day
 		_season_sent = season
 		_clock_t = CLOCK_EVERY

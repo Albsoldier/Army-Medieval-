@@ -1,0 +1,146 @@
+{
+ "players": 2,
+ "steps": {
+  "p1_made_room": true,
+  "everyone_sees_everyone": true,
+  "p1_sees_others_moving_running": true,
+  "stopped_idle_where_they_are": true,
+  "all_pairs_agree": true,
+  "refresh_back_no_duplicates": true
+ },
+ "timeline": [
+  "21s p1_made_room PASS KGZSP3",
+  "46s everyone_sees_everyone PASS 1,1",
+  "87s p1_sees_others_moving_running PASS moved 1/1 (33.3 m), run clip during the move 1/1",
+  "87s stopped_idle_where_they_are PASS idle 1/1, worst 0.00 m from their own position",
+  "87s all_pairs_agree PASS 2/2 views within 0.5 m",
+  "106s refresh_back_no_duplicates PASS max seen 1, now 1"
+ ],
+ "room": "KGZSP3",
+ "join_ms_p2": 15080,
+ "seen_moved_m": [
+  33.3
+ ],
+ "stop_error_m": 0,
+ "p1_sync_last": {
+  "at": 101855,
+  "remotes": [
+   {
+    "n": 2,
+    "x": 512.5,
+    "z": 525.5,
+    "anim": "idle"
+   }
+  ],
+  "self": {
+   "x": 516.4,
+   "z": 496.8
+  },
+  "delay": 800,
+  "me": 1,
+  "count": 1,
+  "sent": 26,
+  "recv": 35,
+  "snaps": 0,
+  "late": 0,
+  "buf": 1,
+  "lag": 640,
+  "send_hz": 0,
+  "recv_hz": 0
+ },
+ "p1_syncs": [
+  [
+   15.7,
+   0,
+   "-",
+   0
+  ],
+  [
+   25.4,
+   0,
+   "-",
+   0
+  ],
+  [
+   35.1,
+   0,
+   "-",
+   0
+  ],
+  [
+   46,
+   1,
+   "512.5,512.5,idle",
+   236
+  ],
+  [
+   58,
+   1,
+   "512.5,526.7,run",
+   426
+  ],
+  [
+   69.8,
+   1,
+   "507.5,540.1,run",
+   329
+  ],
+  [
+   80.6,
+   1,
+   "504,544.7,idle",
+   1200
+  ],
+  [
+   91.3,
+   0,
+   "-",
+   1200
+  ],
+  [
+   101.9,
+   1,
+   "512.5,525.5,idle",
+   640
+  ]
+ ],
+ "move_window_s": [
+  51,
+  72.1
+ ],
+ "rates": [
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 800,
+   "lag": 640
+  },
+  {
+   "send_hz": 0,
+   "recv_hz": 0,
+   "delay": 150,
+   "lag": 0
+  }
+ ],
+ "net_lines": [
+  [
+   "5s NET_PANEL false",
+   "20s NET_JOINED KGZSP3 1 0",
+   "36s NET_PRESENCE join Tester 2",
+   "88s NET_PRESENCE away Tester 2",
+   "99s NET_PRESENCE back Wanderer 2"
+  ],
+  [
+   "27s NET_PANEL false",
+   "36s NET_JOINED KGZSP3 2 0",
+   "92s NET_PANEL false",
+   "99s NET_JOINED KGZSP3 2 0"
+  ]
+ ],
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 5,
+ "ok": true
+}
