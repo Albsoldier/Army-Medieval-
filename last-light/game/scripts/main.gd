@@ -6486,6 +6486,11 @@ func _use_building(b: Structure) -> void:
 		return
 	match b.kind:
 		"field":
+			if _mp_visiting:
+				# MP4: the host's wheat is the host's settlement's (its farmers bring it in);
+				# a guest harvesting it here would make wheat the host's game never lost.
+				hud.toast("This is the host's field: their settlers bring the harvest in.")
+				return
 			if b.is_ripe():
 				_harvest_field(b, true)
 			else:
