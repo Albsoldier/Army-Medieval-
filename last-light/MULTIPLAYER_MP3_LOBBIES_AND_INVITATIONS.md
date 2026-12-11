@@ -205,28 +205,197 @@ invitation, and the host's controls (without Ready and Start).
 
 ## 9. UI screenshots
 
-SHOTS_PLACEHOLDER
+All taken in the browser build (release export, software renderer, not a GPU),
+against the local room server. Files are in `perf/multiplayer_mp3/browser/`.
+
+| Screen | Desktop | Phone |
+|---|---|---|
+| Multiplayer menu | `menu-menu-desktop.png` | `menu-menu-phone.png` |
+| Create lobby | `menu-create-desktop.png` | `menu-create-phone.png` |
+| Join by invitation | `menu-join-desktop.png` | `menu-join-phone.png` |
+| Public lobbies (3 seeded lobbies) | `menu-browse-desktop.png` | `menu-browse-phone.png` |
+| Lobby, host alone (invitation and Copy) | `lobby4-host-alone.png` | |
+| Lobby, 4 players, guests not yet ready | `lobby4-host-full.png` | `lobby4-phone-sideways.png` (844×390) |
+| Lobby, everyone ready, Start enabled | `lobby4-host-all-ready.png` | `lobby4-phone-upright.png` (390×844) |
+| In the game after Start, 4 players together | `lobby4-in-game.png` | |
+| In the game, 8 players together | `lobby8b-in-game.png` | |
+
+The phone shots are the same browser at a phone's size, not a real phone.
+Upright, the whole game (its existing HUD too) is scaled down to fit the
+narrow width, so the lobby is small but complete; sideways it is readable
+(section 12).
 
 ---
 
 ## 10. Tests with 2, 4 and 8 players
 
-TESTS_PLACEHOLDER
+Local means the room server running on this machine (`wrangler dev --local`,
+the same code as the Worker). Deployed means the live Worker on Cloudflare.
+**MP3 itself is not deployed, so every lobby result below is local.**
+
+### 10.1 Room server (Node clients, local)
+
+`server/scripts/mp-load-test.mjs`, results in `perf/multiplayer_mp3/server/`.
+
+| Run | Result |
+|---|---|
+| Server unit tests (`npm test`) | **55/55** (2 new: invitations, settings and host claims) |
+| Full suite, normal timings | **93/93** (53 from MP1/MP2 plus 40 MP3) |
+| Short timings (timeouts, empty room, expired invitation, 3 s lifetime) | **5/5** |
+
+The MP3 checks, by brief item:
+
+| Brief item | Check | Result |
+|---|---|---|
+| Create private lobby | `private_lobby_created`, `host_in_lobby` | PASS (phase lobby, name, min 2) |
+| Create public lobby | `public_lobby_listed_2/4/8` | PASS |
+| Join with invitation | `join_with_invite` | PASS |
+| Invalid invitation | `join_without_invite_refused`, `wrong_invite_refused` | PASS (`bad_invite`) |
+| Expired invitation | `expired_invite_refused` (short timings) | PASS (`invite_expired`) |
+| Revoked invitation | `revoked_invite_refused`, `renewed_invite_replaces_old` | PASS |
+| Private lobbies hidden | `private_not_listed` | PASS |
+| Eight players / ninth refused | `public_lobby_8_players`, `lobby_ninth_refused`, `listing_shows_full` | PASS (8/8 in; `room_full`; listing says full, 0 seats) |
+| Duplicate join | `duplicate_join_replaces_old_session`, `simultaneous_joins_never_exceed_8` (MP1) | PASS |
+| Public discovery and join | `public_lobby_N_players` for 2, 4, 8 | PASS |
+| Ready / not ready | `ready_and_not_ready`, `lobby_shows_players` | PASS |
+| Start rules | `start_waits_for_ready`, `start_needs_minimum` | PASS ("Waiting for LGuest1.", "3 needed, 2 here.") |
+| Unauthorized start / settings | `guest_cannot_start`, `guest_cannot_change_settings` | PASS (`not_host`) |
+| Launch | `host_starts_session`, `public_lobby_N_launch` | PASS (everyone told within 40 ms for 2, 4 and 8) |
+| No movement before the start | `no_movement_before_start`, `movement_after_start` | PASS |
+| Late join after the start | `late_join_refused_in_game_N` | PASS (`in_game`, when the lobby says so) |
+| Kick | `kick_removes_and_bars` | PASS (barred even with a fresh ticket) |
+| Host handover / host leaves | `host_handover`, `host_leaving_passes_lobby_on` | PASS |
+| Reconnect | `member_reconnects_without_invite` | PASS (same seat, no invitation needed) |
+| Close | `close_lobby`, `closed_lobby_unlisted_N` | PASS |
+| Guessing | `invite_guessing_limited` | PASS (5 wrong, then `too_many_attempts`, even for the right code) |
+
+### 10.2 The game (Godot, native, against the local server)
+
+| Test | Result |
+|---|---|
+| New lobby test (`tools/lobby_test.gd`): the real menus and lobby screen, three games | **14/14** |
+| MP1 network test | 10/10 |
+| MP2 sync test | 24/24 |
+| MP2 shared settlement test (now with a lobby handover check) | 15/15 |
+| Dialogue test | 13/13 |
+| Smoke test, single player | 396/396 (the first run 395/396: the known flaky spear thrust check; rerun 396/396) |
+| Smoke test, `--mp=1` with no server | 396/396 |
+
+The lobby test covers: create private, guests join with the invitation, Start
+held until everyone is ready, a guest can't start, Start enters the game and
+closes the menu, kick, the host leaving, a wrong or malformed invitation
+explained in words, the public browser listing and joining, ready from the
+lobby screen, and the shared settlement passing to the new host.
+
+### 10.3 Browsers: 2, 4 and 8 players (local)
+
+`perf/run_mp_lobby_test.cjs`: each player is a separate headless Chromium page
+running the release web build. Player 1 creates a private lobby through the
+menus; the others join with its invitation link; everyone gets ready; the host
+starts; then one guest refreshes the page.
+
+| Players | Lobby made | All in lobby | All ready | Start → all playing | All see each other | Refresh returns once |
+|---|---|---|---|---|---|---|
+| 2 | PASS | PASS | PASS | PASS (2.4 s) | PASS | PASS |
+| 4 | PASS | PASS | PASS | PASS (4.2 s) | PASS | PASS |
+| 8, first run | PASS | PASS | PASS | PASS (18.7 s) | PASS (7 each) | **FAIL**: the test read the host's view before it updated |
+| 8, rerun after fixing the test | PASS | PASS | PASS | PASS (9.5 s) | PASS (7 each) | PASS |
+
+- The 4-player run was repeated after the last UI fixes, for the screenshots.
+- The start-to-playing times are the slowest page reaching the game on this
+  4-core machine drawing 8 software-rendered games at once; the room tells
+  everyone within 40 ms (10.1).
+- The only console messages were the known 404 for the optional `wasm-gz.js`
+  and 500s from `/api/players`, which needs Turso; the local server has none,
+  so the browsers used local test tickets.
+- MP2's 2-browser movement test, now going through an invitation: PASS.
+
+### 10.4 Deployed (the live Worker, MP2 only)
+
+MP3 isn't deployed, so nothing lobby-related could be checked live. MP2 is
+deployed, and the same script ran against it with real accounts (registered in
+your `players` table, with real tickets from `POST /api/mp/ticket`):
+**31/31**, including 1, 2, 4 and 8 connections and movement for 2, 4 and 8
+players (`perf/multiplayer_mp3/server/deployed_mp2.json`).
+
+| Deployed, MP2 | Relayed | Latency p50 / p95 / max |
+|---|---|---|
+| 2 players | 240/240 | 36 / 44 / 78 ms |
+| 4 players | 1440/1440 | 47 / 58 / 145 ms |
+| 8 players | 6720/6720 | 57 / 77 / 113 ms |
+
+These include this environment's outbound proxy.
 
 ---
 
 ## 11. Security and performance results
 
-PERF_PLACEHOLDER
+### Security
+
+| Brief item | How | Tested by |
+|---|---|---|
+| All lobby actions checked server-side | Every `rd/go/kick/host/close/set/inv` is handled in `GameRoom`; host actions compare the sender's seat with `meta.host`; nothing the client says about itself is used | `guest_cannot_start`, `guest_cannot_change_settings`, unit test "no host claim" |
+| Eight maximum | Seats are counted in the room, one join at a time (`blockConcurrencyWhile`) | `lobby_ninth_refused`, `simultaneous_joins_never_exceed_8` |
+| Invitation guessing | 5 wrong tries per player and 30 per room in 10 minutes, then refused even for the right code. A secret has 31^10 ≈ 8×10^14 values | `invite_guessing_limited` |
+| Invitations made by the server only | `crypto.getRandomValues`, rejection sampling; the client can't name one | unit test: 2000 unique, unbiased |
+| Expiry and cancelling | 24 h by default; renewing replaces the old; cancelling refuses newcomers | `expired_invite_refused`, `revoked_invite_refused`, `renewed_invite_replaces_old` |
+| Duplicate membership | One seat per account; a second connection replaces the first | `duplicate_join_replaces_old_session` |
+| No tokens exposed | The lobby message carries seat, name, ready, away and host only: no account ids, tokens or tickets. The public listing shows name, host name, counts and status | inspected; `lobby_shows_players` |
+| Database writes | None: lobbies live in the Durable Object's memory and storage; Turso is only read when a ticket is issued, as in MP1 | code |
+| Abandoned rooms | MP1's empty-room sweep, now also removing the directory entry; entries not refreshed for 6 minutes drop out of the list | `empty_room_is_removed`, `closed_lobby_unlisted_N` |
+| Secrets | `MP_TICKET_SECRET` stays a Worker secret; the tests use a local-only dev value; the web build contains neither | inspected |
+
+### Performance
+
+| Measure | Result (local unless marked) |
+|---|---|
+| Launch: room tells all players | 40 ms for 2, 4 and 8 |
+| Launch: slowest browser in the game | 2.4 s (2), 4.2 s (4), 9.5 s (8), software renderer, all pages on one 4-core machine |
+| Lobby updates | Sent only when something changes (join, leave, ready, settings); no polling |
+| Public listing | One request when the browser opens or Refresh is pressed; 20 a page; rooms refresh their entry every 2 minutes, not per change of every player |
+| Movement after start | Unchanged from MP2: 8 players relayed 6720/6720, p50 5.5 ms local, 57 ms deployed |
+| Server memory, 8 connected | about 388 MB for the whole local `wrangler dev` process, flat across 1–8 players (not a Cloudflare measurement) |
+| Download size | Web package 11.651 MB → 11.675 MB (+24 KB) |
+| Single player | No network code runs until Multiplayer is opened; smoke test 396/396 |
 
 ---
 
 ## 12. Known limitations
 
-LIMITS_PLACEHOLDER
+- **Not deployed.** Every MP3 result is local. Once merged, CI deploys it; the
+  lobby checks should then be run against the live Worker (`--deployed --only
+  lobby,public,guess`).
+- **No real accounts locally.** The local server has no Turso, so the game used
+  local test tickets. The account path itself was checked on the deployed Worker
+  for MP2.
+- **Phone upright:** the game's existing scaling makes the whole screen,
+  including the lobby, small at 390×844. Sideways it's fine. Changing the
+  game-wide stretch setting was out of scope.
+- **Copy uses the clipboard API,** which browsers allow only on a secure page
+  (https) after a click. The code is also shown on screen to read out.
+- **The directory can lag** by up to about 2 minutes for player counts, and a
+  crashed room's entry stays up to 6 minutes; joining always asks the room
+  itself, so a stale entry can't let anyone into a full or private room.
+- **Guess limits are per room and per account,** not per IP: someone with many
+  accounts gets 5 tries each, up to 30 per room in 10 minutes.
+- **The host's game is still the shared settlement's authority** (MP2). When
+  the host leaves, the new host's own settlement becomes the shared one.
+- **Starting is one-way:** a started session can't go back to the lobby.
+- **Software renderer only,** no real GPU or phone; the 8-browser timings are
+  limited by this machine.
 
 ---
 
 ## 13. MP4 integration recommendations
 
-NEXT_PLACEHOLDER
+1. **Deploy and verify:** merge, let CI deploy, then run the lobby, public and
+   guess scenarios against the live Worker with real accounts.
+2. **Session state for MP4:** use the `phase` and `host` the lobby already
+   keeps. MP4 features should check `phase === "playing"` on the server, as
+   movement and building now do.
+3. **Who decides for co-op actions:** the host's game is the authority for the
+   settlement (MP2/MP3). Shared combat or enemies would need the same: the host
+   runs the enemies and the room relays, with server-side checks like MP2's.
+4. **Back to the lobby** after a session ends, if MP4 wants rounds.
+5. **Friends list** if wanted: today invitations are codes and links only.
+6. **Phone layout:** a narrower lobby layout for upright phones.

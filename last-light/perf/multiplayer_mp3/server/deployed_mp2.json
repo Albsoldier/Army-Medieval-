@@ -1,0 +1,342 @@
+{
+ "base": "https://<worker host>",
+ "deployed": true,
+ "short_timings": false,
+ "started": "2026-12-11T12:03:15.589Z",
+ "scenarios": [
+  {
+   "name": "connections_1",
+   "ok": true,
+   "detail": "welcomed 1/1, members 1, presence heard 1/1, pongs 40/40"
+  },
+  {
+   "name": "connections_2",
+   "ok": true,
+   "detail": "welcomed 2/2, members 2, presence heard 2/2, pongs 80/80"
+  },
+  {
+   "name": "connections_4",
+   "ok": true,
+   "detail": "welcomed 4/4, members 4, presence heard 4/4, pongs 160/160"
+  },
+  {
+   "name": "connections_8",
+   "ok": true,
+   "detail": "welcomed 8/8, members 8, presence heard 8/8, pongs 320/320"
+  },
+  {
+   "name": "snapshot_for_newcomer",
+   "ok": true,
+   "detail": "states [[2,[302,4,312],1],[1,[300,4,310],0]], seats 1,2,3"
+  },
+  {
+   "name": "newcomer_state_reaches_others",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"pm\",\"n\":3,\"p\":[305,4,305],\"y\":0,\"s\":0,\"f\":8,\"q\":1,\"st\":1796990654942,\"_at\":59428.104772}"
+  },
+  {
+   "name": "leave_names_the_seat",
+   "ok": true,
+   "detail": "{\"id\":\"b47b03ce-9111-445f-80b8-98944ce8269b\",\"name\":\"Late\",\"n\":3}"
+  },
+  {
+   "name": "impersonation_field_refused",
+   "ok": true,
+   "detail": "unknown_field "
+  },
+  {
+   "name": "out_of_bounds_refused",
+   "ok": true,
+   "detail": "bad_move out_of_bounds"
+  },
+  {
+   "name": "too_fast_refused",
+   "ok": true,
+   "detail": "bad_move too_fast"
+  },
+  {
+   "name": "open_sea_on_foot_refused",
+   "ok": true,
+   "detail": "bad_move in_the_sea"
+  },
+  {
+   "name": "bad_state_refused",
+   "ok": true,
+   "detail": "bad_move bad_state"
+  },
+  {
+   "name": "stale_sequence_refused",
+   "ok": true,
+   "detail": "bad_move stale"
+  },
+  {
+   "name": "nan_position_refused",
+   "ok": true,
+   "detail": "bad_field "
+  },
+  {
+   "name": "refused_moves_not_relayed",
+   "ok": true,
+   "detail": "relayed after the first: 0"
+  },
+  {
+   "name": "teleport_relayed_with_server_seat",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"pm\",\"n\":1,\"p\":[300,2,310],\"y\":0,\"s\":0,\"f\":8,\"q\":10,\"st\":1796990666509,\"_at\":70990.308756}"
+  },
+  {
+   "name": "open_sea_in_a_boat_relayed",
+   "ok": true,
+   "detail": "[500,0.5,20]"
+  },
+  {
+   "name": "move_before_auth_refused",
+   "ok": true,
+   "detail": "not_authenticated"
+  },
+  {
+   "name": "move_flood_limited_then_closed",
+   "ok": true,
+   "detail": "relayed 1 of 120, close 4429"
+  },
+  {
+   "name": "look_relayed",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"pl\",\"n\":1,\"a\":[1,3,1,0],\"g\":[2,-1,1,0],\"h\":5,\"_at\":81270.594173}"
+  },
+  {
+   "name": "bad_look_refused",
+   "ok": true,
+   "detail": "bad_look"
+  },
+  {
+   "name": "host_world_relayed",
+   "ok": true,
+   "detail": "9616 bytes in 2 chunks; same: true"
+  },
+  {
+   "name": "guest_cannot_send_world",
+   "ok": true,
+   "detail": "not_host"
+  },
+  {
+   "name": "newcomer_gets_host_world",
+   "ok": true,
+   "detail": "world same true; host seat 1; looks [{\"n\":1,\"a\":[1,3,1,0],\"g\":[2,-1,1,0],\"h\":5}]"
+  },
+  {
+   "name": "build_request_reaches_host",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"bq\",\"n\":2,\"o\":\"b\",\"k\":\"cottage\",\"c\":[510,490],\"f\":1,\"r\":42,\"_at\":82289.985269}"
+  },
+  {
+   "name": "build_answer_to_that_guest_only",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"ba\",\"r\":42,\"ok\":1,\"w\":\"\",\"_at\":82335.08434}"
+  },
+  {
+   "name": "guest_cannot_answer",
+   "ok": true,
+   "detail": "not_host"
+  },
+  {
+   "name": "host_away_answered",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"ba\",\"r\":43,\"ok\":0,\"w\":\"host_away\",\"_at\":83213.779645}"
+  },
+  {
+   "name": "movement_2_players",
+   "ok": true,
+   "detail": "errors {}; relayed 240/240; latency p50 36.38 ms, p95 44.21 ms, max 77.52 ms"
+  },
+  {
+   "name": "movement_4_players",
+   "ok": true,
+   "detail": "errors {}; relayed 1440/1440; latency p50 47.13 ms, p95 57.73 ms, max 145.16 ms"
+  },
+  {
+   "name": "movement_8_players",
+   "ok": true,
+   "detail": "errors {}; relayed 6720/6720; latency p50 56.68 ms, p95 77.24 ms, max 112.74 ms"
+  }
+ ],
+ "measurements": {
+  "connections_1": {
+   "connect_ms": {
+    "n": 1,
+    "min": 1490.61,
+    "p50": 1490.61,
+    "p95": 1490.61,
+    "max": 1490.61,
+    "mean": 1490.61
+   },
+   "rtt_ms": {
+    "n": 40,
+    "min": 35.36,
+    "p50": 180.59,
+    "p95": 366.26,
+    "max": 488.99,
+    "mean": 195.32
+   },
+   "server": {
+    "before": null,
+    "during": null
+   }
+  },
+  "connections_2": {
+   "connect_ms": {
+    "n": 2,
+    "min": 479.58,
+    "p50": 479.58,
+    "p95": 479.58,
+    "max": 1082,
+    "mean": 780.79
+   },
+   "rtt_ms": {
+    "n": 80,
+    "min": 34.33,
+    "p50": 37.72,
+    "p95": 70.77,
+    "max": 132.36,
+    "mean": 43.05
+   },
+   "server": {
+    "before": null,
+    "during": null
+   }
+  },
+  "connections_4": {
+   "connect_ms": {
+    "n": 4,
+    "min": 833.25,
+    "p50": 934.94,
+    "p95": 1119.31,
+    "max": 1350.08,
+    "mean": 1059.4
+   },
+   "rtt_ms": {
+    "n": 160,
+    "min": 35.31,
+    "p50": 37.41,
+    "p95": 44.17,
+    "max": 77.04,
+    "mean": 38.74
+   },
+   "server": {
+    "before": null,
+    "during": null
+   }
+  },
+  "connections_8": {
+   "connect_ms": {
+    "n": 8,
+    "min": 684.7,
+    "p50": 746.68,
+    "p95": 931.59,
+    "max": 1050.49,
+    "mean": 815.5
+   },
+   "rtt_ms": {
+    "n": 320,
+    "min": 40.23,
+    "p50": 57.5,
+    "p95": 79.54,
+    "max": 171.86,
+    "mean": 57.2
+   },
+   "server": {
+    "before": null,
+    "during": null
+   }
+  },
+  "movement_2": {
+   "players": 2,
+   "hz": 12,
+   "seconds": 10.6,
+   "sent": 240,
+   "relayed": 240,
+   "expected_relayed": 240,
+   "relay_latency_ms": {
+    "n": 240,
+    "min": 32.9,
+    "p50": 36.38,
+    "p95": 44.21,
+    "max": 77.52,
+    "mean": 37.64
+   },
+   "per_player": {
+    "up_bytes_s": 1193.4,
+    "down_bytes_s": 1068.5,
+    "msgs_out_s": 11.4,
+    "msgs_in_s": 11.4
+   },
+   "room": {
+    "bytes_s_in": 2387,
+    "bytes_s_out": 2137,
+    "msgs_s_in": 22.8,
+    "msgs_s_out": 22.8
+   },
+   "server": null
+  },
+  "movement_4": {
+   "players": 4,
+   "hz": 12,
+   "seconds": 10.5,
+   "sent": 480,
+   "relayed": 1440,
+   "expected_relayed": 1440,
+   "relay_latency_ms": {
+    "n": 1440,
+    "min": 34.89,
+    "p50": 47.13,
+    "p95": 57.73,
+    "max": 145.16,
+    "mean": 47.75
+   },
+   "per_player": {
+    "up_bytes_s": 1196.1,
+    "down_bytes_s": 3234.4,
+    "msgs_out_s": 11.4,
+    "msgs_in_s": 34.2
+   },
+   "room": {
+    "bytes_s_in": 4784,
+    "bytes_s_out": 12938,
+    "msgs_s_in": 45.6,
+    "msgs_s_out": 136.8
+   },
+   "server": null
+  },
+  "movement_8": {
+   "players": 8,
+   "hz": 12,
+   "seconds": 10.5,
+   "sent": 960,
+   "relayed": 6720,
+   "expected_relayed": 6720,
+   "relay_latency_ms": {
+    "n": 6720,
+    "min": 38.13,
+    "p50": 56.68,
+    "p95": 77.24,
+    "max": 112.74,
+    "mean": 57
+   },
+   "per_player": {
+    "up_bytes_s": 1195.6,
+    "down_bytes_s": 7533.3,
+    "msgs_out_s": 11.4,
+    "msgs_in_s": 79.8
+   },
+   "room": {
+    "bytes_s_in": 9565,
+    "bytes_s_out": 60266,
+    "msgs_s_in": 91.2,
+    "msgs_s_out": 638.4
+   },
+   "server": null
+  }
+ },
+ "passed": 31,
+ "failed": 0
+}
