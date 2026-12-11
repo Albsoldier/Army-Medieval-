@@ -9,7 +9,7 @@ import { handle } from "../src/app.js";
 import { handleMultiplayer } from "../src/mp_routes.js";
 import {
   signTicket, verifyTicket, parseMessage, takeToken, negotiate, newRoomCode, ROOM_CODE,
-  MAX_MESSAGE, RATE_BURST, RATE_PER_S, PROTOCOL_MAX,
+  MAX_MESSAGE, RATE_BURST, RATE_PER_S, PROTOCOL_MAX, validateMove, F,
 } from "../src/mp.js";
 
 const SECRET = "test-secret-0123456789abcdef";
@@ -71,6 +71,46 @@ test("messages: validated by type, field, size and version", () => {
   assert.equal(parseMessage(JSON.stringify([1, 2])).error, "malformed");
   assert.equal(parseMessage(JSON.stringify({ v: 1, t: "auth" })).error, "bad_field");   // (no ticket)
   assert.equal(parseMessage(JSON.stringify({ v: 1, t: "ping", seq: 1, id: -1 })).error, "bad_field");
+});
+
+test("MP2 movement: message shape checked; no player id can be sent", () => {
+  const ok = { v: 1, t: "mv", p: [512, 3.2, 480], y: 1.2, s: 2, f: 0, q: 1 };
+  assert.ok(parseMessage(JSON.stringify(ok)).msg);
+  for (const bad of [
+    { ...ok, p: [1, 2] }, { ...ok, p: [1, 2, "3"] }, { ...ok, p: "1,2,3" }, { ...ok, y: "x" }, { ...ok, s: 1.5 },
+    { ...ok, q: undefined },
+  ]) assert.equal(parseMessage(JSON.stringify(bad)).error, "bad_field", JSON.stringify(bad));
+  // Speaking for someone else: there is no field for it.
+  for (const extra of [{ n: 3 }, { id2: "x" }, { pid: "someone" }, { who: "x" }]) {
+    assert.equal(parseMessage(JSON.stringify({ ...ok, ...extra })).error, "unknown_field");
+  }
+  assert.equal(parseMessage('{"v":1,"t":"mv","p":[1e999,0,0],"y":0,"s":0,"f":0,"q":1}').error, "bad_field");   // Infinity
+});
+
+test("MP2 movement: bounds, rotation, state, order, rate and speed", () => {
+  const m = (p, extra = {}) => ({ p, y: 0, s: 1, f: 0, q: 1, ...extra });
+  const first = validateMove(null, m([500, 2, 500]), 1000);
+  assert.ok(first.ok);
+  assert.equal(validateMove(null, m([-100, 0, 0]), 0).why, "out_of_bounds");
+  assert.equal(validateMove(null, m([0, 999, 0]), 0).why, "out_of_bounds");
+  assert.equal(validateMove(null, m([5, 0, 5], { y: 9 }), 0).why, "bad_rotation");
+  assert.equal(validateMove(null, m([5, 0, 5], { s: 3 }), 0).why, "bad_state");
+  assert.equal(validateMove(null, m([5, 0, 5], { f: -1 }), 0).why, "bad_flags");
+  const prev = first.state;
+  // In order only, and not too often.
+  assert.equal(validateMove(prev, m([500, 2, 500], { q: 1 }), 1100).why, "stale");
+  assert.equal(validateMove(prev, m([500, 2, 500], { q: 2 }), 1010).why, "too_often");
+  // 100 ms later: 2 m is a sprint on horseback; 6 m is too far; a jump needs the teleport flag.
+  assert.ok(validateMove(prev, m([502, 2, 500], { q: 2 }), 1100).ok);
+  assert.equal(validateMove(prev, m([506, 2, 500], { q: 2 }), 1100).why, "too_fast");
+  const jumped = validateMove(prev, m([100, 2, 100], { q: 2, f: F.teleport }), 1100);
+  assert.ok(jumped.ok);
+  assert.equal(validateMove(jumped.state, m([900, 2, 900], { q: 3, f: F.teleport }), 1500).why, "teleport_too_often");
+  assert.ok(validateMove(jumped.state, m([900, 2, 900], { q: 3, f: F.teleport }), 3200).ok);
+  // Kept rounded (cm), rotation normalised.
+  const r = validateMove(null, m([1.23456, 0, 2], { y: 6.5 }), 0).state;
+  assert.equal(r.x, 1.23);
+  assert.ok(Math.abs(r.r - Math.atan2(Math.sin(6.5), Math.cos(6.5))) < 0.001);
 });
 
 test("rate limit: a burst, then the sustained rate", () => {

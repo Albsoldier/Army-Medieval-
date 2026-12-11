@@ -15,7 +15,7 @@
 // carry play; this object stays the room's coordinator either way.
 import {
   CLOSE, MAX_PLAYERS, HEARTBEAT_MS, TIMEOUT_MS, AUTH_TIMEOUT_MS, GRACE_MS, EMPTY_ROOM_MS, MAX_BAD,
-  PROTOCOL_MAX, parseMessage, takeToken, verifyTicket, negotiate,
+  PROTOCOL_MAX, parseMessage, takeToken, verifyTicket, negotiate, validateMove,
 } from "./mp.js";
 
 const SWEEP_MS = 2_500;
@@ -109,6 +109,8 @@ export class GameRoom {
         const meta = await this.state.storage.get("meta");
         return this.send(ws, { t: "room", room: meta?.code, members: await this.memberList(), max: MAX_PLAYERS, created: meta?.created, uptime: now - (meta?.created ?? now), ref: msg.id });
       }
+      case "mv":
+        return this.onMove(ws, att, msg, now);
       case "leave": {
         att.stage = "left";
         ws.serializeAttachment(att);
@@ -116,6 +118,40 @@ export class GameRoom {
         return this.close(ws, CLOSE.normal, "left");
       }
     }
+  }
+
+  // MP2: a player's own movement. Checked (validateMove), kept in the socket's
+  // attachment (so a newcomer can be told where everyone is, even after the
+  // object was evicted) and relayed to the others as "pm" with the sender's
+  // seat number, which only the server sets: a client can't speak for another.
+  // No storage, no database: it lives only as long as the connection.
+  onMove(ws, att, msg, now) {
+    const v = validateMove(att.mv ?? null, msg, now);
+    if (!v.ok) {
+      att.mvBad = (att.mvBad ?? 0) + 1;
+      // One error a second at most: a client that's out of step hears why without a flood.
+      if (!att.mvErrAt || now - att.mvErrAt > 1000) {
+        att.mvErrAt = now;
+        this.send(ws, { t: "error", code: "bad_move", msg: v.why });
+      }
+      ws.serializeAttachment(att);
+      return;
+    }
+    att.mv = v.state;
+    ws.serializeAttachment(att);
+    const s = v.state;
+    this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "pm", n: att.n, p: [s.x, s.y, s.z], y: s.r, s: s.s, f: s.f, q: s.q, st: now }), ws);
+  }
+
+  // Where everyone else last was, for the welcome.
+  statesExcept(ws) {
+    const out = [];
+    for (const other of this.state.getWebSockets()) {
+      if (other === ws) continue;
+      const a = other.deserializeAttachment();
+      if (a?.stage === "in" && a.mv) out.push({ n: a.n, p: [a.mv.x, a.mv.y, a.mv.z], y: a.mv.r, s: a.mv.s, f: a.mv.f, q: a.mv.q, st: a.mv.at });
+    }
+    return out;
   }
 
   async onAuth(ws, att, msg) {
@@ -174,17 +210,27 @@ export class GameRoom {
       }
     }
     const event = known ? (known.away ? "back" : (replaced ? "back" : "join")) : "join";
-    members[ticket.pid] = { name: ticket.name, joined: known?.joined ?? Date.now(), away: 0 };
+    // MP2: a small seat number per player for this room (kept while they keep
+    // their seat), so movement messages needn't carry the account id.
+    let n = known?.n;
+    if (!n) {
+      const taken = new Set(Object.values(members).map((m) => m.n));
+      n = 1;
+      while (taken.has(n)) n++;
+    }
+    members[ticket.pid] = { name: ticket.name, joined: known?.joined ?? Date.now(), away: 0, n };
     await this.state.storage.put("members", members);
     att.stage = "in";
     att.pid = ticket.pid;
     att.name = ticket.name;
     att.v = v;
+    att.n = n;
+    delete att.mv;
     ws.serializeAttachment(att);
     const list = this.listOf(members);
-    this.send(ws, { t: "welcome", v, room: meta.code, you: { id: ticket.pid, name: ticket.name }, members: list, max: MAX_PLAYERS,
-      hb: HEARTBEAT_MS, timeout: this.t.timeout, grace: this.t.grace, ref: msg.id });
-    this.broadcast({ t: "presence", event, who: { id: ticket.pid, name: ticket.name }, members: list }, ws);
+    this.send(ws, { t: "welcome", v, room: meta.code, you: { id: ticket.pid, name: ticket.name, n }, members: list, max: MAX_PLAYERS,
+      hb: HEARTBEAT_MS, timeout: this.t.timeout, grace: this.t.grace, ref: msg.id, states: this.statesExcept(ws), st: Date.now() });
+    this.broadcast({ t: "presence", event, who: { id: ticket.pid, name: ticket.name, n }, members: list }, ws);
     await this.ensureAlarm();
   }
 
@@ -210,7 +256,7 @@ export class GameRoom {
     if (!members[att.pid]) return;
     members[att.pid].away = Date.now();
     await this.state.storage.put("members", members);
-    this.broadcast({ t: "presence", event: "away", who: { id: att.pid, name: att.name }, members: this.listOf(members) }, ws);
+    this.broadcast({ t: "presence", event: "away", who: { id: att.pid, name: att.name, n: att.n ?? 0 }, members: this.listOf(members) }, ws);
     await this.ensureAlarm();
   }
 
@@ -220,7 +266,7 @@ export class GameRoom {
     if (!m) return;
     delete members[pid];
     await this.state.storage.put("members", members);
-    this.broadcast({ t: "presence", event, who: { id: pid, name: m.name }, members: this.listOf(members) });
+    this.broadcast({ t: "presence", event, who: { id: pid, name: m.name, n: m.n ?? 0 }, members: this.listOf(members) });
     await this.ensureAlarm();
   }
 
@@ -286,7 +332,7 @@ export class GameRoom {
   }
 
   listOf(members) {
-    return Object.entries(members).map(([id, m]) => ({ id, name: m.name, away: !!m.away }));
+    return Object.entries(members).map(([id, m]) => ({ id, name: m.name, away: !!m.away, n: m.n ?? 0 }));
   }
 
   send(ws, data) {
@@ -303,6 +349,19 @@ export class GameRoom {
       ws.close(code, reason);
     } catch {
       /* already closed */
+    }
+  }
+
+  // The same text to every player but one (serialized once).
+  broadcastRaw(text, except = null) {
+    for (const ws of this.state.getWebSockets()) {
+      if (ws === except) continue;
+      if (ws.deserializeAttachment()?.stage !== "in") continue;
+      try {
+        ws.send(text);
+      } catch {
+        /* gone */
+      }
     }
   }
 

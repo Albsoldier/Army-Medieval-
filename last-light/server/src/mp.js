@@ -105,6 +105,7 @@ export async function verifyTicket(secret, ticket, { room, now = Date.now() } = 
 //   ping    {seq, ts}               the heartbeat; answered with pong
 //   status  {}                      the room's state; answered with room
 //   leave   {}                      leave the room (the socket is closed)
+//   mv      {p:[x,y,z], y, s, f, q} MP2: your own movement (see validateMove)
 // Server to client:
 //   welcome {v, room, you, members, max, hb, timeout, grace}   authenticated and in the room
 //   pong    {seq, ts, st}           st: the server's clock
@@ -113,12 +114,16 @@ export async function verifyTicket(secret, ticket, { room, now = Date.now() } = 
 //   ack     {ref}                   an accepted message that asked for one (its "id")
 //   error   {code, ref?, msg?}
 //   bye     {code, reason}          sent before the server closes the socket
+//   pm      {n, p, y, s, f, q, st}  MP2: another player's movement (n: their seat
+//                                   number in this room; the server sets it, never
+//                                   the sender); welcome.states has everyone's last
 
 export const CLIENT_TYPES = {
   auth: { ticket: "string", min: "int?", max: "int?" },
   ping: { seq: "int", ts: "num?" },
   status: {},
   leave: {},
+  mv: { p: "vec3", y: "num", s: "int", f: "int", q: "int" },
 };
 
 // Validates a raw incoming message (a string). Returns {msg} or {error}.
@@ -150,10 +155,60 @@ export function parseMessage(raw) {
     const good = base === "string" ? typeof val === "string" && val.length <= 600
       : base === "int" ? Number.isInteger(val) && Math.abs(val) < 2 ** 53
       : base === "num" ? typeof val === "number" && Number.isFinite(val)
+      : base === "vec3" ? Array.isArray(val) && val.length === 3 && val.every((x) => typeof x === "number" && Number.isFinite(x))
       : false;
     if (!good) return { error: "bad_field" };
   }
   return { msg };
+}
+
+// ---------- MP2: movement ----------
+// The island is 1024 m a side (world.gd: SIZE tiles of 1 m); x and z are metres
+// from its corner, y the height. A little margin for the sea at the edge.
+export const WORLD_MIN = -64;
+export const WORLD_MAX = 1088;
+export const Y_MIN = -30;
+export const Y_MAX = 300;
+// The fastest anyone moves (player.gd): on horseback at a sprint, 95 px/s x 1.9
+// x 1.5 = 16.9 m/s. Allowed: 25 m/s, plus 1.5 m for timing.
+export const MAX_SPEED = 25;
+export const MOVE_SLACK = 1.5;
+export const MOVE_MIN_MS = 40;        // at most 25 updates a second are relayed
+export const TELEPORT_MIN_MS = 2000;  // a jump (respawn, boarding, a load) at most every 2 s
+// s: 0 idle, 1 walk, 2 run. f: bit flags (below); e (bits 8-10 of f): what is held.
+export const MOVE_STATES = 3;
+export const F = { sprint: 1, riding: 2, boat: 4, teleport: 8, dead: 16, torch: 32, armour: 64, indoors: 128 };
+export const F_MAX = 1 << 11;         // 8 flag bits + 3 bits of held item
+
+// Checks one movement message against the sender's last accepted one
+// (prev: {x, y, z, at, q, tp} or null). Returns {ok: true, state} with the
+// state to keep and relay, or {ok: false, why}.
+export function validateMove(prev, msg, now) {
+  const [x, y, z] = msg.p;
+  if (x < WORLD_MIN || x > WORLD_MAX || z < WORLD_MIN || z > WORLD_MAX || y < Y_MIN || y > Y_MAX) return { ok: false, why: "out_of_bounds" };
+  if (Math.abs(msg.y) > 7) return { ok: false, why: "bad_rotation" };
+  if (msg.s < 0 || msg.s >= MOVE_STATES) return { ok: false, why: "bad_state" };
+  if (msg.f < 0 || msg.f >= F_MAX) return { ok: false, why: "bad_flags" };
+  if (msg.q < 0 || msg.q >= 2 ** 31) return { ok: false, why: "bad_seq" };
+  const teleport = (msg.f & F.teleport) !== 0;
+  if (prev) {
+    if (msg.q <= prev.q) return { ok: false, why: "stale" };
+    if (now - prev.at < MOVE_MIN_MS) return { ok: false, why: "too_often" };
+    if (teleport) {
+      if (prev.tp && now - prev.tp < TELEPORT_MIN_MS) return { ok: false, why: "teleport_too_often" };
+    } else {
+      const dist = Math.hypot(x - prev.x, z - prev.z);
+      const dt = Math.max(now - prev.at, 50) / 1000;
+      if (dist > MAX_SPEED * dt + MOVE_SLACK) return { ok: false, why: "too_fast" };
+    }
+  }
+  const r = (v) => Math.round(v * 100) / 100;   // centimetres are plenty
+  const yaw = Math.atan2(Math.sin(msg.y), Math.cos(msg.y));
+  return {
+    ok: true,
+    state: { x: r(x), y: r(y), z: r(z), r: Math.round(yaw * 1000) / 1000, s: msg.s, f: msg.f, q: msg.q, at: now,
+      tp: teleport ? now : (prev?.tp ?? 0) },
+  };
 }
 
 // A token bucket: RATE_PER_S a second, up to RATE_BURST at once. Returns true
