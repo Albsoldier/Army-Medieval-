@@ -191,6 +191,7 @@ class Client {
   }
 
   close() {
+    if (this.pinger) clearInterval(this.pinger);
     try {
       this.ws.close(1000);
     } catch {}
@@ -1931,6 +1932,7 @@ async function tradeRoom(n, prefix, packs = []) {
     c.player = p;
     tradeGame(c);
     await c.join(room, p, packOf(packs[i] ?? PACK, 0));
+    if (SHORT) c.pinger = setInterval(() => { try { c.send({ v: 1, t: "ping", seq: 1, ts: 0 }); } catch {} }, 1000);   // (short timings: heartbeats)
     all.push(c);
   }
   return { room, all };
