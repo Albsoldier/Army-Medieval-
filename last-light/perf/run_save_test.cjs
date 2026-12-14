@@ -42,12 +42,13 @@ const fs = require('fs');
         vals.onsuccess = () => {
           const i = keys.result.findIndex((k) => String(k).endsWith('/save.json'));
           if (i < 0) return res(null);
-          try { res(new TextDecoder().decode(vals.result[i].contents)); } catch (e) { res('DECODE ' + e); }
+          const c = vals.result[i].contents;
+          try { res(new TextDecoder().decode(c instanceof ArrayBuffer || ArrayBuffer.isView(c) ? c : new Uint8Array(Object.values(c)))); } catch (e) { res('DECODE ' + e + ' ' + Object.prototype.toString.call(c)); }
         };
       } catch (e) { res('ERR ' + e); }
     };
   }));
-  const woodIn = (text) => { try { return JSON.parse(text).player.inventory.wood; } catch { return text === null ? 'none' : 'unreadable'; } };
+  const woodIn = (text) => { try { return JSON.parse(text).player.inventory.wood; } catch { return text === null ? 'none' : 'unreadable:' + String(text).slice(0, 60); } };
   const save = (cmd) => page.evaluate((c) => window.llSave && window.llSave(c), cmd);
   const lastInv = (from) => [...logs.slice(from)].reverse().find((l) => /^SAVE_TEST inv /.test(l.text))?.text ?? '';
   async function start() {
@@ -80,8 +81,36 @@ const fs = require('fs');
     await sleep(800);
     return { started: ok, inv: lastInv(from) || lastInv(before), idb: woodIn(await idbSave()) };
   }
-  await page.goto(`${game}?perf=1&savetest=1`, { waitUntil: 'load' });
+  await page.goto(`${game}?perf=1&savetest=1${process.argv.includes('--mp') ? '&mp=1&nettest=1' : ''}`, { waitUntil: 'load' });
   note(`started ${await start()}`);
+  if (process.argv.includes('--probe')) {
+    await save('set wood 111');
+    await save('save');
+    const d0 = await waitIdb(111, 20000);
+    const from = logs.length;
+    await save('inv');
+    await sleep(800);
+    note(`probe: ${lastInv(from)}; the browser had the save after ${d0} ms`);
+    note('reader: ' + woodIn(await idbSave()));
+    const dbs = await page.evaluate(async () => {
+      const out = [];
+      for (const d of (await indexedDB.databases())) {
+        const db = await new Promise((res) => { const r = indexedDB.open(d.name); r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+        if (!db) { out.push(d.name + ' (could not open)'); continue; }
+        for (const s of db.objectStoreNames) {
+          const keys = await new Promise((res) => { const q = db.transaction(s, 'readonly').objectStore(s).getAllKeys(); q.onsuccess = () => res(q.result.map(String)); q.onerror = () => res(['ERR']); });
+          out.push(`${d.name} / ${s}: ${keys.length} keys: ${keys.slice(0, 12).join(', ')}`);
+        }
+        db.close();
+      }
+      return out;
+    });
+    note('IndexedDB: ' + JSON.stringify(dbs));
+    result.all_lines = logs.slice(0, 200).map((l) => `${(l.at / 1000).toFixed(1)}s ${l.text}`);
+    fs.writeFileSync(`${out}.json`, JSON.stringify(result, null, 1));
+    await browser.close();
+    return;
+  }
   // A: save, reload at once.
   await save('set wood 111');
   await save('save');
@@ -109,6 +138,7 @@ const fs = require('fs');
   note(`D the timed save reached the browser after ${d} ms (from the change)`);
   result.errors = [...new Set(errors)].slice(0, 10);
   result.save_lines = logs.filter((l) => /^SAVE_TEST/.test(l.text)).map((l) => `${(l.at / 1000).toFixed(1)}s ${l.text}`);
+  result.all_lines = logs.filter((l) => !/^SAVE_TEST inv/.test(l.text)).slice(0, 200).map((l) => `${(l.at / 1000).toFixed(1)}s ${l.text}`);
   fs.writeFileSync(`${out}.json`, JSON.stringify(result, null, 1));
   void s;
   await browser.close();

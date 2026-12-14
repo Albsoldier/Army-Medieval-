@@ -21,7 +21,28 @@ const fs = require('fs');
   const logs = [];
   const errors = [];
   const t0 = Date.now();
-  const q = `perf=1&mp=1&nettest=1&api=${encodeURIComponent(api)}${dev ? '&mpdev=1' : ''}`;
+  const q = `perf=1&mp=1&nettest=1&savetest=1&api=${encodeURIComponent(api)}${dev ? '&mpdev=1' : ''}`;
+  // The save as the browser keeps it (IndexedDB "/userfs": the game's user:// copy): {wood, iron, trades, at} or a note.
+  const idbSave = (i) => pages[i].page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open('/userfs');
+    r.onerror = () => res({ note: 'no database' });
+    r.onsuccess = () => {
+      try {
+        const st = r.result.transaction('FILE_DATA', 'readonly').objectStore('FILE_DATA');
+        const keys = st.getAllKeys();
+        const vals = st.getAll();
+        vals.onsuccess = () => {
+          const k = keys.result.findIndex((x) => String(x).endsWith('/save.json'));
+          if (k < 0) return res({ note: 'no save.json' });
+          const c = vals.result[k].contents;
+          try {
+            const s = JSON.parse(new TextDecoder().decode(c instanceof ArrayBuffer || ArrayBuffer.isView(c) ? c : new Uint8Array(Object.values(c))));
+            res({ wood: s.player?.inventory?.wood, iron: s.player?.inventory?.iron, trades: s.mp_trades ?? null, at: s.saved_at, ts: vals.result[k].timestamp });
+          } catch (e) { res({ note: 'unreadable ' + e }); }
+        };
+      } catch (e) { res({ note: 'error ' + e }); }
+    };
+  }));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const waitFor = async (pred, secs) => { for (let i = 0; i < secs * 4; i++) { if (pred()) return true; await sleep(250); } return pred(); };
   const lines = (i, re, from = 0) => logs[i].slice(from).filter((l) => re.test(l.text));
@@ -88,10 +109,20 @@ const fs = require('fs');
   // a save it has just written a moment later; the room sends again any exchange
   // the save it joins with doesn't list.)
   await sleep(10000);
+  // What the browser holds for player 2 just before the reload, and what the game holds in memory.
+  result.before_reload = { browser: await idbSave(1) };
+  await pages[1].page.evaluate(() => window.llSave && window.llSave('inv'));
+  await sleep(500);
+  result.before_reload.game = (lines(1, /^SAVE_TEST inv /).pop() || { text: '' }).text;
   const before = logs[1].length;
   const s = Date.now();
   await pages[1].page.reload({ waitUntil: 'load' });
   await pages[1].page.waitForFunction(() => window.llAmbience, null, { timeout: 300000 });
+  // Straight after it loads, before the title screen is passed: what the game read, and what the browser holds.
+  await pages[1].page.waitForFunction(() => window.llSave, null, { timeout: 60000 });
+  await pages[1].page.evaluate(() => window.llSave('inv'));
+  await sleep(500);
+  result.after_load = { game: (lines(1, /^SAVE_TEST inv /, before).pop() || { text: '' }).text, browser: await idbSave(1) };
   await pages[1].page.mouse.click(pages[1].big ? 640 : 240, pages[1].big ? 360 : 135);
   await pages[1].page.keyboard.press('Enter');
   await waitFor(() => lines(1, /^NET_JOINED /, before).length > 0, 150);
@@ -101,6 +132,8 @@ const fs = require('fs');
   const after = JSON.parse((lines(1, /^NET_TEST inv7 /, before).pop() || { text: 'x x {}' }).text.split(' ')[2] || '{}');
   const again = lines(1, /^NET_TRADE applied /, before).length;
   result.refresh_ms = Date.now() - s;
+  result.after_rejoin = { browser: await idbSave(1) };
+  console.log('SAVE_PROBE ' + JSON.stringify({ before: result.before_reload, after_load: result.after_load, after_rejoin: result.after_rejoin }));
   step('refresh_keeps_trade', after.iron === 3 && after.wood === 85, `after reload: wood ${after.wood}, iron ${after.iron}; exchanges the room sent again and the game applied (its save didn't list them) ${again}; ${(result.refresh_ms / 1000).toFixed(1)} s`);
   result.errors = [...new Set(errors.map((e) => e.replace(/^P\d+: /, '')))].slice(0, 20);
   result.error_count = errors.length;

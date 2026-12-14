@@ -10275,9 +10275,9 @@ func _on_js_save_test(args: Array) -> void:
 			print("SAVE_TEST saved at %.3f" % float(_last_save.get("saved_at", 0.0)))
 		"inv":
 			var disk := SaveGame.read()
-			print("SAVE_TEST inv mem %s disk %s at %.3f trades %s started %s resumed %s" % [JSON.stringify(player.inventory.get("wood", 0)),
+			print("SAVE_TEST inv mem %s disk %s at %.3f trades %s started %s resumed %s persistent %s name '%s' path %s" % [JSON.stringify(player.inventory.get("wood", 0)),
 				JSON.stringify(disk.get("player", {}).get("inventory", {}).get("wood", -1)), float(disk.get("saved_at", 0.0)),
-				JSON.stringify(mp_trades), started, _resumed])
+				JSON.stringify(mp_trades), started, _resumed, OS.is_userfs_persistent(), api.player_name, ProjectSettings.globalize_path("user://save.json")])
 
 
 func _on_page_hidden(_args: Array) -> void:
