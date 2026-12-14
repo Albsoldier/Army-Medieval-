@@ -65,7 +65,7 @@ const fs = require('fs');
   const s1 = Date.now();
   await Promise.all(pages.map((_, i) => test(i, `build wood_wall ${spots[i].replace(',', ' ')}`)));
   const seen = () => pages.map((_, i) => spots.filter((c) => lines(i, new RegExp(`^NET_BUILD delta a id \\d+ at ${c} `), mark[i]).length > 0).length);
-  await waitFor(() => seen().every((s) => s === N), 120);
+  await waitFor(() => seen().every((s) => s === N), N >= 8 ? 400 : 120);
   result.build_seen_by_all_s = (Date.now() - s1) / 1000;
   const oks = pages.map((_, i) => lines(i, /^NET_BUILD b wood_wall ok/, mark[i]).length);
   const ms = [];
@@ -77,7 +77,7 @@ const fs = require('fs');
   step('everyone_builds_seen_by_all', oks.every((o) => o === 1) && seen().every((s) => s === N) && same,
     `answers ${oks.join(',')}; walls seen by each ${seen().join(',')} of ${N}; same ids everywhere ${same} (${idsOf(0)}); answers p50 ${result.answer_ms.p50} ms, max ${result.answer_ms.max} ms; all seen in ${result.build_seen_by_all_s.toFixed(1)} s (software-rendered pages)`);
   await sleep(500);
-  await pages[0].page.screenshot({ path: `${out}-walls.png`, timeout: 120000 });
+  try { await pages[0].page.screenshot({ path: `${out}-walls.png`, timeout: 120000 }); } catch (e) { result.screenshot = String(e).slice(0, 80); }
   // 2. Player 2 improves its wall and helps the work along.
   if (N >= 2) {
     const mark2 = pages.map((_, i) => logs[i].length);

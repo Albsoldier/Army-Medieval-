@@ -22,7 +22,7 @@ extends Node
 const Structure = preload("res://scripts/structure.gd")
 const CHUNK := 12000
 const DAMAGE_EVERY := 0.5      # seconds between the host's health checks
-const ANSWER_WAIT := 15.0      # a request the room never answered: given up (and sent again on reconnecting)
+const ANSWER_WAIT := 180.0     # a request the room never answered: given up (it always answers, the host's checks within 20 s; a slow page can take a while to hear it)
 
 var net: Node
 var main: Node

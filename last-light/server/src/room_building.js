@@ -19,7 +19,7 @@ import {
 } from "./building.js";
 
 const CHUNK_TEXT = 12000;
-const HOST_ANSWER_MS = 10_000;   // a build or take-down the host's game hasn't confirmed by then: refused
+const HOST_ANSWER_MS = 20_000;   // a build or take-down the host's game hasn't confirmed by then: refused
 const ROW = { k: 0, x: 1, z: 2, f: 3, lv: 4, hp: 5, to: 6, left: 7, at: 8, own: 9, built: 10 };
 
 function hostOf(meta) {

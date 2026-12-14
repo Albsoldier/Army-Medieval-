@@ -174,7 +174,7 @@ There are no new building kinds, costs, health values, rules or mechanics. All n
 The host's game answers `bc` with `bv`, saying yes or no with a reason.
 - **Building:** the same checks it used for MP2 guests.
 - **Taking down:** it also returns what was inside, and those items go to the asker's ledger.
-- **Timeouts:** an answer that never comes is refused after 10 s (`host_slow`).
+- **Timeouts:** an answer that never comes is refused after 20 s (`host_slow`).
 - **Host change:** a change of host refuses everything still waiting.
 
 ### Concurrency
