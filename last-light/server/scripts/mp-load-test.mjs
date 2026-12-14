@@ -2155,18 +2155,23 @@ async function scenarioWorldDrop() {
   const w = await newWorld(owner, "Dropped");
   const o = await openWorld(owner, w.id);
   const h = await worldJoin(o.data.room, owner, "WDh");
+  await h.c.wait((m) => m.t === "wsv" && !m.err, 15000);   // (a new world's first save, if it comes)
+  await sleep(500);
+  const v0 = Number((await worldRow(w.id)).version);
+  const mark = h.c.msgs.length;
   await dbFail({ mode: "drop", n: 1 });
   const s0 = await dbStats();
   await changeWorld(h.c, findProps("tree", 1));
-  const retry = await h.c.wait((m) => m.t === "wsv" && m.err === "retrying", 15000);
-  const ok = await h.c.wait((m) => m.t === "wsv" && !m.err, 20000);
+  const after = (pred) => h.c.wait((m) => h.c.msgs.indexOf(m) >= mark && pred(m), 20000);
+  const retry = await after((m) => m.t === "wsv" && m.err === "retrying");
+  const ok = await after((m) => m.t === "wsv" && !m.err);
   const row = await worldRow(w.id);
   const s1 = await dbStats();
-  check("interrupted_save_applied_once", !!retry && !!ok && ok.v === 1 && Number(row.version) === 1 && s1.dropped - s0.dropped === 1,
-    `answer lost once (${s1.dropped - s0.dropped}); the room retried and was told version ${ok?.v}; the row: version ${row?.version} (one save, not two)`);
+  check("interrupted_save_applied_once", !!retry && !!ok && ok.v === v0 + 1 && Number(row.version) === v0 + 1 && s1.dropped - s0.dropped === 1,
+    `answer lost once (${s1.dropped - s0.dropped}); the room retried and was told version ${ok?.v}; the row: version ${v0} -> ${row?.version} (one save, not two)`);
   // Another change: saved over it normally.
   await changeWorld(h.c, [findProps("tree", 2)[1]]);
-  const ok2 = await h.c.wait((m) => m.t === "wsv" && !m.err && m.v === 2, 15000);
+  const ok2 = await h.c.wait((m) => m.t === "wsv" && !m.err && m.v === v0 + 2, 15000);
   check("saves_carry_on_after_lost_answer", !!ok2, `next save version ${ok2?.v}`);
   h.c.send({ v: 1, t: "leave" });
   h.c.close();
