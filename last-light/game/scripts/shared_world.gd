@@ -117,7 +117,15 @@ func _process(delta: float) -> void:
 
 # ---------- The host ----------
 
+## MP8: in a world, the host's game shares what's in the world's buildings only
+## once it shows them (visiting) and has what the room kept of them (items_ready):
+## never its own settlement's chests over the world's.
+var items_ready := true
+
+
 func _send_if_changed() -> void:
+	if main.mp_world_bound() and (not main.mp_is_visiting() or not items_ready):
+		return
 	var text := JSON.stringify(main.mp_world_snapshot())
 	if text == _last_sent:
 		return
@@ -155,7 +163,7 @@ func _on_request(m: Dictionary) -> void:
 # ---------- A guest ----------
 
 func _on_chunk(m: Dictionary) -> void:
-	if net.is_host():
+	if net.is_host() and not main.mp_world_bound():
 		return
 	var s := int(m.get("s", 0))
 	var of := int(m.get("of", 1))
@@ -177,6 +185,7 @@ func _on_chunk(m: Dictionary) -> void:
 	if typeof(snap) != TYPE_DICTIONARY:
 		return
 	_applied_seq = s
+	items_ready = true
 	main.mp_show_world(snap)
 	stats["snapshots_applied"] += 1
 	stats["last_size"] = text.length()
