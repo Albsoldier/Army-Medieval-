@@ -7,6 +7,8 @@ import { checkUnlocks } from "./unlocks.js";
 import { checkRewards } from "./rewards.js";
 import { checkUpgrades } from "./upgrades.js";
 import { signTicket, ROOM_CODE, TICKET_TTL_MS, kitFromSave, packFromSave } from "./mp.js";
+import { WORLD_TABLES, WORLD_ID, createWorld, listWorlds, leaseWorld, readWorld, releaseLease, cleanWorldName } from "./worlds.js";
+import { makeRoom } from "./mp_routes.js";
 
 export const DAY_SECONDS = 960; // must match DAY_LENGTH in game/scripts/main.gd
 export const WORLD_PX = 1024 * 16; // island size in pixels (World.SIZE * World.TILE)
@@ -50,7 +52,7 @@ CREATE TABLE IF NOT EXISTS login_failures (
   at           INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS login_failures_key ON login_failures (username_key, at);
-`;
+${WORLD_TABLES}`;
 const schemaReady = new WeakMap();
 function ensureSchema(db) {
   if (!schemaReady.has(db)) {
@@ -119,9 +121,16 @@ export async function handle(request, env, db, now = Date.now()) {
         return json(200, await getSave(ctx));
       case "PUT save":
         return json(200, await putSave(ctx));
-      case "POST mp/:b":   // MP1: a multiplayer join ticket for the signed-in player
+      case "POST mp/:b":   // MP1: a multiplayer join ticket for the signed-in player; MP8: a new world
+        if (b === "worlds") return json(201, await newWorld(ctx));
         if (b !== "ticket") throw new HttpError(404, "not_found");
         return json(200, await mpTicket(ctx, env));
+      case "GET mp/:b":   // MP8: your worlds
+        if (b !== "worlds") throw new HttpError(404, "not_found");
+        return json(200, await myWorlds(ctx));
+      case "POST mp/:b/" + c:   // MP8: open a world (POST /api/mp/worlds/<id>/open)
+        if (b !== "worlds" || parts[4] !== "open" || parts.length !== 5) throw new HttpError(404, "not_found");
+        return json(200, await openWorld(ctx, env, c));
       case "GET islands/:b/leaderboard":
         return json(200, await leaderboard(ctx, b));
       default:
@@ -452,6 +461,51 @@ async function mpTicket(ctx, env) {
   }
   const ticket = await signTicket(env.MP_TICKET_SECRET, { pid: me.id, name: me.name, room, now: ctx.now, kit, pack });
   return { ticket, expires_in: TICKET_TTL_MS / 1000 };
+}
+
+// ---------- MP8: persistent worlds (worlds.js) ----------
+
+async function newWorld(ctx) {
+  const me = await auth(ctx);
+  const body = await readBody(ctx);
+  const made = await createWorld(ctx.db, { owner: me.id, name: cleanWorldName(body.name, `${me.name}'s world`), now: ctx.now });
+  if (made.error) throw new HttpError(409, made.error);
+  return made;
+}
+
+async function myWorlds(ctx) {
+  const me = await auth(ctx);
+  return { worlds: await listWorlds(ctx.db, me.id, ctx.now) };
+}
+
+// The owner opens a world: a room is made for it, holding it (its lease), and
+// loads its last saved state; or, if a room already has it, that room's code.
+// The lobby's settings are as for any lobby (MP3).
+async function openWorld(ctx, env, id) {
+  const me = await auth(ctx);
+  if (!WORLD_ID.test(id)) throw new HttpError(400, "bad_world_id");
+  if (!env.ROOMS || !env.MP_TICKET_SECRET) throw new HttpError(503, "multiplayer_off");
+  const body = await readBody(ctx);
+  const world = await readWorld(ctx.db, id);
+  if (!world) throw new HttpError(404, "no_such_world");
+  if (world.owner !== me.id) throw new HttpError(403, "not_owner");
+  for (let tries = 0; tries < 5; tries++) {
+    const code = makeRoom.newCode();
+    const lease = await leaseWorld(ctx.db, { id, owner: me.id, code, now: ctx.now });
+    if (lease.error) throw new HttpError(lease.error === "not_owner" ? 403 : 404, lease.error);
+    if (lease.live) return { room: lease.live, live: true, world: { id, name: world.name } };
+    const made = await makeRoom(env, code, {
+      creator: me.id, creatorName: me.name, now: ctx.now,
+      name: typeof body.name === "string" ? body.name.slice(0, 64) : world.name, pv: body.public ? 1 : 0,
+      min: Number.isInteger(body.min) ? body.min : 1, jig: body.join_in_game === false ? 0 : 1, quick: body.quick === true,
+      world: { id, name: world.name, owner: world.owner, seed: world.seed, island: world.island, version: world.version,
+        state: world.state, members: world.members },
+    });
+    if (made.ok) return { room: code, live: false, invite: made.invite, invite_exp: made.invite_exp, world: { id, name: world.name, version: world.version } };
+    await releaseLease(ctx.db, { id, code });
+    if (made.status !== 409) throw new HttpError(made.status === 422 ? 422 : 503, made.error ?? "room_unavailable");
+  }
+  throw new HttpError(503, "no_free_code");
 }
 
 // ---------- Helpers ----------

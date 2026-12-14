@@ -30,6 +30,7 @@ import {
 } from "./combat.js";
 import { BuildingRoom } from "./room_building.js";
 import { TradeRoom } from "./room_trade.js";
+import { WorldRoom } from "./room_world.js";
 import { ASK_TTL_MS, OPEN_TTL_MS, CHECK_TTL_MS } from "./trade.js";
 
 const WORLD_CHUNK_TEXT = 12000;   // MP4: characters of the room's world snapshot per message
@@ -78,8 +79,17 @@ export class GameRoom {
     const url = new URL(request.url);
     if (url.pathname.endsWith("/init") && request.method === "POST") {
       // A new room (the Worker made the code). Refused if the code is taken.
-      const { code, creator, creatorName, now, name, pv, min, jig, quick } = await request.json();
+      const { code, creator, creatorName, now, name, pv, min, jig, quick, world } = await request.json();
       if (await this.state.storage.get("meta")) return Response.json({ error: "taken" }, { status: 409 });
+      // MP8: a persistent world's room: its saved state becomes the room's shared world.
+      if (world) {
+        const got = await this.importWorld(world, now);
+        if (!got.ok) {
+          await this.state.storage.deleteAll();
+          this.pwm = undefined;
+          return Response.json({ error: got.why ?? "bad_world" }, { status: 422 });
+        }
+      }
       // MP3: a lobby: its settings, its host (the creator to begin with), its
       // invitation (made here), and its phase ("lobby" until the host starts it).
       const meta = {
@@ -87,6 +97,7 @@ export class GameRoom {
         name: cleanLobbyName(name, `${creatorName || "A survivor"}'s lobby`),
         pv: pv ? 1 : 0, min: Math.min(Math.max(Number(min) || 1, 1), MAX_PLAYERS), jig: jig === 0 ? 0 : 1,
         phase: quick ? "playing" : "lobby", invite: newInviteSecret(), inviteExp: now + this.t.invite, banned: [],
+        ...(world ? { world: { id: world.id, name: world.name } } : {}),
       };
       await this.state.storage.put({ meta, members: {} });
       await this.state.storage.setAlarm(Date.now() + this.t.empty);   // (removed if nobody ever joins)
@@ -218,6 +229,8 @@ export class GameRoom {
         return this.state.blockConcurrencyWhile(() => this.onTradeCheck(ws, att, msg, now));
       case "tk":
         return this.state.blockConcurrencyWhile(() => this.onTradeAck(ws, att, msg));
+      case "wk":   // MP8: what the player's game loaded of the world
+        return this.state.blockConcurrencyWhile(() => this.onWorldAck(ws, att, msg));
       case "leave": {
         att.stage = "left";
         ws.serializeAttachment(att);
@@ -286,6 +299,7 @@ export class GameRoom {
       const stale = [];
       for (let i = msg.of; i < MAX_WORLD_CHUNKS; i++) stale.push(`wd:${i}`);
       await this.state.storage.delete(stale);
+      await this.worldDirty();   // MP8: the chests and fields, saved with the world
     }
     this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "wd", n: att.n, s: msg.s, i: msg.i, of: msg.of, d: msg.d }), ws);
   }
@@ -396,6 +410,12 @@ export class GameRoom {
     // not once it has started if the host said so, and into a private lobby only
     // with its current invitation (wrong ones counted: too many, and it's shut).
     const now = Date.now();
+    if (meta.phase === "closed") {
+      this.send(ws, { t: "error", code: "room_closed" });
+      return this.close(ws, CLOSE.room_closed, "room_closed");
+    }
+    const pwm = await this.worldMetaP();   // MP8: a world's members come in without an invitation
+    const worldMember = !!pwm && (pwm.members.includes(ticket.pid) || pwm.owner === ticket.pid);
     if ((meta.banned ?? []).includes(ticket.pid)) {
       this.send(ws, { t: "error", code: "kicked" });
       return this.close(ws, CLOSE.kicked, "kicked");
@@ -405,7 +425,7 @@ export class GameRoom {
         this.send(ws, { t: "error", code: "in_game" });
         return this.close(ws, CLOSE.in_game, "in_game");
       }
-      if (!meta.pv) {
+      if (!meta.pv && !worldMember) {
         if (await this.inviteLocked(ticket.pid, now)) {
           this.send(ws, { t: "error", code: "too_many_attempts" });
           return this.close(ws, CLOSE.rate_limited, "too_many_attempts");
@@ -465,11 +485,12 @@ export class GameRoom {
       looks: this.looksExcept(ws), host: { id: hostOf(meta), n: members[hostOf(meta)]?.n ?? 0 } });
     this.broadcast({ t: "presence", event, who: { id: ticket.pid, name: ticket.name, n }, members: list }, ws);
     await this.lobbyChanged(meta, members);
-    if (ticket.pid !== hostOf(meta) && meta.phase === "playing") await this.sendWorld(ws);   // MP2: the host's world, as last sent
+    if ((pwm || ticket.pid !== hostOf(meta)) && meta.phase === "playing") await this.sendWorld(ws);   // MP2: the host's world, as last sent (MP8: a world's, to its host too)
     if (meta.phase === "playing") await this.sharedOnSeat(ws, meta);   // MP4: the shared trees, rocks and finds
     if (meta.phase === "playing") await this.combatOnSeat(ws);       // MP5: the enemies (and everyone's soldiers) there are now
     if (meta.phase === "playing") await this.buildingOnSeat(ws, meta);   // MP6: the settlement, as the room keeps it
     if (meta.phase === "playing") await this.tradeOnSeat(ws, ticket.pid, ticket.b);   // MP7: your pack as the room counts it, trades not yet applied
+    if (pwm) await this.worldOnSeat(ws, ticket.pid, meta);   // MP8: which world, and its version
     await this.ensureAlarm();
   }
 
@@ -523,7 +544,10 @@ export class GameRoom {
 
   async alarm() {
     // Alone, like seating: it changes the member list too.
-    return this.state.blockConcurrencyWhile(() => this.sweep());
+    await this.state.blockConcurrencyWhile(() => this.sweep());
+    // MP8: a world's saves (and letting it go) after the sweep, outside its lock:
+    // a slow database never holds up the game.
+    await this.worldAfterSweep(Date.now());
   }
 
   async sweep() {
@@ -560,6 +584,12 @@ export class GameRoom {
         meta.emptySince = now;
         await this.state.storage.put("meta", meta);
       } else if (now - meta.emptySince > this.t.empty) {
+        if (await this.worldMetaP()) {
+          // MP8: a world is saved and let go first (worldAfterSweep); the room goes after.
+          this.worldGoing = true;
+          await this.state.storage.setAlarm(now + SWEEP_MS);
+          return;
+        }
         await this.unpublish(meta);
         await this.state.storage.deleteAll();   // the room is gone; its code is free again
         this.changes = null;   // (MP4: the shared world goes with it)
@@ -657,6 +687,13 @@ export class GameRoom {
           this.send(other, { t: "error", code: "room_closed" });
           this.close(other, CLOSE.room_closed, "room_closed");
         }
+        if (await this.worldMetaP()) {
+          // MP8: a world's room is saved before it goes: emptied now, removed by the sweep.
+          meta.emptySince = now - this.t.empty - 1;
+          await this.state.storage.put({ meta, members: {} });
+          await this.state.storage.setAlarm(Date.now() + 50);
+          return;
+        }
         await this.state.storage.deleteAll();
         this.changes = null;   // (MP4: the shared world goes with it)
         this.blds = null;
@@ -700,7 +737,7 @@ export class GameRoom {
     // trees, searched places and finds stay as they are, and the new host's game
     // takes charge of that same world (it already shows it, as a guest).
     const wm = await this.worldMeta();
-    if (wm.from) {
+    if (wm.from && !String(wm.from).startsWith("w:")) {   // (MP8: a world's stays the world's)
       wm.from = meta.host;
       await this.state.storage.put("wm", wm);
     }
@@ -709,7 +746,7 @@ export class GameRoom {
   lobbyState(meta, members) {
     const host = hostOf(meta);
     return {
-      t: "lobby", room: meta.code, phase: meta.phase, name: meta.name, pv: meta.pv, min: meta.min, jig: meta.jig, bm: meta.bm ?? 0, max: MAX_PLAYERS,
+      t: "lobby", room: meta.code, phase: meta.phase, name: meta.name, ...(meta.world ? { world: meta.world } : {}), pv: meta.pv, min: meta.min, jig: meta.jig, bm: meta.bm ?? 0, max: MAX_PLAYERS,
       host: { id: host, n: members[host]?.n ?? 0, name: members[host]?.name ?? meta.hostName ?? "" },
       invite: meta.invite ? `${meta.code}-${meta.invite}` : null, invite_exp: meta.invite ? meta.inviteExp : 0,
       members: Object.entries(members).map(([id, m]) => ({ id, n: m.n ?? 0, name: m.name, away: !!m.away, ready: !!m.ready, host: id === host }))
@@ -879,7 +916,7 @@ export class GameRoom {
   // The host's game is asked for its world's changes when the room has none of its.
   async askHostForWorld(meta) {
     const wm = await this.worldMeta();
-    if (wm.from && wm.from === hostOf(meta)) return;
+    if (wm.from && (wm.from === hostOf(meta) || meta.world)) return;   // (MP8: a world's room has its world already)
     this.broadcast({ t: "pn" });   // (everyone: the shared world is on its way; gathering waits for it)
     const host = this.hostSocket(meta);
     if (host) this.send(host, { t: "wq" });
@@ -888,11 +925,11 @@ export class GameRoom {
   async sharedOnSeat(ws, meta) {
     const att = ws.deserializeAttachment();
     const wm = await this.worldMeta();
-    if (att?.pid === hostOf(meta) && wm.from !== att.pid) return this.send(ws, { t: "wq" });
+    if (!meta.world && att?.pid === hostOf(meta) && wm.from !== att.pid) return this.send(ws, { t: "wq" });
     if (wm.from) await this.sendSharedWorld(ws, wm);
     else this.send(ws, { t: "pn" });
     const tm = this.worldTime(wm);
-    if (tm && att?.pid !== hostOf(meta)) this.send(ws, { t: "tm", ...tm });
+    if (tm && (meta.world || att?.pid !== hostOf(meta))) this.send(ws, { t: "tm", ...tm });   // (MP8: a world's host takes its time too)
   }
 
   // The host's day and clock as of now (it moves on while the host is quiet).
@@ -1212,7 +1249,9 @@ export class GameRoom {
       return this.send(ws, answer ? { t: answer, r: msg.r, ok: 0, w: "not_started" } : { t: "error", code: "not_started" });
     }
     switch (msg.t) {
-      case "pw": return isHost ? this.onHostWorld(ws, att, msg) : this.send(ws, { t: "error", code: "not_host" });
+      case "pw":
+        if (meta.world) return this.send(ws, { t: "error", code: "world_room" });   // (MP8: never a game's world over a saved one)
+        return isHost ? this.onHostWorld(ws, att, msg) : this.send(ws, { t: "error", code: "not_host" });
       case "pk": return isHost ? this.onCleared(ws, att, msg) : this.send(ws, { t: "error", code: "not_host" });
       case "dy": return isHost ? this.onDay(ws, msg) : this.send(ws, { t: "error", code: "not_host" });
       case "dc": return this.onDiscover(ws, att, msg);
@@ -1231,6 +1270,7 @@ export class GameRoom {
     if (ans.ok) await this.ledgerCredit(att.pid, msg.t === "ga" ? { [ans.i]: ans.a } : ans.it);   // MP6
     this.send(ws, ans);
     if (res.tell) this.broadcast(res.tell);
+    if (ans.ok) await this.worldDirty();   // MP8
   }
 
   async gather(att, msg, wm, now) {
@@ -1287,6 +1327,7 @@ export class GameRoom {
     if (wm.dc?.[pl.id]) return this.send(ws, { t: "dx", p: pl.id, n: wm.dc[pl.id].n, name: wm.dc[pl.id].name, again: 1 });
     wm.dc = { ...(wm.dc ?? {}), [pl.id]: { n: att.n, name: att.name } };
     await this.state.storage.put("wm", wm);
+    await this.worldDirty();   // MP8
     this.broadcast({ t: "dx", p: pl.id, n: att.n, name: att.name });   // (the finder too: it's their confirmation)
   }
 
@@ -1347,6 +1388,7 @@ export class GameRoom {
     }
     if (!done.length) return;
     await this.state.storage.put(this.areasOf(done));
+    await this.worldDirty();   // MP8
     this.broadcast({ t: "pc", n: att.n, c: done.map((i) => [i % WORLD_SIZE, Math.floor(i / WORLD_SIZE), ...this.changes.get(i)]) }, ws);
   }
 
@@ -1368,6 +1410,7 @@ export class GameRoom {
     wm.day = msg.d;
     wm.se = msg.se;
     await this.state.storage.put("wm", wm);
+    await this.worldDirty();   // MP8
     const ch = await this.loadChanges();
     const back = regrown(ch, msg.d);
     if (!back.length) return;
@@ -1416,3 +1459,4 @@ export class GameRoom {
 
 Object.assign(GameRoom.prototype, BuildingRoom);   // MP6: the shared settlement (room_building.js)
 Object.assign(GameRoom.prototype, TradeRoom);      // MP7: trades and gifts (room_trade.js)
+Object.assign(GameRoom.prototype, WorldRoom);      // MP8: persistent worlds (room_world.js)
