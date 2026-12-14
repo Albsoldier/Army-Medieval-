@@ -42,7 +42,7 @@ const WHY := {
 
 var main: Node
 var screen := ""              # "menu", "create", "join", "browse", "lobby", "settings", "wait"
-var draft := {"name": "", "public": false, "min": 1, "join_in_game": true}
+var draft := {"name": "", "public": false, "min": 1, "join_in_game": true, "host_builds": false}
 var _browse: Array = []
 var _browse_next := ""
 var _browse_after := ""
@@ -165,19 +165,29 @@ func _create_model() -> Dictionary:
 	var editing := screen == "settings"
 	var lb: Dictionary = main.net.lobby if editing and main.net != null else {}
 	var d := draft
+	var items_ := _settings_items(d, editing, lb)
 	return {"title": "Lobby settings" if editing else "Create a lobby",
 		"subtitle": "Only you, the host, can change these." if editing else "You'll be the host: you start the game when everyone's ready.",
 		"field": {"label": "The lobby's name", "placeholder": ("%s's lobby" % main.api.player_name) if main.api.player_name != "" else "Your lobby", "text": str(d["name"]), "max": 32, "submit": "mp_create_go"},
-		"items": [
-			{"icon": "m_person", "label": "Public" if d["public"] else "Private", "action": "mp_opt_public",
-				"detail": "Anyone can find it and join" if d["public"] else "Only with your invitation"},
-			{"icon": "m_horn", "label": "Players needed to start: %d" % int(d["min"]), "action": "mp_opt_min", "detail": "1 to 8 (press again to change)"},
-			{"icon": "torch", "label": "Join after the start: %s" % ("Yes" if d["join_in_game"] else "No"), "action": "mp_opt_jig",
-				"detail": "Latecomers can come in" if d["join_in_game"] else "Closed once you start"},
-			{"icon": "m_scroll", "label": "Save" if editing else "Create", "action": "mp_save_settings" if editing else "mp_create_go",
-				"detail": lb.get("name", "") if editing else "Then share the invitation"},
-			{"icon": "m_door", "label": "Back", "action": "mp_back"},
-		]}
+		"items": items_}
+
+
+func _settings_items(d: Dictionary, editing: bool, lb: Dictionary) -> Array:
+	var out := [
+		{"icon": "m_person", "label": "Public" if d["public"] else "Private", "action": "mp_opt_public",
+			"detail": "Anyone can find it and join" if d["public"] else "Only with your invitation"},
+		{"icon": "m_horn", "label": "Players needed to start: %d" % int(d["min"]), "action": "mp_opt_min", "detail": "1 to 8 (press again to change)"},
+		{"icon": "torch", "label": "Join after the start: %s" % ("Yes" if d["join_in_game"] else "No"), "action": "mp_opt_jig",
+			"detail": "Latecomers can come in" if d["join_in_game"] else "Closed once you start"},
+		{"icon": "m_horn", "label": "Who builds: %s" % ("Only you" if d.get("host_builds", false) else "Everyone"), "action": "mp_opt_bm",
+			"detail": "Only the host builds, takes down and improves" if d.get("host_builds", false) else "Everyone builds; only a building's builder or you take it down"},
+		{"icon": "m_scroll", "label": "Save" if editing else "Create", "action": "mp_save_settings" if editing else "mp_create_go",
+			"detail": lb.get("name", "") if editing else "Then share the invitation"},
+		{"icon": "m_door", "label": "Back", "action": "mp_back"},
+	]
+	if not editing:
+		out.remove_at(3)   # (MP6: who builds is set from the lobby's settings, once it's made)
+	return out
 
 
 func _join_model() -> Dictionary:
@@ -288,15 +298,17 @@ func on_action(a: String) -> void:
 					if main.hud.get("_menu_view") != null and not main.started:
 						main._open_title()
 		"mp_create":
-			draft = {"name": "", "public": false, "min": 1, "join_in_game": true}
+			draft = {"name": "", "public": false, "min": 1, "join_in_game": true, "host_builds": false}
 			screen = "create"
 			_show()
-		"mp_opt_public", "mp_opt_min", "mp_opt_jig":
+		"mp_opt_public", "mp_opt_min", "mp_opt_jig", "mp_opt_bm":
 			draft["name"] = main.hud._menu_view.field_edit.text
 			if a == "mp_opt_public":
 				draft["public"] = not draft["public"]
 			elif a == "mp_opt_min":
 				draft["min"] = wrapi(int(draft["min"]) + 1, 1, 9)
+			elif a == "mp_opt_bm":
+				draft["host_builds"] = not draft.get("host_builds", false)
 			else:
 				draft["join_in_game"] = not draft["join_in_game"]
 			_show(true)
@@ -351,14 +363,14 @@ func on_action(a: String) -> void:
 		"lb_settings":
 			if net != null:
 				draft = {"name": str(net.lobby.get("name", "")), "public": int(net.lobby.get("pv", 0)) == 1,
-					"min": int(net.lobby.get("min", 1)), "join_in_game": int(net.lobby.get("jig", 1)) == 1}
+					"min": int(net.lobby.get("min", 1)), "join_in_game": int(net.lobby.get("jig", 1)) == 1, "host_builds": int(net.lobby.get("bm", 0)) == 1}
 				screen = "settings"
 				_show()
 		"mp_save_settings":
 			if net != null:
 				draft["name"] = main.hud._menu_view.field_edit.text.strip_edges()
 				net.change_settings({"name": str(draft["name"]), "pv": 1 if draft["public"] else 0, "min": int(draft["min"]),
-					"jig": 1 if draft["join_in_game"] else 0})
+					"jig": 1 if draft["join_in_game"] else 0, "bm": 1 if draft.get("host_builds", false) else 0})
 			open_lobby()
 		"lb_close":
 			main._ask_confirm("Close the lobby?", "Everyone in it is sent away, and the invitation stops working.", "Close it", func():

@@ -1,0 +1,163 @@
+{
+ "base": "http://127.0.0.1:8787",
+ "deployed": false,
+ "short_timings": false,
+ "started": "2026-12-14T08:18:25.200Z",
+ "scenarios": [
+  {
+   "name": "settlement_reaches_everyone_2",
+   "ok": true,
+   "detail": "2/2 have it (2 buildings, ids 1,2, house level 2) in 135 ms"
+  },
+  {
+   "name": "everyone_builds_at_once_2",
+   "ok": true,
+   "detail": "2/2 built (ids 3,4); each saw 2,2; answer p50 16.9 ms, max 16.9 ms"
+  },
+  {
+   "name": "upgrades_and_help_2",
+   "ok": true,
+   "detail": "2/2 upgrades started; 2/2 finished at level 2, seen by all"
+  },
+  {
+   "name": "settlement_reaches_everyone_4",
+   "ok": true,
+   "detail": "4/4 have it (2 buildings, ids 1,2, house level 2) in 125 ms"
+  },
+  {
+   "name": "everyone_builds_at_once_4",
+   "ok": true,
+   "detail": "4/4 built (ids 3,4,5,6); each saw 4,4,4,4; answer p50 17.9 ms, max 19.9 ms"
+  },
+  {
+   "name": "upgrades_and_help_4",
+   "ok": true,
+   "detail": "4/4 upgrades started; 4/4 finished at level 2, seen by all"
+  },
+  {
+   "name": "settlement_reaches_everyone_8",
+   "ok": true,
+   "detail": "8/8 have it (2 buildings, ids 1,2, house level 2) in 171 ms"
+  },
+  {
+   "name": "everyone_builds_at_once_8",
+   "ok": true,
+   "detail": "8/8 built (ids 3,4,5,6,7,8,9,10); each saw 8,8,8,8,8,8,8,8; answer p50 28.8 ms, max 34.0 ms"
+  },
+  {
+   "name": "upgrades_and_help_8",
+   "ok": true,
+   "detail": "8/8 upgrades started; 8/8 finished at level 2, seen by all"
+  },
+  {
+   "name": "same_tile_at_once",
+   "ok": true,
+   "detail": "[[1,null],[0,\"taken\"]]"
+  },
+  {
+   "name": "not_enough_refused",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"br\",\"r\":172,\"ok\":0,\"w\":\"not_enough\",\"_at\":13470.455699}"
+  },
+  {
+   "name": "no_double_spending",
+   "ok": true,
+   "detail": "8 wood, three walls of 4: built, built, not_enough"
+  },
+  {
+   "name": "repeat_and_replay",
+   "ok": true,
+   "detail": "first 1, again id 6, old old_request, built 1"
+  },
+  {
+   "name": "take_down_permissions",
+   "ok": true,
+   "detail": "stranger: not_yours; host: 1 back {\"wood\":4}; seen gone by all true"
+  },
+  {
+   "name": "host_game_says_no",
+   "ok": true,
+   "detail": "{\"v\":1,\"t\":\"br\",\"r\":180,\"ok\":0,\"w\":\"Too steep.\",\"_at\":14596.499777}"
+  },
+  {
+   "name": "damage_repair_destroy",
+   "ok": true,
+   "detail": "damage seen 40; a guest's report refused; patched to 90 for {\"wood\":1}; destroyed seen true; then gone"
+  },
+  {
+   "name": "host_only_setting",
+   "ok": true,
+   "detail": "build: host_only; patching up still allowed (not_damaged)"
+  },
+  {
+   "name": "away_during_construction",
+   "ok": true,
+   "detail": "upgrade 1; on return: level 2, work to 0; the settlement has 6 buildings (2 at the host's join)"
+  },
+  {
+   "name": "kicked_cant_build",
+   "ok": true,
+   "detail": "closed after the kick"
+  },
+  {
+   "name": "host_away_building_refused",
+   "ok": true,
+   "detail": "build: host_away; upgrade to level 3 meanwhile: started"
+  }
+ ],
+ "measurements": {
+  "build_2": {
+   "answer_ms": {
+    "n": 2,
+    "min": 12.77,
+    "p50": 12.77,
+    "p95": 12.77,
+    "max": 16.93,
+    "mean": 14.85
+   },
+   "snapshot_bytes": 136,
+   "per_player_bytes_per_s": {
+    "up": 1222,
+    "down": 5006
+   },
+   "seconds": 0.4,
+   "note": "a build, an upgrade and up to 12 helps each, in the window"
+  },
+  "build_4": {
+   "answer_ms": {
+    "n": 4,
+    "min": 15.38,
+    "p50": 16.23,
+    "p95": 17.92,
+    "max": 19.89,
+    "mean": 17.35
+   },
+   "snapshot_bytes": 136,
+   "per_player_bytes_per_s": {
+    "up": 1225,
+    "down": 8674
+   },
+   "seconds": 0.4,
+   "note": "a build, an upgrade and up to 12 helps each, in the window"
+  },
+  "build_8": {
+   "answer_ms": {
+    "n": 8,
+    "min": 19.76,
+    "p50": 28.09,
+    "p95": 33.07,
+    "max": 33.97,
+    "mean": 27.32
+   },
+   "snapshot_bytes": 136,
+   "per_player_bytes_per_s": {
+    "up": 1207,
+    "down": 15607
+   },
+   "seconds": 0.4,
+   "note": "a build, an upgrade and up to 12 helps each, in the window"
+  }
+ },
+ "passed": 20,
+ "failed": 0
+}

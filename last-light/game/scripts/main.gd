@@ -289,6 +289,7 @@ const NetClient = preload("res://scripts/net_client.gd")
 const NetDebug = preload("res://scripts/hud_netdebug.gd")
 const RemotePlayers = preload("res://scripts/remote_players.gd")   # MP2
 const SharedWorld = preload("res://scripts/shared_world.gd")       # MP2
+const SharedBuilding = preload("res://scripts/shared_building.gd")   # MP6
 const SharedProps = preload("res://scripts/shared_props.gd")       # MP4
 const SharedCombat = preload("res://scripts/shared_combat.gd")     # MP5
 const LobbyUI = preload("res://scripts/lobby_ui.gd")               # MP3: the multiplayer menus
@@ -5362,6 +5363,12 @@ func _upgrade_problem(b: Structure) -> String:
 
 ## Pays for its next level and starts the work (scaffolding goes up).
 func _try_upgrade(b: Structure) -> bool:
+	if mp6():
+		var why := _upgrade_problem(b)
+		if why != "":
+			hud.toast(why)
+			return false
+		return shared_building.request_upgrade(b)   # MP6: anyone may (unless the host said host only); the room decides
 	if _mp_guest():
 		hud.toast("Only the host can improve buildings in their settlement.")   # MP2
 		return false
@@ -5387,6 +5394,9 @@ func _help_build(b: Structure) -> void:
 	_help_cd = 0.4
 	player.swing()
 	audio.play("build", b.position, -6.0, 0.2)
+	if mp6():
+		shared_building.request_help(b)   # MP6: the room keeps the work (everyone sees it shorten)
+		return
 	b.build_left = maxf(b.build_left - Upgrades.HELP, 0.0)
 
 
@@ -5395,10 +5405,14 @@ func _tick_upgrades(delta: float) -> void:
 	_help_cd = maxf(_help_cd - delta, 0.0)
 	if not use_upgrades:
 		return
+	var shared := mp6()
 	for b in buildings.values():
 		if b.build_to <= 0:
 			continue
 		b.build_left -= delta
+		if shared:
+			b.build_left = maxf(b.build_left, 0.05)   # (MP6: the room says when it's done)
+			continue
 		if b.build_left <= 0.0:
 			var to: int = b.build_to
 			b.set_work(0, 0.0)
@@ -5576,6 +5590,9 @@ func _try_build(kind: String, cell: Vector2i) -> bool:
 	if problem != "":
 		hud.toast(problem)
 		return false
+	if mp6():
+		# MP6: the room decides (and everyone, you too, sees it go up when it says yes); you pay then.
+		return shared_building.request_build(kind, cell, _facing_for(kind))
 	if _mp_guest() and shared_world != null:
 		# MP2: in the host's settlement: you pay, the host's game puts it up (or says why not).
 		return shared_world.request_build(kind, cell, build_facing if use_build_system else 0, Structure.info(kind)["cost"])
@@ -5601,6 +5618,9 @@ func _demolish(cell: Vector2i) -> void:
 		hud.toast("There's nothing you built there.")
 		return
 	cell = b.cell
+	if mp6():
+		shared_building.request_demolish(b)   # MP6: the room decides; the refund comes with its answer
+		return
 	if _mp_guest() and shared_world != null:
 		# MP2: in the host's settlement: the host's game takes it down; you get the refund.
 		var back := _refund(b)
@@ -6588,6 +6608,9 @@ func _use_building(b: Structure) -> void:
 	var material := "stone" if b.kind == "stone_wall" else "wood"
 	if player.count(material) < 1:
 		hud.toast("Repairs need 1 %s." % material)
+		return
+	if mp6():
+		shared_building.request_repair(b)   # MP6: the room patches it up for everyone (and charges you)
 		return
 	player.add_item(material, -1)
 	b.repair(max_hp * (0.4 + player.mod("mender")))   # Phase 12A: Mender
@@ -8592,6 +8615,9 @@ func _on_uploaded(ok: bool, data: Variant, done: Callable) -> void:
 	_cloud_busy = false
 	if ok and shared_props != null:
 		shared_props.refresh_kit()   # MP4: the room reads your tools and skills from the save just made
+	if ok and shared_building != null and shared_building.waiting_upload:
+		shared_building.waiting_upload = false
+		shared_building.refresh_ticket()   # MP6: and your pack, for what waited on it
 	if not ok:
 		if str(data.get("error", "")) == "newer_save_exists":
 			# This survivor was played more recently in another browser.
@@ -9175,6 +9201,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		"structures": _export_structures(),
 		"facings": _export_facings() if use_build_system else _facings_raw,   # Phase 14A (buildings turned with R)
 		"upgrades": _export_upgrades() if use_upgrades else _upgrades_raw,   # Phase 14C
+		"mp_owners": _mp_owners.duplicate(),   # MP6: who built what in a shared session (player ids)
 		"soldiers": _export_soldiers(),
 		"army_mode": army_mode,
 		"formation": formation,
@@ -9246,6 +9273,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		# MP2: in the host's settlement, your own is what's saved (as it was set aside).
 		for key in ["structures", "facings", "upgrades"]:
 			data[key] = _mp_own.get(key, data[key])
+		data["mp_owners"] = _mp_own.get("owners", {})
 		var own_home: Vector2 = _mp_own.get("home", Vector2.INF)
 		data["home"] = [own_home.x, own_home.y] if own_home != Vector2.INF else null
 		var keep := settlers
@@ -9341,6 +9369,7 @@ func _apply_save(save: Dictionary) -> bool:
 			_spawn_trace(b)
 	# Phase 14A: facings ("x,y": quarter turns; none in saves from before 14A: as before).
 	_facings_raw = save.get("facings", null)
+	_mp_owners = save.get("mp_owners", {}) if typeof(save.get("mp_owners", {})) == TYPE_DICTIONARY else {}   # MP6
 	var facings: Dictionary = _facings_raw if typeof(_facings_raw) == TYPE_DICTIONARY else {}
 	# Phase 14B: the save keeps each building's own tile, as always. Those you
 	# walk into spread over the tiles round it once the rest stand (so a wall
@@ -9588,6 +9617,17 @@ func mp_start(room_arg: String, opts: Dictionary = {}) -> void:
 	add_child(shared_props)
 	shared_props.attach(net, self)
 	shared_props.log_lines = _net_log
+	shared_building = SharedBuilding.new()
+	shared_building.name = "SharedBuilding"
+	add_child(shared_building)
+	shared_building.attach(net, self)
+	shared_building.log_lines = _net_log
+	api.dev_pack_fn = func() -> Dictionary:   # MP6: local development only (a real ticket's pack is read from the cloud save)
+		var inv := {}
+		for item in player.inventory:
+			if int(player.inventory[item]) > 0:
+				inv[item] = int(player.inventory[item])
+		return {"i": inv, "m": prog.rank("mender") if use_progression else 0, "s": int(Time.get_unix_time_from_system() * 1000.0)}
 	api.dev_kit_fn = func() -> Dictionary:   # MP4: local development only (a real ticket's kit is read from the cloud save)
 		return {"a": 1 if player.owns("axe") else 0, "p": 1 if player.owns("pickaxe") else 0,
 			"w": prog.rank("woodcutter") if use_progression else 0, "q": prog.rank("quarryman") if use_progression else 0,
@@ -9607,6 +9647,7 @@ func mp_start(room_arg: String, opts: Dictionary = {}) -> void:
 	if NetDebug.enabled():
 		_net_panel = NetDebug.new(net)
 		_net_panel.sync = remote_players
+		_net_panel.building = shared_building
 		add_child(_net_panel)
 	if _net_log:
 		print("NET_PANEL %s" % NetDebug.enabled())
@@ -9685,6 +9726,52 @@ func _on_js_test(args: Array) -> void:
 								print("NET_TEST tree %d at %d,%d" % [k, c.x, c.y])
 								return
 							found += 1
+		# MP6 (building browser test):
+		"pack":
+			player.inventory["wood"] = 80
+			player.inventory["stone"] = 30
+			player.inventory["iron"] = 6
+			if shared_building != null:
+				shared_building.refresh_ticket()   # (dev tickets carry the pack as it is now)
+			print("NET_TEST pack")
+		"spot":
+			var k := int(parts[1]) if parts.size() > 1 else 0
+			var found := 0
+			var origin := world.spawn_cell
+			for r in range(6, 200, 5):
+				for dx in range(-r, r + 1, 5):
+					for dz in [-r, r]:
+						var c := origin + Vector2i(dx, dz)
+						var clear := true
+						for oy in range(-1, 3):
+							for ox in range(-1, 2):
+								if not world.can_build(c + Vector2i(ox, oy)) or buildings.has(c + Vector2i(ox, oy)):
+									clear = false
+						if clear:
+							if found == k:
+								player.pos = world.cell_center(c + Vector2i(0, 2))
+								player.position = world.to_3d(player.pos)
+								print("NET_TEST spot %d at %d,%d" % [k, c.x, c.y])
+								return
+							found += 1
+		"build":
+			var cell := Vector2i(int(parts[2]), int(parts[3]))
+			print("NET_TEST build %s %s" % [parts[1], _try_build(parts[1], cell)])
+		"up":
+			var b: Structure = buildings.get(Vector2i(int(parts[1]), int(parts[2])))
+			if b != null:
+				print("NET_TEST up %s" % _try_upgrade(b))
+		"help":
+			var b: Structure = buildings.get(Vector2i(int(parts[1]), int(parts[2])))
+			if b != null:
+				_help_cd = 0.0
+				_help_build(b)
+		"builds":
+			var lv := []
+			for c in buildings:
+				lv.append("%d,%d:%s:%d" % [c.x, c.y, buildings[c].kind, buildings[c].level])
+			print("NET_TEST builds %d ids %d v %d %s" % [buildings.size(), shared_building.ids.size() if shared_building != null else -1,
+				int(shared_building.version) if shared_building != null else -1, " ".join(lv)])
 		"e":
 			action_cooldown = 0.0
 			_interact()
@@ -9789,6 +9876,17 @@ func _on_net_closed(code: String, text: String) -> void:
 
 ## Your buildings, as the host's world is sent: the save's three parts.
 func mp_world_snapshot() -> Dictionary:
+	if mp6():
+		# MP6: the buildings are the room's; the host's game still shares what's in them.
+		var items := {}
+		var growth := {}
+		for b in buildings.values():
+			var key := "%d,%d" % [b.cell.x, b.cell.y]
+			if not b.items.is_empty():
+				items[key] = b.items
+			if b.kind == "field":
+				growth[key] = snappedf(b.growth, 0.01)
+		return {"items": items, "growth": growth}
 	return {"structures": _export_structures(), "facings": _export_facings() if use_build_system else {},
 		"upgrades": _export_upgrades() if use_upgrades else {}}
 
@@ -9801,8 +9899,18 @@ func mp_is_visiting() -> bool:
 ## your own buildings, where you wake and your settlers are set aside (not
 ## lost: they are what is saved, and they come back when you leave the room).
 func mp_show_world(snap: Dictionary) -> void:
+	if not snap.has("structures"):
+		_mp_apply_items(snap)   # MP6: only what's in the buildings (the room keeps the buildings)
+		return
+	_mp_set_aside_own()
+	_mp_apply_world(snap)
+
+
+## A guest: your own settlement set aside (the first time), for the host's.
+func _mp_set_aside_own() -> void:
 	if not _mp_visiting:
-		_mp_own = mp_world_snapshot()
+		_mp_own = {"structures": _export_structures(), "facings": _export_facings() if use_build_system else {},
+			"upgrades": _export_upgrades() if use_upgrades else {}, "owners": _mp_owners.duplicate()}   # (MP6: who built what, too)
 		_mp_own["home"] = home
 		_mp_own["settlers"] = settlers.duplicate()
 		for st in settlers:
@@ -9810,7 +9918,6 @@ func mp_show_world(snap: Dictionary) -> void:
 		settlers = []
 		_mp_visiting = true
 		hud.toast("You're in the host's settlement. Yours is safe, and back when you leave the room.")
-	_mp_apply_world(snap)
 
 
 ## Leaving the room: your own settlement back as it was.
@@ -9823,6 +9930,7 @@ func mp_restore_own_world() -> void:
 			entities.add_child(st)
 			settlers.append(st)
 	home = _mp_own.get("home", home)
+	_mp_owners = _mp_own.get("owners", {})
 	_mp_visiting = false
 	_mp_own = {}
 	hud.toast("Back in your own settlement.")
@@ -9870,6 +9978,9 @@ func _mp_apply_world(snap: Dictionary) -> void:
 			var level := Upgrades.clean_level(up[0]) if typeof(up) == TYPE_ARRAY and (up as Array).size() >= 3 else 1
 			if level != b.level:
 				b.set_level(level)
+			var to := int(up[1]) if typeof(up) == TYPE_ARRAY and (up as Array).size() >= 3 else 0
+			if to != b.build_to or (to > 0 and absf(float(up[2]) - b.build_left) > 2.0):
+				b.set_work(to, float(up[2]) if to > 0 else 0.0)
 		b.hp = minf(float(row[3]), b.full_hp()) if use_upgrades else minf(float(row[3]), Structure.max_hp(b.kind))
 		if row.size() > 5 and b.kind == "field":
 			b.set_growth(float(row[5]))
@@ -9890,6 +10001,22 @@ func mp_guest_build(o: String, kind: String, cell: Vector2i, facing: int) -> Str
 		audio.play("build", b.position, -4.0, 0.2)
 		_save_timer = SAVE_INTERVAL - 1.0
 		return ""
+	var why := mp_check_build(kind, cell, facing)
+	if why != "":
+		return why
+	var built := _add_structure(kind, cell, -1.0, {}, facing if use_build_system else 0)
+	built.built_ms = Time.get_ticks_msec()
+	if use_build_system:
+		built.play_rise()
+	audio.play("build", built.position)
+	_save_timer = SAVE_INTERVAL - 1.0
+	return ""
+
+
+## The host's game: may `kind` go up at `cell` facing `facing` in your world (what
+## only it knows: the ground, a room's tiles and door, the water's edge, the limits)?
+## "" if so, or why not. (MP2 guests' requests, and MP6's room, ask this.)
+func mp_check_build(kind: String, cell: Vector2i, facing: int) -> String:
 	if not Structure.TYPES.has(kind):
 		return "Unknown building."
 	if not world.can_build(cell):
@@ -9906,13 +10033,191 @@ func mp_guest_build(o: String, kind: String, cell: Vector2i, facing: int) -> Str
 		return "The settlement has the most torch posts allowed."
 	if kind == "beacon" and _count("beacon") >= MAX_BEACONS:
 		return "The settlement has the most beacons allowed."
-	var built := _add_structure(kind, cell, -1.0, {}, facing if use_build_system else 0)
+	return ""
+
+
+# ---------- MP6: the shared settlement, kept by the room (shared_building.gd) ----------
+
+var shared_building: Node = null
+var _mp_owners := {}   # "x,y" -> who built it (a player id), kept with your own settlement
+
+
+## Whether building goes through the room (a room from MP6 on, while playing).
+## Stays so while the connection is briefly lost (reconnecting): building then
+## waits for the room ("Not connected"), never falls back to your own world.
+func mp6() -> bool:
+	return shared_building != null and shared_building.supported
+
+
+## The host's game: [can it come down, why not, what's inside].
+func mp_check_demolish(cell: Vector2i) -> Array:
+	var b: Structure = _building_at(cell)
+	if b == null:
+		return [false, "gone", {}]
+	if not purge.is_empty() and purge["vault"] == b:
+		return [false, "Not during the purge!", {}]
+	return [true, "", b.items.duplicate()]
+
+
+## Your settlement, for a room that has none yet: [x, z, kind, facing, level, hp, to, left, owner].
+func mp_building_rows() -> Array:
+	var rows := []
+	for b in buildings.values():
+		rows.append([b.cell.x, b.cell.y, b.kind, b.facing, b.level, int(round(b.hp)), b.build_to,
+			snappedf(b.build_left, 0.1), str(_mp_owners.get("%d,%d" % [b.cell.x, b.cell.y], ""))])
+	return rows
+
+
+## The room's settlement ([id, kind, x, z, facing, level, hp, to, left, owner] each):
+## yours made to match it (only what differs changes). If it came from someone
+## else's save, your own is set aside first (and back when you leave the room).
+func mp_apply_buildings(rows: Array, from: String) -> void:
+	var me := str(net.you.get("id", "")) if net != null else ""
+	if from != me:
+		_mp_set_aside_own()
+	var structures := []
+	var facings := {}
+	var ups := {}
+	var owners := {}
+	for row in rows:
+		var cell := Vector2i(int(row[2]), int(row[3]))
+		var kind := str(row[1])
+		var key := "%d,%d" % [cell.x, cell.y]
+		var old: Structure = buildings.get(cell)
+		var same: bool = old != null and old.kind == kind
+		var r := [cell.x, cell.y, kind, float(row[6]), old.items.duplicate(true) if same else {}]
+		if same and kind == "field":
+			r.append(old.growth)
+		structures.append(r)
+		facings[key] = int(row[4])
+		if int(row[5]) > 1 or int(row[7]) > 0:
+			ups[key] = [int(row[5]), int(row[7]), float(row[8])]
+		if str(row[9]) != "":
+			owners[key] = str(row[9])
+	_mp_apply_world({"structures": structures, "facings": facings, "upgrades": ups})
+	if not _mp_visiting:
+		_mp_owners = owners
+
+
+## MP6: the host's game's chests and fields (its snapshot carries only these now).
+func _mp_apply_items(snap: Dictionary) -> void:
+	var items: Dictionary = snap.get("items", {}) if typeof(snap.get("items", {})) == TYPE_DICTIONARY else {}
+	var growth: Dictionary = snap.get("growth", {}) if typeof(snap.get("growth", {})) == TYPE_DICTIONARY else {}
+	for b in buildings.values():
+		var key := "%d,%d" % [b.cell.x, b.cell.y]
+		var it: Variant = items.get(key, {})
+		b.items = (it as Dictionary).duplicate(true) if typeof(it) == TYPE_DICTIONARY else {}
+		if b.kind == "field" and growth.has(key):
+			b.set_growth(float(growth[key]))
+	mp_chest_done()
+
+
+## A building the room put up (`mine`: you asked for it).
+func mp_building_added(row: Array, mine: bool) -> void:
+	var cell := Vector2i(int(row[2]), int(row[3]))
+	var kind := str(row[1])
+	var old: Structure = buildings.get(cell)
+	if old != null and old.kind == kind:
+		return
+	if old != null or _building_at(cell) != null:
+		_remove_structure(cell)
+	var built := _add_structure(kind, cell, float(row[6]), {}, int(row[4]))
 	built.built_ms = Time.get_ticks_msec()
 	if use_build_system:
 		built.play_rise()
+		_ensure_markers()
+		_markers.pulse(built.position if built.enterable else world.to_3d(world.cell_center(cell)), _footprint_size(built))
 	audio.play("build", built.position)
+	if not _mp_visiting and str(row[9]) != "":
+		_mp_owners["%d,%d" % [cell.x, cell.y]] = str(row[9])
+	if mine:
+		_build_pending.append([cell, kind, built.built_ms])   # Phase 12A: paid once it stands
+		if kind == "tent":
+			home = built.door_pos()
+			hud.toast("Tent pitched. You'll wake here if you fall.")
 	_save_timer = SAVE_INTERVAL - 1.0
-	return ""
+
+
+## A building the room took down (or that was destroyed).
+func mp_building_removed(cell: Vector2i, destroyed: bool) -> void:
+	var b: Structure = buildings.get(cell)
+	if b == null:
+		return
+	if b.kind == "tent" and (home == world.cell_center(cell) or home == b.door_pos()):
+		home = Vector2.INF if campfires.is_empty() else campfires[-1].pos
+	audio.play("build", b.position, -4.0 if not destroyed else 0.0, 0.2)
+	_remove_structure(cell)
+	_mp_owners.erase("%d,%d" % [cell.x, cell.y])
+	_save_timer = SAVE_INTERVAL - 1.0
+
+
+func mp_building_work(cell: Vector2i, to: int, left: float) -> void:
+	var b: Structure = buildings.get(cell)
+	if b != null:
+		b.set_work(to, left)
+
+
+func mp_building_level(cell: Vector2i, lv: int, hp: float) -> void:
+	var b: Structure = buildings.get(cell)
+	if b == null:
+		return
+	b.set_work(0, 0.0)
+	b.set_level(lv)
+	b.hp = minf(hp, b.full_hp())
+	b.repair(0.0)   # (its wear shown as it is now)
+	audio.play("build", b.position)
+	if player.pos.distance_to(b.pos) < 30.0 * World.TILE:
+		hud.toast("The %s is finished." % b.display_name().to_lower())
+	if _enter_test:
+		print("UPGRADE_DONE %s %d" % [b.kind, lv])
+	_save_timer = SAVE_INTERVAL - 1.0
+
+
+func mp_building_hp(cell: Vector2i, hp: float) -> void:
+	var b: Structure = buildings.get(cell)
+	if b == null:
+		return
+	if hp < b.hp:
+		b.damage(b.hp - hp)
+	else:
+		b.repair(hp - b.hp)
+
+
+## The room said yes to what you asked: you pay (or get back) what it says.
+func mp_building_done(o: String, kind: String, cell: Vector2i, pay: Variant, back: Variant) -> void:
+	var name_ := str(Structure.info(kind)["name"]).to_lower() if Structure.TYPES.has(kind) else "building"
+	if typeof(pay) == TYPE_DICTIONARY:
+		for item in pay:
+			player.add_item(item, -mini(int(pay[item]), player.count(item)))
+	match o:
+		"b":
+			pass   # (it went up for everyone: mp_building_added)
+		"d":
+			var got := {}
+			if typeof(back) == TYPE_DICTIONARY:
+				for item in back:
+					player.add_item(item, int(back[item]))
+					got[item] = int(back[item])
+			hud.toast("You take down the %s.%s" % [name_, "" if got.is_empty() else " You get back %s." % _items_text(got)])
+		"u":
+			var b: Structure = buildings.get(cell)
+			if b != null:
+				hud.toast("Work begins on the %s. E there helps it along." % b.display_name().to_lower())
+		"p":
+			hud.toast("You patch up the %s." % name_)
+	_save_timer = SAVE_INTERVAL - 1.0
+
+
+## The room counts too little in your pack (it goes by your last cloud save, and
+## what it has seen since): save now, so it reads it again.
+func mp_save_for_room() -> void:
+	if shared_building == null:
+		return
+	if api.mp_dev:
+		shared_building.refresh_ticket()   # (local development: the dev ticket carries the pack as it is)
+		return
+	shared_building.waiting_upload = true
+	save_game(false, true)
 
 
 func _hook_page_unload() -> void:

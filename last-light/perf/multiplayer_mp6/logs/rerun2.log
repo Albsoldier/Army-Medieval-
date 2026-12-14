@@ -1,0 +1,9 @@
+settlement SETTLE_TEST_DONE 14/15
+shared SHARED_TEST_DONE 13/13
+smoke mp_no_server ok=396 FAIL=0
+smoke on ok=396 FAIL=0
+export 0
+browser build 2 0 {"ok":true,"steps":{"everyone_has_room_settlement":true,"everyone_builds_seen_by_all":true,"upgrade_and_help_seen_by_all":true,"refresh_same_settlement":true}}
+browser build 4 0 {"ok":true,"steps":{"everyone_has_room_settlement":true,"everyone_builds_seen_by_all":true,"upgrade_and_help_seen_by_all":true,"refresh_same_settlement":true}}
+browser build 8 2 {"ok":false,"steps":{"everyone_has_room_settlement":true,"everyone_builds_seen_by_all":false,"upgrade_and_help_seen_by_all":false,"refresh_same_settlement":false}}
+RERUN_DONE

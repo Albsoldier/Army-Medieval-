@@ -1,0 +1,16 @@
+{
+ "base": "http://127.0.0.1:8787",
+ "deployed": false,
+ "short_timings": false,
+ "started": "2026-12-14T07:47:19.457Z",
+ "scenarios": [
+  {
+   "name": "persist_part1",
+   "ok": true,
+   "detail": "room EMAMT5: 3 buildings, wall 3 under work"
+  }
+ ],
+ "measurements": {},
+ "passed": 1,
+ "failed": 0
+}

@@ -137,6 +137,10 @@ func _send_if_changed() -> void:
 func _on_request(m: Dictionary) -> void:
 	if not net.is_host():
 		return
+	if main.mp6():
+		# MP6: the room keeps the settlement; an older game's request is refused.
+		net.send_message({"t": "ba", "to": int(m.get("n", 0)), "r": int(m.get("r", 0)), "ok": 0, "w": "update_game"})
+		return
 	var c: Array = m.get("c", [])
 	if c.size() != 2:
 		return

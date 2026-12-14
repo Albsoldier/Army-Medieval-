@@ -120,6 +120,7 @@ class Client {
         }
         m._at = performance.now();
         this.msgs.push(m);
+        if (this.auto) this.auto(m);   // (MP6: a host that answers the room by itself)
         this.waiters = this.waiters.filter((w) => !w(m));
       };
       this.ws.onclose = (ev) => {
@@ -1597,6 +1598,297 @@ async function scenarioInviteExpiry() {
   late.c.close();
 }
 
+// ---------- MP6: the shared settlement ----------
+import { islandAt } from "../src/mp.js";
+import { footprint, BUILDINGS, BUILD_RULES } from "../src/building.js";
+
+const PACK = { wood: 400, stone: 200, iron: 20, berries: 20 };
+const packOf = (i = PACK, m = 0) => ({ pack: { i, m, s: 1 } });
+
+// n clear land cells in a row (no prop on them, land all round), from (x0, z0) on.
+function clearCells(n, x0 = 300, z0 = 300, step = 3) {
+  const b = baseProps();
+  const out = [];
+  for (let z = z0; z < WORLD_SIZE - 20 && out.length < n; z += step) {
+    for (let x = x0; x < WORLD_SIZE - 20 && out.length < n; x += step) {
+      let ok = true;
+      for (let dz = -1; dz <= 1 && ok; dz++) for (let dx = -1; dx <= 1 && ok; dx++) {
+        if (b[(z + dz) * WORLD_SIZE + x + dx] !== 0 || islandAt(x + dx + 0.5, z + dz + 0.5) !== 2) ok = false;
+      }
+      if (ok) out.push([x, z]);
+    }
+  }
+  return out;
+}
+
+// n clear tiles within 6 m of a clear tile near (x0, z0) (all within building reach of it).
+function clearNear(n, x0, z0) {
+  const b = baseProps();
+  const free = (x, z) => b[z * WORLD_SIZE + x] === 0 && islandAt(x + 0.5, z + 0.5) === 2;
+  for (const [cx, cz] of clearCells(40, x0, z0, 5)) {
+    const out = [];
+    for (let dz = -6; dz <= 6; dz += 2) for (let dx = -6; dx <= 6; dx += 2) if (free(cx + dx, cz + dz)) out.push([cx + dx, cz + dz]);
+    if (out.length >= n + 1) return { at: [cx, cz], cells: out.filter(([x, z]) => x !== cx || z !== cz).slice(0, n) };
+  }
+  return null;
+}
+
+// A clear area for a building of `kind` (its whole footprint, facing f), near (x0, z0).
+function clearArea(kind, x0, z0, f = 0, skip = []) {
+  const b = baseProps();
+  for (let r = 0; r < 120; r += 2) {
+    for (let dz = -r; dz <= r; dz += 2) for (let dx = -r; dx <= r; dx += 2) {
+      const x = x0 + dx;
+      const z = z0 + dz;
+      const cells = footprint(kind, x, z, f);
+      if (cells.every(([cx, cz]) => cx > 2 && cz > 2 && b[cz * WORLD_SIZE + cx] === 0 && islandAt(cx + 0.5, cz + 0.5) === 2
+        && !skip.some(([sx, sz]) => Math.abs(sx - cx) < 2 && Math.abs(sz - cz) < 2))) return [x, z];
+    }
+  }
+  return null;
+}
+
+let bbR = 1;
+async function act(c, o, extra = {}, r = ++bbR) {
+  const gap = (c.actAt ?? 0) + (o === "h" ? 320 : 170) - Date.now();   // (the room's pace for one player)
+  if (gap > 0) await sleep(gap);
+  c.actAt = Date.now();
+  c.send({ v: 1, t: "bb", o, r, ...extra });
+  return c.wait((m) => m.t === "br" && m.r === r && !m.again, 6000);
+}
+
+// A host that does what the host's game does: sends its settlement when asked,
+// and says yes to whatever the room asks it to confirm (or what `verdict` says).
+function autoHost(host, baseline, verdict = () => ({ ok: 1 })) {
+  host.verdict = verdict;
+  host.auto = (m) => {
+    if (m.t === "bwq") host.send({ v: 1, t: "bw", s: 1, i: 0, of: 1, d: JSON.stringify({ b: baseline }) });
+    if (m.t === "bc") host.send({ v: 1, t: "bv", id: m.q, ...host.verdict(m) });
+  };
+}
+
+const bsOf = (c) => {
+  const last = [...c.msgs].reverse().find((m) => m.t === "bs");
+  if (!last) return null;
+  const parts = c.msgs.filter((m) => m.t === "bs" && m.s === last.s).sort((a, b) => a.i - b.i);
+  if (parts.length < last.of) return null;
+  return JSON.parse(parts.map((m) => m.d).join(""));
+};
+const waitBs = async (c, ms = 5000) => {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    const s = bsOf(c);
+    if (s) return s;
+    await sleep(50);
+  }
+  return null;
+};
+
+async function buildRoom(n, prefix, opts = {}) {
+  const hostP = await newPlayer(`${prefix}Host`);
+  const room = await createRoom(hostP, { quick: true, public: true });
+  const host = new Client(`${prefix}host`);
+  host.player = hostP;
+  const [hx, hz] = opts.home ?? clearCells(1, 320, 320)[0];
+  const houseAt = clearArea("house", hx, hz, 0) ?? [hx, hz];
+  const wallAt = clearCells(1, houseAt[0] + 12, houseAt[1])[0];
+  const baseline = opts.baseline ?? [[houseAt[0], houseAt[1], "house", 0, 2, 200, 0, 0, hostP.pid], [wallAt[0], wallAt[1], "wood_wall", 0, 1, 100, 0, 0]];
+  autoHost(host, baseline, opts.verdict);
+  await host.join(room, hostP, packOf(opts.hostPack ?? PACK));
+  const guests = [];
+  for (let i = 0; i < n - 1; i++) {
+    const c = new Client(`${prefix}G${i}`);
+    const p = await newPlayer(`${prefix}G${i}`);
+    c.player = p;
+    await c.join(room, p, packOf(opts.packs?.[i] ?? PACK, 1));
+    guests.push(c);
+  }
+  return { room, host, guests, all: [host, ...guests], baseline, houseAt, wallAt };
+}
+
+async function scenarioBuild(n) {
+  const t0 = performance.now();
+  const { host, guests, all, baseline } = await buildRoom(n, `B${n}`);
+  const snaps = await Promise.all(all.map((c) => waitBs(c)));
+  const ids = snaps.map((s) => (s?.b ?? []).map((r) => r[0]).join(","));
+  check(`settlement_reaches_everyone_${n}`, snaps.every((s) => s && s.b.length === baseline.length) && ids.every((x) => x === ids[0]) && snaps[0].b[0][5] === 2 && snaps[0].b[0][9] === host.player.pid,
+    `${snaps.filter(Boolean).length}/${n} have it (${baseline.length} buildings, ids ${ids[0]}, house level ${snaps[0]?.b?.[0]?.[5]}) in ${(performance.now() - t0).toFixed(0)} ms`);
+  // Everyone builds a wall at once, each on their own tile: all done, all seen by everyone.
+  const spots = clearCells(n, 420, 420, 4);
+  await Promise.all(all.map((c, i) => standAt(c, spots[i][0], spots[i][1])));
+  const b0 = all.map((c) => [c.bytesOut, c.bytesIn]);
+  const lat = [];
+  const tA = performance.now();
+  const answers = await Promise.all(all.map(async (c, i) => {
+    const s = performance.now();
+    const a = await act(c, "b", { k: "wood_wall", c: spots[i], f: 0 });
+    lat.push(performance.now() - s);
+    return a;
+  }));
+  await sleep(400);
+  const secs = (performance.now() - tA) / 1000;
+  const newIds = answers.filter((a) => a?.ok).map((a) => a.id);
+  const seen = all.map((c) => newIds.filter((id) => c.msgs.some((m) => m.t === "bd" && m.o === "a" && m.b[0] === id)).length);
+  lat.sort((a, b) => a - b);
+  check(`everyone_builds_at_once_${n}`, answers.every((a) => a?.ok === 1 && a.pay?.wood === 4) && new Set(newIds).size === n && seen.every((s) => s === n),
+    `${answers.filter((a) => a?.ok).length}/${n} built (ids ${newIds.join(",")}); each saw ${seen.join(",")}; answer p50 ${lat[Math.floor(lat.length / 2)].toFixed(1)} ms, max ${lat[lat.length - 1].toFixed(1)} ms`);
+  // Upgrades by everyone at once, then help: all see the work and the new levels.
+  const ups = await Promise.all(all.map((c, i) => act(c, "u", { id: newIds[i] })));
+  let finished = 0;
+  for (let k = 0; k < 12 && finished < n; k++) {
+    await Promise.all(all.map((c, i) => act(c, "h", { id: newIds[i] })));
+    await sleep(320);
+    finished = newIds.filter((id) => all.every((c) => c.msgs.some((m) => m.t === "bd" && m.o === "l" && m.id === id && m.lv === 2))).length;
+  }
+  check(`upgrades_and_help_${n}`, ups.every((u) => u?.ok === 1) && finished === n, `${ups.filter((u) => u?.ok).length}/${n} upgrades started; ${finished}/${n} finished at level 2, seen by all`);
+  const up = all.map((c, i) => (c.bytesOut - b0[i][0]) / secs);
+  const down = all.map((c, i) => (c.bytesIn - b0[i][1]) / secs);
+  results.measurements[`build_${n}`] = {
+    answer_ms: stats(lat), snapshot_bytes: JSON.stringify(snaps[0] ?? {}).length,
+    per_player_bytes_per_s: { up: Math.round(up.reduce((a, b) => a + b, 0) / n), down: Math.round(down.reduce((a, b) => a + b, 0) / n) },
+    seconds: +secs.toFixed(1), note: "a build, an upgrade and up to 12 helps each, in the window",
+  };
+  for (const c of all) c.close();
+}
+
+async function scenarioBuildRules() {
+  const { room, host, guests, baseline } = await buildRoom(3, "BR", { packs: [PACK, { wood: 8, stone: 1 }] });
+  const [a, poor] = guests;
+  await Promise.all([host, a, poor].map((c) => waitBs(c)));
+  const near = clearNear(14, 460, 460);
+  const spots = near.cells;
+  await Promise.all([host, a, poor].map((c) => standAt(c, near.at[0], near.at[1])));
+  // Two players, the same tile, at once: one gets it.
+  const both = await Promise.all([act(host, "b", { k: "wood_wall", c: spots[1] }), act(a, "b", { k: "wood_wall", c: spots[1] })]);
+  check("same_tile_at_once", both.filter((x) => x?.ok === 1).length === 1 && both.some((x) => x?.ok === 0 && x.w === "taken"), JSON.stringify(both.map((x) => [x?.ok, x?.w])));
+  // Not enough in the pack (the room's count, not the player's word): refused.
+  const tooDear = await act(poor, "b", { k: "stone_wall", c: spots[2] });   // 3 stone, 1 wood: has 1 stone
+  check("not_enough_refused", tooDear?.ok === 0 && tooDear.w === "not_enough", JSON.stringify(tooDear));
+  await sleep(200);
+  // Spending twice: 8 wood, three walls of 4 asked for at once: two built.
+  // (sent 160 ms apart, before any answer: the cost is held from the request on)
+  const asks = [];
+  for (const i of [3, 4, 5]) {
+    asks.push(act(poor, "b", { k: "wood_wall", c: spots[i] }));
+    await sleep(160);
+  }
+  const three = await Promise.all(asks);
+  const built = three.filter((x) => x?.ok === 1).length;
+  check("no_double_spending", built === 2 && three[2]?.w === "not_enough", `8 wood, three walls of 4: ${three.map((x) => x?.ok ? "built" : x?.w).join(", ")}`);
+  // The same request again: the same answer, charged once; an older one: refused.
+  const r = ++bbR;
+  const first = await act(a, "b", { k: "torch_post", c: spots[7] }, r);
+  a.send({ v: 1, t: "bb", o: "b", r, k: "torch_post", c: spots[7] });
+  const again = await a.wait((m) => m.t === "br" && m.r === r && m.again, 3000);
+  await sleep(200);
+  a.send({ v: 1, t: "bb", o: "b", r: 0, k: "torch_post", c: spots[8] });
+  const old = await a.wait((m) => m.t === "br" && m.r === 0, 3000);
+  const torches = host.msgs.filter((m) => m.t === "bd" && m.o === "a" && m.b[1] === "torch_post").length;
+  check("repeat_and_replay", first?.ok === 1 && again?.id === first.id && old?.w === "old_request" && torches === 1, `first ${first?.ok}, again id ${again?.id}, old ${old?.w}, built ${torches}`);
+  // Taking down: not someone else's (unless you're the host); your own, with the refund.
+  const aWall = both.find((x) => x?.ok === 1);
+  const builder = both[0]?.ok === 1 ? host : a;
+  const other = builder === host ? a : host;
+  const mine = await act(a, "b", { k: "wood_wall", c: spots[9] });
+  await sleep(200);
+  const notYours = await act(poor, "d", { id: mine.id });
+  const hostTakes = await act(host, "d", { id: mine.id });
+  const gone = (await Promise.all([host, a, poor].map((c) => c.wait((m) => m.t === "bd" && m.o === "x" && m.id === mine.id, 3000)))).every(Boolean);
+  check("take_down_permissions", notYours?.w === "not_yours" && hostTakes?.ok === 1 && hostTakes.back?.wood === 4 && gone,
+    `stranger: ${notYours?.w}; host: ${hostTakes?.ok} back ${JSON.stringify(hostTakes?.back)}; seen gone by all ${gone}`);
+  void other; void aWall;
+  // The host says no (its game: the slope, say): refused, the cost back.
+  host.verdict = () => ({ ok: 0, w: "Too steep." });
+  const steep = await act(a, "b", { k: "wood_wall", c: spots[10] });
+  host.verdict = () => ({ ok: 1 });
+  check("host_game_says_no", steep?.ok === 0 && steep.w === "Too steep.", JSON.stringify(steep));
+  // Damage: from the host's game only, only down; patched up by anyone; destroyed at 0.
+  const wallId = (await waitBs(a)).b.find((row) => row[1] === "wood_wall")[0];
+  await standAt(a, baseline[1][0], baseline[1][1]);
+  host.send({ v: 1, t: "bdm", h: [[wallId, 40]] });
+  a.send({ v: 1, t: "bdm", h: [[wallId, 1]] });
+  const dmg = await poor.wait((m) => m.t === "bd" && m.o === "h" && m.h[0][0] === wallId, 3000);
+  const notHost = await a.wait((m) => m.t === "error" && m.code === "not_host", 3000);
+  host.send({ v: 1, t: "bdm", h: [[wallId, 90]] });   // (up: ignored)
+  await sleep(150);
+  const fix = await act(a, "p", { id: wallId });
+  const fixSeen = await poor.wait((m) => m.t === "bd" && m.o === "h" && m.h[0][0] === wallId && m.h[0][1] === 90, 3000);   // (40 + 40% of 100 + 10% for Mender 1)
+  host.send({ v: 1, t: "bdm", h: [[wallId, 0]] });
+  const destroyed = await poor.wait((m) => m.t === "bd" && m.o === "x" && m.id === wallId && m.ds === 1, 3000);
+  const notThere = await act(a, "p", { id: wallId });
+  check("damage_repair_destroy", dmg?.h[0][1] === 40 && !!notHost && fix?.ok === 1 && fix.pay?.wood === 1 && fix.hp === 90 && fixSeen && destroyed && notThere?.w === "gone",
+    `damage seen ${dmg?.h[0][1]}; a guest's report ${notHost ? "refused" : "taken"}; patched to ${fix?.hp} for ${JSON.stringify(fix?.pay)}; destroyed seen ${!!destroyed}; then ${notThere?.w}`);
+  // The host's "builders" setting: host only. Guests can't build or improve; they can still help.
+  host.send({ v: 1, t: "set", bm: 1 });
+  await host.wait((m) => m.t === "lobby" && m.bm === 1, 3000);
+  const hostOnly = await act(a, "b", { k: "wood_wall", c: spots[11] });
+  await standAt(a, near.at[0], near.at[1]);
+  const helpOk = await act(a, "p", { id: first.id });   // (the torch post: not damaged, but not refused as host-only)
+  check("host_only_setting", hostOnly?.w === "host_only" && helpOk?.w === "not_damaged", `build: ${hostOnly?.w}; patching up still allowed (${helpOk?.ok ? "done" : helpOk?.w})`);
+  host.send({ v: 1, t: "set", bm: 0 });
+  await sleep(200);
+  // Disconnected during construction: the work carries on; back in, the settlement as it is.
+  const spot = clearCells(1, 560, 560)[0];
+  await standAt(a, spot[0], spot[1]);
+  await standAt(poor, spot[0], spot[1]);
+  const w = await act(a, "b", { k: "wood_wall", c: spot });
+  const u = await act(a, "u", { id: w.id });
+  a.close();
+  await sleep(300);
+  for (let k = 0; k < 11; k++) {
+    await act(poor, "h", { id: w.id });
+    await sleep(330);
+  }
+  const back = new Client("BRback");
+  await back.join(room, a.player, packOf(PACK, 1));
+  const snap = await waitBs(back);
+  const row = snap?.b.find((x) => x[0] === w.id);
+  const hostSnap = (await waitBs(host));
+  check("away_during_construction", u?.ok === 1 && row?.[5] === 2 && row?.[7] === 0, `upgrade ${u?.ok}; on return: level ${row?.[5]}, work to ${row?.[7]}; the settlement has ${snap?.b.length} buildings (${hostSnap?.b.length} at the host's join)`);
+  // Kicked: their requests stop.
+  host.send({ v: 1, t: "kick", n: poor.msgs.find((m) => m.t === "welcome")?.you?.n });
+  await poor.closedOrBye();
+  check("kicked_cant_build", !!poor.closed || poor.msgs.some((m) => m.t === "bye"), "closed after the kick");
+  // The host away: building waits for its game (refused); upgrades and patching up go on.
+  host.close();
+  await sleep(400);
+  await standAt(back, near.at[0], near.at[1]);
+  const hostAway = await act(back, "b", { k: "wood_wall", c: spots[12] });
+  await standAt(back, spot[0], spot[1]);
+  const upAway = await act(back, "u", { id: w.id });
+  check("host_away_building_refused", hostAway?.w === "host_away" && upAway?.ok === 1, `build: ${hostAway?.w}; upgrade to level 3 meanwhile: ${upAway?.ok ? "started" : upAway?.w}`);
+  back.close();
+}
+
+// Persistence across a room restart (the Durable Object's storage): part 1 builds
+// and writes what it expects; the server is restarted; part 2 joins again and checks.
+const PERSIST = "/tmp/claude-0/-home-user/ee76dee7-bf47-5776-9b2c-053c2f94adc9/scratchpad/mp6/persist.json";
+async function scenarioPersist1() {
+  const { room, host, guests, all } = await buildRoom(2, "BP");
+  await Promise.all(all.map((c) => waitBs(c)));
+  const spot = clearCells(1, 600, 600)[0];
+  await standAt(guests[0], spot[0], spot[1]);
+  const w = await act(guests[0], "b", { k: "wood_wall", c: spot });
+  await act(guests[0], "u", { id: w.id });
+  const snap = await waitBs(host);
+  await sleep(300);
+  writeFileSync(PERSIST, JSON.stringify({ room, host: host.player, guest: guests[0].player, wall: w.id, count: snap.b.length + 1, invite: invites[room] }));
+  check("persist_part1", w?.ok === 1, `room ${room}: ${snap.b.length + 1} buildings, wall ${w.id} under work`);
+  for (const c of all) c.close();
+}
+
+async function scenarioPersist2() {
+  const p = JSON.parse(readFileSync(PERSIST, "utf8"));
+  invites[p.room] = p.invite;
+  const g = new Client("BPg");
+  const welcome = await g.join(p.room, p.guest, packOf(PACK, 1));
+  const snap = await waitBs(g);
+  const wall = snap?.b.find((r) => r[0] === p.wall);
+  check("persist_after_restart", welcome?.t === "welcome" && snap?.b.length === p.count && wall?.[7] === 2,
+    `${welcome?.t}; ${snap?.b.length}/${p.count} buildings back; the wall's work to level ${wall?.[7]} (${wall?.[8]} s left)`);
+  g.close();
+}
+
 // ---------- Run ----------
 
 const run = async () => {
@@ -1629,6 +1921,10 @@ const run = async () => {
     if (only("crules")) await scenarioCombatRules();
     if (only("cload")) await scenarioCombatLoad();
     if (only("armies")) await scenarioArmies();
+    if (only("build")) for (const n of [2, 4, 8]) await scenarioBuild(n);
+    if (only("brules")) await scenarioBuildRules();
+    if (ONLY && only("persist1")) await scenarioPersist1();   // (only by name: the server is restarted between them)
+    if (ONLY && only("persist2")) await scenarioPersist2();
   }
   results.passed = pass;
   results.failed = fail;

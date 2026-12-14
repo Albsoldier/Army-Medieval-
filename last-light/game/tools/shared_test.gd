@@ -2,9 +2,11 @@
 ## settlement per room, the host's. Against a LOCAL room server:
 ##   godot --headless --script res://tools/shared_test.gd -- --api=http://127.0.0.1:8787 --mpdev=1
 ## Part A, the game as the HOST (a stand-in guest, a plain NetClient):
-##   the host's buildings reach the guest; a guest's request to build is done by
-##   the host's game and seen by the guest; one on a taken tile is refused, with
-##   why; a request to take down is done.
+##   the host's buildings reach the guest; since MP6 the room keeps the
+##   settlement once the host's game has sent it, and the MP2 way of asking the
+##   host's game to build is refused (building through the room is tested in
+##   tools/settlement_test.gd). Part B's stand-in host never sends its settlement
+##   to the room, so there the MP2 way still runs (an older host's game).
 ## Part B, the game as a GUEST (a stand-in host sends a settlement):
 ##   the host's settlement is shown, the guest's own set aside (buildings and
 ##   settlers); saving while there keeps the guest's own settlement in the save;
@@ -148,23 +150,15 @@ func _part_host() -> Array:
 	var w: Dictionary = (g.get_meta("worlds") as Array).back() if got else {}
 	_check(got and _has_row(w, cells[0], "wood_wall") and _has_row(w, cells[1], "torch_post") and (w["structures"] as Array).size() == m.buildings.size(),
 		"host_world_reaches_guest", "%d buildings received (host has %d)" % [(w.get("structures", []) as Array).size(), m.buildings.size()])
-	# A guest asks to build a wall: the host's game puts it up; the guest sees it.
+	# MP6: a room that keeps the settlement itself (the game sent it when asked)
+	# refuses the MP2 way of asking the host's game: building goes through the
+	# room now (tools/settlement_test.gd). Nothing changes.
+	await _until(func(): return m.mp6(), 10.0)
 	g.send_message({"t": "bq", "o": "b", "k": "wood_wall", "c": [cells[2].x, cells[2].y], "f": 0, "r": 5})
 	var ans := await _until(func(): return (g.get_meta("answers") as Array).any(func(a): return int(a["r"]) == 5), 10.0)
 	var a5: Dictionary = (g.get_meta("answers") as Array).filter(func(a): return int(a["r"]) == 5).front() if ans else {}
-	var seen := await _until(func(): return _has_row((g.get_meta("worlds") as Array).back(), cells[2], "wood_wall"), 5.0)
-	_check(ans and int(a5.get("ok", 0)) == 1 and m.buildings.has(cells[2]) and seen, "guest_build_done_by_host",
-		"answer %s; host has it %s; guest sees it %s" % [a5, m.buildings.has(cells[2]), seen])
-	# On a taken tile: refused, with why.
-	g.send_message({"t": "bq", "o": "b", "k": "wood_wall", "c": [cells[0].x, cells[0].y], "f": 0, "r": 6})
-	await _until(func(): return (g.get_meta("answers") as Array).any(func(a): return int(a["r"]) == 6), 10.0)
-	var a6: Array = (g.get_meta("answers") as Array).filter(func(a): return int(a["r"]) == 6)
-	_check(not a6.is_empty() and int(a6[0]["ok"]) == 0 and str(a6[0]["w"]) != "", "guest_build_on_taken_tile_refused", str(a6))
-	# Taking down.
-	g.send_message({"t": "bq", "o": "d", "k": "", "c": [cells[2].x, cells[2].y], "f": 0, "r": 7})
-	await _until(func(): return (g.get_meta("answers") as Array).any(func(a): return int(a["r"]) == 7), 10.0)
-	var gone := await _until(func(): return not _has_row((g.get_meta("worlds") as Array).back(), cells[2], "wood_wall"), 5.0)
-	_check(not m.buildings.has(cells[2]) and gone, "guest_demolish_done_by_host", "host still has it %s; guest's view updated %s" % [m.buildings.has(cells[2]), gone])
+	_check(m.mp6() and ans and int(a5.get("ok", 1)) == 0 and str(a5.get("w", "")) == "update_game" and not m.buildings.has(cells[2]),
+		"old_requests_refused_in_mp6_room", "answer %s; nothing built %s" % [a5, not m.buildings.has(cells[2])])
 	g.leave()
 	m.net.leave()
 	m.queue_free()
@@ -175,6 +169,7 @@ func _part_host() -> Array:
 # ---------- Part B: the game as a guest ----------
 
 func _part_guest(cells: Array) -> void:
+	SaveGame.erase()   # (part A's host saved its settlement: this game starts from its own)
 	var h := _peer("shared-host", "Hale")
 	h.create_opts = {"quick": true, "public": true}
 	h.host()

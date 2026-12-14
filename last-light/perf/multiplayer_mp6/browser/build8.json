@@ -1,0 +1,142 @@
+{
+ "players": 8,
+ "steps": {
+  "everyone_has_room_settlement": true,
+  "everyone_builds_seen_by_all": false,
+  "upgrade_and_help_seen_by_all": false,
+  "refresh_same_settlement": false
+ },
+ "timeline": [
+  "366s everyone_has_room_settlement PASS true,true,true,true,true,true,true,true",
+  "949s everyone_builds_seen_by_all FAIL answers 0,1,1,1,1,1,1,1; walls seen by each 0,7,7,7,7,7,7,7 of 8; same ids everywhere false (,,,,,,,); answers p50 25292 ms, max 36810 ms; all seen in 452.7 s (software-rendered pages)",
+  "1388s upgrade_and_help_seen_by_all FAIL work seen by all false; level 2 seen by all false",
+  "1480s refresh_same_settlement FAIL back true; ids 7 (host's 0); buildings shown 7; the improved wall at level 2 false; 69.4 s from reload"
+ ],
+ "room": "TFPAC5",
+ "build_seen_by_all_s": 452.657,
+ "answer_ms": {
+  "n": 7,
+  "p50": 25292,
+  "max": 36810
+ },
+ "screenshot": "TimeoutError: page.screenshot: Timeout 120000ms exceeded.\nCall log:\n\u001b[2m  - taki",
+ "refresh_ms": 69372,
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 17,
+ "build_lines": [
+  [
+   "35s NET_BUILD sent the settlement: 8 bytes",
+   "37s NET_BUILD snapshot v1: 0 buildings (from dev-a472f7)",
+   "382s NET_TEST pack",
+   "443s NET_TEST spot 0 at 506,506",
+   "547s NET_TEST build wood_wall false",
+   "1410s NET_TEST builds 0 ids 0 v 1 "
+  ],
+  [
+   "58s NET_BUILD snapshot v1: 0 buildings (from dev-a472f7)",
+   "383s NET_TEST pack",
+   "452s NET_TEST spot 1 at 506,518",
+   "505s NET_TEST build wood_wall true",
+   "525s NET_BUILD delta a id 1 at 511,506 lv 0 v2",
+   "530s NET_BUILD delta a id 2 at 511,518 lv 0 v3",
+   "530s NET_BUILD delta a id 3 at 506,523 lv 0 v4",
+   "530s NET_BUILD delta a id 4 at 516,518 lv 0 v5",
+   "530s NET_BUILD b wood_wall ok (25292 ms)",
+   "530s NET_BUILD delta a id 5 at 506,518 lv 0 v6",
+   "530s NET_BUILD delta a id 6 at 501,501 lv 0 v7",
+   "530s NET_BUILD delta a id 7 at 506,501 lv 0 v8",
+   "1080s NET_TEST up false",
+   "1476s NET_BUILD snapshot v8: 7 buildings (from dev-a472f7)",
+   "1480s NET_TEST builds 7 ids 7 v 8 511,506:wood_wall:1 511,518:wood_wall:1 506,523:wood_wall:1 516,518:wood_wall:1 506,518:wood_wall:1 501,501:wood_wall:1 506,501:wood_wall:1"
+  ],
+  [
+   "86s NET_BUILD snapshot v1: 0 buildings (from dev-a472f7)",
+   "391s NET_TEST pack",
+   "457s NET_TEST spot 2 at 511,506",
+   "500s NET_TEST build wood_wall true",
+   "519s NET_BUILD b wood_wall ok (18340 ms)",
+   "519s NET_BUILD delta a id 1 at 511,506 lv 0 v2",
+   "533s NET_BUILD delta a id 2 at 511,518 lv 0 v3",
+   "533s NET_BUILD delta a id 3 at 506,523 lv 0 v4",
+   "533s NET_BUILD delta a id 4 at 516,518 lv 0 v5",
+   "533s NET_BUILD delta a id 5 at 506,518 lv 0 v6",
+   "533s NET_BUILD delta a id 6 at 501,501 lv 0 v7",
+   "533s NET_BUILD delta a id 7 at 506,501 lv 0 v8"
+  ],
+  [
+   "119s NET_BUILD snapshot v1: 0 buildings (from dev-a472f7)",
+   "393s NET_TEST pack",
+   "460s NET_TEST spot 3 at 511,518",
+   "502s NET_TEST build wood_wall true",
+   "518s NET_BUILD delta a id 1 at 511,506 lv 0 v2",
+   "539s NET_BUILD b wood_wall ok (36810 ms)",
+   "539s NET_BUILD delta a id 2 at 511,518 lv 0 v3",
+   "539s NET_BUILD delta a id 3 at 506,523 lv 0 v4",
+   "539s NET_BUILD delta a id 4 at 516,518 lv 0 v5",
+   "539s NET_BUILD delta a id 5 at 506,518 lv 0 v6",
+   "539s NET_BUILD delta a id 6 at 501,501 lv 0 v7",
+   "539s NET_BUILD delta a id 7 at 506,501 lv 0 v8"
+  ],
+  [
+   "164s NET_BUILD snapshot v1: 0 buildings (from dev-a472f7)",
+   "396s NET_TEST pack",
+   "468s NET_TEST spot 4 at 516,518",
+   "503s NET_TEST build wood_wall true",
+   "530s NET_BUILD delta a id 1 at 511,506 lv 0 v2",
+   "534s NET_BUILD delta a id 2 at 511,518 lv 0 v3",
+   "534s NET_BUILD delta a id 3 at 506,523 lv 0 v4",
+   "534s NET_BUILD b wood_wall ok (31221 ms)",
+   "534s NET_BUILD delta a id 4 at 516,518 lv 0 v5",
+   "534s NET_BUILD delta a id 5 at 506,518 lv 0 v6",
+   "534s NET_BUILD delta a id 6 at 501,501 lv 0 v7",
+   "534s NET_BUILD delta a id 7 at 506,501 lv 0 v8"
+  ],
+  [
+   "219s NET_BUILD snapshot v1: 0 buildings (from dev-a472f7)",
+   "399s NET_TEST pack",
+   "475s NET_TEST spot 5 at 501,501",
+   "506s NET_TEST build wood_wall true",
+   "517s NET_BUILD delta a id 1 at 511,506 lv 0 v2",
+   "535s NET_BUILD delta a id 2 at 511,518 lv 0 v3",
+   "535s NET_BUILD delta a id 3 at 506,523 lv 0 v4",
+   "535s NET_BUILD delta a id 4 at 516,518 lv 0 v5",
+   "535s NET_BUILD delta a id 5 at 506,518 lv 0 v6",
+   "535s NET_BUILD b wood_wall ok (28356 ms)",
+   "535s NET_BUILD delta a id 6 at 501,501 lv 0 v7",
+   "535s NET_BUILD delta a id 7 at 506,501 lv 0 v8",
+   "656s NET_BUILD snapshot v8: 7 buildings (from dev-a472f7)"
+  ],
+  [
+   "284s NET_BUILD snapshot v1: 0 buildings (from dev-a472f7)",
+   "402s NET_TEST pack",
+   "481s NET_TEST spot 6 at 506,501",
+   "511s NET_TEST build wood_wall true",
+   "531s NET_BUILD delta a id 1 at 511,506 lv 0 v2",
+   "531s NET_BUILD delta a id 2 at 511,518 lv 0 v3",
+   "531s NET_BUILD delta a id 3 at 506,523 lv 0 v4",
+   "531s NET_BUILD delta a id 4 at 516,518 lv 0 v5",
+   "531s NET_BUILD delta a id 5 at 506,518 lv 0 v6",
+   "531s NET_BUILD delta a id 6 at 501,501 lv 0 v7",
+   "531s NET_BUILD b wood_wall ok (19664 ms)",
+   "531s NET_BUILD delta a id 7 at 506,501 lv 0 v8"
+  ],
+  [
+   "366s NET_BUILD snapshot v1: 0 buildings (from dev-a472f7)",
+   "405s NET_TEST pack",
+   "484s NET_TEST spot 7 at 506,523",
+   "503s NET_TEST build wood_wall true",
+   "522s NET_BUILD delta a id 1 at 511,506 lv 0 v2",
+   "526s NET_BUILD delta a id 2 at 511,518 lv 0 v3",
+   "526s NET_BUILD b wood_wall ok (23630 ms)",
+   "526s NET_BUILD delta a id 3 at 506,523 lv 0 v4",
+   "526s NET_BUILD delta a id 4 at 516,518 lv 0 v5",
+   "526s NET_BUILD delta a id 5 at 506,518 lv 0 v6",
+   "526s NET_BUILD delta a id 6 at 501,501 lv 0 v7",
+   "526s NET_BUILD delta a id 7 at 506,501 lv 0 v8"
+  ]
+ ],
+ "ok": false
+}

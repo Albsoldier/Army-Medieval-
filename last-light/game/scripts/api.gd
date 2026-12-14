@@ -17,6 +17,7 @@ var mp_dev := false
 ## MP4, local development only: the kit a dev ticket carries (a real ticket's
 ## comes from the cloud save, read by the server). Set by main.gd.
 var dev_kit_fn: Callable = Callable()
+var dev_pack_fn: Callable = Callable()   # MP6: local development only (a real ticket's pack is read from the cloud save)
 
 
 func _ready() -> void:
@@ -194,6 +195,8 @@ func mp_ticket(room: String, callback: Callable) -> void:
 		var body := {"name": player_name if player_name != "" else "Tester", "room": room, "pid": pid}
 		if dev_kit_fn.is_valid():
 			body["kit"] = dev_kit_fn.call()
+		if dev_pack_fn.is_valid():
+			body["pack"] = dev_pack_fn.call()
 		_request(HTTPClient.METHOD_POST, "/api/mp/dev-ticket", body, callback)
 		return
 	if token == "":

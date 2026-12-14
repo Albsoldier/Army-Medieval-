@@ -96,6 +96,7 @@ export function validateSettings(msg) {
   if (msg.pv !== undefined && ![0, 1].includes(msg.pv)) return "bad_settings";
   if (msg.min !== undefined && (msg.min < 1 || msg.min > MAX_PLAYERS)) return "bad_settings";
   if (msg.jig !== undefined && ![0, 1].includes(msg.jig)) return "bad_settings";
+  if (msg.bm !== undefined && ![0, 1].includes(msg.bm)) return "bad_settings";
   return "";
 }
 
@@ -124,11 +125,13 @@ async function hmacKey(secret) {
   return crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
 
-export async function signTicket(secret, { pid, name, room = "*", now = Date.now(), ttl = TICKET_TTL_MS, nonce, kit }) {
+export async function signTicket(secret, { pid, name, room = "*", now = Date.now(), ttl = TICKET_TTL_MS, nonce, kit, pack }) {
   if (!secret || secret.length < 16) throw new Error("ticket secret missing or too short");
   const payload = { v: 1, pid, name, room, exp: now + ttl, n: nonce ?? b64url(crypto.getRandomValues(new Uint8Array(12))) };
   const k = cleanKit(kit);
   if (k) payload.k = k;   // MP4: the tools and gathering skills in the player's cloud save
+  const b = cleanPackSeed(pack);
+  if (b) payload.b = b;   // MP6: their pack (and Mender) as that save has it, and when it was saved
   const body = b64url(enc.encode(JSON.stringify(payload)));
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(secret), enc.encode(body)));
   return `${body}.${b64url(sig)}`;
@@ -136,7 +139,7 @@ export async function signTicket(secret, { pid, name, room = "*", now = Date.now
 
 // Returns the ticket's payload, or throws an Error whose message is the reason.
 export async function verifyTicket(secret, ticket, { room, now = Date.now() } = {}) {
-  if (typeof ticket !== "string" || ticket.length > 600 || !/^[\w-]+\.[\w-]+$/.test(ticket)) throw new Error("bad_ticket");
+  if (typeof ticket !== "string" || ticket.length > MAX_TICKET || !/^[\w-]+\.[\w-]+$/.test(ticket)) throw new Error("bad_ticket");
   if (!secret) throw new Error("multiplayer_off");
   const [body, sig] = ticket.split(".");
   let ok = false;
@@ -156,7 +159,38 @@ export async function verifyTicket(secret, ticket, { room, now = Date.now() } = 
   if (p.exp < now) throw new Error("ticket_expired");
   if (room && p.room !== "*" && p.room !== room) throw new Error("wrong_room");
   p.k = cleanKit(p.k);
+  p.b = cleanPackSeed(p.b);
   return p;
+}
+
+// MP6: a ticket's longest (it carries the player's saved pack too).
+export const MAX_TICKET = 1800;
+const MAX_PACK_ITEMS = 32;
+
+// MP6: what the room starts a player's ledger from (building.js): the pack in
+// their cloud save (item -> count), their Mender rank, and when that save was
+// made (s, ms), so a ticket from an older save doesn't undo what the room has
+// charged since.
+export function cleanPackSeed(b) {
+  if (!b || typeof b !== "object" || Array.isArray(b)) return null;
+  const i = {};
+  let n = 0;
+  for (const [k, v] of Object.entries(b.i && typeof b.i === "object" && !Array.isArray(b.i) ? b.i : {})) {
+    if (n >= MAX_PACK_ITEMS || !/^[a-z_]{1,24}$/.test(k) || !Number.isInteger(v) || v <= 0 || v > 1e6) continue;
+    i[k] = v;
+    n++;
+  }
+  const m = Number.isInteger(b.m) && b.m >= 0 && b.m <= 2 ? b.m : 0;
+  const s = Number.isFinite(b.s) && b.s >= 0 ? Math.floor(b.s) : 0;
+  return { i, m, s };
+}
+
+export function packFromSave(save, savedAt = 0) {
+  const inv = save?.player?.inventory && typeof save.player.inventory === "object" ? save.player.inventory : {};
+  // The biggest stacks first, if there are more kinds than a ticket carries.
+  const top = Object.entries(inv).filter(([, v]) => Number.isInteger(v) && v > 0).sort((a, b) => b[1] - a[1]).slice(0, MAX_PACK_ITEMS);
+  const ranks = save?.progression?.ranks && typeof save.progression.ranks === "object" ? save.progression.ranks : {};
+  return cleanPackSeed({ i: Object.fromEntries(top), m: ranks.mender, s: Math.round(Number(savedAt) * 1000) || 0 });
 }
 
 // ---------- MP4: a player's gathering kit ----------
@@ -214,7 +248,7 @@ export function kitFromSave(save) {
 //                                   MP3: the lobby, to everyone in it, whenever it changes
 
 export const CLIENT_TYPES = {
-  auth: { ticket: "string", min: "int?", max: "int?", inv: "string?" },
+  auth: { ticket: "ticket", min: "int?", max: "int?", inv: "string?" },
   ping: { seq: "int", ts: "num?" },
   status: {},
   leave: {},
@@ -230,7 +264,7 @@ export const CLIENT_TYPES = {
   kick: { n: "int" },
   host: { n: "int" },
   close: {},
-  set: { name: "string?", pv: "int?", min: "int?", jig: "int?" },
+  set: { name: "string?", pv: "int?", min: "int?", jig: "int?", bm: "int?" },   // bm (MP6): who may build: 0 everyone, 1 the host only
   inv: { o: "string" },
   // MP4: the shared world. Anyone playing: ga (a strike on the prop at cell c,
   // request r), lt (search place p, request r), dc (found place p). The host
@@ -242,7 +276,7 @@ export const CLIENT_TYPES = {
   pw: { s: "int", i: "int", of: "int", d: "text" },
   pk: { c: "cells" },
   dy: { d: "int", se: "int", c: "num?" },   // c: the host's clock (seconds into the day)
-  kt: { ticket: "string" },                // a fresh ticket: the kit as the player's latest cloud save has it
+  kt: { ticket: "ticket" },                // a fresh ticket: the kit as the player's latest cloud save has it
   // A guest's chest: put in (o "put") or take out ("take") a of item k at chest c,
   // done by the host's game (cq), which answers (ca) with how many moved.
   cq: { o: "string", c: "ints", k: "string", a: "int", r: "int" },
@@ -265,6 +299,17 @@ export const CLIENT_TYPES = {
   nw: { k: "string", d: "string?", a: "int?", b: "int?" },
   at: { r: "int", w: "int", g: "ids" },
   cs: { h: "int", b: "int", d: "int" },
+  // MP6: the shared settlement (building.js). Anyone playing: bb (a building
+  // action, request r: o "b" build kind k at cell c facing f, "d" take down
+  // building id, "u" upgrade it, "h" help with its work, "p" patch it up). The
+  // host only: bv (its game's answer to the room's bc: may building id go up /
+  // come down; it: what was inside), bw (its settlement, when the room asks: bwq;
+  // in chunks, rows [x, z, kind index, facing, level, hp, to, left]), bdm (health
+  // its buildings lost or got back in its game: [id, hp]).
+  bb: { o: "string", r: "int", k: "string?", c: "ints?", f: "int?", id: "int?" },
+  bv: { id: "int", ok: "int", w: "string?", it: "items?" },
+  bw: { s: "int", i: "int", of: "int", d: "text" },
+  bdm: { h: "rows" },
 };
 
 // Validates a raw incoming message (a string). Returns {msg} or {error}.
@@ -283,7 +328,7 @@ export function parseMessage(raw) {
   if (msg.v < PROTOCOL_MIN || msg.v > PROTOCOL_MAX) return { error: "unsupported_version" };
   const spec = CLIENT_TYPES[msg.t];
   if (!spec) return { error: "unknown_type" };
-  if (msg.t !== "wd" && msg.t !== "pw" && size > MAX_MESSAGE) return { error: "too_large" };   // (only world chunks may be larger)
+  if (msg.t !== "wd" && msg.t !== "pw" && msg.t !== "bw" && size > MAX_MESSAGE) return { error: "too_large" };   // (only world chunks may be larger)
   if (msg.id !== undefined && !(Number.isInteger(msg.id) && msg.id >= 0 && msg.id < 2 ** 31)) return { error: "bad_field" };
   const allowed = new Set(["v", "t", "id", ...Object.keys(spec)]);
   for (const k of Object.keys(msg)) if (!allowed.has(k)) return { error: "unknown_field" };
@@ -296,6 +341,9 @@ export function parseMessage(raw) {
       continue;
     }
     const good = base === "string" ? typeof val === "string" && val.length <= 600
+      : base === "ticket" ? typeof val === "string" && val.length <= MAX_TICKET
+      : base === "items" ? val && typeof val === "object" && !Array.isArray(val) && Object.keys(val).length <= 40
+        && Object.entries(val).every(([k, x]) => /^[a-z_]{1,24}$/.test(k) && Number.isInteger(x) && x >= 0 && x <= 1e6)
       : base === "int" ? Number.isInteger(val) && Math.abs(val) < 2 ** 53
       : base === "num" ? typeof val === "number" && Number.isFinite(val)
       : base === "ints" ? Array.isArray(val) && val.length <= 8 && val.every((x) => Number.isInteger(x) && Math.abs(x) <= 1e6)
@@ -404,6 +452,17 @@ export function validateChest(msg) {
   if (!["put", "take", "purge"].includes(msg.o) || !/^[a-z_]{1,24}$/.test(msg.k)) return "bad_request";   // (MP5+: purge: start the host's)
   if (msg.c.length !== 2 || msg.c.some((v) => v < 0 || v > 1023)) return "bad_request";
   if (msg.a < 1 || msg.a > 100000 || msg.r < 0 || msg.r >= 2 ** 31) return "bad_request";
+  return "";
+}
+
+// MP6: a building action's shape (the room checks the rest against its settlement).
+export function validateBuildAction(msg) {
+  if (!["b", "d", "u", "h", "p"].includes(msg.o) || msg.r < 0 || msg.r >= 2 ** 31) return "bad_request";
+  if (msg.o === "b") {
+    if (typeof msg.k !== "string" || !/^[a-z_]{1,24}$/.test(msg.k)) return "bad_request";
+    if (!Array.isArray(msg.c) || msg.c.length !== 2 || msg.c.some((v) => v < 0 || v > 1023)) return "bad_request";
+    if (msg.f !== undefined && (msg.f < 0 || msg.f > 3)) return "bad_request";
+  } else if (!Number.isInteger(msg.id) || msg.id < 1 || msg.id >= 2 ** 31) return "bad_request";
   return "";
 }
 
