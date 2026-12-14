@@ -29,6 +29,8 @@ import {
   SOLDIER_KINDS, MAX_SOLDIERS, SOLDIER_SLACK_M, SOLDIER_GAP, soldierInfo, TILE,
 } from "./combat.js";
 import { BuildingRoom } from "./room_building.js";
+import { TradeRoom } from "./room_trade.js";
+import { ASK_TTL_MS, OPEN_TTL_MS, CHECK_TTL_MS } from "./trade.js";
 
 const WORLD_CHUNK_TEXT = 12000;   // MP4: characters of the room's world snapshot per message
 const MAX_CHANGES = 80000;        // ... and at most this many changed cells in it
@@ -64,6 +66,9 @@ export class GameRoom {
       grace: n("MP_GRACE_MS", GRACE_MS),
       empty: n("MP_EMPTY_ROOM_MS", EMPTY_ROOM_MS),
       invite: n("MP_INVITE_TTL_MS", INVITE_TTL_MS),   // MP3 (a local test sets it short)
+      tradeAsk: n("MP_TRADE_ASK_MS", ASK_TTL_MS),       // MP7 (likewise)
+      tradeOpen: n("MP_TRADE_OPEN_MS", OPEN_TTL_MS),
+      tradeCheck: n("MP_TRADE_CHECK_MS", CHECK_TTL_MS),
     };
   }
 
@@ -205,6 +210,14 @@ export class GameRoom {
         return this.state.blockConcurrencyWhile(() => this.onHostBuildings(ws, att, msg));
       case "bdm":
         return this.state.blockConcurrencyWhile(() => this.onHostDamage(ws, att, msg, now));
+      case "tr":   // MP7: trades and gifts (room_trade.js)
+      case "gv":
+        if (!att.play) return this.send(ws, { t: "ta", r: msg.r, ok: 0, w: "not_started" });
+        return this.state.blockConcurrencyWhile(() => this.onTrade(ws, att, msg, now));
+      case "tv":
+        return this.state.blockConcurrencyWhile(() => this.onTradeCheck(ws, att, msg, now));
+      case "tk":
+        return this.state.blockConcurrencyWhile(() => this.onTradeAck(ws, att, msg));
       case "leave": {
         att.stage = "left";
         ws.serializeAttachment(att);
@@ -456,6 +469,7 @@ export class GameRoom {
     if (meta.phase === "playing") await this.sharedOnSeat(ws, meta);   // MP4: the shared trees, rocks and finds
     if (meta.phase === "playing") await this.combatOnSeat(ws);       // MP5: the enemies (and everyone's soldiers) there are now
     if (meta.phase === "playing") await this.buildingOnSeat(ws, meta);   // MP6: the settlement, as the room keeps it
+    if (meta.phase === "playing") await this.tradeOnSeat(ws, ticket.pid);   // MP7: your pack as the room counts it, trades not yet applied
     await this.ensureAlarm();
   }
 
@@ -482,6 +496,7 @@ export class GameRoom {
     members[att.pid].away = Date.now();
     members[att.pid].ready = 0;   // MP3: gone (for now): not counted as ready
     await this.state.storage.put("members", members);
+    await this.tradeOnLeave(att.pid);   // MP7: a trade being set up with them is off
     this.broadcast({ t: "presence", event: "away", who: { id: att.pid, name: att.name, n: att.n ?? 0 }, members: this.listOf(members) }, ws);
     await this.lobbyChanged(await this.state.storage.get("meta"), members);
     await this.ensureAlarm();
@@ -493,6 +508,7 @@ export class GameRoom {
     if (!m) return;
     delete members[pid];
     await this.state.storage.put("members", members);
+    await this.tradeOnLeave(pid);   // MP7
     this.broadcast({ t: "presence", event, who: { id: pid, name: m.name, n: m.n ?? 0 }, members: this.listOf(members) });
     if (this.armies?.delete(m.n)) this.broadcast({ t: "sp", n: m.n, f: 1, s: [] });   // (MP5+: their soldiers leave with them)
     // MP3: the host gone for good: the lobby passes to whoever has been in it
@@ -549,6 +565,7 @@ export class GameRoom {
         this.changes = null;   // (MP4: the shared world goes with it)
         this.blds = null;   // (MP6: and the settlement's registry; the host's save keeps it)
         this.ledgers = null;
+        this.trades = null;   // (MP7)
         return;
       }
     } else if (meta.emptySince) {
@@ -556,6 +573,7 @@ export class GameRoom {
       await this.state.storage.put("meta", meta);
     }
     await this.buildingSweep(now);   // MP6: upgrade work finished, host answers that never came
+    await this.tradeSweep(now);      // MP7: trade requests and checks that ran out
     // MP3: a public lobby's listing refreshed now and then (dropped by the directory if not).
     if (meta.pv && now - (this.dirAt ?? 0) > DIRECTORY_STALE_MS / 3) {
       await this.publish(meta, (await this.state.storage.get("members")) || {}, true);
@@ -643,6 +661,7 @@ export class GameRoom {
         this.changes = null;   // (MP4: the shared world goes with it)
         this.blds = null;
         this.ledgers = null;
+        this.trades = null;
         return;
       }
       case "set": {
@@ -794,7 +813,10 @@ export class GameRoom {
   }
 
   async ensureAlarm() {
-    if ((await this.state.storage.getAlarm()) == null) await this.state.storage.setAlarm(Date.now() + SWEEP_MS);
+    // (MP7: also brought forward when it's further off, as a new room's first one is:
+    // trades, upgrade work and host answers are swept every SWEEP_MS while anyone's in.)
+    const at = await this.state.storage.getAlarm();
+    if (at == null || at > Date.now() + SWEEP_MS) await this.state.storage.setAlarm(Date.now() + SWEEP_MS);
   }
 
   // ---------- Helpers ----------
@@ -1393,3 +1415,4 @@ export class GameRoom {
 }
 
 Object.assign(GameRoom.prototype, BuildingRoom);   // MP6: the shared settlement (room_building.js)
+Object.assign(GameRoom.prototype, TradeRoom);      // MP7: trades and gifts (room_trade.js)

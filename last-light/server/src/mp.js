@@ -182,15 +182,22 @@ export function cleanPackSeed(b) {
   }
   const m = Number.isInteger(b.m) && b.m >= 0 && b.m <= 2 ? b.m : 0;
   const s = Number.isFinite(b.s) && b.s >= 0 ? Math.floor(b.s) : 0;
-  return { i, m, s };
+  // MP7: when the Worker stored that save (its own clock), and the trades the
+  // save says it has applied (their ids), so the room can square its count with it.
+  const u = Number.isFinite(b.u) && b.u >= 0 ? Math.floor(b.u) : 0;
+  const a = Array.isArray(b.a) ? b.a.filter((x) => typeof x === "string" && TRADE_ID.test(x)).slice(-16) : [];
+  return { i, m, s, u, a };
 }
 
-export function packFromSave(save, savedAt = 0) {
+export const TRADE_ID = /^[A-Z0-9]{6}\.\d{1,9}$/;   // MP7: a room's code and its trade number
+
+export function packFromSave(save, savedAt = 0, updatedAt = 0) {
   const inv = save?.player?.inventory && typeof save.player.inventory === "object" ? save.player.inventory : {};
   // The biggest stacks first, if there are more kinds than a ticket carries.
   const top = Object.entries(inv).filter(([, v]) => Number.isInteger(v) && v > 0).sort((a, b) => b[1] - a[1]).slice(0, MAX_PACK_ITEMS);
   const ranks = save?.progression?.ranks && typeof save.progression.ranks === "object" ? save.progression.ranks : {};
-  return cleanPackSeed({ i: Object.fromEntries(top), m: ranks.mender, s: Math.round(Number(savedAt) * 1000) || 0 });
+  return cleanPackSeed({ i: Object.fromEntries(top), m: ranks.mender, s: Math.round(Number(savedAt) * 1000) || 0,
+    u: Number(updatedAt) || 0, a: Array.isArray(save?.mp_trades) ? save.mp_trades : [] });
 }
 
 // ---------- MP4: a player's gathering kit ----------
@@ -310,6 +317,15 @@ export const CLIENT_TYPES = {
   bv: { id: "int", ok: "int", w: "string?", it: "items?" },
   bw: { s: "int", i: "int", of: "int", d: "text" },
   bdm: { h: "rows" },
+  // MP7: trades and gifts (trade.js). tr: o "ask" (seat n), "accept", "decline",
+  // "cancel", "offer" (items it), "confirm" (the offers' version ov), each with the
+  // trade's id (but ask) and a request number r. gv: give items it to seat n.
+  // tv: your game's answer to the room's check (tc q): you hold your offer. tk:
+  // your game has applied trade x to your pack.
+  tr: { o: "string", r: "int", n: "int?", id: "int?", it: "items?", ov: "int?" },
+  gv: { n: "int", it: "items", r: "int" },
+  tv: { q: "int", ok: "int", w: "string?" },
+  tk: { x: "string" },
 };
 
 // Validates a raw incoming message (a string). Returns {msg} or {error}.
