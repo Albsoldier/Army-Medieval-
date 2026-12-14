@@ -240,11 +240,97 @@ Each building message runs inside `blockConcurrencyWhile`, the same as MP3 seati
 
 **Bandwidth measurements:** room tests, local, Node clients (section 9).
 
-RESULTS_PERF
+**Message sizes** (JSON, measured):
+
+| Message | Bytes |
+|---|---|
+| Ask to build (`bb`) | 72 |
+| The room's yes, to the asker (`br`) | 60 |
+| The room's check, to the host's game (`bc`) | 73 |
+| The host's game's yes (`bv`) | 31 |
+| A new building, to everyone (`bd a`) | 99 |
+| Work under way or helped (`bd w`) | 64 |
+| Work finished (`bd l`) | 57 |
+| Health changed (`bd h`, one building) | 53 |
+
+So a build costs about 72 bytes up from the asker, about 104 bytes between the room and the host's game, and 99 bytes to each player (plus 60 to the asker). With 8 players, one build is about 0.9 KB of traffic in all.
+
+**Room answer times** (local, Node clients, everyone building at once):
+
+| Players | Answer p50 | Answer max | Whole record to everyone on start |
+|---|---|---|---|
+| 2 | 14.3 ms | 14.3 ms | 98 ms |
+| 4 | 16.5 ms | 18.5 ms | 106 ms |
+| 8 | 29.8 ms | 37.8 ms | 156 ms |
+
+These include the round trip to the stand-in host for the room's check. They are loopback times on one machine, not internet latency.
+
+**Writes:**
+- Each action makes one storage `put` (the changed buildings and the version), plus one for the player's ledger and one for their last request.
+- No Turso writes beyond the saves the game already uploaded.
+
+**Not measured:** live-Worker latency, and the time to apply the whole record for a large settlement in a browser.
 
 ## 9. Automated test results
 
-RESULTS_TESTS
+All local (a `wrangler dev --local` room server). None against the live Worker.
+
+| Suite | Result |
+|---|---|
+| Server unit tests (`npm test`; 8 new for MP6) | 73/73 |
+| Room scenarios, MP1–MP6 (`mp-load-test.mjs`, everything) | 174/174 |
+| Room restart: build, stop the server, start it again, rejoin | 2/2: 3/3 buildings back, the wall's work still under way (11.6 s left) |
+| Game test as host and as guest (`settlement_test.gd`, new) | 15/15 |
+| MP2 shared-settlement test (`shared_test.gd`, updated) | 13/13 |
+| MP5 combat, MP4 shared world, MP1 network, MP2 sync, MP3 lobby tests | 14/14, 15/15, 10/10, 24/24, 14/14 |
+| Building tests: 14A, 14B walk-in, 14C upgrades, 14D defences, 14D wall-walk, 14E production | 21/21, 103/103, 43/43, 10/10, 12/12, 5/5 |
+| Dialogue, objectives, progression | 13/13, 38/38, 61/61 |
+| Smoke test, single player and multiplayer with no server | 396/396 each |
+| Browsers, MP4 gather, MP5 combat, MP3 lobby (2 players) | all steps passed |
+| Browsers, building (new), 2 / 4 / 8 players | BROWSER_ROWS |
+
+**The room scenarios for this phase:**
+- **2, 4 and 8 players:**
+  - Everyone gets the host's settlement with the same ids.
+  - Everyone builds at once and all see every building.
+  - Everyone improves and helps, and all see level 2.
+- **The rules:**
+  - Two players on one tile at once: one gets it, the other is told `taken`.
+  - Too little in the pack: refused.
+  - Double spending: 8 wood, three walls of 4 asked for before any answer. Two are built and the third is refused.
+  - The same request again: same answer, built once. An older request: refused.
+  - A stranger can't take a building down; the host can, with the refund.
+  - The host's game says no: refused, cost back.
+  - Damage only from the host's game: a guest's report is refused, a rise is ignored. Patched up by a guest for 1 wood to 90 health (Mender 1). Destroyed at 0, then `gone`.
+  - "Only the host" stops guests building, but they can still patch up.
+  - A player away during construction comes back to the finished level.
+  - A kicked player is closed.
+  - With the host away, building is refused but improving goes on.
+
+**The game test**, with real games:
+- **Game as host:**
+  - The room takes its settlement.
+  - A guest's wall appears in the host's game.
+  - The host's own build is paid for only after the room's yes.
+  - Damage in the host's game reaches the guest.
+  - The guest's repair, upgrade and help show in the host's game.
+  - Taking down follows ownership.
+  - A building removed in the host's game is gone for the guest.
+  - The host's save has the guest's wall and `mp_owners`.
+- **Game as guest:**
+  - It shows the room's settlement, with its own set aside.
+  - It pays only on yes.
+  - When refused for want of stone that it had gained since its save, it saves, the room reads the new pack, and the torch post goes up.
+  - After a dropped connection: same settlement, nothing doubled.
+  - Leaving brings its own settlement back.
+
+**Problems found and fixed while testing:**
+- **Retry too fast:** the retry after a save came within the room's 150 ms limit and was refused, so it now waits 0.3 s.
+- **Retry depended on the MP4 code:** the retry used the MP4 kit refresh, which didn't run when the room had no shared props. It now has its own ticket refresh.
+- **The 8-player browser run:**
+  - **Late answers dropped:** some answers took over 15 s on these very slow pages, and the game had given up on them. A late yes wouldn't have charged the player. The game now waits up to 3 minutes; the room always answers.
+  - **The host's check timed out:** the host's page missed the room's 10 s limit for its check, so that is now 20 s.
+  - **Test:** its screenshot step no longer fails the run.
 
 ## 10. Known limitations and remaining blockers
 
