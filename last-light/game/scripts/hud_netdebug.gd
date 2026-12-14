@@ -11,6 +11,7 @@ const REFRESH := 0.25
 
 var net: Node   # the NetClient
 var sync: Node  # MP2: remote_players.gd (null before MP2 or in tests)
+var building: Node  # MP6: shared_building.gd (null before MP6 or in tests)
 var _label: Label
 var _panel: PanelContainer
 var _refresh := 0.0
@@ -123,6 +124,11 @@ func text() -> String:
 			float(ss["buffer_avg"]), int(ss["extrapolating"]), int(ss["holding"])])
 		lines.append("Update age: %.0f ms; snaps %d; late %d; refused %d" % [float(ss["last_lag_ms"]), int(ss["snaps"]),
 			int(ss["late_dropped"]), int(s.get("mv_refused", 0))])
+	if building != null and building.supported:
+		var bs: Dictionary = building.stats
+		lines.append("Settlement: %d buildings (v%d)%s; asked %d, done %d, refused %d, waiting %d; last %.0f ms" % [building.ids.size(),
+			int(building.version), "  host only builds" if int(building.builders) == 1 else "", int(bs["requests"]), int(bs["done"]),
+			int(bs["refused"]), building.pending.size(), float(bs["last_answer_ms"])])
 	var errs: Array = s["errors"]
 	if errs.is_empty():
 		lines.append("Errors: none")

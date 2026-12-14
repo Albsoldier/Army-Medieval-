@@ -310,6 +310,10 @@ export class GameRoom {
     const meta = await this.state.storage.get("meta");
     if (meta?.phase !== "playing") return this.send(ws, { t: "ba", r: msg.r, ok: 0, w: "not_started" });
     if (att.pid === hostOf(meta)) return this.send(ws, { t: "ba", r: msg.r, ok: 0, w: "you_are_host" });
+    // MP6: a room that keeps the settlement itself takes building only as "bb"
+    // (an older game's request would go round the room's own record).
+    await this.loadBuildings();
+    if (this.blMeta.src !== null) return this.send(ws, { t: "ba", r: msg.r, ok: 0, w: "update_game" });
     const host = this.hostSocket(meta);
     if (!host) return this.send(ws, { t: "ba", r: msg.r, ok: 0, w: "host_away" });
     this.send(host, { t: "bq", n: att.n, o: msg.o, k: msg.k, c: msg.c, f: msg.f, r: msg.r });
