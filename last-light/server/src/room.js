@@ -28,6 +28,7 @@ import {
   ENEMY_KINDS, BITE_RANGE_M, BITE_MIN_MS, MAX_ENEMIES, MAX_TARGETS, weaponFor, minGap, reachM, enemyInfo, armyMaxHit, applyBlow,
   SOLDIER_KINDS, MAX_SOLDIERS, SOLDIER_SLACK_M, SOLDIER_GAP, soldierInfo, TILE,
 } from "./combat.js";
+import { BuildingRoom } from "./room_building.js";
 
 const WORLD_CHUNK_TEXT = 12000;   // MP4: characters of the room's world snapshot per message
 const MAX_CHANGES = 80000;        // ... and at most this many changed cells in it
@@ -196,6 +197,14 @@ export class GameRoom {
         return this.onCombat(ws, att, msg, now);
       case "ca":
         return this.onChestAnswer(ws, att, msg);
+      case "bb":   // MP6: the shared settlement (room_building.js)
+        return this.state.blockConcurrencyWhile(() => this.onBuildAction(ws, att, msg, now));
+      case "bv":
+        return this.state.blockConcurrencyWhile(() => this.onHostVerdict(ws, att, msg, now));
+      case "bw":
+        return this.state.blockConcurrencyWhile(() => this.onHostBuildings(ws, att, msg));
+      case "bdm":
+        return this.state.blockConcurrencyWhile(() => this.onHostDamage(ws, att, msg, now));
       case "leave": {
         att.stage = "left";
         ws.serializeAttachment(att);
@@ -431,6 +440,7 @@ export class GameRoom {
     att.play = meta.phase === "playing";
     att.kit = ticket.k ?? null;   // MP4: tools and gathering skills, from the cloud save (signed)
     delete att.mv;
+    await this.ledgerFromTicket(ticket.pid, ticket.b);   // MP6: what the room counts in their pack
     ws.serializeAttachment(att);
     const list = this.listOf(members);
     this.send(ws, { t: "welcome", v, room: meta.code, you: { id: ticket.pid, name: ticket.name, n }, members: list, max: MAX_PLAYERS,
@@ -441,6 +451,7 @@ export class GameRoom {
     if (ticket.pid !== hostOf(meta) && meta.phase === "playing") await this.sendWorld(ws);   // MP2: the host's world, as last sent
     if (meta.phase === "playing") await this.sharedOnSeat(ws, meta);   // MP4: the shared trees, rocks and finds
     if (meta.phase === "playing") await this.combatOnSeat(ws);       // MP5: the enemies (and everyone's soldiers) there are now
+    if (meta.phase === "playing") await this.buildingOnSeat(ws, meta);   // MP6: the settlement, as the room keeps it
     await this.ensureAlarm();
   }
 
@@ -532,12 +543,15 @@ export class GameRoom {
         await this.unpublish(meta);
         await this.state.storage.deleteAll();   // the room is gone; its code is free again
         this.changes = null;   // (MP4: the shared world goes with it)
+        this.blds = null;   // (MP6: and the settlement's registry; the host's save keeps it)
+        this.ledgers = null;
         return;
       }
     } else if (meta.emptySince) {
       delete meta.emptySince;
       await this.state.storage.put("meta", meta);
     }
+    await this.buildingSweep(now);   // MP6: upgrade work finished, host answers that never came
     // MP3: a public lobby's listing refreshed now and then (dropped by the directory if not).
     if (meta.pv && now - (this.dirAt ?? 0) > DIRECTORY_STALE_MS / 3) {
       await this.publish(meta, (await this.state.storage.get("members")) || {}, true);
@@ -580,6 +594,9 @@ export class GameRoom {
           }
         }
         await this.lobbyChanged(meta, members);
+        for (const other of this.state.getWebSockets()) {
+          if (other.deserializeAttachment()?.stage === "in") await this.buildingOnSeat(other, meta);   // MP6
+        }
         return this.askHostForWorld(meta);   // MP4
       }
       case "kick": {
@@ -620,6 +637,8 @@ export class GameRoom {
         }
         await this.state.storage.deleteAll();
         this.changes = null;   // (MP4: the shared world goes with it)
+        this.blds = null;
+        this.ledgers = null;
         return;
       }
       case "set": {
@@ -629,6 +648,7 @@ export class GameRoom {
         if (msg.pv !== undefined) meta.pv = msg.pv;
         if (msg.min !== undefined) meta.min = msg.min;
         if (msg.jig !== undefined) meta.jig = msg.jig;
+        if (msg.bm !== undefined) meta.bm = msg.bm;   // MP6: who may build
         await this.state.storage.put("meta", meta);
         return this.lobbyChanged(meta, members);
       }
@@ -652,6 +672,7 @@ export class GameRoom {
     meta.host = pid ?? null;
     meta.hostName = pid ? members[pid]?.name ?? "" : "";
     await this.state.storage.put("meta", meta);
+    await this.buildingHostGone();   // MP6: what waited on the old host's game is refused (the settlement carries on)
     // MP4: the shared world carries on: the settlement (as last sent), the felled
     // trees, searched places and finds stay as they are, and the new host's game
     // takes charge of that same world (it already shows it, as a guest).
@@ -665,7 +686,7 @@ export class GameRoom {
   lobbyState(meta, members) {
     const host = hostOf(meta);
     return {
-      t: "lobby", room: meta.code, phase: meta.phase, name: meta.name, pv: meta.pv, min: meta.min, jig: meta.jig, max: MAX_PLAYERS,
+      t: "lobby", room: meta.code, phase: meta.phase, name: meta.name, pv: meta.pv, min: meta.min, jig: meta.jig, bm: meta.bm ?? 0, max: MAX_PLAYERS,
       host: { id: host, n: members[host]?.n ?? 0, name: members[host]?.name ?? meta.hostName ?? "" },
       invite: meta.invite ? `${meta.code}-${meta.invite}` : null, invite_exp: meta.invite ? meta.inviteExp : 0,
       members: Object.entries(members).map(([id, m]) => ({ id, n: m.n ?? 0, name: m.name, away: !!m.away, ready: !!m.ready, host: id === host }))
@@ -876,7 +897,8 @@ export class GameRoom {
     await this.state.storage.put(nkey, t.exp);
     att.kit = t.k ?? null;
     ws.serializeAttachment(att);
-    this.send(ws, { t: "kk", kit: att.kit });
+    const lg = await this.ledgerFromTicket(att.pid, t.b);   // MP6: a newer save: the ledger starts from it
+    this.send(ws, { t: "kk", kit: att.kit, lg: lg.i });
   }
 
   // ---------- MP5: cooperative combat (combat.js says who decides what) ----------
@@ -1006,6 +1028,7 @@ export class GameRoom {
           this.combatStats.deaths++;
           await this.saveEnemies();
           this.broadcast({ t: "ed", e: msg.e, n: att.n, a: 1, ...(msg.o !== undefined ? { o: msg.o } : {}), k: e.k });   // (the loot is the army's owner's, as alone)
+          if (msg.o !== undefined) await this.ledgerCredit(att.pid, { ...enemyInfo(e.k).loot });   // MP6
         } else await this.saveEnemies();
         return;
       }
@@ -1084,6 +1107,7 @@ export class GameRoom {
     for (const [id, e] of deaths) loot = await this.enemyDied(id, e, att.n, loot ?? {}, true);
     if (!deaths.length && hits.length) await this.saveEnemies();
     const ans = { t: "ar", r: msg.r, h: hits, x: missed, ...(loot && Object.keys(loot).length ? { l: loot } : {}) };
+    if (ans.l) await this.ledgerCredit(att.pid, ans.l);   // MP6
     this.lastAttack.set(att.pid, { r: msg.r, ans, at: now });
     this.send(ws, ans);   // (the answer first: the striker's game credits the kill, then hears it fell)
     for (const [id, e] of deaths) this.broadcast({ t: "ed", e: id, n: att.n, k: e.k });
@@ -1122,6 +1146,8 @@ export class GameRoom {
     if (att.pid === hostOf(meta)) return no("you_are_host");
     const host = this.hostSocket(meta);
     if (!host) return no("host_away");
+    this.chestAsks ??= new Map();
+    this.chestAsks.set(`${att.n}:${msg.r}`, { pid: att.pid, o: msg.o, k: msg.k });   // MP6: for the ledger, when it's done
     this.send(host, { t: "cq", n: att.n, o: msg.o, c: msg.c, k: msg.k, a: msg.a, r: msg.r });
   }
 
@@ -1131,7 +1157,12 @@ export class GameRoom {
     for (const other of this.state.getWebSockets()) {
       const a = other.deserializeAttachment();
       if (a?.stage === "in" && a.n === msg.to) {
-        return this.send(other, { t: "ca", r: msg.r, ok: msg.ok ? 1 : 0, a: Math.max(0, Math.min(100000, msg.a ?? 0)), w: (msg.w ?? "").slice(0, 120) });
+        const ask = this.chestAsks?.get(`${msg.to}:${msg.r}`);
+        this.chestAsks?.delete(`${msg.to}:${msg.r}`);
+        const moved = Math.max(0, Math.min(100000, msg.a ?? 0));
+        if (ask && msg.ok && moved > 0 && ask.o === "take") await this.ledgerCredit(ask.pid, { [ask.k]: moved });   // MP6
+        if (ask && msg.ok && moved > 0 && ask.o === "put") await this.ledgerCharge(ask.pid, { [ask.k]: moved });
+        return this.send(other, { t: "ca", r: msg.r, ok: msg.ok ? 1 : 0, a: moved, w: (msg.w ?? "").slice(0, 120) });
       }
     }
   }
@@ -1171,6 +1202,7 @@ export class GameRoom {
     const res = msg.t === "ga" ? await this.gather(att, msg, wm, now) : await this.searchPlace(att, msg, wm);
     const ans = { t: answer, r: msg.r, ...res.ans };
     await this.state.storage.put({ [gkey]: { r: msg.r, ans }, ...(res.put ?? {}) });
+    if (ans.ok) await this.ledgerCredit(att.pid, msg.t === "ga" ? { [ans.i]: ans.a } : ans.it);   // MP6
     this.send(ws, ans);
     if (res.tell) this.broadcast(res.tell);
   }
@@ -1355,3 +1387,5 @@ export class GameRoom {
     }
   }
 }
+
+Object.assign(GameRoom.prototype, BuildingRoom);   // MP6: the shared settlement (room_building.js)
