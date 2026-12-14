@@ -239,7 +239,7 @@ export async function saveWorld(db, { id, code, version, state, hash, now }) {
   if (!row) return { ok: false, why: "no_such_world" };
   if (Number(row.version) === version + 1 && row.state_hash === hash && row.room === code) return { ok: true, version: version + 1, again: true };
   if (row.room !== code) return { ok: false, why: "lease_lost" };
-  return { ok: false, why: "conflict", stored: Number(row.version) };
+  return { ok: false, why: "conflict", stored: Number(row.version), stored_hash: row.state_hash ?? null };
 }
 
 export async function renewLease(db, { id, code, now }) {

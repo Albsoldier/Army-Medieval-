@@ -123,7 +123,7 @@ export const WorldRoom = {
       return true;
     }
     if (!dirty) return true;
-    if (!force && now - p.saved_at < SAVE_EVERY_MS) return false;
+    if (!force && now - p.saved_at < this.worldEvery()) return false;
     if (now < p.next_try) return false;
     this.worldSaving = true;
     const rev = p.rev;
@@ -132,7 +132,18 @@ export const WorldRoom = {
       // (the snapshot is taken alone, so no change lands half in it; the write isn't)
       const text = await this.state.blockConcurrencyWhile(async () => JSON.stringify(await this.worldStateNow(now)));
       const hash = await sha256Hex(text);
-      const res = await saveWorld(this.worldDb(), { id: p.id, code: meta.code, version: p.version, state: text, hash, now });
+      this.worldAttempt = { v: p.version, h: hash };
+      let res = await saveWorld(this.worldDb(), { id: p.id, code: meta.code, version: p.version, state: text, hash, now });
+      // A save whose answer was lost (p.try) that did go through: the stored version
+      // is the next one, with that save's hash. It's ours: carry on from it.
+      if (!res.ok && res.why === "conflict" && p.try && res.stored === p.try.v + 1 && res.stored_hash === p.try.h && p.try.v === p.version) {
+        p.version = res.stored;
+        this.worldStats = this.worldStats ?? { saves: 0, again: 0, failed: 0, bytes: 0, last_ms: 0 };
+        this.worldStats.again += 1;
+        this.worldAttempt = { v: p.version, h: hash };
+        res = await saveWorld(this.worldDb(), { id: p.id, code: meta.code, version: p.version, state: text, hash, now });
+      }
+      delete p.try;
       this.worldStats = this.worldStats ?? { saves: 0, again: 0, failed: 0, bytes: 0, last_ms: 0 };
       if (res.ok) {
         p.version = res.version;
@@ -157,9 +168,12 @@ export const WorldRoom = {
       this.tellWorld({ t: "wsv", v: p.version, err: p.state });
       return false;
     } catch (e) {
-      // The database didn't answer: try again later (the state is safe in the room meanwhile).
+      // The database didn't answer: try again later (the state is safe in the room
+      // meanwhile). The save may have gone through all the same: noted (its version
+      // and hash), so the next try knows it for ours (above).
+      if (this.worldAttempt) p.try = this.worldAttempt;
       p.fails += 1;
-      p.next_try = now + RETRY_MS[Math.min(p.fails - 1, RETRY_MS.length - 1)];
+      p.next_try = now + this.worldRetry(p.fails);
       this.worldStats = this.worldStats ?? { saves: 0, again: 0, failed: 0, bytes: 0, last_ms: 0 };
       this.worldStats.failed += 1;
       await this.putPwm();
@@ -167,7 +181,18 @@ export const WorldRoom = {
       return false;
     } finally {
       this.worldSaving = false;
+      this.worldAttempt = null;
     }
+  },
+
+  // How often a changed world is saved, and the waits after failed saves (tests shorten them).
+  worldEvery() {
+    return Number(this.env?.MP_WORLD_SAVE_MS) || SAVE_EVERY_MS;
+  },
+
+  worldRetry(fails) {
+    const scale = (Number(this.env?.MP_WORLD_RETRY_MS) || RETRY_MS[0]) / RETRY_MS[0];
+    return RETRY_MS[Math.min(fails - 1, RETRY_MS.length - 1)] * scale;
   },
 
   tellWorld(m) {
