@@ -191,6 +191,7 @@ class Client {
   }
 
   close() {
+    if (this.pinger) clearInterval(this.pinger);
     try {
       this.ws.close(1000);
     } catch {}
@@ -1889,6 +1890,266 @@ async function scenarioPersist2() {
   g.close();
 }
 
+// ---------- MP7: trades and gifts ----------
+
+let trR = 1;
+async function trAct(c, o, extra = {}, r = ++trR) {
+  const gap = (c.trAt ?? 0) + 170 - Date.now();
+  if (gap > 0) await sleep(gap);
+  c.trAt = Date.now();
+  c.send({ v: 1, t: "tr", o, r, ...extra });
+  return c.wait((m) => m.t === "ta" && m.r === r && !m.again, 6000);
+}
+async function gift(c, n, it, r = ++trR) {
+  const gap = (c.trAt ?? 0) + 170 - Date.now();
+  if (gap > 0) await sleep(gap);
+  c.trAt = Date.now();
+  c.send({ v: 1, t: "gv", n, it, r });
+  return c.wait((m) => m.t === "ta" && m.r === r && !m.again, 6000);
+}
+const seatOf = (c) => c.msgs.find((m) => m.t === "welcome")?.you?.n;
+const lastLg = (c) => [...c.msgs].reverse().find((m) => m.t === "lg" || m.t === "tx" || m.t === "kk")?.[[...c.msgs].reverse().find((m) => m.t === "lg" || m.t === "tx" || m.t === "kk")?.t === "lg" ? "i" : "lg"];
+// A test game: answers the room's checks itself ("do you hold it?": yes, unless told to hold back),
+// and, as host, sends an empty settlement and says yes to building (MP6).
+function tradeGame(c, { ack = true } = {}) {
+  c.tcHold = false;
+  c.ackTx = ack;
+  c.auto = (m) => {
+    if (m.t === "tc" && !c.tcHold) c.send({ v: 1, t: "tv", q: m.q, ok: c.tcSay ?? 1 });
+    if (m.t === "tc" && c.tcHold) c.heldTc = m;
+    if (m.t === "tx" && c.ackTx) c.send({ v: 1, t: "tk", x: m.id });
+    if (m.t === "bwq") c.send({ v: 1, t: "bw", s: 1, i: 0, of: 1, d: JSON.stringify({ b: [] }) });
+    if (m.t === "bc") c.send({ v: 1, t: "bv", id: m.q, ok: 1 });
+  };
+}
+async function tradeRoom(n, prefix, packs = []) {
+  const hostP = await newPlayer(`${prefix}Host`);
+  const room = await createRoom(hostP, { quick: true, public: true });
+  const all = [];
+  for (let i = 0; i < n; i++) {
+    const c = new Client(`${prefix}${i}`);
+    const p = i === 0 ? hostP : await newPlayer(`${prefix}${i}`);
+    c.player = p;
+    tradeGame(c);
+    await c.join(room, p, packOf(packs[i] ?? PACK, 0));
+    if (SHORT) c.pinger = setInterval(() => { try { c.send({ v: 1, t: "ping", seq: 1, ts: 0 }); } catch {} }, 1000);   // (short timings: heartbeats)
+    all.push(c);
+  }
+  return { room, all };
+}
+// A whole trade between a and b: ask, accept, offers, confirm both; resolves with both tx (or nulls).
+async function fullTrade(a, b, oa, ob) {
+  const ask = await trAct(a, "ask", { n: seatOf(b) });
+  const id = ask?.id;
+  await b.wait((m) => m.t === "tw" && m.id === id && m.st === "asked", 4000);
+  await trAct(b, "accept", { id });
+  if (Object.keys(oa).length) await trAct(a, "offer", { id, it: oa });
+  if (Object.keys(ob).length) await trAct(b, "offer", { id, it: ob });
+  const v = (await a.wait((m) => m.t === "tw" && m.id === id && m.ov === (Object.keys(oa).length ? 1 : 0) + (Object.keys(ob).length ? 1 : 0), 4000))?.ov;
+  const t0 = performance.now();
+  await Promise.all([trAct(a, "confirm", { id, ov: v }), trAct(b, "confirm", { id, ov: v })]);
+  const [xa, xb] = await Promise.all([a.wait((m) => m.t === "tx" && m.id?.endsWith(`.${id}`), 6000), b.wait((m) => m.t === "tx" && m.id?.endsWith(`.${id}`), 6000)]);
+  return { id, xa, xb, ms: performance.now() - t0 };
+}
+
+async function scenarioTrade(n) {
+  const { all } = await tradeRoom(n, `T${n}`);
+  await Promise.all(all.map((c) => c.wait((m) => m.t === "lg", 4000)));
+  const startLg = all.map((c) => c.msgs.find((m) => m.t === "lg")?.i);
+  check(`ledgers_on_join_${n}`, startLg.every((l) => l?.wood === 400 && l?.iron === 20), `each told its own count on joining: ${JSON.stringify(startLg[0])}`);
+  // Pairs trade at once: 10 wood for 2 iron.
+  const pairs = [];
+  for (let i = 0; i + 1 < n; i += 2) pairs.push([all[i], all[i + 1]]);
+  const b0 = all.map((c) => [c.bytesOut, c.bytesIn]);
+  const res = await Promise.all(pairs.map(([a, b]) => fullTrade(a, b, { wood: 10 }, { iron: 2 })));
+  await sleep(300);
+  const okAll = res.every((r) => r.xa?.d?.wood === -10 && r.xa?.d?.iron === 2 && r.xb?.d?.wood === 10 && r.xb?.d?.iron === -2
+    && r.xa.lg.wood === 390 && r.xa.lg.iron === 22 && r.xb.lg.wood === 410 && r.xb.lg.iron === 18 && r.xa.id === r.xb.id);
+  const ms = res.map((r) => r.ms).sort((x, y) => x - y);
+  // Private: nobody hears of a trade they're not in.
+  const leaks = all.map((c) => c.msgs.filter((m) => m.t === "tw" && m.a !== seatOf(c) && m.b !== seatOf(c)).length);
+  check(`pairs_trade_at_once_${n}`, okAll && leaks.every((l) => l === 0),
+    `${pairs.length} trades: both sides changed by exactly what was agreed ${okAll}; told to others ${leaks.join(",")}; confirm-to-done p50 ${ms[Math.floor(ms.length / 2)].toFixed(1)} ms, max ${ms[ms.length - 1].toFixed(1)} ms`);
+  // A gift, one way.
+  const g = await gift(all[1], seatOf(all[0]), { berries: 5 });
+  const [ga, gb] = await Promise.all([all[1].wait((m) => m.t === "tx" && m.k === "gift", 5000), all[0].wait((m) => m.t === "tx" && m.k === "gift", 5000)]);
+  check(`gift_${n}`, g?.ok === 1 && ga?.d?.berries === -5 && gb?.d?.berries === 5, `giver ${JSON.stringify(ga?.d)}, receiver ${JSON.stringify(gb?.d)}`);
+  const secs = 1;
+  results.measurements[`trade_${n}`] = {
+    confirm_to_done_ms: stats(res.map((r) => r.ms)),
+    bytes_per_trade: Math.round(all.reduce((s, c, i) => s + (c.bytesOut - b0[i][0]) + (c.bytesIn - b0[i][1]), 0) / Math.max(1, pairs.length)),
+    note: "all messages of a whole trade (ask, accept, two offers, two confirms, checks, deltas, acks), both players, incl. the gift",
+  };
+  void secs;
+  for (const c of all) c.close();
+}
+
+async function scenarioTradeRules() {
+  const near = clearNear(4, 640, 640);
+  const { room, all } = await tradeRoom(3, "TR", [{ wood: 8, stone: 2 }, { iron: 3, wood: 999999 }, { berries: 4 }]);
+  const [A, B, C] = all;
+  await Promise.all(all.map((c) => c.wait((m) => m.t === "lg", 4000)));
+  // Outside the room, and yourself.
+  const out = await trAct(A, "ask", { n: 99 });
+  const self = await trAct(A, "ask", { n: seatOf(A) });
+  check("no_trade_outside_room", out?.w === "no_such_player" && self?.w === "not_yourself", `seat 99: ${out?.w}; yourself: ${self?.w}`);
+  // Declined; cancelled.
+  let ask = await trAct(A, "ask", { n: seatOf(B) });
+  await B.wait((m) => m.t === "tw" && m.id === ask.id, 3000);
+  await trAct(B, "decline", { id: ask.id });
+  const dec = await A.wait((m) => m.t === "tw" && m.id === ask.id && m.st === "closed", 3000);
+  ask = await trAct(A, "ask", { n: seatOf(B) });
+  await trAct(B, "accept", { id: ask.id });
+  await trAct(A, "cancel", { id: ask.id });
+  const can = await B.wait((m) => m.t === "tw" && m.id === ask.id && m.st === "closed", 3000);
+  check("declined_and_cancelled", dec?.w === "declined" && can?.w === "cancelled", `declined: ${dec?.w}; cancelled: ${can?.w}`);
+  // One trade at a time: a player in a trade can't start or be pulled into another.
+  ask = await trAct(A, "ask", { n: seatOf(B) });
+  await trAct(B, "accept", { id: ask.id });
+  const busy1 = await trAct(C, "ask", { n: seatOf(A) });
+  const busy2 = await trAct(A, "ask", { n: seatOf(C) });
+  const busyGift = await gift(A, seatOf(C), { wood: 1 });
+  check("one_trade_at_a_time", busy1?.w === "they_are_busy" && busy2?.w === "busy" && busyGift?.w === "busy", `${busy1?.w}, ${busy2?.w}, gift ${busyGift?.w}`);
+  // Offers: unknown items, more than the room counts; a changed offer unconfirms both.
+  const bad = await trAct(A, "offer", { id: ask.id, it: { diamonds: 1 } });
+  const much = await trAct(A, "offer", { id: ask.id, it: { wood: 9 } });
+  await trAct(A, "offer", { id: ask.id, it: { wood: 4 } });
+  await trAct(B, "offer", { id: ask.id, it: { iron: 1 } });
+  const v2 = (await A.wait((m) => m.t === "tw" && m.id === ask.id && m.ov === 2, 3000))?.ov;
+  await trAct(A, "confirm", { id: ask.id, ov: v2 });
+  await trAct(B, "offer", { id: ask.id, it: { iron: 2 } });
+  const reset = await A.wait((m) => m.t === "tw" && m.id === ask.id && m.ov === 3, 3000);
+  const stale = await trAct(A, "confirm", { id: ask.id, ov: v2 });
+  check("offers_checked", bad?.w === "unknown_item" && much?.w === "not_enough" && reset?.ca === 0 && stale?.w === "offer_changed",
+    `unknown item: ${bad?.w}; more than counted: ${much?.w}; a changed offer: A's confirmation ${reset?.ca}; confirming the old one: ${stale?.w}`);
+  // The same request again: the same answer, done once; an older one: refused.
+  const r = ++trR;
+  const first = await trAct(A, "confirm", { id: ask.id, ov: 3 }, r);
+  A.send({ v: 1, t: "tr", o: "confirm", r, id: ask.id, ov: 3 });
+  const again = await A.wait((m) => m.t === "ta" && m.r === r && m.again, 3000);
+  await sleep(200);
+  A.send({ v: 1, t: "tr", o: "confirm", r: 1, id: ask.id, ov: 3 });
+  const old = await A.wait((m) => m.t === "ta" && m.r === 1, 3000);
+  check("repeat_and_replay", first?.ok === 1 && again?.ok === 1 && old?.w === "old_request", `first ${first?.ok}; again ${again?.again}; old ${old?.w}`);
+  // A's game says it no longer holds its offer: back to open, nothing moves.
+  A.tcSay = 0;
+  await trAct(B, "confirm", { id: ask.id, ov: 3 });
+  const notHeld = await B.wait((m) => m.t === "tw" && m.id === ask.id && m.w === "not_in_pack", 4000);
+  A.tcSay = 1;
+  check("game_check_refused", notHeld?.st === "open" && !A.msgs.some((m) => m.t === "tx"), `back to ${notHeld?.st}; nothing moved ${!A.msgs.some((m) => m.t === "tx")}`);
+  // Spent meanwhile (MP6: A builds a wall with the wood it offered, while the games are being asked): refused.
+  await standAt(A, near.at[0], near.at[1]);
+  await A.wait((m) => m.t === "bs", 4000);
+  await trAct(A, "offer", { id: ask.id, it: { wood: 8 } });
+  const v4 = (await B.wait((m) => m.t === "tw" && m.id === ask.id && m.ov === 4, 3000))?.ov;
+  A.tcHold = true;
+  await Promise.all([trAct(A, "confirm", { id: ask.id, ov: v4 }), trAct(B, "confirm", { id: ask.id, ov: v4 })]);
+  await A.wait((m) => m.t === "tc", 3000);
+  const wall = await act(A, "b", { k: "wood_wall", c: near.cells[0] });
+  A.tcHold = false;
+  A.send({ v: 1, t: "tv", q: A.heldTc.q, ok: 1 });
+  const spent = await B.wait((m) => m.t === "tw" && m.id === ask.id && m.w === "not_enough", 4000);
+  check("spent_meanwhile_refused", wall?.ok === 1 && spent?.st === "open" && !B.msgs.some((m) => m.t === "tx"), `the wall ${wall?.ok ? "built" : wall?.w}; the trade: ${spent?.w}, back to ${spent?.st}`);
+  await trAct(A, "cancel", { id: ask.id });
+  await sleep(200);
+  // No room: B holds 999,999 wood (the most a pack may count is 1,000,000).
+  const noRoom = await gift(A, seatOf(B), { wood: 2 });
+  await sleep(300);
+  const nr = B.msgs.find((m) => m.t === "tw" && m.k === "gift" && m.w === "no_room") ?? noRoom;
+  check("no_room", noRoom?.w === "no_room" || nr?.w === "no_room", `gift of 2 wood: ${noRoom?.w ?? nr?.w}`);
+  // B leaves mid-trade: A is told.
+  ask = await trAct(A, "ask", { n: seatOf(B) });
+  await trAct(B, "accept", { id: ask.id });
+  B.close();
+  const away = await A.wait((m) => m.t === "tw" && m.id === ask.id && m.st === "closed", 5000);
+  check("partner_gone_mid_trade", away?.w === "away", `A told: ${away?.w}`);
+  // A trade done while C's game never says it applied it: back in, it's sent again (same id); acknowledged, never again.
+  C.ackTx = false;
+  const tr = await fullTrade(A, C, { wood: 2 }, { berries: 1 });
+  C.close();
+  const C2 = new Client("TRc2");
+  tradeGame(C2, { ack: true });
+  await C2.join(room, C.player, packOf({ berries: 4 }, 0));
+  const again2 = await C2.wait((m) => m.t === "tx" && m.id === tr.xb?.id && m.again, 4000);
+  await sleep(400);
+  C2.close();
+  // Back with a save that lists it as applied: not sent again.
+  const C3 = new Client("TRc3");
+  tradeGame(C3, { ack: true });
+  await C3.join(room, C.player, { pack: { i: { berries: 3, wood: 2 }, m: 0, s: 1, a: [tr.xb?.id] } });
+  await C3.wait((m) => m.t === "lg", 3000);
+  await sleep(500);
+  const third = C3.msgs.filter((m) => m.t === "tx").length;
+  check("reconnect_after_trade", tr.xb?.d?.wood === 2 && again2?.d?.wood === 2 && third === 0, `first ${JSON.stringify(tr.xb?.d)}; back in: sent again ${!!again2} (same id ${again2?.id === tr.xb?.id}); acknowledged and in the save: sent ${third} times`);
+  // Back with a save that lost it (a browser closed before its save was kept): sent again, though acknowledged.
+  C3.close();
+  const C4 = new Client("TRc4");
+  tradeGame(C4, { ack: true });
+  await C4.join(room, C.player, { pack: { i: { berries: 4 }, m: 0, s: 1, a: [] } });
+  const lost = await C4.wait((m) => m.t === "tx" && m.id === tr.xb?.id, 3000);
+  check("lost_save_gets_trade_again", lost?.d?.wood === 2, `the trade sent again to a save without it: ${!!lost}`);
+  C4.close();
+  const C5 = new Client("TRc5");
+  tradeGame(C5, { ack: true });
+  await C5.join(room, C.player, { pack: { i: { berries: 3, wood: 2 }, m: 0, s: 1, a: [tr.xb?.id] } });
+  await C5.wait((m) => m.t === "lg", 3000);
+  // A newer save that doesn't have the trade yet: counted on top; one that has it: not twice.
+  C5.send({ v: 1, t: "kt", ticket: await ticketFor(C.player, room, { pack: { i: { berries: 4 }, m: 0, s: Date.now(), a: [] } }) });
+  const k1 = await C5.wait((m) => m.t === "kk", 3000);
+  await sleep(200);
+  C5.send({ v: 1, t: "kt", ticket: await ticketFor(C.player, room, { pack: { i: { berries: 3, wood: 2 }, m: 0, s: Date.now() + 10, a: [tr.xb.id] } }) });
+  const k2 = await C5.wait((m) => m.t === "kk" && m !== k1, 3000);
+  check("ledger_squared_with_newer_save", k1?.lg?.wood === 2 && k1?.lg?.berries === 3 && k2?.lg?.wood === 2 && k2?.lg?.berries === 3,
+    `save without the trade: ${JSON.stringify(k1?.lg)}; save with it: ${JSON.stringify(k2?.lg)}`);
+  for (const c of [A, C5]) c.close();
+}
+
+// Short timings (MP_TRADE_ASK_MS=3000, MP_TRADE_OPEN_MS=4000, MP_TRADE_CHECK_MS=3000): trades left alone end.
+async function scenarioTradeExpiry() {
+  const { all } = await tradeRoom(2, "TX", [{ wood: 5 }, { iron: 2 }]);
+  const [A, B] = all;
+  let ask = await trAct(A, "ask", { n: seatOf(B) });
+  const e1 = await A.wait((m) => m.t === "tw" && m.id === ask.id && m.st === "closed", 12000);
+  ask = await trAct(A, "ask", { n: seatOf(B) });
+  await trAct(B, "accept", { id: ask.id });
+  const e2 = await A.wait((m) => m.t === "tw" && m.id === ask.id && m.st === "closed", 12000);
+  ask = await trAct(A, "ask", { n: seatOf(B) });
+  await trAct(B, "accept", { id: ask.id });
+  await trAct(A, "offer", { id: ask.id, it: { wood: 5 } });
+  A.tcHold = true;
+  await Promise.all([trAct(A, "confirm", { id: ask.id, ov: 1 }), trAct(B, "confirm", { id: ask.id, ov: 1 })]);
+  const e3 = await B.wait((m) => m.t === "tw" && m.id === ask.id && m.st === "closed", 12000);
+  A.send({ v: 1, t: "tv", q: ask.id, ok: 1 });   // (too late)
+  await sleep(500);
+  check("trades_expire", e1?.w === "expired" && e2?.w === "expired" && e3?.w === "no_answer" && !B.msgs.some((m) => m.t === "tx"),
+    `unanswered request: ${e1?.w}; left open: ${e2?.w}; a check that never came: ${e3?.w}; nothing moved ${!B.msgs.some((m) => m.t === "tx")}`);
+  for (const c of all) c.close();
+}
+
+// Restart: a trade done, B's game never says it applied it; the server restarts; B comes back to it.
+const TPERSIST = "/tmp/claude-0/-home-user/ee76dee7-bf47-5776-9b2c-053c2f94adc9/scratchpad/mp7/persist.json";
+async function scenarioTradePersist1() {
+  const { room, all } = await tradeRoom(2, "TP", [{ wood: 20 }, { iron: 4 }]);
+  const [A, B] = all;
+  B.ackTx = false;
+  const tr = await fullTrade(A, B, { wood: 6 }, { iron: 1 });
+  writeFileSync(TPERSIST, JSON.stringify({ room, b: B.player, id: tr.xb?.id, invite: invites[room] }));
+  check("trade_persist_part1", tr.xb?.d?.wood === 6, `trade ${tr.xb?.id} done; B's game didn't acknowledge it`);
+  for (const c of all) c.close();
+}
+async function scenarioTradePersist2() {
+  const p = JSON.parse(readFileSync(TPERSIST, "utf8"));
+  invites[p.room] = p.invite;
+  const B = new Client("TPb");
+  tradeGame(B);
+  const w = await B.join(p.room, p.b, packOf({ iron: 4 }, 0));
+  const lg = await B.wait((m) => m.t === "lg", 4000);
+  const tx = await B.wait((m) => m.t === "tx" && m.id === p.id, 4000);
+  check("trade_after_restart", w?.t === "welcome" && lg?.i?.wood === 6 && lg?.i?.iron === 3 && tx?.d?.wood === 6,
+    `${w?.t}; the room's count ${JSON.stringify(lg?.i)}; the trade sent again ${!!tx}`);
+  B.close();
+}
+
 // ---------- Run ----------
 
 const run = async () => {
@@ -1896,6 +2157,7 @@ const run = async () => {
   if (SHORT) {
     if (only("timings")) await scenarioTimings();
     if (only("expiry")) await scenarioInviteExpiry();
+    if (only("texpiry")) await scenarioTradeExpiry();
   } else {
     if (only("conn")) for (const n of [1, 2, 4, 8]) await scenarioConnections(n);
     if (only("security")) await scenarioSecurity();
@@ -1925,6 +2187,10 @@ const run = async () => {
     if (only("brules")) await scenarioBuildRules();
     if (ONLY && only("persist1")) await scenarioPersist1();   // (only by name: the server is restarted between them)
     if (ONLY && only("persist2")) await scenarioPersist2();
+    if (only("trade")) for (const n of [2, 4, 8]) await scenarioTrade(n);
+    if (only("trules")) await scenarioTradeRules();
+    if (ONLY && only("tpersist1")) await scenarioTradePersist1();
+    if (ONLY && only("tpersist2")) await scenarioTradePersist2();
   }
   results.passed = pass;
   results.failed = fail;

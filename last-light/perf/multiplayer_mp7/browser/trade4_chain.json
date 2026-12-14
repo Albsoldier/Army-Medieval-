@@ -1,0 +1,50 @@
+{
+ "players": 4,
+ "steps": {
+  "everyone_joined": true,
+  "pairs_trade_at_once": true,
+  "gift": true,
+  "refresh_keeps_trade": false
+ },
+ "timeline": [
+  "104s everyone_joined PASS true,true,true,true",
+  "143s pairs_trade_at_once PASS 2 trades: packs right true,true; applied once each 1/1,1/1; all done in 24.0 s (software-rendered pages)",
+  "164s gift PASS received true",
+  "204s refresh_keeps_trade FAIL after reload: wood 85, iron 3, berries 0; trades applied again 1; 37.7 s"
+ ],
+ "room": "HE3XJV",
+ "trade_done_s": 24.041,
+ "refresh_ms": 37744,
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 9,
+ "trade_lines": [
+  [
+   "105s NET_TEST pack",
+   "138s NET_TRADE applied HE3XJV.1 {\"iron\":2.0,\"wood\":-5.0}",
+   "140s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"HE3XJV.1\"]",
+   "163s NET_TRADE applied HE3XJV.3 {\"iron\":1.0}"
+  ],
+  [
+   "107s NET_TEST pack",
+   "138s NET_TRADE applied HE3XJV.1 {\"iron\":-2.0,\"wood\":5.0}",
+   "141s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"HE3XJV.1\"]",
+   "164s NET_TRADE applied HE3XJV.3 {\"iron\":-1.0}",
+   "200s NET_TRADE applied HE3XJV.3 {\"iron\":-1.0}",
+   "204s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":3,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":3.0,\"stone\":30.0,\"wood\":85.0} trades [\"HE3XJV.1\",\"HE3XJV.3\"]"
+  ],
+  [
+   "108s NET_TEST pack",
+   "137s NET_TRADE applied HE3XJV.2 {\"iron\":2.0,\"wood\":-5.0}",
+   "142s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"HE3XJV.2\"]"
+  ],
+  [
+   "109s NET_TEST pack",
+   "137s NET_TRADE applied HE3XJV.2 {\"iron\":-2.0,\"wood\":5.0}",
+   "143s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"HE3XJV.2\"]"
+  ]
+ ],
+ "ok": false
+}

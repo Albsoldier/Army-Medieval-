@@ -1,0 +1,21 @@
+{
+ "base": "http://127.0.0.1:8787",
+ "deployed": false,
+ "short_timings": false,
+ "started": "2026-12-14T10:53:00.437Z",
+ "scenarios": [
+  {
+   "name": "persist_after_restart",
+   "ok": true,
+   "detail": "welcome; 3/3 buildings back; the wall's work to level 2 (11.1 s left)"
+  },
+  {
+   "name": "trade_after_restart",
+   "ok": true,
+   "detail": "welcome; the room's count {\"iron\":3,\"wood\":6}; the trade sent again true"
+  }
+ ],
+ "measurements": {},
+ "passed": 2,
+ "failed": 0
+}

@@ -1,0 +1,50 @@
+{
+ "players": 4,
+ "steps": {
+  "everyone_joined": true,
+  "pairs_trade_at_once": true,
+  "gift": true,
+  "refresh_keeps_trade": true
+ },
+ "timeline": [
+  "110s everyone_joined PASS true,true,true,true",
+  "143s pairs_trade_at_once PASS 2 trades: packs right true,true; applied once each 1/1,1/1; all done in 24.3 s (software-rendered pages)",
+  "161s gift PASS received true",
+  "205s refresh_keeps_trade PASS after reload: wood 85, iron 3; exchanges the room sent again and the game applied (its save didn't list them) 1; 34.5 s"
+ ],
+ "room": "Q62F65",
+ "trade_done_s": 24.278,
+ "refresh_ms": 34549,
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 9,
+ "trade_lines": [
+  [
+   "110s NET_TEST pack",
+   "139s NET_TRADE applied Q62F65.1 {\"iron\":2.0,\"wood\":-5.0}",
+   "141s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"Q62F65.1\"]",
+   "161s NET_TRADE applied Q62F65.3 {\"iron\":1.0}"
+  ],
+  [
+   "110s NET_TEST pack",
+   "140s NET_TRADE applied Q62F65.1 {\"iron\":-2.0,\"wood\":5.0}",
+   "142s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"Q62F65.1\"]",
+   "159s NET_TRADE applied Q62F65.3 {\"iron\":-1.0}",
+   "201s NET_TRADE applied Q62F65.3 {\"iron\":-1.0}",
+   "205s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":3,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":3.0,\"stone\":30.0,\"wood\":85.0} trades [\"Q62F65.1\",\"Q62F65.3\"]"
+  ],
+  [
+   "111s NET_TEST pack",
+   "136s NET_TRADE applied Q62F65.2 {\"iron\":2.0,\"wood\":-5.0}",
+   "142s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"Q62F65.2\"]"
+  ],
+  [
+   "111s NET_TEST pack",
+   "135s NET_TRADE applied Q62F65.2 {\"iron\":-2.0,\"wood\":5.0}",
+   "143s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"Q62F65.2\"]"
+  ]
+ ],
+ "ok": true
+}

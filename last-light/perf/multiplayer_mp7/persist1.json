@@ -1,0 +1,21 @@
+{
+ "base": "http://127.0.0.1:8787",
+ "deployed": false,
+ "short_timings": false,
+ "started": "2026-12-14T10:52:31.172Z",
+ "scenarios": [
+  {
+   "name": "persist_part1",
+   "ok": true,
+   "detail": "room RKYJXX: 3 buildings, wall 3 under work"
+  },
+  {
+   "name": "trade_persist_part1",
+   "ok": true,
+   "detail": "trade B63DBT.1 done; B's game didn't acknowledge it"
+  }
+ ],
+ "measurements": {},
+ "passed": 2,
+ "failed": 0
+}

@@ -1,0 +1,56 @@
+{
+ "players": 2,
+ "steps": {
+  "everyone_joined": true,
+  "pairs_trade_at_once": true,
+  "gift": true,
+  "refresh_keeps_trade": true
+ },
+ "timeline": [
+  "54s everyone_joined PASS true,true",
+  "79s pairs_trade_at_once PASS 1 trades: packs right true; applied once each 1/1; all done in 18.2 s (software-rendered pages)",
+  "90s gift PASS received true",
+  "125s refresh_keeps_trade PASS after reload: wood 85, iron 3; exchanges the room sent again and the game applied (its save didn't list them) 0; 24.7 s"
+ ],
+ "room": "DUP5WQ",
+ "trade_done_s": 18.225,
+ "before_reload": {
+  "browser": {
+   "note": "no save.json"
+  },
+  "game": "SAVE_TEST inv mem 85 disk 85.0 at 1797254924.695 trades [\"DUP5WQ.1\",\"DUP5WQ.2\"] started true resumed false persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file"
+ },
+ "after_load": {
+  "game": "SAVE_TEST inv mem 85 disk 85.0 at 1797254931.723 trades [\"DUP5WQ.1\",\"DUP5WQ.2\"] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "browser": {
+   "note": "no save.json"
+  }
+ },
+ "refresh_ms": 24745,
+ "after_rejoin": {
+  "browser": {
+   "note": "no save.json"
+  }
+ },
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 5,
+ "trade_lines": [
+  [
+   "54s NET_TEST pack",
+   "77s NET_TRADE applied DUP5WQ.1 {\"iron\":2.0,\"wood\":-5.0}",
+   "79s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"DUP5WQ.1\"]",
+   "89s NET_TRADE applied DUP5WQ.2 {\"iron\":1.0}"
+  ],
+  [
+   "55s NET_TEST pack",
+   "78s NET_TRADE applied DUP5WQ.1 {\"iron\":-2.0,\"wood\":5.0}",
+   "79s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"DUP5WQ.1\"]",
+   "90s NET_TRADE applied DUP5WQ.2 {\"iron\":-1.0}",
+   "122s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":3,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":3.0,\"stone\":30.0,\"wood\":85.0} trades [\"DUP5WQ.1\",\"DUP5WQ.2\"]"
+  ]
+ ],
+ "ok": true
+}

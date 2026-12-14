@@ -317,10 +317,19 @@ func _lobby(vp: Vector2) -> void:
 		var tag_col := DIM if p.get("away", false) else (GREEN if p.get("ready", false) or model.get("playing", false) else GOLD)
 		var tx := row.position.x + 30 + row.size.x * 0.42 + 6
 		_text(_font, Vector2(tx, cy - 1), " · ".join(tags), 12, tag_col)
-		_text(_font, Vector2(tx, cy - 1), str(p.get("tag", "")), 10, DIM, HORIZONTAL_ALIGNMENT_RIGHT, row.end.x - tx - (118 if model.get("is_host", false) and not p.get("you", false) else 8))
+		# Buttons on the row, from the right: the host's Remove and Host, then (MP7,
+		# in a game under way, with someone here) Trade and Give.
+		var row_buttons := []
 		if model.get("is_host", false) and not p.get("you", false):
-			_small(Rect2(row.end.x - 112, row.position.y + 4, 52, row_h - 8), "Remove", "lb_kick:%d" % int(p.get("n", 0)), true)
-			_small(Rect2(row.end.x - 56, row.position.y + 4, 52, row_h - 8), "Host", "lb_host:%d" % int(p.get("n", 0)))
+			row_buttons.append(["Host", "lb_host:%d" % int(p.get("n", 0)), false])
+			row_buttons.append(["Remove", "lb_kick:%d" % int(p.get("n", 0)), true])
+		if model.get("trade", false) and model.get("playing", false) and not p.get("you", false) and not p.get("away", false):
+			row_buttons.append(["Give", "lb_give:%d" % int(p.get("n", 0)), false])
+			row_buttons.append(["Trade", "lb_trade:%d" % int(p.get("n", 0)), false])
+		_text(_font, Vector2(tx, cy - 1), str(p.get("tag", "")), 10, DIM, HORIZONTAL_ALIGNMENT_RIGHT, row.end.x - tx - (row_buttons.size() * 56 + 6 if not row_buttons.is_empty() else 8))
+		for i in row_buttons.size():
+			var b: Array = row_buttons[i]
+			_small(Rect2(row.end.x - 56 * (i + 1), row.position.y + 4, 52, row_h - 8), str(b[0]), str(b[1]), bool(b[2]))
 		py += row_h + 4
 	_message(Vector2(r.position.x, r.end.y - 34), r.size.x)
 	_hint(r, str(model.get("hint", "Arrow keys  choose   ·   Enter  select")))

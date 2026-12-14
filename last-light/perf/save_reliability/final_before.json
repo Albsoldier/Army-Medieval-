@@ -1,0 +1,61 @@
+{
+ "throttle": 1,
+ "steps": {
+  "A_save_then_reload_at_once": false,
+  "C_unsaved_change_then_reload": false,
+  "E_save_then_close_browser": false,
+  "P_page_close_handler_saves": false,
+  "F_save_then_close_tab_1": false,
+  "F_save_then_close_tab_2": false,
+  "F_save_then_close_tab_3": false
+ },
+ "timeline": [
+  "33.1s A_save_then_reload_at_once FAIL straight after the save the browser had: IndexedDB none, localStorage none; after the reload the game read wood 0 (from the file)",
+  "57.8s the IndexedDB copy of a save arrived after 23838 ms (localStorage: at once)",
+  "70.7s C_unsaved_change_then_reload FAIL the game read wood 222 (from the file)",
+  "84.7s E_save_then_close_browser FAIL opened again: the game read wood 222 (from the file)",
+  "86.3s P_page_close_handler_saves FAIL after a \"pagehide\" event the localStorage copy holds wood none",
+  "101.1s F_save_then_close_tab_1 FAIL opened again: the game read wood 222 (from the file)",
+  "115.0s F_save_then_close_tab_2 FAIL opened again: the game read wood 222 (from the file)",
+  "129.1s F_save_then_close_tab_3 FAIL opened again: the game read wood 222 (from the file)",
+  "142.4s for the record: a change never saved, then the tab closed: opened again with wood 222 (the change was 901)"
+ ],
+ "loaded": [
+  "SAVE_TEST inv mem 0 disk -1 at 0.000 trades [] started false resumed false persistent true name '' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "SAVE_TEST inv mem 0 disk -1 at 0.000 trades [] started false resumed false persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "SAVE_TEST inv mem 222 disk 222.0 at 1797254447.013 trades [] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "SAVE_TEST inv mem 222 disk 222.0 at 1797254447.013 trades [] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "SAVE_TEST inv mem 222 disk 222.0 at 1797254447.013 trades [] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "SAVE_TEST inv mem 222 disk 222.0 at 1797254447.013 trades [] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "SAVE_TEST inv mem 222 disk 222.0 at 1797254447.013 trades [] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "SAVE_TEST inv mem 222 disk 222.0 at 1797254447.013 trades [] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)"
+ ],
+ "idb_copy_ms": 23838,
+ "unsaved_change_then_close_tab": 222,
+ "ok": false,
+ "save_lines": [
+  "14.3s SAVE_TEST inv mem 0 disk -1 at 0.000 trades [] started true resumed false persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "15.0s SAVE_TEST set wood 111",
+  "15.8s SAVE_TEST saved at 1797254428.805",
+  "32.6s SAVE_TEST inv mem 0 disk -1 at 0.000 trades [] started true resumed false persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "33.2s SAVE_TEST set wood 222",
+  "34.0s SAVE_TEST saved at 1797254447.013",
+  "58.5s SAVE_TEST set wood 333",
+  "70.2s SAVE_TEST inv mem 222 disk 222.0 at 1797254447.013 trades [] started true resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "71.0s SAVE_TEST set wood 555",
+  "71.6s SAVE_TEST saved at 1797254484.673",
+  "84.2s SAVE_TEST inv mem 222 disk 222.0 at 1797254447.013 trades [] started true resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "84.9s SAVE_TEST set wood 666",
+  "87.0s SAVE_TEST set wood 777",
+  "87.7s SAVE_TEST saved at 1797254500.726",
+  "100.6s SAVE_TEST inv mem 222 disk 222.0 at 1797254447.013 trades [] started true resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "101.2s SAVE_TEST set wood 778",
+  "101.9s SAVE_TEST saved at 1797254514.935",
+  "114.5s SAVE_TEST inv mem 222 disk 222.0 at 1797254447.013 trades [] started true resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "115.2s SAVE_TEST set wood 779",
+  "115.9s SAVE_TEST saved at 1797254528.937",
+  "128.6s SAVE_TEST inv mem 222 disk 222.0 at 1797254447.013 trades [] started true resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)",
+  "129.2s SAVE_TEST set wood 901",
+  "141.9s SAVE_TEST inv mem 222 disk 222.0 at 1797254447.013 trades [] started true resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)"
+ ]
+}

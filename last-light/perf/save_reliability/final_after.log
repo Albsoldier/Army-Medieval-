@@ -1,0 +1,10 @@
+31.7s A_save_then_reload_at_once PASS straight after the save the browser had: IndexedDB none, localStorage 111; after the reload the game read wood 111 (from the mirror)
+52.3s the IndexedDB copy of a save arrived after 19664 ms (localStorage: at once)
+65.1s C_unsaved_change_then_reload PASS the game read wood 333 (from the mirror)
+80.4s E_save_then_close_browser PASS opened again: the game read wood 555 (from the mirror)
+82.0s P_page_close_handler_saves PASS after a "pagehide" event the localStorage copy holds wood 666
+97.8s F_save_then_close_tab_1 PASS opened again: the game read wood 777 (from the mirror)
+113.6s F_save_then_close_tab_2 PASS opened again: the game read wood 778 (from the mirror)
+129.1s F_save_then_close_tab_3 PASS opened again: the game read wood 779 (from the mirror)
+143.9s for the record: a change never saved, then the tab closed: opened again with wood 779 (the change was 901)
+{"ok":true,"steps":{"A_save_then_reload_at_once":true,"C_unsaved_change_then_reload":true,"E_save_then_close_browser":true,"P_page_close_handler_saves":true,"F_save_then_close_tab_1":true,"F_save_then_close_tab_2":true,"F_save_then_close_tab_3":true},"idb_copy_ms":19664}

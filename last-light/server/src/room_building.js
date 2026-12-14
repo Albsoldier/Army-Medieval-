@@ -13,6 +13,7 @@
 // the host's game (bwq/bw).
 import { PROTOCOL_MAX, validateBuildAction, islandAt, MAX_WORLD_CHUNKS } from "./mp.js";
 import { inWorld, cellIndex, propAt, distToCell } from "./world.js";
+import { applyDelta, REPLAY_WINDOW_MS } from "./trade.js";
 import {
   BUILDINGS, BUILD_RULES, BUILD_BUFFER_M, NEAR_BUILDING_M, HELP_NEAR_M, HELP_MIN_MS, ACTION_MIN_MS, MAX_BUILDINGS, BUILD_OVER,
   kindInfo, footprint, fullHp, upgradeCost, refund, repairOf, workLeft, canAfford, charge, credit,
@@ -172,8 +173,18 @@ export const BuildingRoom = {
     await this.loadBuildings();
     const key = `lg:${pid}`;
     let lg = this.ledgers.get(pid) ?? (await this.state.storage.get(key)) ?? null;
-    if (seed && (!lg || seed.s > lg.s)) lg = { s: seed.s, i: { ...seed.i }, m: seed.m };
-    if (!lg) lg = { s: 0, i: {}, m: 0 };
+    // A save is "newer" by when the Worker stored it (u, its clock), else by its own time (s).
+    const k = seed ? seed.u || seed.s : 0;
+    if (seed && (!lg || k > (lg.k ?? lg.s ?? 0))) {
+      const journal = lg?.j ?? [];
+      lg = { s: seed.s, k, i: { ...seed.i }, m: seed.m, j: journal };
+      // MP7: trades and gifts the room made for this player that the save doesn't
+      // say it has applied (made shortly before or after it): counted again on top.
+      for (const e of journal) {
+        if (!(seed.a ?? []).includes(e.id) && e.at > k - REPLAY_WINDOW_MS) applyDelta(lg.i, e.d);
+      }
+    }
+    if (!lg) lg = { s: 0, k: 0, i: {}, m: 0, j: [] };
     this.ledgers.set(pid, lg);
     await this.state.storage.put(key, lg);
     return lg;

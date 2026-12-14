@@ -1,0 +1,6 @@
+51s everyone_joined PASS true,true
+76s pairs_trade_at_once PASS 1 trades: packs right true; applied once each 1/1; all done in 18.2 s (software-rendered pages)
+86s gift PASS received true
+SAVE_PROBE {"before":{"browser":{"note":"no save.json"},"game":"SAVE_TEST inv mem 85 disk 85.0 at 1797254795.111 trades [\"MMGN33.1\",\"MMGN33.2\"] started true resumed false persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)"},"after_load":{"game":"SAVE_TEST inv mem 0 disk -1 at 0.000 trades [] started false resumed false persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file (no mirror: the build before the fix)","browser":{"note":"no save.json"}},"after_rejoin":{"browser":{"note":"no save.json"}}}
+124s refresh_keeps_trade FAIL after reload: wood 5, iron 0; exchanges the room sent again and the game applied (its save didn't list them) 2; 27.6 s
+{"ok":false,"steps":{"everyone_joined":true,"pairs_trade_at_once":true,"gift":true,"refresh_keeps_trade":false}}

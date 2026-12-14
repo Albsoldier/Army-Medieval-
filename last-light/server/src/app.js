@@ -440,11 +440,11 @@ async function mpTicket(ctx, env) {
   let kit = null;
   let pack = null;
   try {
-    const rs = await ctx.db.execute({ sql: "SELECT data, saved_at FROM saves WHERE player_id = ?", args: [me.id] });
+    const rs = await ctx.db.execute({ sql: "SELECT data, saved_at, updated_at FROM saves WHERE player_id = ?", args: [me.id] });
     if (rs.rows[0]) {
       const save = JSON.parse(rs.rows[0].data);
       kit = kitFromSave(save);
-      pack = packFromSave(save, rs.rows[0].saved_at);
+      pack = packFromSave(save, rs.rows[0].saved_at, rs.rows[0].updated_at);
     }
   } catch {
     kit = null;   // (no save, or unreadable: bare hands, an empty pack)

@@ -1,0 +1,41 @@
+{
+ "players": 2,
+ "steps": {
+  "everyone_joined": true,
+  "pairs_trade_at_once": true,
+  "gift": true,
+  "refresh_keeps_trade": false
+ },
+ "timeline": [
+  "61s everyone_joined PASS true,true",
+  "84s pairs_trade_at_once PASS 1 trades: packs right true; applied once each 1/1; all done in 15.7 s (software-rendered pages)",
+  "96s gift PASS received true",
+  "126s refresh_keeps_trade FAIL after reload: wood 5, iron 0, berries 0; trades applied again 2; 28.4 s"
+ ],
+ "room": "B93626",
+ "trade_done_s": 15.709,
+ "refresh_ms": 28428,
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 5,
+ "trade_lines": [
+  [
+   "62s NET_TEST pack",
+   "83s NET_TRADE applied B93626.1 {\"iron\":2.0,\"wood\":-5.0}",
+   "84s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"B93626.1\"]",
+   "95s NET_TRADE applied B93626.2 {\"iron\":1.0}"
+  ],
+  [
+   "62s NET_TEST pack",
+   "82s NET_TRADE applied B93626.1 {\"iron\":-2.0,\"wood\":5.0}",
+   "84s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"B93626.1\"]",
+   "96s NET_TRADE applied B93626.2 {\"iron\":-1.0}",
+   "122s NET_TRADE applied B93626.1 {\"iron\":-2.0,\"wood\":5.0}",
+   "122s NET_TRADE applied B93626.2 {\"iron\":-1.0}",
+   "126s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":0,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":0,\"wheat\":0,\"wood\":5} room {\"iron\":0.0,\"wood\":5.0} trades [\"B93626.1\",\"B93626.2\"]"
+  ]
+ ],
+ "ok": false
+}

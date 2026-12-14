@@ -1,0 +1,6 @@
+112s everyone_joined PASS true,true,true,true
+150s pairs_trade_at_once PASS 2 trades: packs right true,true; applied once each 1/1,1/1; all done in 26.3 s (software-rendered pages)
+171s gift PASS received true
+SAVE_PROBE {"before":{"browser":{"wood":80,"iron":6,"trades":[],"at":1797255089.135,"ts":"2026-12-14T13:31:29.136Z"},"game":"SAVE_TEST inv mem 85 disk 85.0 at 1797255131.661 trades [\"A3WR9C.1\",\"A3WR9C.3\"] started true resumed false persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file"},"after_load":{"game":"SAVE_TEST inv mem 85 disk 85.0 at 1797255144.161 trades [\"A3WR9C.1\",\"A3WR9C.3\"] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror","browser":{"wood":80,"iron":6,"trades":[],"at":1797255089.135,"ts":"2026-12-14T13:31:29.136Z"}},"after_rejoin":{"browser":{"wood":80,"iron":6,"trades":[],"at":1797255089.135,"ts":"2026-12-14T13:31:29.136Z"}}}
+231s refresh_keeps_trade PASS after reload: wood 85, iron 3; exchanges the room sent again and the game applied (its save didn't list them) 0; 39.6 s
+{"ok":true,"steps":{"everyone_joined":true,"pairs_trade_at_once":true,"gift":true,"refresh_keeps_trade":true}}
