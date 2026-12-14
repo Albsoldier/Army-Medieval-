@@ -2071,22 +2071,35 @@ async function scenarioTradeRules() {
   const again2 = await C2.wait((m) => m.t === "tx" && m.id === tr.xb?.id && m.again, 4000);
   await sleep(400);
   C2.close();
+  // Back with a save that lists it as applied: not sent again.
   const C3 = new Client("TRc3");
   tradeGame(C3, { ack: true });
-  await C3.join(room, C.player, packOf({ berries: 4 }, 0));
+  await C3.join(room, C.player, { pack: { i: { berries: 3, wood: 2 }, m: 0, s: 1, a: [tr.xb?.id] } });
   await C3.wait((m) => m.t === "lg", 3000);
   await sleep(500);
   const third = C3.msgs.filter((m) => m.t === "tx").length;
-  check("reconnect_after_trade", tr.xb?.d?.wood === 2 && again2?.d?.wood === 2 && third === 0, `first ${JSON.stringify(tr.xb?.d)}; back in: sent again ${!!again2} (same id ${again2?.id === tr.xb?.id}); after the ack: sent ${third} times`);
+  check("reconnect_after_trade", tr.xb?.d?.wood === 2 && again2?.d?.wood === 2 && third === 0, `first ${JSON.stringify(tr.xb?.d)}; back in: sent again ${!!again2} (same id ${again2?.id === tr.xb?.id}); acknowledged and in the save: sent ${third} times`);
+  // Back with a save that lost it (a browser closed before its save was kept): sent again, though acknowledged.
+  C3.close();
+  const C4 = new Client("TRc4");
+  tradeGame(C4, { ack: true });
+  await C4.join(room, C.player, { pack: { i: { berries: 4 }, m: 0, s: 1, a: [] } });
+  const lost = await C4.wait((m) => m.t === "tx" && m.id === tr.xb?.id, 3000);
+  check("lost_save_gets_trade_again", lost?.d?.wood === 2, `the trade sent again to a save without it: ${!!lost}`);
+  C4.close();
+  const C5 = new Client("TRc5");
+  tradeGame(C5, { ack: true });
+  await C5.join(room, C.player, { pack: { i: { berries: 3, wood: 2 }, m: 0, s: 1, a: [tr.xb?.id] } });
+  await C5.wait((m) => m.t === "lg", 3000);
   // A newer save that doesn't have the trade yet: counted on top; one that has it: not twice.
-  C3.send({ v: 1, t: "kt", ticket: await ticketFor(C.player, room, { pack: { i: { berries: 4 }, m: 0, s: Date.now(), a: [] } }) });
-  const k1 = await C3.wait((m) => m.t === "kk", 3000);
+  C5.send({ v: 1, t: "kt", ticket: await ticketFor(C.player, room, { pack: { i: { berries: 4 }, m: 0, s: Date.now(), a: [] } }) });
+  const k1 = await C5.wait((m) => m.t === "kk", 3000);
   await sleep(200);
-  C3.send({ v: 1, t: "kt", ticket: await ticketFor(C.player, room, { pack: { i: { berries: 3, wood: 2 }, m: 0, s: Date.now() + 10, a: [tr.xb.id] } }) });
-  const k2 = await C3.wait((m) => m.t === "kk" && m !== k1, 3000);
+  C5.send({ v: 1, t: "kt", ticket: await ticketFor(C.player, room, { pack: { i: { berries: 3, wood: 2 }, m: 0, s: Date.now() + 10, a: [tr.xb.id] } }) });
+  const k2 = await C5.wait((m) => m.t === "kk" && m !== k1, 3000);
   check("ledger_squared_with_newer_save", k1?.lg?.wood === 2 && k1?.lg?.berries === 3 && k2?.lg?.wood === 2 && k2?.lg?.berries === 3,
     `save without the trade: ${JSON.stringify(k1?.lg)}; save with it: ${JSON.stringify(k2?.lg)}`);
-  for (const c of [A, C3]) c.close();
+  for (const c of [A, C5]) c.close();
 }
 
 // Short timings (MP_TRADE_ASK_MS=3000, MP_TRADE_OPEN_MS=4000, MP_TRADE_CHECK_MS=3000): trades left alone end.

@@ -469,7 +469,7 @@ export class GameRoom {
     if (meta.phase === "playing") await this.sharedOnSeat(ws, meta);   // MP4: the shared trees, rocks and finds
     if (meta.phase === "playing") await this.combatOnSeat(ws);       // MP5: the enemies (and everyone's soldiers) there are now
     if (meta.phase === "playing") await this.buildingOnSeat(ws, meta);   // MP6: the settlement, as the room keeps it
-    if (meta.phase === "playing") await this.tradeOnSeat(ws, ticket.pid);   // MP7: your pack as the room counts it, trades not yet applied
+    if (meta.phase === "playing") await this.tradeOnSeat(ws, ticket.pid, ticket.b);   // MP7: your pack as the room counts it, trades not yet applied
     await this.ensureAlarm();
   }
 

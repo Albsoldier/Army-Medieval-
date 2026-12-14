@@ -318,11 +318,16 @@ export const TradeRoom = {
 
   // Joining (or back): the room's count of your pack, and any trade made for you
   // that your game hasn't said it applied (it applies each id once).
-  async tradeOnSeat(ws, pid) {
+  // Also any it did say it applied that the save it joined with doesn't list (that
+  // save was made before, or a browser lost it): the game skips any it already has.
+  async tradeOnSeat(ws, pid, seed = null) {
     await this.loadTrades();
     const lg = await this.ledgerOf(pid);
     this.send(ws, { t: "lg", i: lg.i });
-    for (const e of lg.j ?? []) if (!e.ack) this.send(ws, { t: "tx", id: e.id, d: e.d, again: 1, lg: lg.i });
+    const applied = seed?.a ?? null;
+    for (const e of lg.j ?? []) {
+      if (!e.ack || (applied && !applied.includes(e.id))) this.send(ws, { t: "tx", id: e.id, d: e.d, again: 1, lg: lg.i });
+    }
   },
 
   // A player gone (dropped or left): a trade they were asked into or setting up is off.

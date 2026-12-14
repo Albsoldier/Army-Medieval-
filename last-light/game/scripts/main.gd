@@ -9741,7 +9741,10 @@ func _on_js_test(args: Array) -> void:
 		"trade":
 			shared_trade.ask(int(parts[1]))
 		"accept":
-			shared_trade.accept()
+			if hud._dialog_center.visible:
+				hud._choose(0)   # (the request's own "Trade" button)
+			else:
+				shared_trade.accept()
 		"offer":
 			var d: Dictionary = shared_trade.draft.duplicate()
 			d[parts[1]] = int(parts[2])
