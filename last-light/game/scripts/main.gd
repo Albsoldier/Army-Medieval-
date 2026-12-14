@@ -9726,6 +9726,52 @@ func _on_js_test(args: Array) -> void:
 								print("NET_TEST tree %d at %d,%d" % [k, c.x, c.y])
 								return
 							found += 1
+		# MP6 (building browser test):
+		"pack":
+			player.inventory["wood"] = 80
+			player.inventory["stone"] = 30
+			player.inventory["iron"] = 6
+			if shared_building != null:
+				shared_building.refresh_ticket()   # (dev tickets carry the pack as it is now)
+			print("NET_TEST pack")
+		"spot":
+			var k := int(parts[1]) if parts.size() > 1 else 0
+			var found := 0
+			var origin := world.spawn_cell
+			for r in range(6, 200, 5):
+				for dx in range(-r, r + 1, 5):
+					for dz in [-r, r]:
+						var c := origin + Vector2i(dx, dz)
+						var clear := true
+						for oy in range(-1, 3):
+							for ox in range(-1, 2):
+								if not world.can_build(c + Vector2i(ox, oy)) or buildings.has(c + Vector2i(ox, oy)):
+									clear = false
+						if clear:
+							if found == k:
+								player.pos = world.cell_center(c + Vector2i(0, 2))
+								player.position = world.to_3d(player.pos)
+								print("NET_TEST spot %d at %d,%d" % [k, c.x, c.y])
+								return
+							found += 1
+		"build":
+			var cell := Vector2i(int(parts[2]), int(parts[3]))
+			print("NET_TEST build %s %s" % [parts[1], _try_build(parts[1], cell)])
+		"up":
+			var b: Structure = buildings.get(Vector2i(int(parts[1]), int(parts[2])))
+			if b != null:
+				print("NET_TEST up %s" % _try_upgrade(b))
+		"help":
+			var b: Structure = buildings.get(Vector2i(int(parts[1]), int(parts[2])))
+			if b != null:
+				_help_cd = 0.0
+				_help_build(b)
+		"builds":
+			var lv := []
+			for c in buildings:
+				lv.append("%d,%d:%s:%d" % [c.x, c.y, buildings[c].kind, buildings[c].level])
+			print("NET_TEST builds %d ids %d v %d %s" % [buildings.size(), shared_building.ids.size() if shared_building != null else -1,
+				int(shared_building.version) if shared_building != null else -1, " ".join(lv)])
 		"e":
 			action_cooldown = 0.0
 			_interact()

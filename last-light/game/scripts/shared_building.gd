@@ -237,7 +237,10 @@ func _on_delta(m: Dictionary) -> void:
 					_hp_told[id] = int(pair[1])
 					main.mp_building_hp(ids[id], float(pair[1]))
 	if log_lines:
-		print("NET_BUILD delta %s v%d" % [m.get("o", ""), version])
+		var row: Array = m.get("b", [])
+		var id := int(row[0]) if row.size() > 0 else int(m.get("id", 0))
+		var at: Vector2i = ids.get(id, Vector2i(int(row[2]), int(row[3])) if row.size() > 3 else Vector2i(-1, -1))
+		print("NET_BUILD delta %s id %d at %d,%d lv %d v%d" % [m.get("o", ""), id, at.x, at.y, int(m.get("lv", 0)), version])
 
 
 const REASONS := {
