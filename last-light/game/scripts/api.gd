@@ -103,7 +103,20 @@ func ensure_registered(callback: Callable) -> void:
 	if token != "":
 		callback.call(true)
 		return
-	_request(HTTPClient.METHOD_POST, "/api/players", {"name": player_name}, _on_registered.bind(callback))
+	# (one sign-up at a time: callers meanwhile wait for it, and so share one account)
+	_registering.append(callback)
+	if _registering.size() > 1:
+		return
+	_request(HTTPClient.METHOD_POST, "/api/players", {"name": player_name}, _on_registered.bind(func(ok: bool) -> void:
+		var waiting := _registering.duplicate()
+		_registering.clear()
+		for cb in waiting:
+			if cb.is_valid():
+				cb.call(ok)))
+
+
+var _registering: Array = []   # callbacks waiting for the sign-up under way
+var _dev_tried_account := false   # local development: an account tried once (MP8)
 
 
 func start_run(seed_value: int, callback: Callable) -> void:
@@ -190,6 +203,12 @@ func fetch_leaderboard(seed_value: int, callback: Callable) -> void:
 ## name in the ticket, so the room never trusts an identity the client claims.
 ## Callback receives (ok, data) with data.ticket.
 func mp_ticket(room: String, callback: Callable) -> void:
+	if mp_dev and token == "" and not _dev_tried_account:
+		# (local development: an account if the local server has a database, as a real
+		# player has; MP8's worlds list their members by account. Otherwise a dev id.)
+		_dev_tried_account = true
+		ensure_registered(func(_ok: bool) -> void: mp_ticket(room, callback))
+		return
 	if mp_dev:
 		var pid := player_id if player_id != "" else _dev_pid()
 		var body := {"name": player_name if player_name != "" else "Tester", "room": room, "pid": pid}

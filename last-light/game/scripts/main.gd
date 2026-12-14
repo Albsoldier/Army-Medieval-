@@ -9582,9 +9582,38 @@ func _setup_multiplayer() -> void:
 		mp_start("lobby", {"name": PerfOverlay.url_value("lobbyname"), "public": PerfOverlay.url_value("public") == "1",
 			"min": maxi(1, PerfOverlay.url_value("min").to_int()) if PerfOverlay.url_value("min") != "" else 1, "join_in_game": true})
 		return
+	# MP8: ?mp=1&world=new (&worldname=) makes a world and opens it; ?world=<id> opens yours.
+	var world_arg := PerfOverlay.url_value("world")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--world="):
+			world_arg = arg.trim_prefix("--world=")
+	if world_arg != "":
+		_mp_open_world_arg(world_arg)
+		return
 	if room_arg == "":
 		return   # (?mp=1 alone: the Multiplayer menu is on the title screen and the pause menu)
 	mp_start(room_arg)
+
+
+## MP8 (tests and links): makes a world ("new") or opens yours by its id, started at once.
+func _mp_open_world_arg(id: String) -> void:
+	var log_it := PerfOverlay.url_value("nettest") == "1" or "--nettest=1" in OS.get_cmdline_user_args()
+	var open_it := func(wid: String) -> void:
+		api.mp_open_world(wid, {"quick": true}, func(ok: bool, data: Dictionary) -> void:
+			if log_it:
+				print("NET_WORLDS open %s %s %s" % [wid, "ok" if ok else "failed", str(data.get("room", data.get("error", "")))])
+			if ok:
+				mp_start(str(data.get("invite", "")) if str(data.get("invite", "")) != "" else str(data.get("room", "")))
+			else:
+				hud.notify("Couldn't open that world (%s)." % str(data.get("error", "")), "warning"))
+	if id != "new":
+		open_it.call(id)
+		return
+	api.mp_new_world(PerfOverlay.url_value("worldname"), func(ok: bool, data: Dictionary) -> void:
+		if ok:
+			open_it.call(str(data.get("world", {}).get("id", "")))
+		else:
+			hud.notify("Couldn't make a world (%s)." % str(data.get("error", "")), "warning"))
 
 
 ## Starts multiplayer. "lobby" makes a lobby with `opts` (MP3: name, public, min,
