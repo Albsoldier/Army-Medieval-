@@ -10043,8 +10043,10 @@ var _mp_owners := {}   # "x,y" -> who built it (a player id), kept with your own
 
 
 ## Whether building goes through the room (a room from MP6 on, while playing).
+## Stays so while the connection is briefly lost (reconnecting): building then
+## waits for the room ("Not connected"), never falls back to your own world.
 func mp6() -> bool:
-	return shared_building != null and shared_building.active()
+	return shared_building != null and shared_building.supported
 
 
 ## The host's game: [can it come down, why not, what's inside].
