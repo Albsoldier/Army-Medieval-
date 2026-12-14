@@ -331,6 +331,9 @@ All local (a `wrangler dev --local` room server). None against the live Worker.
   - **Late answers dropped:** some answers took over 15 s on these very slow pages, and the game had given up on them. A late yes wouldn't have charged the player. The game now waits up to 3 minutes; the room always answers.
   - **The host's check timed out:** the host's page missed the room's 10 s limit for its check, so that is now 20 s.
   - **Test:** its screenshot step no longer fails the run.
+- **Building while reconnecting (found by the second 8-player run):**
+  - The host's page stalled long enough for the room to drop its connection. While it reconnected, building went the single-player way: the wall went up only in that game, outside the room's record.
+  - Now, once a room keeps the settlement, building, improving, helping and patching up always go to the room. While reconnecting they're refused ("Not connected to the room"), never done locally.
 
 ## 10. Known limitations and remaining blockers
 
