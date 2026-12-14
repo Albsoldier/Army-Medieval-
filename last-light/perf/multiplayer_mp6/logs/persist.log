@@ -1,0 +1,4 @@
+MP_TEST persist_part1 PASS room EMAMT5: 3 buildings, wall 3 under work
+MP_TEST_DONE 1/1
+MP_TEST persist_after_restart PASS welcome; 3/3 buildings back; the wall's work to level 2 (11.6 s left)
+MP_TEST_DONE 1/1

@@ -224,7 +224,8 @@ func _part_host() -> void:
 	var torch_id := int(m.shared_building.id_at(cells[1]))
 	m._remove_structure(cells[1])
 	var gone := await _until(func(): return _msgs(g, "bd").any(func(x): return x["o"] == "x" and int(x["id"]) == torch_id and int(x.get("ds", 0)) == 1), 5.0)
-	_check(gone and not m.shared_building.ids.has(torch_id), "destroyed_in_host_game_gone_for_all", "the guest was told %s" % gone)
+	var forgot := await _until(func(): return not m.shared_building.ids.has(torch_id), 5.0)   # (the host's game hears it a frame or so later)
+	_check(gone and forgot, "destroyed_in_host_game_gone_for_all", "the guest was told %s" % gone)
 	# The host's save keeps the settlement, and who built what.
 	await _stand(g, cells[4])
 	r = _bb(g, {"o": "b", "k": "wood_wall", "c": [cells[4].x, cells[4].y], "f": 0})

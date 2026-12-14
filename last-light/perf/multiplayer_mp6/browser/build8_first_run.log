@@ -1,0 +1,16 @@
+354s everyone_has_room_settlement PASS true,true,true,true,true,true,true,true
+582s everyone_builds_seen_by_all FAIL answers 0,0,1,1,0,1,1,0; walls seen by each 0,7,7,7,7,7,7,7 of 8; same ids everywhere false (,,,,,,,); answers p50 15570 ms, max 16126 ms; all seen in 136.2 s (software-rendered pages)
+page.screenshot: Timeout 120000ms exceeded.
+Call log:
+[2m  - taking page screenshot[22m
+[2m  - waiting for fonts to load...[22m
+[2m  - fonts loaded[22m
+
+    at /home/user/army-medieval-/last-light/perf/run_mp_build_test.cjs:80:23 {
+  log: [
+    '  - taking page screenshot',
+    '  - waiting for fonts to load...',
+    '  - fonts loaded'
+  ],
+  name: 'TimeoutError'
+}

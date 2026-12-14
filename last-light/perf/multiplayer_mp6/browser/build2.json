@@ -1,0 +1,83 @@
+{
+ "players": 2,
+ "steps": {
+  "everyone_has_room_settlement": true,
+  "everyone_builds_seen_by_all": true,
+  "upgrade_and_help_seen_by_all": true,
+  "refresh_same_settlement": true
+ },
+ "timeline": [
+  "64s everyone_has_room_settlement PASS true,true",
+  "83s everyone_builds_seen_by_all PASS answers 1,1; walls seen by each 2,2 of 2; same ids everywhere true (1,2); answers p50 4912 ms, max 4912 ms; all seen in 11.2 s (software-rendered pages)",
+  "110s upgrade_and_help_seen_by_all PASS work seen by all true; level 2 seen by all true",
+  "141s refresh_same_settlement PASS back true; ids 2 (host's 2); buildings shown 2; the improved wall at level 2 true; 29.9 s from reload"
+ ],
+ "room": "CF4CRR",
+ "build_seen_by_all_s": 11.236,
+ "answer_ms": {
+  "n": 2,
+  "p50": 4912,
+  "max": 4912
+ },
+ "refresh_ms": 29854,
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 5,
+ "build_lines": [
+  [
+   "34s NET_BUILD sent the settlement: 8 bytes",
+   "36s NET_BUILD snapshot v1: 0 buildings (from dev-8bca75)",
+   "65s NET_TEST pack",
+   "66s NET_TEST spot 0 at 506,506",
+   "72s NET_TEST build wood_wall true",
+   "73s NET_BUILD b wood_wall refused: not_enough",
+   "81s NET_BUILD b wood_wall ok (3828 ms)",
+   "81s NET_BUILD delta a id 1 at 506,506 lv 0 v2",
+   "83s NET_BUILD delta a id 2 at 506,518 lv 0 v3",
+   "95s NET_BUILD delta w id 2 at 506,518 lv 0 v4",
+   "99s NET_BUILD delta w id 2 at 506,518 lv 0 v5",
+   "100s NET_BUILD delta w id 2 at 506,518 lv 0 v6",
+   "103s NET_BUILD delta w id 2 at 506,518 lv 0 v7",
+   "104s NET_BUILD delta w id 2 at 506,518 lv 0 v8",
+   "106s NET_BUILD delta w id 2 at 506,518 lv 0 v9",
+   "107s NET_BUILD delta w id 2 at 506,518 lv 0 v10",
+   "108s NET_BUILD delta w id 2 at 506,518 lv 0 v11",
+   "109s NET_BUILD delta l id 2 at 506,518 lv 2 v12",
+   "111s NET_TEST builds 2 ids 2 v 12 506,506:wood_wall:1 506,518:wood_wall:2"
+  ],
+  [
+   "64s NET_BUILD snapshot v1: 0 buildings (from dev-8bca75)",
+   "65s NET_TEST pack",
+   "67s NET_TEST spot 1 at 506,518",
+   "72s NET_TEST build wood_wall true",
+   "74s NET_BUILD b wood_wall refused: not_enough",
+   "79s NET_BUILD delta a id 1 at 506,506 lv 0 v2",
+   "83s NET_BUILD b wood_wall ok (4912 ms)",
+   "83s NET_BUILD delta a id 2 at 506,518 lv 0 v3",
+   "94s NET_TEST up true",
+   "95s NET_BUILD u wood_wall ok (1201 ms)",
+   "97s NET_BUILD delta w id 2 at 506,518 lv 0 v4",
+   "99s NET_BUILD h wood_wall ok (1349 ms)",
+   "101s NET_BUILD delta w id 2 at 506,518 lv 0 v5",
+   "102s NET_BUILD h wood_wall ok (2413 ms)",
+   "102s NET_BUILD delta w id 2 at 506,518 lv 0 v6",
+   "102s NET_BUILD h wood_wall ok (1164 ms)",
+   "102s NET_BUILD delta w id 2 at 506,518 lv 0 v7",
+   "103s NET_BUILD h wood_wall ok (1334 ms)",
+   "103s NET_BUILD delta w id 2 at 506,518 lv 0 v8",
+   "104s NET_BUILD h wood_wall ok (1405 ms)",
+   "106s NET_BUILD delta w id 2 at 506,518 lv 0 v9",
+   "106s NET_BUILD h wood_wall ok (1430 ms)",
+   "106s NET_BUILD delta w id 2 at 506,518 lv 0 v10",
+   "107s NET_BUILD h wood_wall ok (1261 ms)",
+   "107s NET_BUILD delta w id 2 at 506,518 lv 0 v11",
+   "110s NET_BUILD h wood_wall ok (2805 ms)",
+   "110s NET_BUILD delta l id 2 at 506,518 lv 2 v12",
+   "137s NET_BUILD snapshot v12: 2 buildings (from dev-8bca75)",
+   "141s NET_TEST builds 2 ids 2 v 12 506,506:wood_wall:1 506,518:wood_wall:2"
+  ]
+ ],
+ "ok": true
+}

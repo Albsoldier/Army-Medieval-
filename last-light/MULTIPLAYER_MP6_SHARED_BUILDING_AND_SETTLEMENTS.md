@@ -255,7 +255,7 @@ Each building message runs inside `blockConcurrencyWhile`, the same as MP3 seati
 
 So a build costs about 72 bytes up from the asker, about 104 bytes between the room and the host's game, and 99 bytes to each player (plus 60 to the asker). With 8 players, one build is about 0.9 KB of traffic in all.
 
-**Room answer times** (local, Node clients, everyone building at once):
+**Room answer times** (local, Node clients, everyone building at once; results in `perf/multiplayer_mp6/local.json`):
 
 | Players | Answer p50 | Answer max | Whole record to everyone on start |
 |---|---|---|---|
@@ -280,14 +280,24 @@ All local (a `wrangler dev --local` room server). None against the live Worker.
 | Server unit tests (`npm test`; 8 new for MP6) | 73/73 |
 | Room scenarios, MP1–MP6 (`mp-load-test.mjs`, everything) | 174/174 |
 | Room restart: build, stop the server, start it again, rejoin | 2/2: 3/3 buildings back, the wall's work still under way (11.6 s left) |
-| Game test as host and as guest (`settlement_test.gd`, new) | 15/15 |
+| Game test as host and as guest (`settlement_test.gd`, new) | 15/15 (on the final code twice; one earlier run 14/15 from a timing race in the test itself, fixed) |
 | MP2 shared-settlement test (`shared_test.gd`, updated) | 13/13 |
 | MP5 combat, MP4 shared world, MP1 network, MP2 sync, MP3 lobby tests | 14/14, 15/15, 10/10, 24/24, 14/14 |
 | Building tests: 14A, 14B walk-in, 14C upgrades, 14D defences, 14D wall-walk, 14E production | 21/21, 103/103, 43/43, 10/10, 12/12, 5/5 |
 | Dialogue, objectives, progression | 13/13, 38/38, 61/61 |
 | Smoke test, single player and multiplayer with no server | 396/396 each |
 | Browsers, MP4 gather, MP5 combat, MP3 lobby (2 players) | all steps passed |
-| Browsers, building (new), 2 / 4 / 8 players | BROWSER_ROWS |
+| Browsers, building (new), 2 / 4 players | every step passed (three times each across the runs) |
+| Browsers, building (new), 8 players | **failed on this machine** (below) |
+
+**The 8-player browser run:**
+- **Setup:** eight software-rendered browsers on 4 cores ran at about one frame every 2–3 seconds.
+- **What passed:** players 2–8 all built their walls through the room, and each saw the same 7 walls with the same ids. Answers took 10–37 s on these pages.
+- **Where it fails:** the host's page fell so far behind that the room timed out its connection. While it was away, its own build was refused. In the last run it was refused with "Not connected": once the room keeps the settlement, building no longer falls back to the single-player rules (the fix above). The host's page didn't come back in time to see the others' walls, so the remaining steps fail with it.
+- **What this does and doesn't show:**
+  - Eight players building at once is shown at the room level (8/8 above, with Node clients).
+  - In browsers it isn't shown on this machine. On real machines each player renders on their own computer.
+- **Logs:** `perf/multiplayer_mp6/browser/build8.json` (last run), `build8_first_rerun.json` and `build8_first_run.log`.
 
 **The room scenarios for this phase:**
 - **2, 4 and 8 players:**
