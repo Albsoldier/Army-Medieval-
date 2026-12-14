@@ -290,6 +290,7 @@ const NetDebug = preload("res://scripts/hud_netdebug.gd")
 const RemotePlayers = preload("res://scripts/remote_players.gd")   # MP2
 const SharedWorld = preload("res://scripts/shared_world.gd")       # MP2
 const SharedBuilding = preload("res://scripts/shared_building.gd")   # MP6
+const SharedTrade = preload("res://scripts/shared_trade.gd")         # MP7
 const SharedProps = preload("res://scripts/shared_props.gd")       # MP4
 const SharedCombat = preload("res://scripts/shared_combat.gd")     # MP5
 const LobbyUI = preload("res://scripts/lobby_ui.gd")               # MP3: the multiplayer menus
@@ -9202,6 +9203,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		"facings": _export_facings() if use_build_system else _facings_raw,   # Phase 14A (buildings turned with R)
 		"upgrades": _export_upgrades() if use_upgrades else _upgrades_raw,   # Phase 14C
 		"mp_owners": _mp_owners.duplicate(),   # MP6: who built what in a shared session (player ids)
+		"mp_trades": mp_trades.duplicate(),    # MP7: trades and gifts applied to your pack (so none is applied twice)
 		"soldiers": _export_soldiers(),
 		"army_mode": army_mode,
 		"formation": formation,
@@ -9370,6 +9372,10 @@ func _apply_save(save: Dictionary) -> bool:
 	# Phase 14A: facings ("x,y": quarter turns; none in saves from before 14A: as before).
 	_facings_raw = save.get("facings", null)
 	_mp_owners = save.get("mp_owners", {}) if typeof(save.get("mp_owners", {})) == TYPE_DICTIONARY else {}   # MP6
+	mp_trades = []   # MP7
+	for x in save.get("mp_trades", []) if typeof(save.get("mp_trades", [])) == TYPE_ARRAY else []:
+		if typeof(x) == TYPE_STRING and mp_trades.size() < 16:
+			mp_trades.append(x)
 	var facings: Dictionary = _facings_raw if typeof(_facings_raw) == TYPE_DICTIONARY else {}
 	# Phase 14B: the save keeps each building's own tile, as always. Those you
 	# walk into spread over the tiles round it once the rest stand (so a wall
@@ -9622,12 +9628,17 @@ func mp_start(room_arg: String, opts: Dictionary = {}) -> void:
 	add_child(shared_building)
 	shared_building.attach(net, self)
 	shared_building.log_lines = _net_log
+	shared_trade = SharedTrade.new()
+	shared_trade.name = "SharedTrade"
+	add_child(shared_trade)
+	shared_trade.attach(net, self)
+	shared_trade.log_lines = _net_log
 	api.dev_pack_fn = func() -> Dictionary:   # MP6: local development only (a real ticket's pack is read from the cloud save)
 		var inv := {}
 		for item in player.inventory:
 			if int(player.inventory[item]) > 0:
 				inv[item] = int(player.inventory[item])
-		return {"i": inv, "m": prog.rank("mender") if use_progression else 0, "s": int(Time.get_unix_time_from_system() * 1000.0)}
+		return {"i": inv, "m": prog.rank("mender") if use_progression else 0, "s": int(Time.get_unix_time_from_system() * 1000.0), "a": mp_trades.duplicate()}
 	api.dev_kit_fn = func() -> Dictionary:   # MP4: local development only (a real ticket's kit is read from the cloud save)
 		return {"a": 1 if player.owns("axe") else 0, "p": 1 if player.owns("pickaxe") else 0,
 			"w": prog.rank("woodcutter") if use_progression else 0, "q": prog.rank("quarryman") if use_progression else 0,
@@ -9726,6 +9737,21 @@ func _on_js_test(args: Array) -> void:
 								print("NET_TEST tree %d at %d,%d" % [k, c.x, c.y])
 								return
 							found += 1
+		# MP7 (trading browser test): trade <seat>, accept, offer <item> <n>, confirm, give <seat> <item> <n>, inv7
+		"trade":
+			shared_trade.ask(int(parts[1]))
+		"accept":
+			shared_trade.accept()
+		"offer":
+			var d: Dictionary = shared_trade.draft.duplicate()
+			d[parts[1]] = int(parts[2])
+			shared_trade._set_offer(d)
+		"confirm":
+			shared_trade.confirm()
+		"give":
+			shared_trade.give(int(parts[1]), {parts[2]: int(parts[3])})
+		"inv7":
+			print("NET_TEST inv7 %s room %s trades %s" % [JSON.stringify(player.inventory), JSON.stringify(shared_trade.room_count), JSON.stringify(mp_trades)])
 		# MP6 (building browser test):
 		"pack":
 			player.inventory["wood"] = 80
@@ -10039,6 +10065,8 @@ func mp_check_build(kind: String, cell: Vector2i, facing: int) -> String:
 # ---------- MP6: the shared settlement, kept by the room (shared_building.gd) ----------
 
 var shared_building: Node = null
+var shared_trade: Node = null   # MP7: trading and giving (shared_trade.gd)
+var mp_trades: Array = []       # MP7: the trades and gifts applied to your pack (their ids, the last 16), saved
 var _mp_owners := {}   # "x,y" -> who built it (a player id), kept with your own settlement
 
 

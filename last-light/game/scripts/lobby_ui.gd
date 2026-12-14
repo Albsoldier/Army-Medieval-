@@ -259,6 +259,7 @@ func lobby_model() -> Dictionary:
 	var sub := "%s lobby · %d of %d · %s" % ["Public" if int(lb.get("pv", 0)) == 1 else "Private", here, int(lb.get("max", 8)),
 		"started" if playing else ("ready to start" if can_start else "needs %d to start" % mn if here < mn else "waiting for everyone to be ready")]
 	return {"name": str(lb.get("name", "Lobby")), "subtitle": sub, "players": players, "is_host": is_host, "playing": playing,
+		"trade": main.shared_trade != null and main.shared_trade.supported,   # MP7: Trade and Give beside each player
 		"count_text": "Players (%d of %d)%s" % [players.size(), int(lb.get("max", 8)), "" if playing else ", %d ready" % ready],
 		"invite": net.invite_code() if net != null else "",
 		"invite_label": ("Invitation · lasts %s more" % _hours(left)) if left > 0 and net != null and net.invite_code() != "" else "Invitation",
@@ -392,6 +393,14 @@ func on_action(a: String) -> void:
 				net.kick(int(a.trim_prefix("lb_kick:")))
 			elif a.begins_with("lb_host:") and net != null:
 				net.hand_over(int(a.trim_prefix("lb_host:")))
+			elif a.begins_with("lb_trade:") and main.shared_trade != null:   # MP7
+				main.hud.hide_menu()
+				screen = ""
+				main.shared_trade.ask(int(a.trim_prefix("lb_trade:")))
+			elif a.begins_with("lb_give:") and main.shared_trade != null:
+				main.hud.hide_menu()
+				screen = ""
+				main.shared_trade.open_gift(int(a.trim_prefix("lb_give:")))
 
 
 var _wait_text := ""
