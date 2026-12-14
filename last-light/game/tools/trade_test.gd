@@ -105,6 +105,15 @@ func _tw(c: NetClient, pred: Callable) -> Dictionary:
 	return _msgs(c, "tw").filter(pred).back() if ok else {}
 
 
+## A new game (as a reopened tab: it reads the save on disk) back in the same room. Returns [game].
+func _rejoin(room_code: String) -> Array:
+	var g := await _game()
+	g.mp_start(room_code)
+	await _until(func(): return g.net.is_joined() and g.shared_trade.supported, 15.0)
+	await _until(func(): return false, 2.5)   # (any exchange the room sends again arrives)
+	return [g]
+
+
 func _run() -> void:
 	var probe: Api = Api.new()
 	root.add_child(probe)
@@ -137,6 +146,9 @@ func _run() -> void:
 	_tr(p, {"t": "tr", "o": "accept", "id": int(asked.get("id", 0))})
 	var opened := await _until(func(): return m.hud.is_inventory_open() and str(m.shared_trade.trade.get("st", "")) == "open", 8.0)
 	_check(not asked.is_empty() and opened, "ask_accept_screen_opens", "asked %s; screen open %s" % [not asked.is_empty(), opened])
+	# (the save as it is before any exchange: for the stale-save case at the end)
+	m.save_game()
+	var stale: Dictionary = SaveGame.read()
 	# 2. Offers through the screen; both confirm; the room checks the game; the exchange.
 	var id := int(asked.get("id", 0))
 	m.shared_trade._on_screen("move:in:wood:5")
@@ -208,9 +220,52 @@ func _run() -> void:
 		m.shared_trade.stats["last_refusal"], JSON.stringify(m.shared_trade.room_count) + " errors " + str(m.net.stats["errors"])])
 	m.shared_trade.cancel()
 	await _until(func(): return false, 0.5)
-	p.leave()
-	m.net.leave()
+	# 9. Back in with a save that's up to date, stale (from before any exchange) or
+	# empty (lost): the room sends again what the save doesn't list; each exchange
+	# is applied exactly once, whatever the save. (The game is closed abruptly each
+	# time, as a closed tab is: its seat is kept for its return.)
+	m.save_game()
+	var room_code: String = m.net.room
+	var trades_now: Array = m.mp_trades.duplicate()
+	var cur_inv := {"wood": m.player.count("wood"), "iron": m.player.count("iron"), "berries": m.player.count("berries")}
 	m.queue_free()
+	await _until(func(): return false, 1.0)
+	var r1: Array = await _rejoin(room_code)
+	var g1: Node = r1[0]
+	_check(int(g1.shared_trade.stats["applied"]) == 0 and g1.player.count("wood") == int(cur_inv["wood"]) and g1.player.count("iron") == int(cur_inv["iron"])
+		and g1.player.count("berries") == int(cur_inv["berries"]), "rejoin_with_current_save_nothing_again",
+		"applied again %d; wood %d iron %d berries %d (as before: %s)" % [int(g1.shared_trade.stats["applied"]), g1.player.count("wood"), g1.player.count("iron"), g1.player.count("berries"), cur_inv])
+	g1.queue_free()
+	await _until(func(): return false, 1.0)
+	SaveGame.write(stale)
+	var r2: Array = await _rejoin(room_code)
+	var g2: Node = r2[0]
+	var exp_wood := int(stale["player"]["inventory"].get("wood", 0)) - 5
+	var exp_iron := int(stale["player"]["inventory"].get("iron", 0)) + 2
+	var exp_berries := int(stale["player"]["inventory"].get("berries", 0)) + 3
+	_check(int(g2.shared_trade.stats["applied"]) == trades_now.size() and g2.player.count("wood") == exp_wood and g2.player.count("iron") == exp_iron
+		and g2.player.count("berries") == exp_berries and g2.mp_trades.size() == trades_now.size(), "rejoin_with_stale_save_each_once",
+		"applied %d of %d; wood %d (want %d), iron %d (want %d), berries %d (want %d)" % [int(g2.shared_trade.stats["applied"]), trades_now.size(),
+		g2.player.count("wood"), exp_wood, g2.player.count("iron"), exp_iron, g2.player.count("berries"), exp_berries])
+	g2.save_game()
+	g2.queue_free()
+	await _until(func(): return false, 1.0)
+	var r3: Array = await _rejoin(room_code)
+	var g3: Node = r3[0]
+	_check(int(g3.shared_trade.stats["applied"]) == 0 and g3.player.count("iron") == exp_iron, "and_again_nothing_twice",
+		"applied again %d; iron %d" % [int(g3.shared_trade.stats["applied"]), g3.player.count("iron")])
+	g3.queue_free()
+	await _until(func(): return false, 1.0)
+	SaveGame.erase()
+	var r4: Array = await _rejoin(room_code)
+	var g4: Node = r4[0]
+	_check(int(g4.shared_trade.stats["applied"]) == trades_now.size() and g4.player.count("iron") == 2 and g4.player.count("berries") == 3
+		and g4.player.count("wood") == 0, "rejoin_with_empty_save_each_once",
+		"applied %d; a new pack plus each exchange once: wood %d (the 5 given can't go below 0), iron %d, berries %d" % [int(g4.shared_trade.stats["applied"]),
+		g4.player.count("wood"), g4.player.count("iron"), g4.player.count("berries")])
+	g4.queue_free()
+	await _until(func(): return false, 0.5)
+	p.leave()
 	await _until(func(): return false, 0.5)
 	SaveGame.erase()
 	print("TRADE_TEST_DONE %d/%d" % [passed, total])
