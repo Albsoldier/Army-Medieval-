@@ -10254,9 +10254,30 @@ func mp_save_for_room() -> void:
 func _hook_page_unload() -> void:
 	if not OS.has_feature("web"):
 		return
+	if PerfOverlay.url_value("savetest") == "1":
+		# The save reliability browser test only (perf/run_save_test.cjs): window.llSave("set wood 5"), ("save"), ("inv").
+		_js_save_test = JavaScriptBridge.create_callback(_on_js_save_test)
+		JavaScriptBridge.get_interface("window").llSave = _js_save_test
 	_js_save_callback = JavaScriptBridge.create_callback(_on_page_hidden)
 	JavaScriptBridge.get_interface("window").addEventListener("pagehide", _js_save_callback)
 	JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _js_save_callback)
+
+
+var _js_save_test: Variant = null
+func _on_js_save_test(args: Array) -> void:
+	var parts := (str(args[0]) if not args.is_empty() else "").split(" ")
+	match parts[0]:
+		"set":
+			player.inventory[parts[1]] = int(parts[2])
+			print("SAVE_TEST set %s %d" % [parts[1], int(parts[2])])
+		"save":
+			save_game()
+			print("SAVE_TEST saved at %.3f" % float(_last_save.get("saved_at", 0.0)))
+		"inv":
+			var disk := SaveGame.read()
+			print("SAVE_TEST inv mem %s disk %s at %.3f trades %s started %s resumed %s" % [JSON.stringify(player.inventory.get("wood", 0)),
+				JSON.stringify(disk.get("player", {}).get("inventory", {}).get("wood", -1)), float(disk.get("saved_at", 0.0)),
+				JSON.stringify(mp_trades), started, _resumed])
 
 
 func _on_page_hidden(_args: Array) -> void:
