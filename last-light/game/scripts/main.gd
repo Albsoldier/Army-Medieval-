@@ -10261,6 +10261,9 @@ func _hook_page_unload() -> void:
 	_js_save_callback = JavaScriptBridge.create_callback(_on_page_hidden)
 	JavaScriptBridge.get_interface("window").addEventListener("pagehide", _js_save_callback)
 	JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _js_save_callback)
+	# (a closed tab: "beforeunload" comes first, and is the one every browser sends;
+	# the save it makes is kept at once, in localStorage: save_game.gd)
+	JavaScriptBridge.get_interface("window").addEventListener("beforeunload", _js_save_callback)
 
 
 var _js_save_test: Variant = null
@@ -10295,6 +10298,7 @@ func _exit_tree() -> void:
 	if _js_save_callback != null:
 		JavaScriptBridge.get_interface("window").removeEventListener("pagehide", _js_save_callback)
 		JavaScriptBridge.get_interface("document").removeEventListener("visibilitychange", _js_save_callback)
+		JavaScriptBridge.get_interface("window").removeEventListener("beforeunload", _js_save_callback)
 		_js_save_callback = null
 
 

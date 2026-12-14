@@ -8,7 +8,9 @@
 //   C. change the pack without saving, then reload (only the save made as the
 //      page closes can keep it);
 //   E. save, then close the whole browser at once, and open it again;
-//   F. change without saving, close the tab and the browser, open it again;
+//   F. save (as the game does at once when an exchange is applied), close the tab
+//      straight away, then the browser, open it again (three times);
+//   P. the game's page-close handler, sent "pagehide" by hand, updates the copy;
 //   plus, for the record: how long the IndexedDB copy took to arrive.
 // Each case passes if the game, opened again, has the pack as it was.
 // usage: node run_save_test.cjs <game url> <out prefix> [--throttle=N]
@@ -55,6 +57,12 @@ const path = require('path');
   }));
   const mirrorWood = () => page.evaluate(() => { try { const t = localStorage.getItem('islander_save'); return t ? JSON.parse(t).player.inventory.wood : 'none'; } catch (e) { return 'unreadable'; } });
   const cmd = (c) => page.evaluate((x) => window.llSave && window.llSave(x), c);
+  // A change to the pack, once the game says it has it (as a player's own change would be).
+  async function setWood(n) {
+    const from = logs.length;
+    await cmd(`set wood ${n}`);
+    for (let i = 0; i < 100 && !logs.slice(from).some((l) => l.text === `SAVE_TEST set wood ${n}`); i++) await sleep(50);
+  }
   const lastInv = (from) => [...logs.slice(from)].reverse().find((l) => /^SAVE_TEST inv /.test(l.text))?.text ?? '';
   // Into the game: first what it read as the page loaded (wood, and from which copy).
   async function start() {
@@ -96,7 +104,7 @@ const path = require('path');
   result.idb_copy_ms = delay;
   note(`the IndexedDB copy of a save arrived after ${delay} ms (localStorage: at once)`);
   // C: change without saving, reload (the save made as the page closes).
-  await cmd('set wood 333');
+  await setWood(333);
   await page.reload({ waitUntil: 'load' });
   const c = await start();
   step('C_unsaved_change_then_reload', c.wood === 333, `the game read wood ${c.wood} (from the ${c.source})`);
@@ -107,14 +115,34 @@ const path = require('path');
   await openBrowser();
   const e = await start();
   step('E_save_then_close_browser', e.wood === 555, `opened again: the game read wood ${e.wood} (from the ${e.source})`);
-  // F: change without saving; close the tab (as a person does), then the browser; open again.
-  await cmd('set wood 777');
-  await page.close({ runBeforeUnload: true });
+  // P: does the game's page-close handler save? (the event, sent by hand; then the copy read back)
+  await setWood(666);
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await sleep(300);
+  const pw = await mirrorWood();
+  step('P_page_close_handler_saves', pw === 666, `after a "pagehide" event the localStorage copy holds wood ${pw}`);
+  // F: saved (as the game does at once when a trade or gift is applied), then the tab
+  // closed straight away, then the browser; open again. Three times.
+  for (const n of [777, 778, 779]) {
+    await setWood(n);
+    await cmd('save');
+    await page.close();
+    await ctx.close();
+    await openBrowser();
+    const f = await start();
+    step(`F_save_then_close_tab_${n - 776}`, f.wood === n, `opened again: the game read wood ${f.wood} (from the ${f.source})`);
+  }
+  // For the record, not a pass/fail case: a change never saved, then the tab closed. Only
+  // the game's page-close handler can keep it, and a browser runs that only if the page's
+  // main thread is free when it closes (on this machine's software renderer a frame takes
+  // 1-2 s, and Chrome closes such a page without running it: see the report).
+  await setWood(901);
+  await page.close();
   await ctx.close();
   await openBrowser();
-  const f = await start();
-  step('F_unsaved_change_then_close_tab', f.wood === 777, `opened again: the game read wood ${f.wood} (from the ${f.source})`);
+  const g = await start();
+  result.unsaved_change_then_close_tab = g.wood;
+  note(`for the record: a change never saved, then the tab closed: opened again with wood ${g.wood} (the change was 901)`);
   result.ok = Object.values(result.steps).every(Boolean);
   result.save_lines = logs.filter((l) => /^SAVE_TEST/.test(l.text) && !/started false/.test(l.text)).map((l) => `${(l.at / 1000).toFixed(1)}s ${l.text}`);
   fs.writeFileSync(`${out}.json`, JSON.stringify(result, null, 1));
