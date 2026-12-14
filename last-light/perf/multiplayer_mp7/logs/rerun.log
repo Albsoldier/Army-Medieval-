@@ -1,0 +1,7 @@
+short MP_TEST_DONE 6/6
+Terminated
+api 500
+browser trade 2 2 {"ok":false,"steps":{"everyone_joined":true,"pairs_trade_at_once":true,"gift":true,"refresh_keeps_trade":false}}
+browser trade 4 0 {"ok":true,"steps":{"everyone_joined":true,"pairs_trade_at_once":true,"gift":true,"refresh_keeps_trade":true}}
+browser trade 8 2 {"ok":false,"steps":{"everyone_joined":true,"pairs_trade_at_once":false,"gift":false,"refresh_keeps_trade":false}}
+RERUN_DONE

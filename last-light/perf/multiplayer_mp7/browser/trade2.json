@@ -1,0 +1,41 @@
+{
+ "players": 2,
+ "steps": {
+  "everyone_joined": true,
+  "pairs_trade_at_once": true,
+  "gift": true,
+  "refresh_keeps_trade": false
+ },
+ "timeline": [
+  "55s everyone_joined PASS true,true",
+  "84s pairs_trade_at_once PASS 1 trades: packs right true; applied once each 1/1; all done in 20.6 s (software-rendered pages)",
+  "93s gift PASS received true",
+  "128s refresh_keeps_trade FAIL after reload: wood 5, iron 0; exchanges the room sent again and the game applied (its save didn't list them) 2; 25.3 s"
+ ],
+ "room": "EPKAZU",
+ "trade_done_s": 20.557,
+ "refresh_ms": 25290,
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 5,
+ "trade_lines": [
+  [
+   "56s NET_TEST pack",
+   "80s NET_TRADE applied EPKAZU.1 {\"iron\":2.0,\"wood\":-5.0}",
+   "83s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"EPKAZU.1\"]",
+   "93s NET_TRADE applied EPKAZU.2 {\"iron\":1.0}"
+  ],
+  [
+   "56s NET_TEST pack",
+   "82s NET_TRADE applied EPKAZU.1 {\"iron\":-2.0,\"wood\":5.0}",
+   "84s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"EPKAZU.1\"]",
+   "93s NET_TRADE applied EPKAZU.2 {\"iron\":-1.0}",
+   "125s NET_TRADE applied EPKAZU.1 {\"iron\":-2.0,\"wood\":5.0}",
+   "125s NET_TRADE applied EPKAZU.2 {\"iron\":-1.0}",
+   "128s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":0,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":0,\"wheat\":0,\"wood\":5} room {\"iron\":0.0,\"wood\":5.0} trades [\"EPKAZU.1\",\"EPKAZU.2\"]"
+  ]
+ ],
+ "ok": false
+}

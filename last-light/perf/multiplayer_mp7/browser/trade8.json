@@ -1,0 +1,65 @@
+{
+ "players": 8,
+ "steps": {
+  "everyone_joined": true,
+  "pairs_trade_at_once": false,
+  "gift": false,
+  "refresh_keeps_trade": false
+ },
+ "timeline": [
+  "279s everyone_joined PASS true,true,true,true,true,true,true,true",
+  "904s pairs_trade_at_once FAIL 4 trades: packs right false,true,true,true; applied once each 0/0,1/1,1/1,1/1; all done in 540.9 s (software-rendered pages)",
+  "1331s gift FAIL received false",
+  "1413s refresh_keeps_trade FAIL after reload: wood 80, iron 6; exchanges the room sent again and the game applied (its save didn't list them) 0; 71.5 s"
+ ],
+ "room": "73K546",
+ "trade_done_s": 540.876,
+ "refresh_ms": 71512,
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 17,
+ "trade_lines": [
+  [
+   "294s NET_TEST pack",
+   "877s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":6,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":80} room {} trades []"
+  ],
+  [
+   "297s NET_TEST pack",
+   "881s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":6,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":80} room {\"iron\":6.0,\"stone\":30.0,\"wood\":80.0} trades []",
+   "1413s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":6,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":80} room {\"iron\":6.0,\"stone\":30.0,\"wood\":80.0} trades []"
+  ],
+  [
+   "297s NET_TEST pack",
+   "465s NET_TRADE applied 73K546.2 {\"iron\":2.0,\"wood\":-5.0}",
+   "883s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"73K546.2\"]"
+  ],
+  [
+   "298s NET_TEST pack",
+   "461s NET_TRADE applied 73K546.2 {\"iron\":-2.0,\"wood\":5.0}",
+   "887s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"73K546.2\"]"
+  ],
+  [
+   "302s NET_TEST pack",
+   "465s NET_TRADE applied 73K546.3 {\"iron\":2.0,\"wood\":-5.0}",
+   "891s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"73K546.3\"]"
+  ],
+  [
+   "302s NET_TEST pack",
+   "468s NET_TRADE applied 73K546.3 {\"iron\":-2.0,\"wood\":5.0}",
+   "896s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"73K546.3\"]"
+  ],
+  [
+   "305s NET_TEST pack",
+   "472s NET_TRADE applied 73K546.4 {\"iron\":2.0,\"wood\":-5.0}",
+   "900s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"73K546.4\"]"
+  ],
+  [
+   "306s NET_TEST pack",
+   "470s NET_TRADE applied 73K546.4 {\"iron\":-2.0,\"wood\":5.0}",
+   "904s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"73K546.4\"]"
+  ]
+ ],
+ "ok": false
+}

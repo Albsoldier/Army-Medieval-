@@ -184,11 +184,13 @@ The game already has cooperative sharing: guests use the host's chests (MP4), an
 **Message sizes:**
 - Requests are about 60–110 bytes; a trade's state, sent to its two parties only, is about 200 bytes.
 - An exchange is about 150 bytes to each party.
+- A whole trade, counting every message both players sent and received, was about 3.1–3.7 KB in the measurement window (which also held one gift).
 - Results are in `perf/multiplayer_mp7/local.json` (`trade_2`/`_4`/`_8`).
 
 **Room timings** (local, Node clients):
-- Pairs trading at once complete in about 180 ms from the second confirmation, at 2, 4 and 8 players.
+- Pairs trading at once complete about 175–190 ms after the confirmations are sent (p50: 175 ms with 2 players, 180 ms with 4, 190 ms with 8).
 - Almost all of that is the test's own 170 ms gap between one player's two requests. Locally the exchange itself takes a few milliseconds.
+- In browsers on this machine's software renderer, a whole trade took 16–24 s, because the pages ran at under one frame a second.
 
 **Nothing new per frame:** messages are sent only when a player acts. Other players in the room receive nothing about a trade they're not in.
 
@@ -198,7 +200,74 @@ The game already has cooperative sharing: guests use the host's chests (MP4), an
 
 ## 10. Automated test results
 
-RESULTS_TESTS
+All local (a `wrangler dev --local` room server); none against the live Worker.
+
+| Suite | Result |
+|---|---|
+| Server unit tests (`npm test`; 5 new for MP7) | 78/78 |
+| Room scenarios, MP1–MP7 (everything) | 195/195 |
+| Room, short timings (MP1–MP3 timeouts, invitation expiry, and the new trade expiry) | 6/6 |
+| Room restart: a trade done and not acknowledged, server stopped and started, player back | 2/2, plus MP6's 2/2: the count was right and the trade was sent again |
+| Game test (`trade_test.gd`, new): the real game trading with a stand-in | 9/9 |
+| MP6 settlement, MP2 shared settlement, MP5 combat, MP4 shared world, MP1 network, MP2 sync, MP3 lobby | 15/15, 13/13, 14/14, 15/15, 10/10, 24/24, 14/14 |
+| Building tests (14A–14E) | 21/21, 103/103, 43/43, 10/10, 12/12, 5/5 |
+| Dialogue, objectives, progression | 13/13, 38/38, 61/61 |
+| Smoke test, single player and multiplayer with no server | 396/396 each |
+| Browsers: MP6 building (2), MP4 gather (2), MP5 combat (2), MP3 lobby (2) | every step passed |
+| Browsers, trading (new), 4 players | **every step passed** |
+| Browsers, trading, 2 players | trade and gift passed; **the refresh step failed** (below) |
+| Browsers, trading, 8 players | **failed on this machine** (below) |
+
+**The room trade scenarios:**
+- **2, 4 and 8 players:**
+  - Each player is told its own count on joining.
+  - Pairs trade 10 wood for 2 iron at once. Both sides change by exactly that, and nobody else hears of it.
+  - A gift goes through.
+- **The rules:**
+  - Trading with a seat outside the room, or with yourself, is refused.
+  - Declined and cancelled trades end for both.
+  - One trade at a time: being asked or giving while in a trade is refused.
+  - Unknown items, and more than the room counts, are refused.
+  - A changed offer unconfirms both, and confirming the old one is refused.
+  - The same request again gets the same answer; an older one is refused.
+  - A game that no longer holds its offer sends the trade back to open, and nothing moves.
+  - Wood spent on an MP6 wall while the games were being asked is caught at the exchange.
+  - A gift past 1,000,000 is refused (`no_room`).
+  - A partner leaving mid-trade is reported to the other.
+  - An exchange the game didn't acknowledge is sent again on reconnecting (same id), and not again after it's acknowledged.
+  - A save that lost it gets it again.
+  - A newer save without the trade has it counted on top; one with it doesn't count it twice.
+- **Short timings:** an unanswered request expires, an idle trade expires, and a check that never comes ends with nothing moved.
+
+**The game test:**
+- The room counts the game's pack.
+- Ask and accept open the screen.
+- An offer made through the screen and confirmed by both changes the pack by exactly the trade. The game is checked, the exchange is applied once and saved, and the screen closes.
+- The same exchange again changes nothing.
+- A gift arrives.
+- A declined request clears the trade.
+- Closing the screen cancels the trade.
+- With its offer eaten meanwhile, the game says no and nothing changes.
+- Offering something the room hasn't counted triggers a save, then the offer goes through.
+
+**Browsers, 2 players:**
+- **Trade and gift:** passed.
+- **The refresh step:**
+  - **What happened:** player 2's refreshed page came back with **no local save** (a fresh, empty pack and no trades listed). The same happened in the chain's run.
+  - **What the room did:** sent both exchanges again, as it should for a save that doesn't list them, and the game applied them onto the empty pack (wood 5, iron 0).
+  - **Why it's outside MP7:** losing the whole local save on a browser reload isn't a trading problem. The 4-player run's refreshed page kept its save, and only the missing gift was sent again (wood 85, iron 3, correct).
+  - **Cause:** not established. A likely one is the save the game writes when the page closes being cut off part-way, which leaves the file unreadable.
+  - **In production:** the cloud save is there as well.
+  - **Suggested follow-up:** write saves to a temporary file and rename it into place.
+
+**Browsers, 8 players:** 8 software-rendered pages on 4 cores. Three of the four pairs traded correctly. The host's page was too slow, as in MP6, so its pair didn't finish, and the gift and refresh steps, both run on that page, failed with it.
+
+**Problems found and fixed while testing:**
+- **Field name clash:** the offers' version was first sent as `v`, which is the protocol's own version field. It's now `ov`.
+- **The `tk` id field:** its id field was also renamed (to `x`), because `id` is the protocol's request id.
+- **Requests refused for pace:** a game sending its offer right after the trade opened was refused for pace. The game now sends it again a moment later. When a request was refused for pace and then for want of items, the save-and-retry didn't happen; the two retries are now tracked separately.
+- **A room's first sweep (an issue from earlier phases):** it was scheduled for when an empty room would expire, and joining didn't bring it forward. So trades, MP6's upgrade work and the host's late answers weren't swept for up to 2 minutes in a new room. Joining now brings the next sweep forward to 2.5 s.
+- **Two stray servers:** two local servers running at once (a leftover from a restart) made one browser test's join fail. All later runs used a single fresh server.
 
 ## 11. Known limitations and remaining blockers
 
@@ -211,6 +280,7 @@ RESULTS_TESTS
 - **Tools and gear aren't tradeable:** they aren't pack items. Making them tradeable would change how gear works (tiers, recipes, unlocks), which the brief excluded.
 - **Trades are started from the Party screen**, not by walking up to a player in the world.
 - **Requests while busy:** a request that arrives while another dialog is open replaces it.
+- **On the web, a reload can lose the local save** (seen in the browser tests, section 10). The room re-sends exchanges the save doesn't list, but it can't restore what the lost save held besides trades. The cloud save is the safeguard there, and an atomic save write is the suggested follow-up.
 - **Browser tests used software rendering**, not a GPU.
 
 ## 12. Manual testing instructions

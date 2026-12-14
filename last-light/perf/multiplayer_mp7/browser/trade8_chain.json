@@ -1,0 +1,65 @@
+{
+ "players": 8,
+ "steps": {
+  "everyone_joined": true,
+  "pairs_trade_at_once": false,
+  "gift": false,
+  "refresh_keeps_trade": false
+ },
+ "timeline": [
+  "302s everyone_joined PASS true,true,true,true,true,true,true,true",
+  "986s pairs_trade_at_once FAIL 4 trades: packs right false,true,true,true; applied once each 0/0,1/1,1/1,1/1; all done in 571.1 s (software-rendered pages)",
+  "1368s gift FAIL received false",
+  "1430s refresh_keeps_trade FAIL after reload: wood 80, iron 6, berries 0; trades applied again 0; 60.0 s"
+ ],
+ "room": "QPWJ7B",
+ "trade_done_s": 571.053,
+ "refresh_ms": 59987,
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 17,
+ "trade_lines": [
+  [
+   "317s NET_TEST pack",
+   "960s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":6,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":80} room {} trades []"
+  ],
+  [
+   "321s NET_TEST pack",
+   "963s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":6,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":80} room {\"iron\":6.0,\"stone\":30.0,\"wood\":80.0} trades []",
+   "1430s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":6,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":80} room {\"iron\":6.0,\"stone\":30.0,\"wood\":80.0} trades []"
+  ],
+  [
+   "330s NET_TEST pack",
+   "535s NET_TRADE applied QPWJ7B.1 {\"iron\":2.0,\"wood\":-5.0}",
+   "967s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"QPWJ7B.1\"]"
+  ],
+  [
+   "336s NET_TEST pack",
+   "534s NET_TRADE applied QPWJ7B.1 {\"iron\":-2.0,\"wood\":5.0}",
+   "971s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"QPWJ7B.1\"]"
+  ],
+  [
+   "343s NET_TEST pack",
+   "540s NET_TRADE applied QPWJ7B.2 {\"iron\":2.0,\"wood\":-5.0}",
+   "976s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"QPWJ7B.2\"]"
+  ],
+  [
+   "349s NET_TEST pack",
+   "540s NET_TRADE applied QPWJ7B.2 {\"iron\":-2.0,\"wood\":5.0}",
+   "980s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"QPWJ7B.2\"]"
+  ],
+  [
+   "353s NET_TEST pack",
+   "548s NET_TRADE applied QPWJ7B.3 {\"iron\":2.0,\"wood\":-5.0}",
+   "982s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"QPWJ7B.3\"]"
+  ],
+  [
+   "356s NET_TEST pack",
+   "550s NET_TRADE applied QPWJ7B.3 {\"iron\":-2.0,\"wood\":5.0}",
+   "986s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"QPWJ7B.3\"]"
+  ]
+ ],
+ "ok": false
+}

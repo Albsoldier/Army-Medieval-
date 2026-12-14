@@ -1,0 +1,41 @@
+{
+ "base": "http://127.0.0.1:8791",
+ "deployed": false,
+ "short_timings": true,
+ "started": "2026-12-14T11:39:59.745Z",
+ "scenarios": [
+  {
+   "name": "unauthenticated_socket_times_out",
+   "ok": true,
+   "detail": "4401"
+  },
+  {
+   "name": "silent_player_times_out_then_seat_expires",
+   "ok": true,
+   "detail": "close 4408, away true, leave true"
+  },
+  {
+   "name": "leave_closes_cleanly",
+   "ok": true,
+   "detail": "1000"
+  },
+  {
+   "name": "empty_room_is_removed",
+   "ok": true,
+   "detail": "no_such_room"
+  },
+  {
+   "name": "expired_invite_refused",
+   "ok": true,
+   "detail": "invite_expired"
+  },
+  {
+   "name": "trades_expire",
+   "ok": true,
+   "detail": "unanswered request: expired; left open: expired; a check that never came: no_answer; nothing moved true"
+  }
+ ],
+ "measurements": {},
+ "passed": 6,
+ "failed": 0
+}
