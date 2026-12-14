@@ -140,7 +140,20 @@ Each new game instance reads the save on disk, like a reopened tab, and is close
 ### Browser trading with a refresh 1 s after the gift (`perf/run_mp_trade_test.cjs`)
 The refresh step now requires the right pack **and nothing applied again**.
 
-BROWSER_TRADE_RESULTS
+| Run | Just before player 2's reload | What the reloaded game read | Refresh step |
+|---|---|---|---|
+| **Before the fix**, 2 players | IndexedDB: **no save at all** (the game's memory: wood 85, both exchanges) | nothing: a fresh pack; the room re-sent both exchanges onto it (wood 5, iron 0) | **FAIL**: the original failure, reproduced |
+| After the fix, 2 players | IndexedDB: no save yet | the **localStorage copy**: wood 85 and both exchanges listed; nothing re-applied | PASS |
+| After the fix, 4 players | IndexedDB: a **stale** copy (wood 80, no exchanges) | the localStorage copy (newer): wood 85, both listed; nothing re-applied | PASS |
+
+The trading, gift and other steps passed in all three runs.
+
+### Other checks run after the fix
+- **Native smoke test:** 396/396.
+- **The game trade test:** 13/13, including the four rejoin cases above.
+- **Server:** no code changed in this fix.
+
+Logs and results are in `perf/save_reliability/`.
 
 ### Room tests already covering this (MP7)
 - An exchange the game didn't acknowledge is sent again on reconnecting, once.

@@ -1,0 +1,78 @@
+{
+ "players": 4,
+ "steps": {
+  "everyone_joined": true,
+  "pairs_trade_at_once": true,
+  "gift": true,
+  "refresh_keeps_trade": true
+ },
+ "timeline": [
+  "112s everyone_joined PASS true,true,true,true",
+  "150s pairs_trade_at_once PASS 2 trades: packs right true,true; applied once each 1/1,1/1; all done in 26.3 s (software-rendered pages)",
+  "171s gift PASS received true",
+  "231s refresh_keeps_trade PASS after reload: wood 85, iron 3; exchanges the room sent again and the game applied (its save didn't list them) 0; 39.6 s"
+ ],
+ "room": "A3WR9C",
+ "trade_done_s": 26.335,
+ "before_reload": {
+  "browser": {
+   "wood": 80,
+   "iron": 6,
+   "trades": [],
+   "at": 1797255089.135,
+   "ts": "2026-12-14T13:31:29.136Z"
+  },
+  "game": "SAVE_TEST inv mem 85 disk 85.0 at 1797255131.661 trades [\"A3WR9C.1\",\"A3WR9C.3\"] started true resumed false persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file"
+ },
+ "after_load": {
+  "game": "SAVE_TEST inv mem 85 disk 85.0 at 1797255144.161 trades [\"A3WR9C.1\",\"A3WR9C.3\"] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "browser": {
+   "wood": 80,
+   "iron": 6,
+   "trades": [],
+   "at": 1797255089.135,
+   "ts": "2026-12-14T13:31:29.136Z"
+  }
+ },
+ "refresh_ms": 39573,
+ "after_rejoin": {
+  "browser": {
+   "wood": 80,
+   "iron": 6,
+   "trades": [],
+   "at": 1797255089.135,
+   "ts": "2026-12-14T13:31:29.136Z"
+  }
+ },
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 9,
+ "trade_lines": [
+  [
+   "113s NET_TEST pack",
+   "143s NET_TRADE applied A3WR9C.1 {\"iron\":2.0,\"wood\":-5.0}",
+   "147s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"A3WR9C.1\"]",
+   "171s NET_TRADE applied A3WR9C.3 {\"iron\":1.0}"
+  ],
+  [
+   "113s NET_TEST pack",
+   "145s NET_TRADE applied A3WR9C.1 {\"iron\":-2.0,\"wood\":5.0}",
+   "147s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"A3WR9C.1\"]",
+   "171s NET_TRADE applied A3WR9C.3 {\"iron\":-1.0}",
+   "221s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":3,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":3.0,\"stone\":30.0,\"wood\":85.0} trades [\"A3WR9C.1\",\"A3WR9C.3\"]"
+  ],
+  [
+   "114s NET_TEST pack",
+   "145s NET_TRADE applied A3WR9C.2 {\"iron\":2.0,\"wood\":-5.0}",
+   "149s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"A3WR9C.2\"]"
+  ],
+  [
+   "114s NET_TEST pack",
+   "145s NET_TRADE applied A3WR9C.2 {\"iron\":-2.0,\"wood\":5.0}",
+   "150s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"A3WR9C.2\"]"
+  ]
+ ],
+ "ok": true
+}

@@ -1,0 +1,61 @@
+{
+ "throttle": 1,
+ "steps": {
+  "A_save_then_reload_at_once": true,
+  "C_unsaved_change_then_reload": true,
+  "E_save_then_close_browser": true,
+  "P_page_close_handler_saves": true,
+  "F_save_then_close_tab_1": true,
+  "F_save_then_close_tab_2": true,
+  "F_save_then_close_tab_3": true
+ },
+ "timeline": [
+  "31.7s A_save_then_reload_at_once PASS straight after the save the browser had: IndexedDB none, localStorage 111; after the reload the game read wood 111 (from the mirror)",
+  "52.3s the IndexedDB copy of a save arrived after 19664 ms (localStorage: at once)",
+  "65.1s C_unsaved_change_then_reload PASS the game read wood 333 (from the mirror)",
+  "80.4s E_save_then_close_browser PASS opened again: the game read wood 555 (from the mirror)",
+  "82.0s P_page_close_handler_saves PASS after a \"pagehide\" event the localStorage copy holds wood 666",
+  "97.8s F_save_then_close_tab_1 PASS opened again: the game read wood 777 (from the mirror)",
+  "113.6s F_save_then_close_tab_2 PASS opened again: the game read wood 778 (from the mirror)",
+  "129.1s F_save_then_close_tab_3 PASS opened again: the game read wood 779 (from the mirror)",
+  "143.9s for the record: a change never saved, then the tab closed: opened again with wood 779 (the change was 901)"
+ ],
+ "loaded": [
+  "SAVE_TEST inv mem 0 disk -1 at 0.000 trades [] started false resumed false persistent true name '' path /userfs/godot/app_userdata/Islander/save.json source none",
+  "SAVE_TEST inv mem 111 disk 111.0 at 1797254576.573 trades [] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "SAVE_TEST inv mem 333 disk 333.0 at 1797254609.222 trades [] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "SAVE_TEST inv mem 555 disk 555.0 at 1797254622.308 trades [] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "SAVE_TEST inv mem 777 disk 777.0 at 1797254639.663 trades [] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "SAVE_TEST inv mem 778 disk 778.0 at 1797254654.991 trades [] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "SAVE_TEST inv mem 779 disk 779.0 at 1797254670.686 trades [] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "SAVE_TEST inv mem 779 disk 779.0 at 1797254670.686 trades [] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror"
+ ],
+ "idb_copy_ms": 19664,
+ "unsaved_change_then_close_tab": 779,
+ "ok": true,
+ "save_lines": [
+  "14.1s SAVE_TEST inv mem 0 disk -1 at 0.000 trades [] started true resumed false persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source none",
+  "14.8s SAVE_TEST set wood 111",
+  "15.5s SAVE_TEST saved at 1797254571.645",
+  "31.2s SAVE_TEST inv mem 111 disk 111.0 at 1797254576.573 trades [] started true resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "31.9s SAVE_TEST set wood 222",
+  "32.6s SAVE_TEST saved at 1797254588.746",
+  "53.0s SAVE_TEST set wood 333",
+  "64.6s SAVE_TEST inv mem 333 disk 333.0 at 1797254609.222 trades [] started true resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "65.3s SAVE_TEST set wood 555",
+  "66.2s SAVE_TEST saved at 1797254622.308",
+  "79.9s SAVE_TEST inv mem 555 disk 555.0 at 1797254622.308 trades [] started true resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "80.6s SAVE_TEST set wood 666",
+  "82.8s SAVE_TEST set wood 777",
+  "83.5s SAVE_TEST saved at 1797254639.663",
+  "97.3s SAVE_TEST inv mem 777 disk 777.0 at 1797254639.663 trades [] started true resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "98.1s SAVE_TEST set wood 778",
+  "98.8s SAVE_TEST saved at 1797254654.991",
+  "113.1s SAVE_TEST inv mem 778 disk 778.0 at 1797254654.991 trades [] started true resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "113.8s SAVE_TEST set wood 779",
+  "114.5s SAVE_TEST saved at 1797254670.686",
+  "128.6s SAVE_TEST inv mem 779 disk 779.0 at 1797254670.686 trades [] started true resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "129.3s SAVE_TEST set wood 901",
+  "143.4s SAVE_TEST inv mem 779 disk 779.0 at 1797254670.686 trades [] started true resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror"
+ ]
+}
