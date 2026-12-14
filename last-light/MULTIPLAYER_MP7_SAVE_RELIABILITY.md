@@ -70,7 +70,7 @@ Branch `claude/mp7-save-reliability`, from `claude/multiplayer-mp7-inventory-tra
 | Measurement | Result |
 |---|---|
 | Right after an explicit save | IndexedDB had **no** copy yet in every run |
-| Time for an explicit save to reach IndexedDB | **19.7 s, 20.6 s, 21.9 s, 23.8 s, 24.5 s, 26.2 s, 27.1 s, 27.6 s, 31.4 s** (nine runs) |
+| Time for an explicit save to reach IndexedDB | **18.5, 19.7, 20.6, 21.9, 23.8, 24.5, 26.2, 27.1, 27.6 and 31.4 s** (ten runs, as printed by each run; the last runs' files are in `perf/save_reliability/`) |
 | Time for a change to reach IndexedDB via the 6 s timed saves | 56 s |
 | Reload straight after a save (build without the fix) | the game came back with the **previous** copy (wood 0 instead of 111) |
 
