@@ -2241,6 +2241,41 @@ async function scenarioWorldAccess() {
   await rowWhen(w2.id, (r) => r.room === null, 30000);
 }
 
+// A world opened as a lobby (not started at once): its world reaches everyone when the host starts.
+async function scenarioWorldLobby() {
+  const owner = await acct("WLOwner");
+  const g = await acct("WLGuest");
+  const w = await newWorld(owner, "Lobby first");
+  const o1 = await openWorld(owner, w.id);
+  const h1 = await worldJoin(o1.data.room, owner, "WLh1");
+  await changeWorld(h1.c, findProps("tree", 1));
+  h1.c.send({ v: 1, t: "leave" });
+  h1.c.close();
+  await rowWhen(w.id, (r) => r.room === null, 30000);
+  const o = await openWorld(owner, w.id, {});
+  const h = new Client("WLh");
+  autoHost(h, []);
+  const hw = await h.join(o.data.room, owner, packOf(PACK, 0));
+  const gc = new Client("WLg");
+  autoHost(gc, []);
+  const gw = await gc.join(o.data.room, g, packOf(PACK, 1));
+  const lob = await lobbyWhere(gc, (l) => l.world?.id === w.id, 5000);
+  const early = [h, gc].some((c) => c.msgs.some((m) => m.t === "wi" || m.t === "ps"));
+  gc.send({ v: 1, t: "rd", r: 1 });
+  await lobbyWhere(h, (l) => l.members?.some((m) => m.ready), 5000);
+  h.send({ v: 1, t: "go", id: 1 });
+  const got = await Promise.all([h, gc].map(async (c) => ({ wi: await c.wait((m) => m.t === "wi", 5000), ps: await waitPs(c), bs: await waitBs(c), tm: await c.wait((m) => m.t === "tm", 5000) })));
+  const tree = findProps("tree", 1)[0];
+  check("world_lobby_start_sends_world", hw?.t === "welcome" && gw?.t === "welcome" && !!lob && !early
+    && got.every((x) => x.wi && x.ps?.p?.some((r) => r[0] === tree[0] && r[1] === tree[1]) && x.bs && x.tm),
+    `lobby names the world: ${!!lob}; nothing sent before the start: ${!early}; after it, host and guest each have the world (wi, ps with the felled tree, bs, the world's time): ${got.map((x) => !!(x.wi && x.ps && x.bs && x.tm)).join(",")}`);
+  for (const c of [h, gc]) {
+    c.send({ v: 1, t: "leave" });
+    c.close();
+  }
+  await rowWhen(w.id, (r) => r.room === null, 30000);
+}
+
 // The host leaves; another player becomes host; the world goes on saving (no one's game holds it).
 async function scenarioWorldHost() {
   const owner = await acct("WHOwner");
@@ -2587,6 +2622,7 @@ const run = async () => {
     if (only("wdberr")) await scenarioWorldDbErrors();
     if (only("waccess")) await scenarioWorldAccess();
     if (only("whost")) await scenarioWorldHost();
+    if (only("wlobby")) await scenarioWorldLobby();
     if (only("wclose")) await scenarioWorldClose();
     if (ONLY && only("wrestart1")) await scenarioWorldRestart1();
     if (ONLY && only("wrestart2")) await scenarioWorldRestart2();

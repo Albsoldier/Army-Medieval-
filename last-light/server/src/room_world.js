@@ -17,6 +17,8 @@ import { createClient } from "@libsql/client/web";
 import { PROTOCOL_MAX } from "./mp.js";
 import { buildState, readState, saveWorld, renewLease, releaseLease, addMember, sha256Hex,
   SAVE_EVERY_MS, LEASE_RENEW_MS, RETRY_MS, MAX_MEMBERS } from "./worlds.js";
+import { DAY_LENGTH_S } from "./world.js";
+
 const SAVE_RETRY_ALARM_MS = 2_500;   // (room.js SWEEP_MS)
 
 export const WorldRoom = {
@@ -46,13 +48,8 @@ export const WorldRoom = {
     const areas = {};
     for (const [i, c] of s.props) (areas[this.areaKey(i)] ??= {})[i] = c;
     Object.assign(put, areas);
-    const wm = { from: src, lo: s.lo, dc: s.dc, seq: 0 };
-    if (s.day !== null) wm.day = s.day;
-    if (s.se !== null) wm.se = s.se;
-    if (s.clock !== null) {
-      wm.clock = s.clock;
-      wm.clockAt = now;
-    }
+    // (a new world starts on day 1, in spring, early in the morning: main.gd's new game)
+    const wm = { from: src, lo: s.lo, dc: s.dc, seq: 0, day: s.day ?? 1, se: s.se ?? 0, clock: s.clock ?? DAY_LENGTH_S * 0.05, clockAt: now };
     put.wm = wm;
     // MP6: the buildings.
     for (const b of s.blds) put[`b:${b.id}`] = [b.k, b.x, b.z, b.f, b.lv, b.hp, b.to, b.left, now, b.own, 0];   // (building.js rows; work resumes from now)
@@ -286,7 +283,8 @@ export const WorldRoom = {
     if (meta.phase !== "playing") return;
     await this.loadBuildings();
     const ch = await this.loadChanges();
-    this.send(ws, { t: "wi", id: p.id, name: p.name, seed: p.seed, wv: p.version, np: ch.size, nb: this.blds.size, saved_at: p.saved_at, st: p.state });
+    const wd = (await this.state.storage.get("wd_meta")) ? 1 : 0;
+    this.send(ws, { t: "wi", id: p.id, name: p.name, seed: p.seed, wv: p.version, np: ch.size, nb: this.blds.size, wd, saved_at: p.saved_at, st: p.state });
   },
 
   // A game says what it loaded of the world. The same as the room's: noted. Not:

@@ -916,7 +916,18 @@ export class GameRoom {
   // The host's game is asked for its world's changes when the room has none of its.
   async askHostForWorld(meta) {
     const wm = await this.worldMeta();
-    if (wm.from && (wm.from === hostOf(meta) || meta.world)) return;   // (MP8: a world's room has its world already)
+    if (meta.world) {
+      // MP8: a world's room has its world already: everyone gets it as they would on joining.
+      for (const other of this.state.getWebSockets()) {
+        const a = other.deserializeAttachment();
+        if (a?.stage !== "in") continue;
+        await this.sharedOnSeat(other, meta);
+        await this.sendWorld(other);
+        await this.worldOnSeat(other, a.pid, meta);
+      }
+      return;
+    }
+    if (wm.from && wm.from === hostOf(meta)) return;
     this.broadcast({ t: "pn" });   // (everyone: the shared world is on its way; gathering waits for it)
     const host = this.hostSocket(meta);
     if (host) this.send(host, { t: "wq" });
