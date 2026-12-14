@@ -1,0 +1,87 @@
+{
+ "players": 4,
+ "steps": {
+  "everyone_loads_the_world": true,
+  "everyone_builds_world_saved": true,
+  "world_as_left_for_everyone": true
+ },
+ "timeline": [
+  "132s everyone_loads_the_world PASS world w_bd42233ecc992324; loads confirmed by the room: true,true,true,true",
+  "157s everyone_builds_world_saved PASS walls seen by each 4,4,4,4 of 4; the room saved the world after: true",
+  "329s world_as_left_for_everyone PASS a new room YYDWV5 (was SSE7BV); loads confirmed true,true,true,true; walls each game shows: 4,4,4,4 of 4"
+ ],
+ "room": "SSE7BV",
+ "world": "w_bd42233ecc992324",
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)"
+ ],
+ "error_count": 8,
+ "world_lines": [
+  [
+   "29s NET_WORLDS open w_bd42233ecc992324 ok SSE7BV",
+   "36s NET_JOINED SSE7BV 1 0",
+   "37s NET_WORLDS wi w_bd42233ecc992324 v0 np=0 nb=0 wd=0 seed_ok=true",
+   "37s NET_WORLDS wk v0 np=0 nb=0",
+   "39s NET_WORLDS wsv v1 saved",
+   "40s NET_WORLDS wko v1 ok",
+   "42s NET_WORLDS wsv v2 saved",
+   "133s NET_TEST pack",
+   "136s NET_TEST spot 0 at 506,506",
+   "149s NET_TEST build wood_wall true",
+   "157s NET_WORLDS wsv v3 saved",
+   "237s NET_WORLDS open w_bd42233ecc992324 ok YYDWV5",
+   "244s NET_JOINED YYDWV5 1 0",
+   "245s NET_WORLDS wi w_bd42233ecc992324 v3 np=0 nb=4 wd=1 seed_ok=true",
+   "245s NET_WORLDS wk v3 np=0 nb=4",
+   "247s NET_WORLDS wsv v4 saved",
+   "248s NET_WORLDS wko v4 ok",
+   "327s NET_TEST builds 4 ids 4 v 0 511,506:wood_wall:1 506,518:wood_wall:1 506,506:wood_wall:1 511,518:wood_wall:1"
+  ],
+  [
+   "61s NET_JOINED SSE7BV 2 0",
+   "62s NET_WORLDS wi w_bd42233ecc992324 v2 np=0 nb=0 wd=1 seed_ok=true",
+   "62s NET_WORLDS wk v2 np=0 nb=0",
+   "65s NET_WORLDS wko v2 ok",
+   "133s NET_TEST pack",
+   "137s NET_TEST spot 1 at 506,518",
+   "148s NET_TEST build wood_wall true",
+   "154s NET_WORLDS wsv v3 saved",
+   "265s NET_JOINED YYDWV5 2 0",
+   "266s NET_WORLDS wi w_bd42233ecc992324 v4 np=0 nb=4 wd=1 seed_ok=true",
+   "266s NET_WORLDS wk v4 np=0 nb=4",
+   "269s NET_WORLDS wko v4 ok",
+   "327s NET_TEST builds 4 ids 4 v 0 511,506:wood_wall:1 506,518:wood_wall:1 506,506:wood_wall:1 511,518:wood_wall:1"
+  ],
+  [
+   "92s NET_JOINED SSE7BV 3 0",
+   "93s NET_WORLDS wi w_bd42233ecc992324 v2 np=0 nb=0 wd=1 seed_ok=true",
+   "93s NET_WORLDS wk v2 np=0 nb=0",
+   "97s NET_WORLDS wko v2 ok",
+   "134s NET_TEST pack",
+   "137s NET_TEST spot 2 at 511,506",
+   "148s NET_TEST build wood_wall true",
+   "153s NET_WORLDS wsv v3 saved",
+   "289s NET_JOINED YYDWV5 3 0",
+   "290s NET_WORLDS wi w_bd42233ecc992324 v4 np=0 nb=4 wd=1 seed_ok=true",
+   "290s NET_WORLDS wk v4 np=0 nb=4",
+   "293s NET_WORLDS wko v4 ok",
+   "328s NET_TEST builds 4 ids 4 v 0 511,506:wood_wall:1 506,518:wood_wall:1 506,506:wood_wall:1 511,518:wood_wall:1"
+  ],
+  [
+   "127s NET_JOINED SSE7BV 4 0",
+   "129s NET_WORLDS wi w_bd42233ecc992324 v2 np=0 nb=0 wd=1 seed_ok=true",
+   "129s NET_WORLDS wk v2 np=0 nb=0",
+   "132s NET_WORLDS wko v2 ok",
+   "135s NET_TEST pack",
+   "138s NET_TEST spot 3 at 511,518",
+   "149s NET_TEST build wood_wall true",
+   "155s NET_WORLDS wsv v3 saved",
+   "319s NET_JOINED YYDWV5 4 0",
+   "320s NET_WORLDS wi w_bd42233ecc992324 v4 np=0 nb=4 wd=1 seed_ok=true",
+   "320s NET_WORLDS wk v4 np=0 nb=4",
+   "325s NET_WORLDS wko v4 ok",
+   "329s NET_TEST builds 4 ids 4 v 0 511,506:wood_wall:1 506,518:wood_wall:1 506,506:wood_wall:1 511,518:wood_wall:1"
+  ]
+ ],
+ "ok": true
+}

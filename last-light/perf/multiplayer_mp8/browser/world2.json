@@ -1,0 +1,59 @@
+{
+ "players": 2,
+ "steps": {
+  "everyone_loads_the_world": true,
+  "everyone_builds_world_saved": true,
+  "world_as_left_for_everyone": true
+ },
+ "timeline": [
+  "59s everyone_loads_the_world PASS world w_c6c159d49e2f0201; loads confirmed by the room: true,true",
+  "70s everyone_builds_world_saved PASS walls seen by each 2,2 of 2; the room saved the world after: true",
+  "168s world_as_left_for_everyone PASS a new room J84QFK (was A9F653); loads confirmed true,true; walls each game shows: 2,2 of 2"
+ ],
+ "room": "A9F653",
+ "world": "w_c6c159d49e2f0201",
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)"
+ ],
+ "error_count": 4,
+ "world_lines": [
+  [
+   "26s NET_WORLDS open w_c6c159d49e2f0201 ok A9F653",
+   "32s NET_JOINED A9F653 1 0",
+   "33s NET_WORLDS wi w_c6c159d49e2f0201 v0 np=0 nb=0 wd=0 seed_ok=true",
+   "33s NET_WORLDS wk v0 np=0 nb=0",
+   "35s NET_WORLDS wsv v1 saved",
+   "36s NET_WORLDS wko v1 ok",
+   "38s NET_WORLDS wsv v2 saved",
+   "59s NET_TEST pack",
+   "60s NET_TEST spot 0 at 506,506",
+   "67s NET_TEST build wood_wall true",
+   "70s NET_WORLDS wsv v3 saved",
+   "73s NET_WORLDS wsv v4 saved",
+   "137s NET_WORLDS open w_c6c159d49e2f0201 ok J84QFK",
+   "144s NET_JOINED J84QFK 1 0",
+   "145s NET_WORLDS wi w_c6c159d49e2f0201 v4 np=0 nb=2 wd=1 seed_ok=true",
+   "145s NET_WORLDS wk v4 np=0 nb=2",
+   "147s NET_WORLDS wsv v5 saved",
+   "148s NET_WORLDS wko v5 ok",
+   "167s NET_TEST builds 2 ids 2 v 0 506,518:wood_wall:1 506,506:wood_wall:1"
+  ],
+  [
+   "56s NET_JOINED A9F653 2 0",
+   "57s NET_WORLDS wi w_c6c159d49e2f0201 v2 np=0 nb=0 wd=1 seed_ok=true",
+   "57s NET_WORLDS wk v2 np=0 nb=0",
+   "58s NET_WORLDS wko v2 ok",
+   "60s NET_TEST pack",
+   "61s NET_TEST spot 1 at 506,518",
+   "66s NET_TEST build wood_wall true",
+   "69s NET_WORLDS wsv v3 saved",
+   "74s NET_WORLDS wsv v4 saved",
+   "162s NET_JOINED J84QFK 2 0",
+   "163s NET_WORLDS wi w_c6c159d49e2f0201 v5 np=0 nb=2 wd=1 seed_ok=true",
+   "163s NET_WORLDS wk v5 np=0 nb=2",
+   "165s NET_WORLDS wko v5 ok",
+   "168s NET_TEST builds 2 ids 2 v 0 506,518:wood_wall:1 506,506:wood_wall:1"
+  ]
+ ],
+ "ok": true
+}

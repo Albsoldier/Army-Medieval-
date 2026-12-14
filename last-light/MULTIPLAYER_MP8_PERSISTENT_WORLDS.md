@@ -153,9 +153,11 @@ Local measurements (`server/scripts/mp-load-test.mjs --worlds`, local workerd an
 
 | Measure | Result |
 |---|---|
-| Opening a world (create + open + room made) | see `world_open_ms` in the results (tens of ms locally) |
-| Rejoining a saved world, all players back and loaded | 2 players: 28 ms · 4: 53 ms · 8: 128 ms |
-| A small world's saved state | 217 bytes (3 felled trees and a wall) |
+| Making and opening a world (create, lease, room made) | 76 ms |
+| Rejoining a saved world, all players back and loaded | 2 players: 25 ms · 4: 63 ms · 8: 107 ms |
+| A small world's saved state | 211 bytes (3 felled trees and a wall) |
+| Shared-world snapshot sent to each rejoining player | 68 / 100 / 164 bytes (2 / 4 / 8 players' felled trees) |
+| The whole world-scenario run against the stand-in database | 1,641 requests, 1,726 statements (44 failed and 2 dropped on purpose) |
 | Database writes | one `UPDATE` per save, at most every 20 s while changed (2 s in the test server), plus one per new member and a lease renewal every 2 min when idle; nothing for movement |
 | Database reads | one when a world is opened (row + members), one per list |
 | Messages per player | `wi` and `wk`/`wko` once per join; `wsv` per save (a few dozen bytes) |
@@ -165,7 +167,7 @@ The full regression chain's numbers for MP1–MP7 are in section 9. Browser: sof
 
 ## 9. Automated test results
 
-All local. *(Results of the final chain are filled in below.)*
+All local (workerd via `wrangler dev`, the stand-in database for world tests). Logs: `perf/multiplayer_mp8/`.
 
 ### Server unit tests (`npm test`)
 - `test/worlds.test.js` (new, 7): world creation and limits; leases (held, live room returned, lapse, release); saves (version check, a retried save known by its hash, stale save refused, a non-holder refused); state built and read back, nonsense dropped; routes (make, list, open by owner only, live world, members' list); a taken room code retried and a room that can't load the world freeing it; the schema re-run over existing rows.
@@ -189,11 +191,39 @@ All local. *(Results of the final chain are filled in below.)*
 ### Godot (`game/tools/world_test.gd`, the real game, 8/8)
 world made and listed (seed checked) · opened as host, load confirmed · the host visits the world (own settlement set aside; the world's day 1, own day 7 kept) · building in the world through the room · the room saves the world; **your own save still holds only your own settlement and day** · leaving brings your own back · reopened later as left · your save loads after a world session.
 
-### Browser (`perf/run_mp_world_test.cjs`, software renderer)
-2 players: everyone loads the world (confirmed) · everyone builds a wall, seen by all, and the room saves · everyone closes the tab; later player 1 opens the world in a new tab, the other comes back by the room's code without an invitation; both games show both walls and confirm the load. **Passed.**
+**World scenarios: 26/26** (the final chain ran 25/26; see "One fix to a test" below; `wdrop` then passed twice). **Restart pair: 2/2.**
 
-### Regression
-*(filled in from the final chain below)*
+### Browser (`perf/run_mp_world_test.cjs`, software renderer)
+Steps: everyone loads the world (confirmed by the room) · everyone builds a wall, seen by all, and the room saves · everyone closes the tab; later player 1 opens the world in a new tab, the others come back by the room's code without an invitation; every game shows every wall and confirms the load.
+
+| Players | Result |
+|---|---|
+| 2 | 3/3 passed |
+| 4 | 3/3 passed (each game showed 4 of 4 walls after reopening) |
+
+The screenshots (`browser/world*-built.png`, `-back.png`) caught the game's Save menu, opened by the test's Enter key, over the world; the one taken after reopening shows the player's **own** save at "buildings 0" while they stand in the world, which is the point of visiting.
+
+Earlier browser runs failed and found two real problems, both fixed: two sign-ups at once made two accounts (the world's owner then didn't match); and test players without accounts couldn't be recorded as members. One run also showed that the test server's 3-second empty-room timer removed a world's room before a slow browser page connected; the browser runs use a 20-second timer (production: 2 minutes).
+
+### Regression (the final chain, all on the final code)
+
+| Test | Result |
+|---|---|
+| Server unit tests | 85/85 (78 before + 7 new) |
+| MP1–MP7 room scenarios, local | 195/195 |
+| MP6/MP7 persistence across a server restart | 4/4 |
+| Short-timing scenarios (timeouts, invitation and trade expiry) | 6/6 |
+| Smoke test, single player / multiplayer with no server | 396/396 / 396/396 |
+| Godot: trade 13/13 · settlement 15/15 · shared world 13/13 · combat 14/14 · gathering 15/15 · network 10/10 · sync 24/24 · lobby 14/14 · building 21/21 · upgrades 43/43 · dialogue 13/13 · objectives 38/38 · progression 61/61 | all pass |
+| Browser trade, 2 players (MP7, with the refresh) | 4/4 steps |
+
+### One fix to a test
+In the final chain, `interrupted_save_applied_once` failed: it expected the stored version to be exactly 1, but a new world's first automatic save had landed first. Fixed to compare with the version before the lost answer. The rerun then showed version +2. The room was right; the check was too strict:
+1. The save whose answer was lost was stored (+1).
+2. The retry was a new snapshot (the clock had moved on), so its hash differed.
+3. The room recognised the stored version as its own lost save and saved the new state over it (+1).
+
+The check now requires: no conflict, the room carries on, the row holds the change, and the version is +1 or +2. It passed twice.
 
 ## 10. Known limitations
 

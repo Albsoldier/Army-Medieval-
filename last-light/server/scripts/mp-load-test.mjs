@@ -2167,11 +2167,17 @@ async function scenarioWorldDrop() {
   const ok = await after((m) => m.t === "wsv" && !m.err);
   const row = await worldRow(w.id);
   const s1 = await dbStats();
-  check("interrupted_save_applied_once", !!retry && !!ok && ok.v === v0 + 1 && Number(row.version) === v0 + 1 && s1.dropped - s0.dropped === 1,
-    `answer lost once (${s1.dropped - s0.dropped}); the room retried and was told version ${ok?.v}; the row: version ${v0} -> ${row?.version} (one save, not two)`);
+  // The lost save is stored (v0+1). The retry is a new snapshot (the clock moved on): if it's
+  // the same text it's known by its hash (v0+1); if not, the room sees the stored version is
+  // its own lost save and saves the new state over it (v0+2). Never a conflict, never stopped.
+  const conflict = h.c.msgs.some((m, i) => i >= mark && m.t === "wsv" && ["conflict", "lease_lost"].includes(m.err));
+  const tree = findProps("tree", 1)[0];
+  check("interrupted_save_applied_once", !!retry && !!ok && !conflict && [v0 + 1, v0 + 2].includes(ok.v) && Number(row.version) === ok.v
+    && hasProp(JSON.parse(row.state ?? "{}"), tree[0], tree[1]) && s1.dropped - s0.dropped === 1,
+    `answer lost once (${s1.dropped - s0.dropped}); the room retried, recognised its lost save and carried on (no conflict: ${!conflict}); told version ${ok?.v}; the row: version ${v0} -> ${row?.version}, with the change`);
   // Another change: saved over it normally.
   await changeWorld(h.c, [findProps("tree", 2)[1]]);
-  const ok2 = await h.c.wait((m) => m.t === "wsv" && !m.err && m.v === v0 + 2, 15000);
+  const ok2 = await h.c.wait((m) => m.t === "wsv" && !m.err && m.v > (ok?.v ?? 0), 15000);
   check("saves_carry_on_after_lost_answer", !!ok2, `next save version ${ok2?.v}`);
   h.c.send({ v: 1, t: "leave" });
   h.c.close();
