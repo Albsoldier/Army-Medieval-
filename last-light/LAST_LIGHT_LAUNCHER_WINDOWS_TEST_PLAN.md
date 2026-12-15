@@ -34,7 +34,8 @@ From the two reports and the code (`launcher/scripts/updater.gd`, `launcher.gd`,
 | Retries | each copy, remove and rename is tried 8 times, pausing 0.1, 0.2, 0.4 ... 6.4 s (about **13 s** in all) before it counts as a failure |
 | Recovery | runs **only when the launcher starts** (`recover_if_needed`). Opening `LastLight.exe` directly doesn't run it (test W9). |
 | Disk space | checked before downloading, before unpacking and before installing, with 64 MB kept spare |
-| Signatures | **installing always needs a verified manifest signature.** No public key is committed yet (`launcher/keys/manifest_public.pem` doesn't exist), so these tests use a **throwaway test key**, which the launcher accepts only with `--dev` (`--public-key=<file>`). Real releases will use the committed public key. |
+| Signatures | **installing always needs a verified manifest signature.** These tests use a **throwaway test key**, which only a **debug** launcher build accepts, and only with `--dev` (`--public-key=<file>`). Since the production-signing stage (`LAST_LIGHT_PRODUCTION_RELEASE_GUIDE.md`), a **release** build ignores `--dev` and trusts only the production public key built into it, so it refuses every test-signed manifest. |
+| Which build | **build the launcher with `tools/build_launcher_windows.sh debug` for these tests.** A release build can't run them (it ignores `--dev`). The debug build shows "TEST MODE" under the title when `--dev` is on. |
 
 **The launcher's command-line options** (after `--`):
 
@@ -42,7 +43,7 @@ From the two reports and the code (`launcher/scripts/updater.gd`, `launcher.gd`,
 |---|---|
 | `--game-dir=<folder>` | the game folder |
 | `--manifest-url=<url>` | the update manifest |
-| `--dev` | allows `http://127.0.0.1` (a local test server) and `--public-key` |
+| `--dev` | **debug builds only** (a release build ignores it): allows `http://127.0.0.1` (a local test server) and `--public-key` |
 | `--public-key=<file>` | the test public key (`--dev` only) |
 | `--require-signature` | refuses to even show unsigned manifests |
 | `--allow-host=<host>` | adds an approved download host |
@@ -69,7 +70,7 @@ Install all of these as the standard user where possible.
 
 | Tool | Used for | Where |
 |---|---|---|
-| The launcher build: `LastLightLauncher.exe` + `LastLightLauncher.pck` | everything | built with `tools/build_launcher_windows.sh` (no manifest address: the tests pass `--manifest-url`) |
+| The launcher build: `LastLightLauncher.exe` + `LastLightLauncher.pck` | everything | built with **`tools/build_launcher_windows.sh debug`** (no manifest address: the tests pass `--manifest-url`). For W1.1, and for the extra check that a release build ignores `--dev`, also keep a **release** build |
 | The game, version **0.1.0**: `LastLight.exe` + `LastLight.pck` | the installed game | `tools/build_windows.sh`, or the existing 0.1.0 ZIP |
 | A test "0.2.0" package (section 2) | the update | made from the 0.1.0 files |
 | Python 3.10+ | the local mock update server (`launcher/tools/mock_update_server.py`) | python.org |
@@ -453,6 +454,12 @@ The invalid signature, incorrect SHA-256, malformed ZIP and unexpected archive f
 | W10.1 | Make a manifest whose package URL uses `/flaky/` instead of `/files/`; press Update; then press **Retry update** | first: "The download failed (the connection broke off after x of 41 MB). Nothing was changed; you can try again." Second: installs. |
 | W10.2 | Stop the mock server (Ctrl+C in its window) and press **Check again** | "Couldn't reach the update server (can't connect)." |
 
+### W11. A release build ignores test mode
+
+| ID | Steps | Expected |
+|---|---|---|
+| W11.1 | With the **release** launcher build, run the W-test command line (`-- --dev --public-key=... --manifest-url=http://127.0.0.1:8871/files/good.json`) | no "TEST MODE" under the title; "The update address must use HTTPS (...)" (local http refused); nothing installable |
+
 ---
 
 ## 4. Results table (fill in on Windows)
@@ -506,6 +513,7 @@ Every row needs a real Windows machine. Record the Windows build (`winver`) for 
 | W9.4 | Launcher after W9.1–W9.3 | recovers as W4.1–W4.3 | | | | |
 | W10.1 | Interrupted download → Retry | failure message, then installs | | | | |
 | W10.2 | Server offline | "Couldn't reach the update server" | | | | |
+| W11.1 | Release build given `--dev` | no TEST MODE; local http refused | | | | |
 
 **Until these rows are filled in from real Windows runs, the launcher's Windows behaviour is unverified.**
 

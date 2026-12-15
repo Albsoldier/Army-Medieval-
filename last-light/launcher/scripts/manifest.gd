@@ -19,11 +19,18 @@
 ##               {"path": "LastLight.pck", "size": 11909744, "sha256": "<64 hex>"}]
 ##   }
 ##
-## Signed manifests (planned; checked here when a public key is set): the release
-## tool signs the exact bytes of manifest.json with an RSA private key kept offline
-## (never in the repository or the launcher), RSA PKCS#1 v1.5 over SHA-256, and
-## publishes the signature, base64, as manifest.json.sig. The launcher holds only
-## the public key.
+## Signed manifests (LAST_LIGHT_PRODUCTION_RELEASE_GUIDE.md): the release tool
+## (tools/release/release.mjs) signs the exact bytes of manifest.json, as served (no
+## re-formatting, no canonicalisation: any change to any byte breaks it), with an RSA
+## private key kept offline (never in the repository or the launcher): RSA PKCS#1
+## v1.5 over SHA-256, the signature base64-encoded (one line) as manifest.json.sig.
+## The launcher holds only public keys.
+##
+## A signed manifest names the key and its kind, inside the signed bytes:
+##   "signing": {"environment": "production" | "test", "key_id": "<64 hex>"}
+## key_id is the SHA-256 of the public key's DER (SubjectPublicKeyInfo) encoding,
+## the same as `openssl pkey -pubin -outform DER | sha256sum`. A release launcher
+## accepts only "production" manifests signed by a key it embeds.
 extends RefCounted
 
 const VersionUtil = preload("res://scripts/version_util.gd")
@@ -75,6 +82,12 @@ static func parse(text: String, allowed_hosts: PackedStringArray, local_dev := f
 		return _bad("package_size")
 	if not _is_sha256(pkg.get("sha256")):
 		return _bad("package_sha256")
+	var signing := {}
+	if d.has("signing"):
+		var s: Variant = d["signing"]
+		if typeof(s) != TYPE_DICTIONARY or not str(s.get("environment", "")) in ["production", "test"] or not _is_sha256(s.get("key_id")):
+			return _bad("signing")
+		signing = {"environment": str(s["environment"]), "key_id": str(s["key_id"]).to_lower()}
 	var files: Variant = d.get("files")
 	if typeof(files) != TYPE_ARRAY or (files as Array).size() != ALLOWED_FILES.size():
 		return _bad("files")
@@ -96,7 +109,7 @@ static func parse(text: String, allowed_hosts: PackedStringArray, local_dev := f
 		"version": str(d["version"]), "min_launcher": str(d["min_launcher"]), "released": str(d["released"]),
 		"channel": str(d["channel"]), "notes": str(notes),
 		"package": {"url": str(pkg["url"]), "size": int(pkg["size"]), "sha256": str(pkg["sha256"]).to_lower()},
-		"files": clean_files}}
+		"files": clean_files, "signing": signing}}
 
 
 ## "" if `url` is an allowed download address, else the reason. HTTPS only, to a
@@ -132,6 +145,25 @@ static func signature_ok(manifest_bytes: PackedByteArray, signature_b64: String,
 	ctx.update(manifest_bytes)
 	var digest := ctx.finish()
 	return Crypto.new().verify(HashingContext.HASH_SHA256, digest, sig, key)
+
+
+## A public key's id: the SHA-256 (hex) of its DER SubjectPublicKeyInfo, taken from a
+## "-----BEGIN PUBLIC KEY-----" PEM. "" if it isn't one.
+static func key_id(pem: String) -> String:
+	var begin := "-----BEGIN PUBLIC KEY-----"
+	var end := "-----END PUBLIC KEY-----"
+	var a := pem.find(begin)
+	var b := pem.find(end)
+	if a < 0 or b < a:
+		return ""
+	var body := pem.substr(a + begin.length(), b - a - begin.length()).replace("\r", "").replace("\n", "").replace(" ", "")
+	var der := Marshalls.base64_to_raw(body)
+	if der.size() < 64:
+		return ""
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(der)
+	return ctx.finish().hex_encode()
 
 
 ## The SHA-256 of a file, lowercase hex, read in 1 MiB pieces ("" if unreadable).
