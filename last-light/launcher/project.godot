@@ -1,0 +1,39 @@
+; Last Light launcher (LAST_LIGHT_LAUNCHER_STEP1_REPORT.md): a small separate app,
+; LastLightLauncher.exe, that checks for game updates and starts LastLight.exe.
+
+config_version=5
+
+[application]
+
+config/name="Last Light Launcher"
+config/description="Checks for Last Light updates and starts the game."
+config/version="0.1.0"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+config/icon="res://icon.svg"
+config/windows_native_icon="res://icon.ico"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="LastLightLauncher"
+
+[display]
+
+window/size/viewport_width=960
+window/size/viewport_height=600
+window/size/resizable=true
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[launcher]
+
+; Where the latest release is described (HTTPS). Empty until the download host exists.
+manifest_url=""
+; Hosts that update packages may come from (HTTPS only).
+allowed_hosts=PackedStringArray()
+; Refuse manifests without a valid signature (needs keys/manifest_public.pem).
+require_signature=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.03, 0.025, 0.02, 1)

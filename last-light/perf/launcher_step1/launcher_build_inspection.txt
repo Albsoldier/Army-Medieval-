@@ -1,0 +1,13 @@
+LastLightLauncher.exe 97520128 bytes cd47d3b8821f1308239c5b0f439f63de664e235a8ee4b79c532601d10fd9cf7a
+LastLightLauncher.pck 163376 bytes fbf8ce1184e235ffd285b713375605d3f6b1828209d57670fa10b8d7c86a4fc9
+machine 0x8664 (x86-64); subsystem 2 (Windows GUI)
+  CompanyName = 
+  FileDescription = Last Light Launcher
+  FileVersion = 0.1.0
+  ProductName = Last Light Launcher
+  Licence = MIT
+  LegalCopyright = 
+  Info = https://godotengine.org
+  ProductVersion = 0.1.0
+  InternalName = LastLightLauncher
+  OriginalFilename = LastLightLauncher.exe

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "product": "last-light",
+  "channel": "stable",
+  "platform": "windows-x86_64",
+  "version": "0.1.0",
+  "released": "2026-12-15",
+  "min_launcher": "0.1.0",
+  "notes": "First Windows release of Last Light. (Example manifest: the download host is a placeholder.)",
+  "package": {
+    "url": "https://downloads.example.test/last-light/windows/stable/0.1.0/LastLight-0.1.0-windows-x86_64.zip",
+    "size": 42928888,
+    "sha256": "47bef4e181aa5ec9f2149e439a9cf5db86daa3ff4059bddbbb6f640e86d4d625"
+  },
+  "files": [
+    {
+      "path": "LastLight.exe",
+      "size": 97520128,
+      "sha256": "8645a33228632383d11b09356a19437946779ad60ad866b3b72c25d5643bbac7"
+    },
+    {
+      "path": "LastLight.pck",
+      "size": 11909744,
+      "sha256": "b93082d9bf2d9a3be50b202e01beb54db743a61842ef565518bdb61e395d182d"
+    }
+  ]
+}

@@ -7,12 +7,15 @@
 // pure-JavaScript "resedit" package (MIT). (The game data is in LastLight.pck,
 // beside the .exe, so rewriting the .exe can't touch it.)
 //   npm install resedit@2.0.3 pe-library@1.0.1     (once, anywhere on NODE_PATH)
-//   node tools/set_exe_resources.cjs build/windows/LastLight.exe game/icon.ico 0.1.0
+//   node tools/set_exe_resources.cjs build/windows/LastLight.exe game/icon.ico 0.1.0 ["Product name" [OriginalFileName]]
+// (the launcher: ... build/launcher/LastLightLauncher.exe launcher/icon.ico 0.1.0 "Last Light Launcher" LastLightLauncher)
 const fs = require('fs');
 const ResEdit = require('resedit');
 const PELibrary = require('pe-library');
 
-const [exePath, icoPath, version] = process.argv.slice(2);
+const [exePath, icoPath, version, productArg, baseArg] = process.argv.slice(2);
+const product = productArg || 'Last Light';
+const base = baseArg || 'LastLight';
 if (!exePath || !icoPath || !version) {
   console.error('usage: node set_exe_resources.cjs <exe> <ico> <version>');
   process.exit(1);
@@ -32,11 +35,11 @@ const [a, b, c] = version.split('.').map((n) => parseInt(n, 10) || 0);
 vi.setFileVersion(a, b, c, 0, 1033);
 vi.setProductVersion(a, b, c, 0, 1033);
 vi.setStringValues({ lang: 1033, codepage: 1200 }, {
-  ProductName: 'Last Light',
-  FileDescription: 'Last Light',
+  ProductName: product,
+  FileDescription: product,
   CompanyName: '',
-  InternalName: 'LastLight',
-  OriginalFilename: 'LastLight.exe',
+  InternalName: base,
+  OriginalFilename: `${base}.exe`,
   FileVersion: version,
   ProductVersion: version,
   LegalCopyright: '',

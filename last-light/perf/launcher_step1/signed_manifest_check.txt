@@ -1,0 +1,6 @@
+== manifest
+LAUNCHER STATE up_to_date installed=0.1.0 latest=0.1.0 | You have the latest version.
+== tampered
+LAUNCHER STATE signature_failed installed=0.1.0 latest=- | The update information isn't signed by Last Light. It was ignored.
+== unsigned_copy
+LAUNCHER STATE signature_failed installed=0.1.0 latest=- | The update information isn't signed by Last Light. It was ignored.
