@@ -79,6 +79,14 @@ atlas, downscaled), plus `player_outfit_earth.png` (the second outfit), and ever
 skinned mesh. The backpack is the one from `adventurer.glb` (see above), moved onto this skeleton. See
 `last-light/GRAPHICS_CHARACTER_PROTOTYPE.md` and `last-light/GRAPHICS_PLAYER_REFINEMENT.md`.
 
+PE1 step 2 (character customization, `last-light/PE1_STEP2_CHARACTER_CUSTOMIZATION_REPORT.md`) adds
+no third-party files. The same kits' geometry was split into more parts (the hood over the head and the
+folded hood; the beard, `Hair_SimpleParted` and `Hair_Buzzed` each on their own), so the hair, beard and
+headgear can be chosen separately. The armour styles (gambeson, leather, mail, plate), the dyes, the
+heraldic tabard and the hair colours are drawn by the existing shader
+(`shaders/character_atlas.gdshader`) on the same textures. The two helmets (open and closed) are original
+geometry made in code by `scripts/character_helmets.gd`, with no texture (vertex colours).
+
 ## Soldiers (`soldiers/`, phase 4D)
 
 `soldiers/legionary.scn` (the standard legionary's body) is built by `game/tools/build_legionary_model.gd`

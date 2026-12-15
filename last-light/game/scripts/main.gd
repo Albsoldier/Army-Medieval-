@@ -615,6 +615,8 @@ func _ready() -> void:
 			Raider.use_new_shields = flag != "0"
 	# The player's look (the ranger only), for trying the appearance options:
 	# ?hood=down&skin=light|medium|tan|dark|deep&outfit=earth&backpack=0. Not saved.
+	# PE1 step 2: without them, the look chosen in the character screen (kept in this
+	# browser's profile, and in the save, which goes to the cloud with it).
 	var look_options := {}
 	for key in ["hood", "skin", "outfit", "backpack"]:
 		var value: String = PerfOverlay.url_value(key)
@@ -623,7 +625,8 @@ func _ready() -> void:
 				value = arg.trim_prefix("--%s=" % key)
 		if value != "":
 			look_options[key] = value
-	Player.appearance = Player.Appearance.from_options(look_options)
+	_look_from_url = not look_options.is_empty()
+	Player.appearance = Player.Appearance.from_options(look_options) if _look_from_url else Player.Appearance.clean(_profile_look())
 	# Developers: ?devlook=1 (or --devlook=1) lets F8 switch the hood up and
 	# down (GRAPHICS_PLAYER_HOOD.md) and F9 the outfit (GRAPHICS_PLAYER_OUTFITS.md)
 	# while playing, to compare them.
@@ -1185,8 +1188,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	var dev_key := event as InputEventKey
 	if dev_look and dev_key and dev_key.pressed and not dev_key.echo and dev_key.keycode == KEY_F8 \
 			and player and player._look_mesh:
-		Player.appearance["hood"] = not bool(Player.appearance.get("hood", true))
-		Player.Appearance.apply(player._look_mesh, Player.appearance)
+		Player.appearance["headgear"] = "none" if Player.appearance.get("headgear", "hood") == "hood" else "hood"
+		Player.appearance = Player.Appearance.clean(Player.appearance)
+		player.set_look(Player.appearance)
 		hud.toast("Hood %s (developer view, F8)" % ("up" if Player.appearance["hood"] else "down"))
 		get_viewport().set_input_as_handled()
 		return
@@ -1194,8 +1198,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			and player and player._look_mesh:
 		var outfits: Array = Player.Appearance.OUTFITS
 		var next: String = outfits[(outfits.find(str(Player.appearance.get("outfit", "ranger"))) + 1) % outfits.size()]
-		Player.appearance["outfit"] = next
-		Player.Appearance.apply(player._look_mesh, Player.appearance)
+		Player.appearance["clothing"] = "earth" if next == "earth" else "green"
+		Player.appearance = Player.Appearance.clean(Player.appearance)
+		player.set_look(Player.appearance)
 		hud.toast("Outfit: %s (developer view, F9)" % Player.Appearance.OUTFIT_NAMES[next])
 		get_viewport().set_input_as_handled()
 		return
@@ -8846,6 +8851,7 @@ func _title_model() -> Dictionary:
 	var ask := api.player_name == "" and not started
 	if ask:
 		items.append({"icon": "torch", "label": "Begin", "detail": "Wake on the shore", "action": "begin"})
+		items.append({"icon": "m_person", "label": "Your survivor", "detail": "Armour, colours, hair", "action": "char_look"})   # PE1 step 2
 		if api.is_online():
 			items.append({"icon": "m_person", "label": "I have an account", "detail": "Log in", "action": "login"})
 		items.append({"icon": "m_cog", "label": "Settings", "action": "settings"})
@@ -8857,6 +8863,7 @@ func _title_model() -> Dictionary:
 		detail += "  ·  saved " + _ago(float(save["saved_at"]))
 	items.append({"icon": "torch", "label": "Continue", "detail": detail, "action": "continue"})
 	items.append({"icon": "m_scroll", "label": "Save and load", "detail": "Your save, load it, or start over", "action": "saves"})
+	items.append({"icon": "m_person", "label": "Your survivor", "detail": "Armour, colours, hair", "action": "char_look"})   # PE1 step 2
 	items.append({"icon": "m_cog", "label": "Settings", "detail": "Sound, graphics, controls", "action": "settings"})
 	if api.is_online():
 		items.append({"icon": "m_horn", "label": "Multiplayer", "detail": "Lobbies and invitations", "action": "mp_open"})   # MP3
@@ -8871,6 +8878,7 @@ func _pause_model() -> Dictionary:
 		{"icon": "torch", "label": "Resume", "detail": "Esc", "action": "resume"},
 		{"icon": "m_scroll", "label": "Save game", "detail": ("Saved " + _ago(float(_last_save["saved_at"]))) if _last_save.has("saved_at") else "Save now", "action": "save", "enabled": started and alive},
 		{"icon": "b_chest", "label": "Load game", "detail": "Your save, load it, or start over", "action": "saves"},
+		{"icon": "m_person", "label": "Your survivor", "detail": "Armour, colours, hair", "action": "char_look"},   # PE1 step 2
 		{"icon": "m_cog", "label": "Settings", "detail": "Sound, graphics, controls", "action": "settings"},
 	]
 	if use_objectives and not hud.character_classic and started:
@@ -9017,6 +9025,17 @@ func _on_menu_action(action: String) -> void:
 			hud.hide_menu()
 			_begin_run()   # (into the game behind the menus, as Continue would)
 		lobby_ui.on_action(action)
+		return
+	if action == "char_look":   # PE1 step 2: the character screen, then back to this menu
+		var back := screen
+		hud.open_creator(Player.appearance, func(saved: bool, look: Dictionary) -> void:
+			if saved:
+				set_appearance(look)
+				hud.toast("Your survivor's look is saved.")
+			if back == "title":
+				_open_title()
+			elif back == "pause":
+				hud.show_menu("pause", _pause_model(), _on_menu_action))
 		return
 	var a := action.trim_suffix("<").trim_suffix(">")
 	var step := 0
@@ -9205,6 +9224,7 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 		"upgrades": _export_upgrades() if use_upgrades else _upgrades_raw,   # Phase 14C
 		"mp_owners": _mp_owners.duplicate(),   # MP6: who built what in a shared session (player ids)
 		"mp_trades": mp_trades.duplicate(),    # MP7: trades and gifts applied to your pack (so none is applied twice)
+		"appearance": Player.Appearance.clean(Player.appearance),   # PE1 step 2: how you look (cosmetic)
 		"soldiers": _export_soldiers(),
 		"army_mode": army_mode,
 		"formation": formation,
@@ -9291,6 +9311,40 @@ func save_game(respawn: bool = false, upload: bool = false) -> void:
 
 
 ## Restores a save. Returns false (and changes nothing) if there is none.
+# ---------- PE1 step 2: your look (character_creator.gd) ----------
+
+var _look_from_url := false   # (developer URL options: tried, never saved)
+
+
+## The look this browser keeps (user://profile.cfg, [appearance] look), or {}.
+## On the web also in localStorage, written at once (the file reaches the
+## browser's storage only later: save_game.gd), which is read first.
+const LOOK_WEB_KEY := "islander_look"
+func _profile_look() -> Dictionary:
+	var web := SaveGame.read_web_copy(LOOK_WEB_KEY)
+	if not web.is_empty():
+		return web
+	var cfg := ConfigFile.new()
+	cfg.load(Api.PROFILE_PATH)
+	var v: Variant = cfg.get_value("appearance", "look", {})
+	return v if typeof(v) == TYPE_DICTIONARY else {}
+
+
+## A new look, chosen in the character screen: shown at once, kept in this browser,
+## saved (and so sent to the cloud save and, in a room, to the other players).
+func set_appearance(new_look: Dictionary) -> void:
+	Player.appearance = Player.Appearance.clean(new_look)
+	_look_from_url = false
+	if player != null:
+		player.set_look(Player.appearance)
+	var cfg := ConfigFile.new()
+	cfg.load(Api.PROFILE_PATH)
+	SaveGame.write_web_copy(LOOK_WEB_KEY, JSON.stringify(Player.appearance))
+	cfg.set_value("appearance", "look", Player.appearance)
+	cfg.save(Api.PROFILE_PATH)
+	_save_timer = SAVE_INTERVAL - 1.0   # (saved within a second)
+
+
 func _apply_save(save: Dictionary) -> bool:
 	if save.is_empty() or int(save.get("version", 0)) != SaveGame.VERSION:
 		return false
@@ -9373,6 +9427,11 @@ func _apply_save(save: Dictionary) -> bool:
 	# Phase 14A: facings ("x,y": quarter turns; none in saves from before 14A: as before).
 	_facings_raw = save.get("facings", null)
 	_mp_owners = save.get("mp_owners", {}) if typeof(save.get("mp_owners", {})) == TYPE_DICTIONARY else {}   # MP6
+	# PE1 step 2: your look (none in saves from before: the one this browser keeps).
+	if typeof(save.get("appearance", null)) == TYPE_DICTIONARY and not _look_from_url:
+		Player.appearance = Player.Appearance.clean(save["appearance"])
+		if player != null:
+			player.set_look(Player.appearance)
 	mp_trades = []   # MP7
 	for x in save.get("mp_trades", []) if typeof(save.get("mp_trades", [])) == TYPE_ARRAY else []:
 		if typeof(x) == TYPE_STRING and mp_trades.size() < 16:

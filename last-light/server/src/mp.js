@@ -232,7 +232,9 @@ export function kitFromSave(save) {
 //   status  {}                      the room's state; answered with room
 //   leave   {}                      leave the room (the socket is closed)
 //   mv      {p:[x,y,z], y, s, f, q} MP2: your own movement (see validateMove)
-//   lk      {a, g, h}               MP2: how you look (validateLook); sent on joining and on change
+//   lk      {a, g, h, c?}           MP2: how you look (validateLook); sent on joining and on change;
+//                                   c (PE1 step 2): armour style, headgear, hair, beard, clothing,
+//                                   accent, heraldry, hair colour, each an index (LOOK_CHOICES)
 //   wd      {s, i, of, d}           MP2, host only: chunk i of `of` of the host's world, snapshot s
 //   bq      {o, k, c, f, r}         MP2, guests: ask the host to build (o "b") or take down (o "d")
 //   ba      {to, r, ok, w?}         MP2, host only: the answer to guest seat `to`'s request r
@@ -262,7 +264,7 @@ export const CLIENT_TYPES = {
   status: {},
   leave: {},
   mv: { p: "vec3", y: "num", s: "int", f: "int", q: "int" },
-  lk: { a: "ints", g: "ints", h: "int" },
+  lk: { a: "ints", g: "ints", h: "int", c: "ints?" },   // c: PE1 step 2's look (validateLook)
   wd: { s: "int", i: "int", of: "int", d: "text" },
   bq: { o: "string", k: "string", c: "ints", f: "int", r: "int" },
   ba: { to: "int", r: "int", ok: "int", w: "string?" },
@@ -456,6 +458,11 @@ export function validateMove(prev, msg, now) {
 
 // MP2: how a player looks. a: [hood 0/1, skin 0-7, outfit 0-7, backpack 0/1];
 // g: [spear, sword, armour, shield] tiers, -1 (none) to 9; h: the horse's coat 0-15.
+// PE1 step 2: how many choices each part of c has (game/scripts/character_appearance.gd:
+// ARMOURS, HEADGEAR, HAIR, beard, CLOTHING, ACCENTS, HERALDRY, HAIR_COLOURS). Only
+// these small indices travel: never a colour, a name or a file.
+export const LOOK_CHOICES = [6, 4, 3, 2, 8, 6, 8, 5];
+
 export function validateLook(msg) {
   const a = msg.a;
   const g = msg.g;
@@ -463,6 +470,10 @@ export function validateLook(msg) {
   if (![0, 1].includes(a[0]) || a[1] < 0 || a[1] > 7 || a[2] < 0 || a[2] > 7 || ![0, 1].includes(a[3])) return "bad_look";
   if (g.some((x) => x < -1 || x > 9)) return "bad_look";
   if (msg.h < 0 || msg.h > 15) return "bad_look";
+  if (msg.c !== undefined) {
+    if (msg.c.length !== LOOK_CHOICES.length) return "bad_look";
+    if (msg.c.some((x, i) => x < 0 || x >= LOOK_CHOICES[i])) return "bad_look";
+  }
   return "";
 }
 

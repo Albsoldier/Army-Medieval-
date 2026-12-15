@@ -62,16 +62,26 @@ static func _read_file() -> Dictionary:
 
 
 static func _read_mirror() -> Dictionary:
+	return read_web_copy(MIRROR_KEY)
+
+
+static func _write_mirror(text: String) -> void:
+	write_web_copy(MIRROR_KEY, text)   # (a full localStorage: the file copy still stands, as before)
+
+
+## A JSON dictionary kept in localStorage under `key` (web only; {} elsewhere or none).
+## PE1 step 2 keeps your chosen look this way too ("islander_look").
+static func read_web_copy(key: String) -> Dictionary:
 	if not OS.has_feature("web"):
 		return {}
-	var text: Variant = JavaScriptBridge.eval("(function () { try { return localStorage.getItem('%s') || ''; } catch (e) { return ''; } })()" % MIRROR_KEY, true)
+	var text: Variant = JavaScriptBridge.eval("(function () { try { return localStorage.getItem('%s') || ''; } catch (e) { return ''; } })()" % key, true)
 	if typeof(text) != TYPE_STRING or str(text) == "":
 		return {}
 	var data: Variant = JSON.parse_string(str(text))
 	return data if typeof(data) == TYPE_DICTIONARY else {}
 
 
-static func _write_mirror(text: String) -> void:
+static func write_web_copy(key: String, text: String) -> void:
 	if not OS.has_feature("web"):
 		return
 	var w: JavaScriptObject = JavaScriptBridge.get_interface("window")
@@ -79,4 +89,4 @@ static func _write_mirror(text: String) -> void:
 		return
 	if not w.__llSaveMirror:
 		JavaScriptBridge.eval("window.__llSaveMirror = function (k, t) { try { localStorage.setItem(k, t); return 1; } catch (e) { return 0; } };", true)
-	w.__llSaveMirror(MIRROR_KEY, text)   # (a full localStorage: the file copy still stands, as before)
+	w.__llSaveMirror(key, text)

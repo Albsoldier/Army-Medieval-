@@ -137,6 +137,20 @@ test("MP2 looks and build requests: shape and ranges", () => {
   for (const bad of [{ a: [1, 2, 0] }, { a: [2, 0, 0, 0] }, { g: [0, 0, 0, 10] }, { h: 16 }]) {
     assert.equal(validateLook({ ...lk, ...bad }), "bad_look", JSON.stringify(bad));
   }
+  // PE1 step 2: the chosen look (c): eight small indices, each within its range; optional.
+  const full = { ...lk, c: [5, 3, 2, 1, 7, 5, 7, 4] };
+  assert.ok(parseMessage(JSON.stringify(full)).msg);
+  assert.equal(validateLook(full), "");
+  assert.equal(validateLook({ ...lk, c: [0, 0, 0, 0, 0, 0, 0, 0] }), "");
+  for (const c of [[6, 0, 0, 0, 0, 0, 0, 0], [0, 4, 0, 0, 0, 0, 0, 0], [0, 0, 0, 2, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 8, 0],
+    [0, 0, 0, 0, 0, 0, 0, 5], [-1, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0]]) {
+    const r = parseMessage(JSON.stringify({ ...lk, c }));
+    assert.ok(!r.msg || validateLook(r.msg) === "bad_look", JSON.stringify(c));
+  }
+  // Never anything but numbers: a path, a colour string or an object is refused by the shape check.
+  for (const c of [["res://x.png", 0, 0, 0, 0, 0, 0, 0], ["#ff0000", 0, 0, 0, 0, 0, 0, 0], { armour: "plate" }, "plate"]) {
+    assert.ok(parseMessage(JSON.stringify({ ...lk, c })).error, JSON.stringify(c));
+  }
   const bq = { v: 1, t: "bq", o: "b", k: "cottage", c: [500, 480], f: 1, r: 7 };
   assert.ok(parseMessage(JSON.stringify(bq)).msg);
   assert.equal(validateBuild(bq), "");

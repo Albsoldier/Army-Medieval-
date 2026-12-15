@@ -1,0 +1,5 @@
+79s p1_made_room PASS invitation in the address
+124s p2_joined PASS 
+127s each_sees_the_others_look PASS P1 is plate/closed_helm, sees leather/none; P2 is leather/none, sees plate/closed_helm
+157s refresh_keeps_look PASS after the refresh P2 is leather/none, P1 sees leather/none
+LOOK_BROWSER PASS
