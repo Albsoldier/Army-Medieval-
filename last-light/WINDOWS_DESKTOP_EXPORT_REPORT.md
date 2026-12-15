@@ -187,7 +187,18 @@ On Windows (Git Bash), Linux or macOS:
 - **Full screen and closing:** driving them from outside the game didn't work here. A bare X display has no window manager, and an empty Godot project ignores the same requests too. Both are covered by the in-game test above.
 - **Resizing:** in a test script, a size set from inside isn't passed on to the viewport, which is why resizing was tested from outside.
 
-**Regression (the browser version and the rest of the game):** REGRESSION_PLACEHOLDER
+**Regression (the browser version and the rest of the game):**
+
+| Test | Result |
+|---|---|
+| Smoke test, single player / multiplayer without a server | 396/396 each |
+| Appearance (character customization) test | 20/20 |
+| Lobby test | 14/14 |
+| Sync test (players seeing each other, looks) | 27/27 |
+| Net test | 10/10, twice |
+| **Web build exported from this branch**, two browsers (Chromium, software renderer): look chosen in the character screen, room, each sees the other, refresh keeps it | PASS |
+
+The net test first scored 9/10: one player connecting twice, where the second connection should replace the first. That run used the local server set up with 3-second timeouts for the worlds tests. Against a standard local server it passed 10/10 twice, as it did before this branch.
 
 **Character customization:** covered by the appearance test above, by the reopened check that the look is kept, and by the browser test against the new web export.
 
