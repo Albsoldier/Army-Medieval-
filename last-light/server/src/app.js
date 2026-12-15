@@ -489,6 +489,9 @@ async function openWorld(ctx, env, id) {
   const world = await readWorld(ctx.db, id);
   if (!world) throw new HttpError(404, "no_such_world");
   if (world.owner !== me.id) throw new HttpError(403, "not_owner");
+  // MP9: opening a world makes a room: counted with the rooms this account makes.
+  const allowed = await makeRoom.allowed(env, me.id);
+  if (allowed.ok === false) throw new HttpError(429, "too_many_rooms");
   for (let tries = 0; tries < 5; tries++) {
     const code = makeRoom.newCode();
     const lease = await leaseWorld(ctx.db, { id, owner: me.id, code, now: ctx.now });

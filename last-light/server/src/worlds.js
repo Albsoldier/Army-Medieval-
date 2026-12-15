@@ -247,6 +247,11 @@ export async function renewLease(db, { id, code, now }) {
   return up.rowsAffected === 1;
 }
 
+// MP9: a player the host removed (never the owner).
+export async function removeMember(db, { id, pid }) {
+  await db.execute({ sql: "DELETE FROM world_members WHERE world_id = ? AND player_id = ? AND role = 'player'", args: [id, pid] });
+}
+
 export async function addMember(db, { id, pid, now }) {
   await db.execute({ sql: "INSERT OR IGNORE INTO world_members (world_id, player_id, role, added_at) VALUES (?, ?, 'player', ?)", args: [id, pid, now] });
 }

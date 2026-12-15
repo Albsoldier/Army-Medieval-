@@ -64,6 +64,8 @@ export const FAIL_PID_MAX = 5;
 export const FAIL_ROOM_MAX = 30;
 export const LOBBY_NAME_MAX = 32;
 export const DIRECTORY = "~directory";     // the GameRoom instance that lists public lobbies
+export const ROOMS_PER_WINDOW = 12;          // MP9: rooms one account may make ...
+export const ROOM_WINDOW_MS = 10 * 60_000;   // ... in this long (kept by the directory instance)
 export const DIRECTORY_PAGE = 20;          // lobbies per page
 export const DIRECTORY_STALE_MS = 6 * 60 * 1000;   // a listing not refreshed for this long is dropped
 

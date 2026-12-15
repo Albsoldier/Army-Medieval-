@@ -2360,6 +2360,95 @@ async function scenarioWorldRestart2() {
   await rowWhen(p.id, (r) => r.room === null, 30000);
 }
 
+// ---------- MP9: security fixes ----------
+
+// A host's game answering a chest move: never more than the guest asked; an answer to nothing dropped.
+async function scenarioChestAnswers() {
+  const hostP = await newPlayer("CHHost");
+  const room = await createRoom(hostP, { quick: true });
+  const host = new Client("CHh");
+  await host.join(room, hostP);
+  const a = new Client("CHa");
+  const aw = await a.join(room, await newPlayer("CHa"));
+  a.send({ v: 1, t: "cq", o: "take", c: [500, 500], k: "wood", a: 5, r: 21 });
+  const cq = await host.wait((m) => m.t === "cq" && m.r === 21);
+  host.send({ v: 1, t: "ca", to: cq?.n ?? 0, r: 21, ok: 1, a: 99999 });
+  const ca = await a.wait((m) => m.t === "ca" && m.r === 21);
+  host.send({ v: 1, t: "ca", to: aw.you.n, r: 22, ok: 1, a: 500 });   // (nothing asked)
+  const stray = await a.wait((m) => m.t === "ca" && m.r === 22, 1500);
+  check("chest_answer_capped_and_unasked_dropped", ca?.ok === 1 && ca.a === 5 && !stray,
+    `asked 5, the host's game said 99999: the guest got ${ca?.a}; an answer to nothing reached the guest: ${!!stray}`);
+  for (const c of [host, a]) c.close();
+}
+
+// One account making rooms as fast as it can: refused after ROOMS_PER_WINDOW.
+async function scenarioRoomLimit() {
+  const p = await newPlayer("RLimit");
+  const codes = [];
+  let refused = null;
+  for (let i = 0; i < 14; i++) {
+    const r = await fetch(`${BASE}/api/mp/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket: await ticketFor(p), quick: true }) });
+    const d = await r.json();
+    if (r.status === 201) codes.push(d.room);
+    else if (!refused) refused = { status: r.status, ...d, at: i + 1 };
+  }
+  const other = await fetch(`${BASE}/api/mp/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ticket: await ticketFor(await newPlayer("RLother")), quick: true }) });
+  check("room_creation_limited_per_account", codes.length === 12 && refused?.status === 429 && refused.error === "too_many_rooms" && other.status === 201,
+    `${codes.length} rooms made, then ${refused?.status} ${refused?.error} (retry in ${refused?.retry_after} s) at the ${refused?.at}th; another account: ${other.status}`);
+}
+
+// MP9 in worlds: the owner can't be removed; a removed member needs an invitation again;
+// a host's chests snapshot is checked before the world keeps it.
+async function scenarioWorldKickAndItems() {
+  const owner = await acct("WKOwner");
+  const g = await acct("WKGuest");
+  const w = await newWorld(owner, "Kicks");
+  const o = await openWorld(owner, w.id);
+  const h = await worldJoin(o.data.room, owner, "WKh");
+  const gj = await worldJoin(o.data.room, g, "WKg", { m: 1 });
+  // A hand-over, then the new host tries to remove the owner.
+  h.c.send({ v: 1, t: "host", n: gj.w.you.n, id: 1 });
+  await lobbyWhere(gj.c, (l) => l.host?.id === g.pid, 5000);
+  gj.c.send({ v: 1, t: "kick", n: h.w.you.n, id: 2 });
+  const no = await gj.c.wait((m) => m.t === "error" && m.ref === 2, 4000);
+  h.c.send({ v: 1, t: "host", n: 0, id: 3 });   // (nothing: only the host can)
+  gj.c.send({ v: 1, t: "host", n: h.w.you.n, id: 4 });
+  await lobbyWhere(h.c, (l) => l.host?.id === owner.pid, 5000);
+  // The chests: junk refused; a snapshot of the room's own building kept.
+  const spot = clearCells(1, 560, 560)[0];
+  await standAt(h.c, spot[0], spot[1]);
+  const built = await act(h.c, "b", { k: "chest", c: spot });
+  const junk = JSON.stringify({ items: { [`${spot[0]},${spot[1]}`]: { wood: -5, "<b>": 1 } }, extra: 1 });
+  h.c.send({ v: 1, t: "wd", s: 1, i: 0, of: 1, d: junk });
+  const bad = await h.c.wait((m) => m.t === "error" && m.code === "bad_world", 4000);
+  const fine = JSON.stringify({ items: { [`${spot[0]},${spot[1]}`]: { wood: 7 } }, growth: {} });
+  h.c.send({ v: 1, t: "wd", s: 2, i: 0, of: 1, d: fine });
+  await sleep(500);
+  const refusedAgain = h.c.msgs.filter((m) => m.t === "error" && m.code === "bad_world").length;
+  check("world_owner_not_removable_items_checked", no?.code === "bad_target" && built?.ok === 1 && !!bad && refusedAgain === 1,
+    `the new host removing the owner: ${no?.code}; a chest built ${built?.ok}; a malformed snapshot (a negative count, a bad name, an extra part): ${bad?.code}; a well-formed one: kept (${refusedAgain === 1})`);
+  // The owner (host again) removes the guest: no longer a member.
+  h.c.send({ v: 1, t: "kick", n: gj.w.you.n, id: 5 });
+  await gj.c.closedOrBye(4000);
+  h.c.send({ v: 1, t: "leave" });
+  h.c.close();
+  const freed = await rowWhen(w.id, (r) => r.room === null, 30000);
+  const items = JSON.parse(freed?.state ?? "{}").items ?? "";
+  const members = (await dbSql("SELECT player_id FROM world_members WHERE world_id = ?", [w.id])).rows?.map((r) => r.player_id) ?? [];
+  const o2 = await openWorld(owner, w.id);
+  delete invites[o2.data.room];
+  const back = new Client("WKg2");
+  const bw = await back.join(o2.data.room, g);
+  check("removed_member_needs_invitation", !members.includes(g.pid) && members.includes(owner.pid) && bw?.t === "error" && bw.code === "bad_invite" && items.includes('"wood":7'),
+    `members after: ${members.length} (the guest: ${members.includes(g.pid)}); the guest coming back without an invitation: ${bw?.code}; the chest's 7 wood saved: ${items.includes('"wood":7')}`);
+  back.close();
+  const h2 = new Client("WKh2");
+  await h2.join(o2.data.room, owner);
+  h2.send({ v: 1, t: "leave" });
+  h2.close();
+  await rowWhen(w.id, (r) => r.room === null, 30000);
+}
+
 // ---------- MP7: trades and gifts ----------
 
 let trR = 1;
@@ -2634,6 +2723,7 @@ const run = async () => {
     if (only("waccess")) await scenarioWorldAccess();
     if (only("whost")) await scenarioWorldHost();
     if (only("wlobby")) await scenarioWorldLobby();
+    if (only("wkick")) await scenarioWorldKickAndItems();   // MP9
     if (only("wclose")) await scenarioWorldClose();
     if (ONLY && only("wrestart1")) await scenarioWorldRestart1();
     if (ONLY && only("wrestart2")) await scenarioWorldRestart2();
@@ -2674,6 +2764,8 @@ const run = async () => {
     if (only("trules")) await scenarioTradeRules();
     if (ONLY && only("tpersist1")) await scenarioTradePersist1();
     if (ONLY && only("tpersist2")) await scenarioTradePersist2();
+    if (only("chestcap")) await scenarioChestAnswers();   // MP9
+    if (only("roomlimit")) await scenarioRoomLimit();     // MP9
   }
   results.passed = pass;
   results.failed = fail;

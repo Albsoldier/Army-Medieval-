@@ -17,7 +17,7 @@ import {
   CLOSE, MAX_PLAYERS, HEARTBEAT_MS, TIMEOUT_MS, AUTH_TIMEOUT_MS, GRACE_MS, EMPTY_ROOM_MS, MAX_BAD,
   PROTOCOL_MAX, parseMessage, takeToken, verifyTicket, negotiate, validateMove, validateLook, validateBuild, validateChest,
   MAX_WORLD_CHUNKS, INVITE_TTL_MS, INVITE_SECRET, FAIL_WINDOW_MS, FAIL_PID_MAX, FAIL_ROOM_MAX, DIRECTORY,
-  DIRECTORY_PAGE, DIRECTORY_STALE_MS, newInviteSecret, cleanLobbyName, validateSettings,
+  DIRECTORY_PAGE, DIRECTORY_STALE_MS, ROOMS_PER_WINDOW, ROOM_WINDOW_MS, newInviteSecret, cleanLobbyName, validateSettings,
 } from "./mp.js";
 import {
   CHANGE_TYPES, LOOT, REACH_GATHER_M, REACH_LOOT_M, REACH_FIND_M, STRIKE_MIN_MS, inWorld, cellIndex, propAt, strike,
@@ -294,6 +294,11 @@ export class GameRoom {
       return this.send(ws, { t: "error", code: "bad_world" });
     }
     await this.state.storage.put(`wd:${msg.i}`, { s: msg.s, of: msg.of, d: msg.d });
+    if (msg.i === msg.of - 1 && meta.world && !(await this.worldItemsOk(msg.s, msg.of))) {
+      // MP9: a world's chests and fields are saved with it: only a well-formed snapshot of
+      // the room's own buildings is kept (and passed on).
+      return this.send(ws, { t: "error", code: "bad_world" });
+    }
     if (msg.i === msg.of - 1) {
       await this.state.storage.put("wd_meta", { s: msg.s, of: msg.of });
       const stale = [];
@@ -396,6 +401,13 @@ export class GameRoom {
 
   async seat(ws, att, msg, v, meta, ticket) {
     if (att.stage === "in") return;
+    // MP9: the room's settings as they are now, under the lock (a kick, a new or
+    // cancelled invitation or a close may have landed since onAuth read them).
+    meta = await this.state.storage.get("meta");
+    if (!meta) {
+      this.send(ws, { t: "error", code: "no_such_room" });
+      return this.close(ws, CLOSE.no_such_room, "no_such_room");
+    }
     // A ticket is good once (kept until it would have expired anyway).
     const nkey = "n:" + ticket.n;
     if (await this.state.storage.get(nkey)) {
@@ -655,6 +667,8 @@ export class GameRoom {
         const hit = target(msg.n);
         if (!hit) return refuse("no_such_player");
         if (hit[0] === att.pid) return refuse("bad_target", "You can't remove yourself; close the lobby or hand it over.");
+        if (meta.world && (await this.worldMetaP())?.owner === hit[0]) return refuse("bad_target", "The world's owner can't be removed from it.");   // MP9
+        await this.worldForget(hit[0]);   // MP9: removed from the world too (it no longer lets them in without an invitation)
         meta.banned = [...new Set([...(meta.banned ?? []), hit[0]])].slice(-64);
         await this.state.storage.put("meta", meta);
         for (const other of this.state.getWebSockets()) {
@@ -802,6 +816,24 @@ export class GameRoom {
       if (!ROOM_CODE_RE.test(e.code)) return new Response("bad", { status: 400 });
       await this.state.storage.put(`e:${e.code}`, { ...e, at: now });
       return new Response("ok");
+    }
+    // MP9: may this account make another room? (ROOMS_PER_WINDOW in ROOM_WINDOW_MS)
+    if (url.pathname === "/dir/limit" && request.method === "POST") {
+      const { pid, max } = await request.json();
+      if (typeof pid !== "string" || !pid || pid.length > 64) return Response.json({ ok: false });
+      const most = Number.isInteger(max) && max > 0 ? max : ROOMS_PER_WINDOW;
+      const key = `l:${pid}`;
+      const l = await this.state.storage.get(key);
+      const fresh = !l || now - l.t0 > ROOM_WINDOW_MS;
+      const n = fresh ? 1 : l.n + 1;
+      if (!fresh && l.n >= most) return Response.json({ ok: false, retry: Math.ceil((l.t0 + ROOM_WINDOW_MS - now) / 1000) });
+      await this.state.storage.put(key, { t0: fresh ? now : l.t0, n });
+      if (fresh && Math.random() < 0.05) {
+        // (now and then: forget old counts)
+        const old = [...(await this.state.storage.list({ prefix: "l:", limit: 500 }))].filter(([, v]) => now - v.t0 > ROOM_WINDOW_MS).map(([k]) => k);
+        if (old.length) await this.state.storage.delete(old);
+      }
+      return Response.json({ ok: true });
     }
     if (url.pathname === "/dir/del" && request.method === "POST") {
       const e = await request.json();
@@ -1221,7 +1253,7 @@ export class GameRoom {
     const host = this.hostSocket(meta);
     if (!host) return no("host_away");
     this.chestAsks ??= new Map();
-    this.chestAsks.set(`${att.n}:${msg.r}`, { pid: att.pid, o: msg.o, k: msg.k });   // MP6: for the ledger, when it's done
+    this.chestAsks.set(`${att.n}:${msg.r}`, { pid: att.pid, o: msg.o, k: msg.k, a: msg.a });   // MP6: for the ledger, when it's done (MP9: and its amount)
     this.send(host, { t: "cq", n: att.n, o: msg.o, c: msg.c, k: msg.k, a: msg.a, r: msg.r });
   }
 
@@ -1232,8 +1264,9 @@ export class GameRoom {
       const a = other.deserializeAttachment();
       if (a?.stage === "in" && a.n === msg.to) {
         const ask = this.chestAsks?.get(`${msg.to}:${msg.r}`);
-        this.chestAsks?.delete(`${msg.to}:${msg.r}`);
-        const moved = Math.max(0, Math.min(100000, msg.a ?? 0));
+        if (!ask) return;   // MP9: an answer to nothing this player asked: dropped
+        this.chestAsks.delete(`${msg.to}:${msg.r}`);
+        const moved = Math.max(0, Math.min(ask.a ?? 0, msg.a ?? 0));   // MP9: never more than was asked
         if (ask && msg.ok && moved > 0 && ask.o === "take") await this.ledgerCredit(ask.pid, { [ask.k]: moved });   // MP6
         if (ask && msg.ok && moved > 0 && ask.o === "put") await this.ledgerCharge(ask.pid, { [ask.k]: moved });
         return this.send(other, { t: "ca", r: msg.r, ok: msg.ok ? 1 : 0, a: moved, w: (msg.w ?? "").slice(0, 120) });
