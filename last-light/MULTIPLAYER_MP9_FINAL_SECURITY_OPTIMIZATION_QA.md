@@ -222,13 +222,27 @@ Inspected; nothing changed or deployed.
 |---|---|
 | Worker config (`wrangler.toml`) | `last-light-api`; `GameRoom` bound as `ROOMS`; one migration (`mp1-rooms`, SQLite-backed). MP9 adds no class, so **no new migration** is needed. |
 | Secrets required | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `MP_TICKET_SECRET` (all set: the live probe answers 401, not 503). Values never printed. |
-| Variables | `ALLOWED_ORIGIN = "*"`. Safe because the API uses bearer tokens, not cookies. **Recommended [future]:** set it to the game's own origin. |
+| Variables | `ALLOWED_ORIGIN = "*"`. Safe because the API uses bearer tokens, not cookies. **Recommended [future]:** `https://last-light.pages.dev`; see "ALLOWED_ORIGIN" below. |
 | Optional | `MP_ROOMS_PER_WINDOW` (MP9, default 12). Test-only: `MP_DEV_TICKETS` and the `MP_*_MS` timings. **None of these should be set in production.** |
 | Database | MP8's tables are created on first use (additive); MP9 adds none. |
 | CI | `.github/workflows/last-light.yml`: server tests, `wrangler deploy --dry-run`, game smoke test and web export. On `main`: `wrangler deploy` and Pages deploy, if Cloudflare credentials are present. |
 | Logging and errors | Unexpected errors are logged with `console.error` and answered `500 server_error`, without detail to the client. |
 | Version compatibility | The protocol version is negotiated (`v` 1). A newer server answers unknown messages from older games with `unknown_type`, and older rooms likewise; games fall back as each phase documented. A new deploy doesn't move live rooms to new code until they're recreated (Cloudflare's behaviour), so a session in progress may run the old room code until it empties. |
 | Rollback | Revert the merge commit on `main` and push: CI redeploys. MP9 adds no tables or migrations, so rolling back needs nothing else. Room-creation counts live in the directory room's storage and are harmless if left. |
+
+### ALLOWED_ORIGIN (pre-merge review)
+- **How it works:** both `app.js` and `mp_routes.js` copy `ALLOWED_ORIGIN` as one value into `Access-Control-Allow-Origin`. Browsers accept only one origin, or `*`, there, so a comma-separated list would not work without a code change.
+- **Frontends that call this API:** only the Cloudflare Pages project `last-light`, which CI deploys with `wrangler pages deploy --project-name last-light --branch main`. Its production address is `https://last-light.pages.dev`, unless Cloudflare gave the project a suffixed name: check the Pages dashboard.
+- **Not callers:**
+  - GitHub Pages (`https://albsoldier.github.io/Army-Medieval-/`) serves *Iron Crowns*, a separate plain-JavaScript game at the repository root that never calls this API.
+  - Native builds and the Godot editor send no `Origin` header, so CORS doesn't apply to them.
+- **Not needed in production:**
+  - Pages preview addresses (`https://<hash>.last-light.pages.dev`). CI deploys only the production branch.
+  - Local development. It runs its own Worker (`wrangler dev`), which keeps `*` from `wrangler.toml`.
+- **Recommendation:** `ALLOWED_ORIGIN=https://last-light.pages.dev`, set for production only, for example as `--var ALLOWED_ORIGIN:https://last-light.pages.dev` on CI's `wrangler deploy`. `wrangler.toml` stays `*` for local runs. Changing `wrangler.toml` itself would make local browser tests (served from `127.0.0.1`) fail CORS.
+- **If a custom domain is added later:** the server will need a small change to match the request's `Origin` against a list and echo it back (with `Vary: Origin`).
+- **WebSockets:** CORS doesn't apply to them. The room's WebSocket doesn't check `Origin`, but it requires a signed ticket, which needs an account token. **[future]** An `Origin` check there too.
+
 
 ## 11. Known limitations and unresolved issues
 
@@ -278,4 +292,8 @@ Two browsers (or two profiles), the deployed game:
 
 ---
 
-Logs and results: `perf/multiplayer_mp9/` (`logs/`, `local.json`, `worlds.json`, `browser/`).
+Logs and results: `perf/multiplayer_mp9/` (`logs/`, `local.json`, `worlds.json`, `browser/`, `review/`).
+
+Kept small for the repository (pre-merge review):
+- **The two smoke logs:** 4,962 lines each of repeated headless dummy-renderer errors removed (noted at the top of each file). Every check line and the exit line are kept.
+- **Five software-rendered browser screenshots (7 MB):** dropped. The report doesn't use them, the pass/fail evidence is in the JSON and logs beside them, and the browser scripts regenerate them.
