@@ -167,11 +167,12 @@ The one combat miss was "the host's wolf bit the guest's soldier" (soldiers, not
 | 8 in the default look (as before PE1) | 241 | 1,234,250 | 23.2 MB | 47.7 MB | 363 / 425 |
 | 8 in the heaviest look (plate, closed helmet, tabard) | 259 | 1,241,810 | 23.2 MB | 47.7 MB | 365 / 427 |
 | 8 different looks | 249 | 1,237,418 | 23.2 MB | 47.8 MB | 358 / 435 |
+| 8 in the default look, measured again last | 241 | 1,234,250 | 23.2 MB | 47.8 MB | 364 / 438 |
 
 - **Draw calls:** a helmet adds 2 (the helmet and its shadow); everything else is the same mesh and material as before.
 - **Triangles:** the body model is unchanged at 31,184. Helmets add about 370 (open) or 420 (closed) each, so 8 closed helmets add 0.6%.
 - **Textures:** none added. Styles, dyes and the tabard are shader code; helmets use vertex colours. Texture memory is unchanged.
-- **Shader:** the extra shader work (armour patterns, tints) didn't show in frame time: 8 heavy survivors measured the same as 8 default ones, within noise.
+- **Shader:** the extra shader work (armour patterns, tints) didn't show in frame time: 8 heavy survivors measured the same as 8 default ones, within noise (the default case measured again at the end varied as much).
 - **Network:** no change in rate. The look adds 8 small numbers to the existing look message, sent on joining and when it changes, never with movement.
 - **Download:** the web build's `.pck` is 11.8 MB; the model was rebuilt with the same triangles and textures, and the new scripts are small.
 
