@@ -1,0 +1,25 @@
+P1 20s NET_WORLDS open w_501d727e2f04e491 ok 68Z9SE
+P1 20s NET_PANEL false
+P1 25s NET_JOINED 68Z9SE 1 0
+P1 26s NET_LOBBY 68Z9SE playing 1 1:H
+P1 26s NET_PROPS snapshot applied: 0 changes, 0 places taken, 0 found, 37 bytes
+P1 26s NET_BUILD snapshot v0: 0 buildings (from w:w_501d72)
+P1 26s NET_WORLDS wi w_501d727e2f04e491 v0 np=0 nb=0 wd=0 seed_ok=true
+P1 26s NET_WORLD sent s=1 bytes=24 chunks=1
+P1 26s NET_WORLDS wk v0 np=0 nb=0
+P1 28s NET_WORLDS wko v0 ok
+P1 28s NET_WORLDS wsv v1 saved
+P1 30s NET_SYNC self=512.5,512.5 delay=150 me=1 remotes=0 sent=1 recv=0 snaps=0 late=0 extrap=0 buf=0.0 lag=0 send_hz=0.0 recv_hz=0.0 at=
+P1 41s NET_SYNC self=512.5,512.5 delay=150 me=1 remotes=0 sent=1 recv=0 snaps=0 late=0 extrap=0 buf=0.0 lag=0 send_hz=0.0 recv_hz=0.0 at=
+P1 44s NET_PRESENCE join Wanderer 2
+P1 45s NET_LOBBY 68Z9SE playing 1 1:H 2:
+P2 32s NET_PANEL false
+P2 44s NET_SYNC self=512.5,512.5 delay=150 me=0 remotes=0 sent=0 recv=0 snaps=0 late=0 extrap=0 buf=0.0 lag=0 send_hz=0.0 recv_hz=0.0 at=
+P2 45s NET_JOINED 68Z9SE 2 0
+P2 45s NET_LOBBY 68Z9SE playing 1 1:H 2:
+P2 45s NET_WORLD applied s=1 bytes=24 buildings=0
+P2 45s NET_PROPS snapshot applied: 0 changes, 0 places taken, 0 found, 37 bytes
+P2 45s NET_BUILD snapshot v0: 0 buildings (from w:w_501d72)
+P2 45s NET_WORLDS wi w_501d727e2f04e491 v1 np=0 nb=0 wd=1 seed_ok=true
+P2 45s NET_WORLDS wk v1 np=0 nb=0
+P2 47s NET_WORLDS wko v1 ok

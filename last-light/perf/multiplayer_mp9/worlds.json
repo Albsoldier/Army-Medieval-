@@ -1,0 +1,166 @@
+{
+ "base": "http://127.0.0.1:8795",
+ "deployed": false,
+ "short_timings": false,
+ "started": "2026-12-15T07:21:06.861Z",
+ "scenarios": [
+  {
+   "name": "world_created",
+   "ok": true,
+   "detail": "w_3e1ad938d558d97a seed 20261119; listed for its owner (1), not for others (0)"
+  },
+  {
+   "name": "world_opened_holds_lease",
+   "ok": true,
+   "detail": "200 room 46RQZT; the row's lease is that room's for 300 s"
+  },
+  {
+   "name": "new_world_is_pristine_and_shared",
+   "ok": true,
+   "detail": "wi {\"seed\":20261119,\"wv\":0,\"np\":0,\"nb\":0}; host asked for its own world: false; ack {\"v\":1,\"t\":\"wko\",\"wv\":0,\"_at\":189.712941}"
+  },
+  {
+   "name": "client_world_snapshot_refused",
+   "ok": true,
+   "detail": "2 of 2 refused (world_room)"
+  },
+  {
+   "name": "open_live_world_same_room",
+   "ok": true,
+   "detail": "{\"room\":\"46RQZT\",\"live\":true,\"world\":{\"id\":\"w_3e1ad938d558d97a\",\"name\":\"Ann's hold\"}}"
+  },
+  {
+   "name": "empty_world_room_lets_go",
+   "ok": true,
+   "detail": "released; version 1"
+  },
+  {
+   "name": "world_changes_made",
+   "ok": true,
+   "detail": "3/3 strikes, wall {\"v\":1,\"t\":\"br\",\"r\":2,\"ok\":1,\"id\":1,\"pay\":{\"wood\":4},\"_at\":14473.894953}"
+  },
+  {
+   "name": "world_saved_while_playing",
+   "ok": true,
+   "detail": "in the row within 1264 ms of the last change (saves every MP_WORLD_SAVE_MS while changed): version 3, 3 changed cells, 1 buildings, 211 bytes; players told of 3 saves (wsv)"
+  },
+  {
+   "name": "all_leave_world_saved_then_freed",
+   "ok": true,
+   "detail": "the last change (a rock) made; freed true at version 4; the rock in it: true"
+  },
+  {
+   "name": "world_restored_on_reopen",
+   "ok": true,
+   "detail": "new room 7KGT58; the guest (listed: 1) in without an invitation: welcome; felled trees and rock back: true; wall back: true; version 4; both games' loads confirmed: true"
+  },
+  {
+   "name": "world_players_2",
+   "ok": true,
+   "detail": "2 strikes at once: 2 ok; saved and freed: true; reopened: 2/2 back in 21 ms, all with the 2 felled trees: true; loads confirmed (wk): 2/2"
+  },
+  {
+   "name": "world_players_4",
+   "ok": true,
+   "detail": "4 strikes at once: 4 ok; saved and freed: true; reopened: 4/4 back in 37 ms, all with the 4 felled trees: true; loads confirmed (wk): 4/4"
+  },
+  {
+   "name": "world_players_8",
+   "ok": true,
+   "detail": "8 strikes at once: 8 ok; saved and freed: true; reopened: 8/8 back in 96 ms, all with the 8 felled trees: true; loads confirmed (wk): 8/8"
+  },
+  {
+   "name": "stale_save_rejected",
+   "ok": true,
+   "detail": "the room was told: {\"v\":1,\"t\":\"wsv\",\"err\":\"conflict\",\"_at\":81875.034814}; the newer row kept (version 6, its state untouched: true)"
+  },
+  {
+   "name": "stale_room_still_lets_go",
+   "ok": true,
+   "detail": "freed true; still the newer state: true"
+  },
+  {
+   "name": "interrupted_save_applied_once",
+   "ok": true,
+   "detail": "answer lost once (1); the room retried, recognised its lost save and carried on (no conflict: true); told version 3; the row: version 1 -> 3, with the change"
+  },
+  {
+   "name": "saves_carry_on_after_lost_answer",
+   "ok": true,
+   "detail": "next save version 4"
+  },
+  {
+   "name": "db_errors_retried_then_saved",
+   "ok": true,
+   "detail": "told of the trouble 1x; saved after 12356 ms (3 failures, backoff from MP_WORLD_RETRY_MS)"
+  },
+  {
+   "name": "room_waits_for_db_before_going",
+   "ok": true,
+   "detail": "with the database down 9 s after everyone left: still held by its room (true); once it was back: saved with the last change and freed (true)"
+  },
+  {
+   "name": "open_with_db_down_fails_cleanly",
+   "ok": true,
+   "detail": "500 {\"error\":\"server_error\"}; lease null"
+  },
+  {
+   "name": "open_world_owner_only",
+   "ok": true,
+   "detail": "stranger 403 not_owner; nobody 401"
+  },
+  {
+   "name": "world_room_needs_invite_for_strangers",
+   "ok": true,
+   "detail": "owner welcome; stranger error bad_invite"
+  },
+  {
+   "name": "no_cross_world_ticket",
+   "ok": true,
+   "detail": "error wrong_room"
+  },
+  {
+   "name": "host_leaves_world_carries_on",
+   "ok": true,
+   "detail": "new host WHGuest; the new host's game asked for its own world: false; saved after: v1"
+  },
+  {
+   "name": "world_lobby_start_sends_world",
+   "ok": true,
+   "detail": "lobby names the world: true; nothing sent before the start: true; after it, host and guest each have the world (wi, ps with the felled tree, bs, the world's time): true,true"
+  },
+  {
+   "name": "world_owner_not_removable_items_checked",
+   "ok": true,
+   "detail": "the new host removing the owner: bad_target; a chest built 1; a malformed snapshot (a negative count, a bad name, an extra part): bad_world; a well-formed one: kept (true)"
+  },
+  {
+   "name": "removed_member_needs_invitation",
+   "ok": true,
+   "detail": "members after: 1 (the guest: false); the guest coming back without an invitation: bad_invite; the chest's 7 wood saved: true"
+  },
+  {
+   "name": "close_saves_world_first",
+   "ok": true,
+   "detail": "freed with the change: true; joining the closed room afterwards: error no_such_room"
+  }
+ ],
+ "measurements": {
+  "world_open_ms": 58,
+  "world_state_bytes_small": 211,
+  "world_rejoin_2": {
+   "all_back_ms": 21,
+   "snapshot_bytes": 68
+  },
+  "world_rejoin_4": {
+   "all_back_ms": 37,
+   "snapshot_bytes": 100
+  },
+  "world_rejoin_8": {
+   "all_back_ms": 96,
+   "snapshot_bytes": 164
+  }
+ },
+ "passed": 28,
+ "failed": 0
+}

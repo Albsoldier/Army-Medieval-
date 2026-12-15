@@ -1,0 +1,6 @@
+MP_TEST persist_part1 PASS room URZNDC: 3 buildings, wall 3 under work
+MP_TEST trade_persist_part1 PASS trade V24KJ8.1 done; B's game didn't acknowledge it
+MP_TEST_DONE 2/2
+MP_TEST persist_after_restart PASS welcome; 3/3 buildings back; the wall's work to level 2 (11.2 s left)
+MP_TEST trade_after_restart PASS welcome; the room's count {"iron":3,"wood":6}; the trade sent again true
+MP_TEST_DONE 2/2

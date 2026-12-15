@@ -1,0 +1,29 @@
+browser world 4 0 3/3
+server 0 # pass 85 # fail 0 
+load MP_TEST_DONE 197/197
+Terminated
+persist 4/4
+short MP_TEST_DONE 6/6
+Terminated
+worlds MP_TEST_DONE 28/28
+wrestart 2/2
+smoke on ok=396 FAIL=0 EXIT 0
+smoke mp_no_server ok=396 FAIL=0 EXIT 0
+world WORLD_TEST_DONE 8/8
+trade TRADE_TEST_DONE 13/13
+settlement SETTLE_TEST_DONE 15/15
+shared SHARED_TEST_DONE 13/13
+combat COMBAT_TEST_DONE 14/14
+props PROPS_TEST_DONE 15/15
+net_test NET_TEST_DONE 10/10
+sync SYNC_TEST_DONE 24/24
+lobby LOBBY_TEST_DONE 14/14
+buildtest BUILD_TEST_DONE 21/21
+uptest UP_TEST_DONE 43/43
+dlgtest DLG_TEST_DONE 13/13
+objtest OBJ_TEST_DONE 38/38
+progtest PROG_TEST_DONE 61/61
+browser trade 2 0 {"ok":true,"steps":{"everyone_joined":true,"pairs_trade_at_once":true,"gift":true,"refresh_keeps_trade":true}}
+browser network (refresh, offline, close) 2 {"ok":false,"steps":{"a_joined":true,"b_joined":false,"a_sees_b":false,"a_kept_seat_while_hidden":true,"b_refresh_rejoined":false,"a_sees_b_away":false,"b_back_after_outage":false,"a_sees_b_back":fals
+browser world 2 0 3/3
+CHAIN_DONE

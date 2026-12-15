@@ -1,0 +1,4 @@
+104s everyone_loads_the_world PASS world w_99e5fc138aa17b13; loads confirmed by the room: true,true,true,true
+124s everyone_builds_world_saved PASS walls seen by each 4,4,4,4 of 4; the room saved the world after: true
+256s world_as_left_for_everyone PASS a new room 3K2VWZ (was 25RTDU); loads confirmed true,true,true,true; walls each game shows: 4,4,4,4 of 4
+{"ok":true,"steps":{"everyone_loads_the_world":true,"everyone_builds_world_saved":true,"world_as_left_for_everyone":true}}

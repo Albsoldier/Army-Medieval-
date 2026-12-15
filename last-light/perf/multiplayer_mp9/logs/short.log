@@ -1,0 +1,7 @@
+MP_TEST unauthenticated_socket_times_out PASS 4401
+MP_TEST silent_player_times_out_then_seat_expires PASS close 4408, away true, leave true
+MP_TEST leave_closes_cleanly PASS 1000
+MP_TEST empty_room_is_removed PASS no_such_room
+MP_TEST expired_invite_refused PASS invite_expired
+MP_TEST trades_expire PASS unanswered request: expired; left open: expired; a check that never came: no_answer; nothing moved true
+MP_TEST_DONE 6/6

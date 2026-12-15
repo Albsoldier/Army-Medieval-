@@ -14,10 +14,11 @@
 //   only then does it remove itself. If that save fails, it stays and tries again.
 // Storage: "pwm" {id, name, owner, seed, version, rev, saved_rev, saved_at, fails, next_try, state: "ok"|"conflict"|"lease_lost", members}.
 import { createClient } from "@libsql/client/web";
-import { PROTOCOL_MAX } from "./mp.js";
-import { buildState, readState, saveWorld, renewLease, releaseLease, addMember, sha256Hex,
+import { PROTOCOL_MAX, MAX_WORLD_CHUNKS as MAX_WORLD_CHUNKS_W } from "./mp.js";
+import { buildState, readState, saveWorld, renewLease, releaseLease, addMember, removeMember, sha256Hex,
   SAVE_EVERY_MS, LEASE_RENEW_MS, RETRY_MS, MAX_MEMBERS } from "./worlds.js";
 import { DAY_LENGTH_S } from "./world.js";
+import { MAX_BUILDINGS } from "./building.js";
 
 const SAVE_RETRY_ALARM_MS = 2_500;   // (room.js SWEEP_MS)
 
@@ -239,6 +240,14 @@ export const WorldRoom = {
         break;   // (the database is away: next sweep)
       }
     }
+    for (const pid of [...(this.worldGoneMembers ?? [])]) {
+      try {
+        await removeMember(this.worldDb(), { id: p.id, pid });
+        this.worldGoneMembers.delete(pid);
+      } catch {
+        break;
+      }
+    }
     if (!this.worldGoing) return this.worldTick(now);
     this.worldGoing = false;
     // Still empty? Then shut (nobody new comes in), save, let go, and remove the room.
@@ -268,6 +277,79 @@ export const WorldRoom = {
       this.trades = null;
       this.worldFirstTick = undefined;
     });
+  },
+
+  // MP9: the host's game's chests and fields (a "wd" snapshot, chunks s/of) before a
+  // world keeps them: JSON {items: {"x,y": {item: count}}, growth: {"x,y": 0..1}}, each
+  // "x,y" a tile (a building's; one just taken down may still be named: loading fills
+  // only buildings that exist), item names as the game's, counts 0..100000, at most
+  // as many entries as buildings may stand.
+  // A world room's "wd" chunks: kept aside (wdn:<i>) until the last one is in; the whole
+  // snapshot is then checked, and only if it's good does it replace the kept one (wd:<i>,
+  // wd_meta) and go to the other players. A bad one changes nothing.
+  async onWorldItems(ws, att, msg) {
+    await this.state.storage.put(`wdn:${msg.i}`, { s: msg.s, of: msg.of, d: msg.d });
+    if (msg.i !== msg.of - 1) return;
+    const keys = [];
+    for (let i = 0; i < msg.of; i++) keys.push(`wdn:${i}`);
+    const parts = await this.state.storage.get(keys);
+    const chunks = [];
+    for (let i = 0; i < msg.of; i++) {
+      const c = parts.get(`wdn:${i}`);
+      if (!c || c.s !== msg.s) {
+        chunks.length = 0;
+        break;
+      }
+      chunks.push(c);
+    }
+    const stagedOld = [];
+    for (let i = 0; i < MAX_WORLD_CHUNKS_W; i++) stagedOld.push(`wdn:${i}`);
+    await this.state.storage.delete(stagedOld);
+    if (!chunks.length || !this.worldItemsOk(chunks.map((c) => c.d).join(""))) return this.send(ws, { t: "error", code: "bad_world" });
+    const put = { wd_meta: { s: msg.s, of: msg.of } };
+    chunks.forEach((c, i) => (put[`wd:${i}`] = c));
+    await this.state.storage.put(put);
+    const stale = [];
+    for (let i = msg.of; i < MAX_WORLD_CHUNKS_W; i++) stale.push(`wd:${i}`);
+    await this.state.storage.delete(stale);
+    await this.worldDirty();
+    chunks.forEach((c, i) => this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "wd", n: att.n, s: msg.s, i, of: msg.of, d: c.d }), ws));
+  },
+
+  worldItemsOk(text) {
+    let snap;
+    try {
+      snap = JSON.parse(text);
+    } catch {
+      return false;
+    }
+    if (!snap || typeof snap !== "object" || Array.isArray(snap)) return false;
+    if (Object.keys(snap).some((k) => k !== "items" && k !== "growth")) return false;
+    const isObj = (o) => o && typeof o === "object" && !Array.isArray(o);
+    const cellOk = (c) => /^\d{1,4},\d{1,4}$/.test(c);
+    if (Object.keys(isObj(snap.items) ? snap.items : {}).length > MAX_BUILDINGS || Object.keys(isObj(snap.growth) ? snap.growth : {}).length > MAX_BUILDINGS) return false;
+    for (const [cell, inside] of Object.entries(isObj(snap.items) ? snap.items : {})) {
+      if (!cellOk(cell) || !isObj(inside) || Object.keys(inside).length > 64) return false;
+      for (const [item, n] of Object.entries(inside)) {
+        if (!/^[a-z_]{1,24}$/.test(item) || !Number.isInteger(n) || n < 0 || n > 100000) return false;
+      }
+    }
+    for (const [cell, g] of Object.entries(isObj(snap.growth) ? snap.growth : {})) {
+      if (!cellOk(cell) || typeof g !== "number" || !(g >= 0 && g <= 1)) return false;
+    }
+    if ((snap.items !== undefined && !isObj(snap.items)) || (snap.growth !== undefined && !isObj(snap.growth))) return false;
+    return true;
+  },
+
+  // MP9: a player removed by the host is no longer one of the world's members (they
+  // need an invitation to come back); written to the database after the sweep.
+  async worldForget(pid) {
+    const p = await this.worldMetaP();
+    if (!p || pid === p.owner) return;
+    p.members = p.members.filter((x) => x !== pid);
+    await this.putPwm();
+    this.worldNewMembers?.delete(pid);
+    (this.worldGoneMembers ??= new Set()).add(pid);
   },
 
   // A player seated in a world's room: they're one of its members (listed among

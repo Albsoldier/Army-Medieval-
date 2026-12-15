@@ -40,7 +40,8 @@ function fakeRooms(answer = () => ({ status: 200, body: { invite: "X-Y", invite_
     ROOMS: {
       idFromName: (code) => code,
       get: (code) => ({
-        fetch: async (_url, init) => {
+        fetch: async (url, init) => {
+          if (String(url).includes("/dir/limit")) return new Response(JSON.stringify({ ok: true }));   // (MP9: the room limit)
           const body = JSON.parse(init.body);
           made.push({ code, body });
           const a = answer(made.length, body);

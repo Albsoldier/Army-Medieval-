@@ -31,6 +31,9 @@ export async function handleMultiplayer(request, env) {
       } catch (e) {
         return json(401, { error: e.message });
       }
+      // MP9: at most ROOMS_PER_WINDOW new rooms per account in ROOM_WINDOW_MS.
+      const allowed = await makeRoom.allowed(env, ticket.pid);
+      if (allowed.ok === false) return json(429, { error: "too_many_rooms", retry_after: allowed.retry ?? 60 });
       for (let tries = 0; tries < 5; tries++) {
         const code = newRoomCode();
         const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
@@ -91,6 +94,16 @@ export async function makeRoom(env, code, init) {
   return { ok: false, status: res.status, error: data.error };
 }
 makeRoom.newCode = () => newRoomCode();
+// MP9: may this account make another room? {ok}
+makeRoom.allowed = async (env, pid) => {
+  try {
+    const res = await env.ROOMS.get(env.ROOMS.idFromName(DIRECTORY)).fetch("https://dir/dir/limit", { method: "POST",
+      body: JSON.stringify({ pid, max: Number(env.MP_ROOMS_PER_WINDOW) || undefined }) });
+    return await res.json();
+  } catch {
+    return { ok: true };   // (the directory unreachable: not a reason to refuse)
+  }
+};
 
 async function readJson(request) {
   const text = await request.text();

@@ -1,0 +1,56 @@
+{
+ "players": 2,
+ "steps": {
+  "everyone_joined": true,
+  "pairs_trade_at_once": true,
+  "gift": true,
+  "refresh_keeps_trade": true
+ },
+ "timeline": [
+  "52s everyone_joined PASS true,true",
+  "74s pairs_trade_at_once PASS 1 trades: packs right true; applied once each 1/1; all done in 15.5 s (software-rendered pages)",
+  "83s gift PASS received true",
+  "115s refresh_keeps_trade PASS after reload: wood 85, iron 3; exchanges the room sent again and the game applied (its save didn't list them) 0; 25.4 s"
+ ],
+ "room": "WJQVSP",
+ "trade_done_s": 15.531,
+ "before_reload": {
+  "browser": {
+   "note": "no save.json"
+  },
+  "game": "SAVE_TEST inv mem 85 disk 85.0 at 1797319886.160 trades [\"WJQVSP.1\",\"WJQVSP.2\"] started true resumed false persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source file"
+ },
+ "after_load": {
+  "game": "SAVE_TEST inv mem 85 disk 85.0 at 1797319891.601 trades [\"WJQVSP.1\",\"WJQVSP.2\"] started false resumed true persistent true name 'Wanderer' path /userfs/godot/app_userdata/Islander/save.json source mirror",
+  "browser": {
+   "note": "no save.json"
+  }
+ },
+ "refresh_ms": 25445,
+ "after_rejoin": {
+  "browser": {
+   "note": "no save.json"
+  }
+ },
+ "errors": [
+  "Failed to load resource: the server responded with a status of 404 (File not found)",
+  "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+ ],
+ "error_count": 6,
+ "trade_lines": [
+  [
+   "52s NET_TEST pack",
+   "73s NET_TRADE applied WJQVSP.1 {\"iron\":2.0,\"wood\":-5.0}",
+   "74s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":8,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":75} room {\"iron\":8.0,\"stone\":30.0,\"wood\":75.0} trades [\"WJQVSP.1\"]",
+   "83s NET_TRADE applied WJQVSP.2 {\"iron\":1.0}"
+  ],
+  [
+   "52s NET_TEST pack",
+   "72s NET_TRADE applied WJQVSP.1 {\"iron\":-2.0,\"wood\":5.0}",
+   "74s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":4,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":4.0,\"stone\":30.0,\"wood\":85.0} trades [\"WJQVSP.1\"]",
+   "82s NET_TRADE applied WJQVSP.2 {\"iron\":-1.0}",
+   "112s NET_TEST inv7 {\"berries\":0,\"bread\":0,\"cooked_meat\":0,\"gold\":0,\"hide\":0,\"iron\":3,\"ore\":0,\"raw_meat\":0,\"salve\":0,\"smoked_meat\":0,\"steel\":0,\"stew\":0,\"stone\":30,\"wheat\":0,\"wood\":85} room {\"iron\":3.0,\"stone\":30.0,\"wood\":85.0} trades [\"WJQVSP.1\",\"WJQVSP.2\"]"
+  ]
+ ],
+ "ok": true
+}

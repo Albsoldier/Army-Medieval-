@@ -42,6 +42,7 @@ const WHY := {
 	"bad_room_code": "That isn't an invitation: it looks like ABC234-K7QX9MPT2W.",
 	"network": "Couldn't reach the island server.",
 	"too_many_worlds": "You have the most worlds allowed (10).",
+	"too_many_rooms": "You've made a lot of lobbies in the last few minutes. Wait a little, then try again.",   # MP9
 	"not_owner": "Only the world's owner can open it. Ask them to, then join.",
 	"no_such_world": "That world no longer exists.",
 	"server_error": "The island server couldn't open the world just now. Try again in a moment.",
