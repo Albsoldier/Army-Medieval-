@@ -16,6 +16,7 @@ extends Control
 const VersionUtil = preload("res://scripts/version_util.gd")
 const Manifest = preload("res://scripts/manifest.gd")
 const GameInstall = preload("res://scripts/game_install.gd")
+const Updater = preload("res://scripts/updater.gd")
 const TITLE_FONT = preload("res://fonts/Cinzel-Bold.ttf")
 
 const GOLD := Color(0.9, 0.78, 0.52)
@@ -42,6 +43,11 @@ var allowed_hosts := PackedStringArray()
 var require_signature := false
 var dev := false
 var game_pid := -1
+## True only when the manifest's signature was checked and is valid: installing
+## needs it (step 2), whatever require_signature says about merely showing updates.
+var signature_verified := false
+var updater: Node
+var last_outcome := ""      # the last update's outcome (tests)
 var _play_cooldown := 0.0
 
 var _installed_label: Label
@@ -127,7 +133,10 @@ func set_game_folder(dir: String) -> void:
 # ---------- The latest version ----------
 
 func check_for_update() -> void:
+	if updater != null and updater.busy:
+		return
 	latest = {}
+	signature_verified = false
 	_manifest_bytes = PackedByteArray()
 	if manifest_url == "":
 		_set_state("not_configured", "The update server isn't set up yet.")
@@ -153,7 +162,7 @@ func _on_manifest(result: int, code: int, _headers: PackedStringArray, body: Pac
 		_set_state("invalid_manifest", "The update information was not valid (%s)." % parsed["error"])
 		return
 	latest = parsed["manifest"]
-	if require_signature:
+	if require_signature or _public_key() != "":
 		_sig_http.cancel_request()
 		if _sig_http.request(manifest_url + ".sig") != OK:
 			_set_state("signature_failed", "Couldn't fetch the update's signature.")
@@ -161,12 +170,23 @@ func _on_manifest(result: int, code: int, _headers: PackedStringArray, body: Pac
 	_decide()
 
 
+## The public key that signs releases (keys/manifest_public.pem); in --dev, a test
+## key may be given with --public-key=<file>.
+func _public_key() -> String:
+	if dev:
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--public-key="):
+				return FileAccess.get_file_as_string(a.trim_prefix("--public-key="))
+		if test_public_key != "":
+			return test_public_key
+	return FileAccess.get_file_as_string(PUBLIC_KEY) if FileAccess.file_exists(PUBLIC_KEY) else ""
+var test_public_key := ""   # (tests, --dev only)
+
+
 func _on_signature(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	var key := FileAccess.get_file_as_string(PUBLIC_KEY) if FileAccess.file_exists(PUBLIC_KEY) else ""
-	for a in OS.get_cmdline_user_args():   # (tests: a key from elsewhere)
-		if a.begins_with("--public-key="):
-			key = FileAccess.get_file_as_string(a.trim_prefix("--public-key="))
-	if result != HTTPRequest.RESULT_SUCCESS or code != 200 or not Manifest.signature_ok(_manifest_bytes, body.get_string_from_utf8(), key):
+	var ok := result == HTTPRequest.RESULT_SUCCESS and code == 200 and Manifest.signature_ok(_manifest_bytes, body.get_string_from_utf8(), _public_key())
+	signature_verified = ok
+	if not ok and require_signature:
 		latest = {}
 		_set_state("signature_failed", "The update information isn't signed by Last Light. It was ignored.")
 		return
@@ -238,18 +258,86 @@ func play() -> void:
 
 
 func _on_update_pressed() -> void:
-	_show_message("Updates", "Version %s is ready to download.\n\nDownloading and installing updates comes in the next launcher step. Until then, get the new version from the Last Light release page." % latest.get("version", "?"))
+	if updater.busy:
+		updater.cancel()
+		return
+	start_update()
+
+
+## Downloads, checks and installs the latest version (step 2). Returns "" if started,
+## else why not.
+func start_update() -> String:
+	if state != "update_available" or latest.is_empty():
+		return "no_update"
+	var why: String = updater.start(latest, game_dir, signature_verified, allowed_hosts, dev)
+	if why != "":
+		_show_message("Can't update", {
+			"busy": "An update is already in progress.",
+			"unsigned": "This update's release information isn't signed by Last Light, so it can't be installed.",
+			"no_game": "Choose the game folder in Settings first.",
+			"host_not_allowed": "The update would come from a server that isn't approved, so it wasn't downloaded.",
+			"game_running": "Last Light is running. Close the game, then press Update again.",
+			"download_failed": "The download couldn't start."}.get(why, why))
+		_log("UPDATE refused %s" % why)
+		return why
+	_progress.value = 0
+	_update_buttons()
+	return ""
+
+
+func _on_update_progress(p: String, done: int, total: int, speed: float) -> void:
+	if p == "download":
+		var pct := 100.0 * float(done) / maxf(float(total), 1.0)
+		_progress.value = pct
+		_progress_label.text = "Downloading %s  ·  %s of %s  ·  %s/s  ·  %d%%" % [latest.get("version", ""), _mb(done), _mb(total), _mb(int(speed)), int(pct)]
+	elif p == "verify":
+		_progress.value = 100
+		_progress_label.text = "Checking the download (SHA-256) and the files inside..."
+	elif p == "install":
+		_progress.value = 100
+		_progress_label.text = "Installing: backing up your current version, then replacing LastLight.exe and LastLight.pck..."
+	_progress_label.add_theme_color_override("font_color", TEXT)
+
+
+func _on_update_finished(ok: bool, outcome: String, message: String) -> void:
+	last_outcome = outcome
+	_progress_label.text = message.split("\n")[0]
+	_progress_label.add_theme_color_override("font_color", GREEN if ok else (DIM if outcome == "cancelled" else RED))
+	if not ok:
+		_progress.value = 0
+	_refresh_install()
+	if not latest.is_empty():
+		_decide()
+	if ok:
+		_status_label.text = "Updated to %s. Ready to play." % installed
+	elif outcome != "cancelled":
+		_show_message("Update not installed" if outcome != "rolled_back" else "Update failed: previous version restored", message)
+	_update_buttons()
+
+
+static func _mb(b: int) -> String:
+	return "%.1f MB" % (float(b) / 1048576.0)
 
 
 func _update_buttons() -> void:
 	if _play == null:
 		return
 	var running := game_pid > 0
-	_play.disabled = running or _play_cooldown > 0.0
+	var updating: bool = updater != null and updater.busy
+	_play.disabled = running or _play_cooldown > 0.0 or updating
 	_play.text = "Playing..." if running else "Play"
-	_update.disabled = state != "update_available" or running
-	_update.text = ("Update to %s" % latest.get("version", "")) if state == "update_available" else "Up to date" if state == "up_to_date" else "Update"
-	_check.disabled = state == "checking"
+	if updating:
+		_update.text = "Installing..." if updater.phase == "install" else "Cancel"
+		_update.disabled = updater.phase == "install"
+	else:
+		_update.disabled = state != "update_available" or running
+		if state == "update_available":
+			var failed_before := last_outcome not in ["", "installed", "cancelled"]
+			_update.text = "Retry update" if failed_before else "Update to %s" % latest.get("version", "")
+		else:
+			_update.text = "Up to date" if state == "up_to_date" else "Update"
+	_check.disabled = state == "checking" or updating
+	_settings_btn.disabled = updating
 
 
 # ---------- The window ----------
@@ -433,6 +521,11 @@ func _build_ui() -> void:
 	_sig_http.body_size_limit = 4096
 	_sig_http.request_completed.connect(_on_signature)
 	add_child(_sig_http)
+	updater = Updater.new()
+	updater.running_fn = game_is_running
+	updater.progress.connect(_on_update_progress)
+	updater.finished.connect(_on_update_finished)
+	add_child(updater)
 
 
 func _toggle_settings() -> void:
