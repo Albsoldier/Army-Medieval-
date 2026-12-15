@@ -1,0 +1,262 @@
+{
+ "1": {
+  "by_ground": {
+   "deep": {
+    "tiles": 583386,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "forest": {
+    "tiles": 136503,
+    "trees": 19917,
+    "trees_per_100_tiles": 14.59
+   },
+   "grass": {
+    "tiles": 178069,
+    "trees": 2514,
+    "trees_per_100_tiles": 1.41
+   },
+   "rock": {
+    "tiles": 5154,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "sand": {
+    "tiles": 45041,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "water": {
+    "tiles": 100423,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   }
+  },
+  "forest_block_density_min_p10_median": [
+   0.121,
+   0.13,
+   0.146
+  ],
+  "forest_blocks": 87,
+  "forest_clearings_pct": 17.0,
+  "forest_mean_dist_to_tree": 1.34,
+  "non_tree_hash": 1061976150,
+  "props": {
+   "bush": 8406,
+   "gold_rock": 78,
+   "iron_rock": 597,
+   "rock": 3074,
+   "tree": 22431
+  },
+  "props_hash": 793302331,
+  "trees": 22431
+ },
+ "123456": {
+  "by_ground": {
+   "deep": {
+    "tiles": 597237,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "forest": {
+    "tiles": 132424,
+    "trees": 19379,
+    "trees_per_100_tiles": 14.63
+   },
+   "grass": {
+    "tiles": 177494,
+    "trees": 2517,
+    "trees_per_100_tiles": 1.42
+   },
+   "rock": {
+    "tiles": 4156,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "sand": {
+    "tiles": 37407,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "water": {
+    "tiles": 99858,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   }
+  },
+  "forest_block_density_min_p10_median": [
+   0.12,
+   0.135,
+   0.146
+  ],
+  "forest_blocks": 85,
+  "forest_clearings_pct": 16.5,
+  "forest_mean_dist_to_tree": 1.33,
+  "non_tree_hash": 3776417686,
+  "props": {
+   "bush": 8174,
+   "gold_rock": 76,
+   "iron_rock": 479,
+   "rock": 2817,
+   "tree": 21896
+  },
+  "props_hash": 416938850,
+  "trees": 21896
+ },
+ "20261119": {
+  "by_ground": {
+   "deep": {
+    "tiles": 595349,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "forest": {
+    "tiles": 137324,
+    "trees": 20235,
+    "trees_per_100_tiles": 14.74
+   },
+   "grass": {
+    "tiles": 188284,
+    "trees": 2562,
+    "trees_per_100_tiles": 1.36
+   },
+   "rock": {
+    "tiles": 6215,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "sand": {
+    "tiles": 39699,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "water": {
+    "tiles": 81705,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   }
+  },
+  "forest_block_density_min_p10_median": [
+   0.12,
+   0.134,
+   0.149
+  ],
+  "forest_blocks": 92,
+  "forest_clearings_pct": 16.6,
+  "forest_mean_dist_to_tree": 1.33,
+  "non_tree_hash": 4072496381,
+  "props": {
+   "bush": 8881,
+   "gold_rock": 62,
+   "iron_rock": 629,
+   "rock": 3214,
+   "tree": 22797
+  },
+  "props_hash": 3394902920,
+  "trees": 22797
+ },
+ "42": {
+  "by_ground": {
+   "deep": {
+    "tiles": 598879,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "forest": {
+    "tiles": 139172,
+    "trees": 20311,
+    "trees_per_100_tiles": 14.59
+   },
+   "grass": {
+    "tiles": 189952,
+    "trees": 2627,
+    "trees_per_100_tiles": 1.38
+   },
+   "rock": {
+    "tiles": 3899,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "sand": {
+    "tiles": 35822,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "water": {
+    "tiles": 80852,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   }
+  },
+  "forest_block_density_min_p10_median": [
+   0.115,
+   0.132,
+   0.146
+  ],
+  "forest_blocks": 90,
+  "forest_clearings_pct": 16.8,
+  "forest_mean_dist_to_tree": 1.34,
+  "non_tree_hash": 1255502919,
+  "props": {
+   "bush": 8621,
+   "gold_rock": 83,
+   "iron_rock": 550,
+   "rock": 2923,
+   "tree": 22938
+  },
+  "props_hash": 2891935366,
+  "trees": 22938
+ },
+ "777": {
+  "by_ground": {
+   "deep": {
+    "tiles": 586221,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "forest": {
+    "tiles": 136230,
+    "trees": 19784,
+    "trees_per_100_tiles": 14.52
+   },
+   "grass": {
+    "tiles": 184377,
+    "trees": 2536,
+    "trees_per_100_tiles": 1.38
+   },
+   "rock": {
+    "tiles": 1363,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "sand": {
+    "tiles": 41498,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   },
+   "water": {
+    "tiles": 98887,
+    "trees": 0,
+    "trees_per_100_tiles": 0.0
+   }
+  },
+  "forest_block_density_min_p10_median": [
+   0.112,
+   0.131,
+   0.146
+  ],
+  "forest_blocks": 89,
+  "forest_clearings_pct": 17.7,
+  "forest_mean_dist_to_tree": 1.36,
+  "non_tree_hash": 2652380831,
+  "props": {
+   "bush": 8478,
+   "gold_rock": 77,
+   "iron_rock": 473,
+   "rock": 2424,
+   "tree": 22320
+  },
+  "props_hash": 907135552,
+  "trees": 22320
+ }
+}
