@@ -1,0 +1,7 @@
+TREE_SHOT forest_close {"at":[7816.0,7688.0],"draw_calls":272,"objects":272,"primitives":1114309,"process_ms_avg":491.91,"trees_within_40m":7,"video_mem_mb":42.4,"zoom":1.0}
+TREE_SHOT forest_high {"at":[7816.0,7688.0],"draw_calls":326,"objects":326,"primitives":1018158,"process_ms_avg":415.51,"trees_within_40m":7,"video_mem_mb":42.4,"zoom":3.0}
+TREE_SHOT forest_edge {"at":[7688.0,8456.0],"draw_calls":282,"objects":282,"primitives":918418,"process_ms_avg":377.26,"trees_within_40m":7,"video_mem_mb":41.6,"zoom":1.0}
+TREE_SHOT forest_edge_high {"at":[7688.0,8456.0],"draw_calls":319,"objects":319,"primitives":1078222,"process_ms_avg":439.29,"trees_within_40m":7,"video_mem_mb":41.6,"zoom":3.0}
+TREE_SHOT grassland {"at":[7944.0,8584.0],"draw_calls":314,"objects":314,"primitives":1125031,"process_ms_avg":409.85,"trees_within_40m":0,"video_mem_mb":41.6,"zoom":1.0}
+TREE_SHOT spawn_high {"at":[8200.0,8200.0],"draw_calls":334,"objects":334,"primitives":951658,"process_ms_avg":381.69,"trees_within_40m":0,"video_mem_mb":42.5,"zoom":3.0}
+TREE_SHOT_DONE

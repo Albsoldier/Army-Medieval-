@@ -1,0 +1,6 @@
+PROD_TEST equipment_fits_inside_and_leaves_the_floor_reachable PASS []
+PROD_TEST walk_in_past_the_equipment_and_out PASS []
+PROD_TEST making_something_costs_the_same_and_shows_the_work PASS []
+PROD_TEST treasury_shows_the_gold_it_holds PASS empty true, deposits [[1, 1, true], [60, 2, true], [250, 3, true], [600, 4, true]], emptied true
+PROD_TEST save_load_treasury_gold_shown_nothing_new_saved PASS gold 300 tier 3 new keys []
+PROD_TEST_DONE 5/5

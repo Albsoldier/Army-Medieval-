@@ -1,0 +1,524 @@
+
+> test
+> node --test test/*.test.js
+
+TAP version 13
+# Subtest: an anonymous player's save is kept on the server
+ok 1 - an anonymous player's save is kept on the server
+  ---
+  duration_ms: 32.545258
+  type: 'test'
+  ...
+# Subtest: an older save never replaces a newer one
+ok 2 - an older save never replaces a newer one
+  ---
+  duration_ms: 11.235884
+  type: 'test'
+  ...
+# Subtest: saves are checked for shape and size
+ok 3 - saves are checked for shape and size
+  ---
+  duration_ms: 11.425794
+  type: 'test'
+  ...
+# Subtest: create an account, then log in from a new browser and get the save back
+ok 4 - create an account, then log in from a new browser and get the save back
+  ---
+  duration_ms: 17.577826
+  type: 'test'
+  ...
+# Subtest: account rules: valid names and passwords, unique usernames, one account per player
+ok 5 - account rules: valid names and passwords, unique usernames, one account per player
+  ---
+  duration_ms: 21.353909
+  type: 'test'
+  ...
+# Subtest: wrong passwords are refused and rate-limited
+ok 6 - wrong passwords are refused and rate-limited
+  ---
+  duration_ms: 71.224384
+  type: 'test'
+  ...
+# Subtest: passwords are not stored in plain text
+ok 7 - passwords are not stored in plain text
+  ---
+  duration_ms: 12.374789
+  type: 'test'
+  ...
+# Subtest: health and CORS preflight
+ok 8 - health and CORS preflight
+  ---
+  duration_ms: 18.616496
+  type: 'test'
+  ...
+# Subtest: registers players and cleans names
+ok 9 - registers players and cleans names
+  ---
+  duration_ms: 18.6799
+  type: 'test'
+  ...
+# Subtest: rejects missing or bad tokens
+ok 10 - rejects missing or bad tokens
+  ---
+  duration_ms: 3.054426
+  type: 'test'
+  ...
+# Subtest: only the permanent island accepts runs and traces
+ok 11 - only the permanent island accepts runs and traces
+  ---
+  duration_ms: 6.017253
+  type: 'test'
+  ...
+# Subtest: positions across the whole big island are accepted
+ok 12 - positions across the whole big island are accepted
+  ---
+  duration_ms: 3.811629
+  type: 'test'
+  ...
+# Subtest: notes, camps and stashes show up for other players
+ok 13 - notes, camps and stashes show up for other players
+  ---
+  duration_ms: 6.455838
+  type: 'test'
+  ...
+# Subtest: each player has a limited number of notes per island
+ok 14 - each player has a limited number of notes per island
+  ---
+  duration_ms: 11.643694
+  type: 'test'
+  ...
+# Subtest: a stash can be taken once, and not by its owner
+ok 15 - a stash can be taken once, and not by its owner
+  ---
+  duration_ms: 11.626855
+  type: 'test'
+  ...
+# Subtest: dying leaves a grave and ranks the leaderboard
+ok 16 - dying leaves a grave and ranks the leaderboard
+  ---
+  duration_ms: 6.682578
+  type: 'test'
+  ...
+# Subtest: unknown routes and bad JSON
+ok 17 - unknown routes and bad JSON
+  ---
+  duration_ms: 1.306405
+  type: 'test'
+  ...
+# Subtest: the room's building table is the game's (structure.gd costs and health)
+ok 18 - the room's building table is the game's (structure.gd costs and health)
+  ---
+  duration_ms: 2.175327
+  type: 'test'
+  ...
+# Subtest: footprints: rooms cover their plan, turned with their facing; small buildings one tile
+ok 19 - footprints: rooms cover their plan, turned with their facing; small buildings one tile
+  ---
+  duration_ms: 0.657426
+  type: 'test'
+  ...
+# Subtest: refunds: all of it in the first minute, half after; upgrades too
+ok 20 - refunds: all of it in the first minute, half after; upgrades too
+  ---
+  duration_ms: 0.276753
+  type: 'test'
+  ...
+# Subtest: repairs: 40% of full health (more with Mender), never above full
+ok 21 - repairs: 40% of full health (more with Mender), never above full
+  ---
+  duration_ms: 0.123352
+  type: 'test'
+  ...
+# Subtest: upgrade work runs down by itself
+ok 22 - upgrade work runs down by itself
+  ---
+  duration_ms: 0.109117
+  type: 'test'
+  ...
+# Subtest: the ledger: affordable, charged, credited; bad items ignored
+ok 23 - the ledger: affordable, charged, credited; bad items ignored
+  ---
+  duration_ms: 0.173393
+  type: 'test'
+  ...
+# Subtest: a ticket carries the saved pack, cleaned, and stays within its size
+ok 24 - a ticket carries the saved pack, cleaned, and stays within its size
+  ---
+  duration_ms: 7.193099
+  type: 'test'
+  ...
+# Subtest: building messages are checked
+ok 25 - building messages are checked
+  ---
+  duration_ms: 0.350378
+  type: 'test'
+  ...
+# Subtest: MP5: weapons come from the saved kit, with the game's numbers
+ok 26 - MP5: weapons come from the saved kit, with the game's numbers
+  ---
+  duration_ms: 1.189129
+  type: 'test'
+  ...
+# Subtest: MP5: blows on an enemy apply once; a death once; the dead take no more
+ok 27 - MP5: blows on an enemy apply once; a death once; the dead take no more
+  ---
+  duration_ms: 0.238945
+  type: 'test'
+  ...
+# Subtest: MP5: combat messages are validated
+ok 28 - MP5: combat messages are validated
+  ---
+  duration_ms: 0.592804
+  type: 'test'
+  ...
+# Subtest: room codes: six letters and digits, none easily confused
+ok 29 - room codes: six letters and digits, none easily confused
+  ---
+  duration_ms: 5.594078
+  type: 'test'
+  ...
+# Subtest: tickets: signed, expire, are for one room, and can't be forged or altered
+ok 30 - tickets: signed, expire, are for one room, and can't be forged or altered
+  ---
+  duration_ms: 10.679637
+  type: 'test'
+  ...
+# Subtest: messages: validated by type, field, size and version
+ok 31 - messages: validated by type, field, size and version
+  ---
+  duration_ms: 1.968986
+  type: 'test'
+  ...
+# Subtest: MP2 movement: message shape checked; no player id can be sent
+ok 32 - MP2 movement: message shape checked; no player id can be sent
+  ---
+  duration_ms: 1.043576
+  type: 'test'
+  ...
+# Subtest: MP2 movement: bounds, rotation, state, order, rate and speed
+ok 33 - MP2 movement: bounds, rotation, state, order, rate and speed
+  ---
+  duration_ms: 3.733334
+  type: 'test'
+  ...
+# Subtest: MP2 island outline: land, shallows and open sea; on foot only off the open sea
+ok 34 - MP2 island outline: land, shallows and open sea; on foot only off the open sea
+  ---
+  duration_ms: 1.001276
+  type: 'test'
+  ...
+# Subtest: MP2 looks and build requests: shape and ranges
+ok 35 - MP2 looks and build requests: shape and ranges
+  ---
+  duration_ms: 1.199508
+  type: 'test'
+  ...
+# Subtest: MP3 invitations: made by the server, hard to guess, parsed strictly
+ok 36 - MP3 invitations: made by the server, hard to guess, parsed strictly
+  ---
+  duration_ms: 13.972496
+  type: 'test'
+  ...
+# Subtest: MP3 lobby names and settings
+ok 37 - MP3 lobby names and settings
+  ---
+  duration_ms: 1.271043
+  type: 'test'
+  ...
+# Subtest: rate limit: a burst, then the sustained rate
+ok 38 - rate limit: a burst, then the sustained rate
+  ---
+  duration_ms: 3.823839
+  type: 'test'
+  ...
+# Subtest: version negotiation
+ok 39 - version negotiation
+  ---
+  duration_ms: 0.708551
+  type: 'test'
+  ...
+# Subtest: ticket endpoint: only for a real account token; names you as the server knows you
+ok 40 - ticket endpoint: only for a real account token; names you as the server knows you
+  ---
+  duration_ms: 21.24292
+  type: 'test'
+  ...
+# Subtest: room routes: off without the secret; codes checked; dev tickets only locally and when enabled
+ok 41 - room routes: off without the secret; codes checked; dev tickets only locally and when enabled
+  ---
+  duration_ms: 4.395081
+  type: 'test'
+  ...
+# Subtest: the server's objectives are the game's (game/scripts/objectives.gd)
+ok 42 - the server's objectives are the game's (game/scripts/objectives.gd)
+  ---
+  duration_ms: 5.253692
+  type: 'test'
+  ...
+# Subtest: objectives a game can hold are accepted
+ok 43 - objectives a game can hold are accepted
+  ---
+  duration_ms: 1.91283
+  type: 'test'
+  ...
+# Subtest: objectives no game could hold are refused
+ok 44 - objectives no game could hold are refused
+  ---
+  duration_ms: 1.709055
+  type: 'test'
+  ...
+# Subtest: a cloud save with impossible objectives is refused; others are kept
+ok 45 - a cloud save with impossible objectives is refused; others are kept
+  ---
+  duration_ms: 52.208504
+  type: 'test'
+  ...
+# Subtest: the server's rules are the game's (game/scripts/progression.gd)
+ok 46 - the server's rules are the game's (game/scripts/progression.gd)
+  ---
+  duration_ms: 3.467261
+  type: 'test'
+  ...
+# Subtest: progression a game can have is accepted
+ok 47 - progression a game can have is accepted
+  ---
+  duration_ms: 1.085668
+  type: 'test'
+  ...
+# Subtest: progression no game could have is refused
+ok 48 - progression no game could have is refused
+  ---
+  duration_ms: 1.082717
+  type: 'test'
+  ...
+# Subtest: a cloud save with impossible progression is refused; others are kept
+ok 49 - a cloud save with impossible progression is refused; others are kept
+  ---
+  duration_ms: 24.607511
+  type: 'test'
+  ...
+# Subtest: the server's quests are the game's (game/scripts/quests.gd)
+ok 50 - the server's quests are the game's (game/scripts/quests.gd)
+  ---
+  duration_ms: 5.756003
+  type: 'test'
+  ...
+# Subtest: quests a game can hold are accepted
+ok 51 - quests a game can hold are accepted
+  ---
+  duration_ms: 2.154232
+  type: 'test'
+  ...
+# Subtest: quests no game could hold are refused
+ok 52 - quests no game could hold are refused
+  ---
+  duration_ms: 1.917676
+  type: 'test'
+  ...
+# Subtest: a cloud save with impossible quests is refused; others are kept
+ok 53 - a cloud save with impossible quests is refused; others are kept
+  ---
+  duration_ms: 47.594135
+  type: 'test'
+  ...
+# Subtest: the server's tables are the game's (rewards.gd, poi.gd, world.gd, main.gd)
+ok 54 - the server's tables are the game's (rewards.gd, poi.gd, world.gd, main.gd)
+  ---
+  duration_ms: 8.323553
+  type: 'test'
+  ...
+# Subtest: rewards a game can hold are accepted
+ok 55 - rewards a game can hold are accepted
+  ---
+  duration_ms: 2.498796
+  type: 'test'
+  ...
+# Subtest: rewards no game could hold are refused
+ok 56 - rewards no game could hold are refused
+  ---
+  duration_ms: 3.204326
+  type: 'test'
+  ...
+# Subtest: a cloud save with impossible rewards is refused; others are kept
+ok 57 - a cloud save with impossible rewards is refused; others are kept
+  ---
+  duration_ms: 34.750453
+  type: 'test'
+  ...
+# Subtest: the tradeable items are the game's own (main.gd ITEM_NAMES)
+ok 58 - the tradeable items are the game's own (main.gd ITEM_NAMES)
+  ---
+  duration_ms: 2.185797
+  type: 'test'
+  ...
+# Subtest: offers: known items, whole non-negative counts, no more than the game holds
+ok 59 - offers: known items, whole non-negative counts, no more than the game holds
+  ---
+  duration_ms: 0.164876
+  type: 'test'
+  ...
+# Subtest: a trade's two sides: what each gets less what it gives; nothing below zero
+ok 60 - a trade's two sides: what each gets less what it gives; nothing below zero
+  ---
+  duration_ms: 0.274865
+  type: 'test'
+  ...
+# Subtest: a ticket carries the save's applied trades and when the Worker stored it
+ok 61 - a ticket carries the save's applied trades and when the Worker stored it
+  ---
+  duration_ms: 6.955468
+  type: 'test'
+  ...
+# Subtest: trade messages are checked
+ok 62 - trade messages are checked
+  ---
+  duration_ms: 0.461349
+  type: 'test'
+  ...
+# Subtest: the server's unlocks are the game's (game/scripts/unlocks.gd)
+ok 63 - the server's unlocks are the game's (game/scripts/unlocks.gd)
+  ---
+  duration_ms: 3.333761
+  type: 'test'
+  ...
+# Subtest: unlocks a game can hold are accepted
+ok 64 - unlocks a game can hold are accepted
+  ---
+  duration_ms: 1.405847
+  type: 'test'
+  ...
+# Subtest: unlocks no game could hold are refused
+ok 65 - unlocks no game could hold are refused
+  ---
+  duration_ms: 0.921208
+  type: 'test'
+  ...
+# Subtest: a cloud save with impossible unlocks is refused; others are kept
+ok 66 - a cloud save with impossible unlocks is refused; others are kept
+  ---
+  duration_ms: 26.090124
+  type: 'test'
+  ...
+# Subtest: the server's upgrades are the game's (game/scripts/upgrades.gd)
+ok 67 - the server's upgrades are the game's (game/scripts/upgrades.gd)
+  ---
+  duration_ms: 1.490608
+  type: 'test'
+  ...
+# Subtest: saves without upgrades are accepted, as before
+ok 68 - saves without upgrades are accepted, as before
+  ---
+  duration_ms: 0.214669
+  type: 'test'
+  ...
+# Subtest: honest upgrades are accepted
+ok 69 - honest upgrades are accepted
+  ---
+  duration_ms: 1.211062
+  type: 'test'
+  ...
+# Subtest: impossible upgrades are refused
+ok 70 - impossible upgrades are refused
+  ---
+  duration_ms: 0.27422
+  type: 'test'
+  ...
+# Subtest: a building that isn't upgradable is refused
+ok 71 - a building that isn't upgradable is refused
+  ---
+  duration_ms: 0.117104
+  type: 'test'
+  ...
+# Subtest: MP4: the exported island decodes to the game's own count and checksum
+ok 72 - MP4: the exported island decodes to the game's own count and checksum
+  ---
+  duration_ms: 16.158806
+  type: 'test'
+  ...
+# Subtest: MP4: a strike gives what the game's harvest() gives
+ok 73 - MP4: a strike gives what the game's harvest() gives
+  ---
+  duration_ms: 0.649887
+  type: 'test'
+  ...
+# Subtest: MP4: changes override what grew, and grow back on their day
+ok 74 - MP4: changes override what grew, and grow back on their day
+  ---
+  duration_ms: 1.00321
+  type: 'test'
+  ...
+# Subtest: MP4: the host's changes and the places are checked
+ok 75 - MP4: the host's changes and the places are checked
+  ---
+  duration_ms: 0.266705
+  type: 'test'
+  ...
+# Subtest: MP4: the shared-world messages are validated
+ok 76 - MP4: the shared-world messages are validated
+  ---
+  duration_ms: 0.477689
+  type: 'test'
+  ...
+# Subtest: MP4: the kit comes from the cloud save and is signed into tickets
+ok 77 - MP4: the kit comes from the cloud save and is signed into tickets
+  ---
+  duration_ms: 6.98767
+  type: 'test'
+  ...
+# Subtest: MP4: the room works out a strike's yield as the game does
+ok 78 - MP4: the room works out a strike's yield as the game does
+  ---
+  duration_ms: 0.365727
+  type: 'test'
+  ...
+# Subtest: a world: made with the island's seed, an id, its owner as a member; at most a few per player
+ok 79 - a world: made with the island's seed, an id, its owner as a member; at most a few per player
+  ---
+  duration_ms: 8.846329
+  type: 'test'
+  ...
+# Subtest: leases: one room holds a world; others are told the live room; it lapses if not renewed
+ok 80 - leases: one room holds a world; others are told the live room; it lapses if not renewed
+  ---
+  duration_ms: 2.290696
+  type: 'test'
+  ...
+# Subtest: saves: only over the version held, by the room holding the lease; a retried save is known; stale ones change nothing
+ok 81 - saves: only over the version held, by the room holding the lease; a retried save is known; stale ones change nothing
+  ---
+  duration_ms: 6.02772
+  type: 'test'
+  ...
+# Subtest: state: built from the room's state and read back as it was; nonsense left out
+ok 82 - state: built from the room's state and read back as it was; nonsense left out
+  ---
+  duration_ms: 1.666719
+  type: 'test'
+  ...
+# Subtest: routes: make, list, open (owner only), a live world's room, members' list
+ok 83 - routes: make, list, open (owner only), a live world's room, members' list
+  ---
+  duration_ms: 28.841262
+  type: 'test'
+  ...
+# Subtest: routes: a room code taken is tried again; a room that can't load the world frees it
+ok 84 - routes: a room code taken is tried again; a room that can't load the world frees it
+  ---
+  duration_ms: 6.528668
+  type: 'test'
+  ...
+# Subtest: schema: adding the world tables keeps every existing row
+ok 85 - schema: adding the world tables keeps every existing row
+  ---
+  duration_ms: 2.336674
+  type: 'test'
+  ...
+1..85
+# tests 85
+# suites 0
+# pass 85
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 757.493926

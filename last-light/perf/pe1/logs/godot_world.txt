@@ -1,0 +1,9 @@
+WORLD_TEST world_made_and_listed PASS w_38267eefaa45715d seed 20261119.0; listed 1
+WORLD_TEST world_opened_as_host PASS joined true; host true; world { "id": "w_38267eefaa45715d", "name": "World test" }; seed checked true; load confirmed by the room (wko) 1
+WORLD_TEST host_visits_the_world PASS your settlement set aside true; the world's day 1 (yours still 7)
+WORLD_TEST build_in_world PASS sent true (); built true
+WORLD_TEST world_saved_your_save_your_own PASS the room saved the world (version 1); your save: your wall true, the world's torch false, day 7
+WORLD_TEST own_world_back_on_leaving PASS your wall true; the world's torch false; day 7
+WORLD_TEST world_reopened_as_left PASS freed after everyone left true; a new room V8TZZ8; the torch there true, your wall not true; version 1
+WORLD_TEST old_save_loads PASS your wall true, day 7
+WORLD_TEST_DONE 8/8
