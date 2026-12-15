@@ -868,6 +868,12 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK and bool(cfg.get_value("view", "first_person", false)):
 		set_first_person(true, false)
+	if is_desktop():
+		# The desktop app (WINDOWS_DESKTOP_EXPORT_REPORT.md): closing the window saves
+		# (and uploads, for an account) first; full screen as it was last time.
+		get_tree().auto_accept_quit = false
+		if bool(cfg.get_value("display", "fullscreen", false)):
+			set_fullscreen(true, false)
 	_update_camera(1.0)
 
 	hud = Hud.new()
@@ -8855,6 +8861,8 @@ func _title_model() -> Dictionary:
 		if api.is_online():
 			items.append({"icon": "m_person", "label": "I have an account", "detail": "Log in", "action": "login"})
 		items.append({"icon": "m_cog", "label": "Settings", "action": "settings"})
+		if is_desktop():
+			items.append({"icon": "m_door", "label": "Quit", "action": "quit_game"})
 		return {"ask_name": true, "items": items,
 			"subtitle": "You wake on the cold sand of %s. Others have washed up here before you, and some never left." % island_name}
 	var save := SaveGame.read() if not started else _last_save
@@ -8868,6 +8876,8 @@ func _title_model() -> Dictionary:
 	if api.is_online():
 		items.append({"icon": "m_horn", "label": "Multiplayer", "detail": "Lobbies and invitations", "action": "mp_open"})   # MP3
 		items.append({"icon": "m_person", "label": "Account", "detail": api.username if api.has_account() else "Play on any device", "action": "account"})
+	if is_desktop():
+		items.append({"icon": "m_door", "label": "Quit", "action": "quit_game"})
 	return {"ask_name": false, "items": items,
 		"subtitle": "Welcome back, %s.  %s, day %d." % [api.player_name, island_name, day]}
 
@@ -8899,6 +8909,8 @@ func _pause_model() -> Dictionary:
 	if api.is_online():
 		items.append({"icon": "m_person", "label": "Account", "detail": api.username if api.has_account() else "Play on any device", "action": "account"})
 	items.append({"icon": "m_door", "label": "Main menu", "detail": "Saves first", "action": "main_menu"})
+	if is_desktop():
+		items.append({"icon": "m_door", "label": "Quit", "detail": "Saves first", "action": "quit_game"})
 	if api.is_online():   # MP3
 		var in_room: bool = net != null and net.is_joined()
 		items.insert(1, {"icon": "m_horn", "label": "Party" if in_room else "Multiplayer", "action": "mp_open",
@@ -8927,8 +8939,13 @@ func _settings_model() -> Dictionary:
 			"on": not atmosphere_light, "labels": ["Full", "Light"], "action": "set:weather"})
 	gfx_rows.append({"kind": "toggle", "label": "Camera", "about": "Also V while playing", "on": not first_person,
 		"labels": ["Strategy", "First person"], "action": "set:camera"})
-	gfx_rows.append({"kind": "info", "label": "Display", "about": "Fills the browser tab or window; the interface scales with it. No separate resolution."})
-	gfx_rows.append({"kind": "info", "label": "Renderer", "about": "Godot 4 Compatibility (WebGL 2 in the browser)"})
+	if is_desktop():
+		gfx_rows.append({"kind": "toggle", "label": "Display", "about": "Also F11 or Alt+Enter. In a window, drag its edges to resize; the interface scales with it.",
+			"on": not is_fullscreen(), "labels": ["Window", "Full screen"], "action": "set:fullscreen"})
+		gfx_rows.append({"kind": "info", "label": "Renderer", "about": "Godot 4 Compatibility (OpenGL 3.3 on the desktop)"})
+	else:
+		gfx_rows.append({"kind": "info", "label": "Display", "about": "Fills the browser tab or window; the interface scales with it. No separate resolution."})
+		gfx_rows.append({"kind": "info", "label": "Renderer", "about": "Godot 4 Compatibility (WebGL 2 in the browser)"})
 	var keys := []
 	for pair in [["Move", "move_up"], ["Use, chop, pick", "interact"], ["Attack", "attack"], ["Sprint", "sprint"], ["Eat", "eat"],
 			["Healing salve", "use_salve"], ["Inventory", "inventory"], ["Character", "character"], ["Journal", "journal"], ["Quest log", "quests"], ["Catalogue", "catalogue"], ["Rewards", "rewards"], ["Map", "map"], ["Build", "build"],
@@ -9025,6 +9042,9 @@ func _on_menu_action(action: String) -> void:
 			hud.hide_menu()
 			_begin_run()   # (into the game behind the menus, as Continue would)
 		lobby_ui.on_action(action)
+		return
+	if action == "quit_game":   # the desktop app
+		quit_game()
 		return
 	if action == "char_look":   # PE1 step 2: the character screen, then back to this menu
 		var back := screen
@@ -9144,6 +9164,9 @@ func _on_menu_action(action: String) -> void:
 			_show_screen("settings", true)
 		"set:weather":
 			set_atmosphere_light(not atmosphere_light)
+			_show_screen("settings", true)
+		"set:fullscreen":
+			set_fullscreen(not is_fullscreen())
 			_show_screen("settings", true)
 		"set:camera":
 			set_first_person(not first_person)
@@ -10406,8 +10429,65 @@ func _exit_tree() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and started and alive:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if is_desktop():
+			quit_game()
+		elif started and alive:
+			save_game()
+
+
+# ---------- The desktop app (WINDOWS_DESKTOP_EXPORT_REPORT.md) ----------
+
+## True in the desktop app (Windows, Linux, macOS), false in the browser.
+static func is_desktop() -> bool:
+	return OS.has_feature("pc") and not OS.has_feature("web")
+
+
+func is_fullscreen() -> bool:
+	var m := DisplayServer.window_get_mode()
+	return m == DisplayServer.WINDOW_MODE_FULLSCREEN or m == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+
+## Full screen or a window, remembered in settings.cfg ([display] fullscreen).
+func set_fullscreen(on: bool, remember := true) -> void:
+	if not is_desktop():
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+	if remember:
+		var cfg := ConfigFile.new()
+		cfg.load(SETTINGS_PATH)
+		cfg.set_value("display", "fullscreen", on)
+		cfg.save(SETTINGS_PATH)
+
+
+func _input(event: InputEvent) -> void:
+	# F11 or Alt+Enter: full screen or a window (the desktop app).
+	var k := event as InputEventKey
+	if k == null or not k.pressed or k.echo or not is_desktop():
+		return
+	if k.keycode == KEY_F11 or (k.keycode in [KEY_ENTER, KEY_KP_ENTER] and k.alt_pressed):
+		set_fullscreen(not is_fullscreen())
+		if hud != null and hud.is_menu_open() and hud._menu_view.screen == "settings":
+			_show_screen("settings", true)
+		get_viewport().set_input_as_handled()
+
+
+var _quitting := false
+## Quits the desktop app: saves, leaves the room, and for an account uploads the
+## save to the cloud first (waiting at most 4 s, so a dead network can't hold it open).
+func quit_game() -> void:
+	if _quitting:
+		return
+	_quitting = true
+	if started and alive:
 		save_game()
+	if net != null and net.has_method("leave") and net.is_joined():
+		net.leave()
+	if api != null and api.can_post() and not _last_save.is_empty():
+		_upload_save(true, func(_ok: bool) -> void: get_tree().quit())
+		get_tree().create_timer(4.0).timeout.connect(func() -> void: get_tree().quit())
+	else:
+		get_tree().quit()
 
 
 # ---------- MP4: the shared world's trees, rocks and places (shared_props.gd) ----------
