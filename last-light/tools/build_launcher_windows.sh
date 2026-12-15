@@ -14,6 +14,18 @@ godot="${GODOT:-godot}"
 url="${LAST_LIGHT_MANIFEST_URL:-}"
 hosts="${LAST_LIGHT_DOWNLOAD_HOSTS:-}"
 [[ -n "$url" && "$url" != https://* ]] && { echo "LAST_LIGHT_MANIFEST_URL must start with https://" >&2; exit 1; }
+# Production signing (LAST_LIGHT_PRODUCTION_RELEASE_GUIDE.md): a release build only
+# trusts the public key(s) in launcher/keys/. Without one it can't install updates.
+if [[ "$mode" == release ]]; then
+  if [[ ! -f "$proj/keys/manifest_public.pem" ]]; then
+    echo "WARNING: launcher/keys/manifest_public.pem is missing: this release launcher will refuse every update." >&2
+  elif command -v node > /dev/null; then
+    node "$here/tools/release/release.mjs" keyinfo --public "$proj/keys/manifest_public.pem" | grep -E '"(key_id|bits)"'
+  fi
+  if grep -rlE -- "-----BEGIN (RSA |EC |ENCRYPTED )?PRIVATE KEY-----" "$proj" > /dev/null 2>&1; then
+    echo "A PRIVATE key is inside launcher/. Remove it before building." >&2; exit 1
+  fi
+fi
 mkdir -p "$out"
 cp "$proj/project.godot" "$out/.project.godot.bak"
 restore() { cp "$out/.project.godot.bak" "$proj/project.godot"; rm -f "$out/.project.godot.bak"; }

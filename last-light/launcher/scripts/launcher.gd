@@ -27,7 +27,10 @@ const GREEN := Color(0.62, 0.86, 0.5)
 const FRAME_BG := Color(0.085, 0.068, 0.05, 0.94)
 const FRAME_LINE := Color(0.48, 0.36, 0.2, 0.95)
 const CONFIG := "user://launcher.cfg"
-const PUBLIC_KEY := "res://keys/manifest_public.pem"
+## The production public keys (LAST_LIGHT_PRODUCTION_RELEASE_GUIDE.md): the current
+## one, and an optional "next" one while a key is being rotated. Private keys never
+## come near the launcher.
+const PUBLIC_KEYS := ["res://keys/manifest_public.pem", "res://keys/manifest_public_next.pem"]
 
 ## The state, for the window and for tests: "checking", "up_to_date", "update_available",
 ## "launcher_too_old", "not_configured", "server_unavailable", "invalid_manifest",
@@ -84,10 +87,13 @@ func _ready() -> void:
 		elif a.begins_with("--allow-host="):
 			allowed_hosts.append(a.trim_prefix("--allow-host=").to_lower())
 		elif a == "--dev":
-			dev = true
+			# Test mode (local http, test keys) exists only in DEBUG builds: a release
+			# build ignores --dev, so it can never accept a test-signed update.
+			dev = OS.is_debug_build()
 		elif a == "--require-signature":
 			require_signature = true
 	DisplayServer.window_set_min_size(Vector2i(800, 500))
+	_load_production_keys()
 	_build_ui()
 	var cfg := ConfigFile.new()
 	cfg.load(CONFIG)
@@ -174,25 +180,75 @@ func _on_manifest(result: int, code: int, _headers: PackedStringArray, body: Pac
 	_decide()
 
 
-## The public key that signs releases (keys/manifest_public.pem); in --dev, a test
-## key may be given with --public-key=<file>.
+## The production public keys this launcher trusts: key_id -> PEM (from PUBLIC_KEYS).
+## Tests may replace it (scripts only; nothing from the command line).
+var production_keys: Dictionary = {}
+## Debug builds in --dev only: a test public key (--public-key=<file>, or set by tests).
+var test_public_key := ""
+var signature_problem := ""   # why the last signature wasn't accepted (tests, messages)
+
+
+func _load_production_keys() -> void:
+	production_keys = {}
+	for path in PUBLIC_KEYS:
+		if FileAccess.file_exists(path):
+			var pem := FileAccess.get_file_as_string(path)
+			var id := Manifest.key_id(pem)
+			if id != "":
+				production_keys[id] = pem
+
+
+func _test_key() -> String:
+	if not dev:
+		return ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--public-key="):
+			return FileAccess.get_file_as_string(a.trim_prefix("--public-key="))
+	return test_public_key
+
+
+## Any key at all to check signatures with (else signatures aren't even fetched).
 func _public_key() -> String:
-	if dev:
-		for a in OS.get_cmdline_user_args():
-			if a.begins_with("--public-key="):
-				return FileAccess.get_file_as_string(a.trim_prefix("--public-key="))
-		if test_public_key != "":
-			return test_public_key
-	return FileAccess.get_file_as_string(PUBLIC_KEY) if FileAccess.file_exists(PUBLIC_KEY) else ""
-var test_public_key := ""   # (tests, --dev only)
+	if not production_keys.is_empty():
+		return production_keys.values()[0]
+	return _test_key()
+
+
+## Decides whether a manifest's signature is acceptable. A release build (or debug
+## without --dev): only "production" manifests, naming a production key this
+## launcher embeds, verified with that key. Debug --dev: also "test" manifests (or
+## legacy ones without a signing block) verified with the test key.
+func check_signature(manifest_bytes: PackedByteArray, sig_b64: String, m: Dictionary) -> String:
+	var s: Dictionary = m.get("signing", {})
+	if s.is_empty():
+		if dev and _test_key() != "" and Manifest.signature_ok(manifest_bytes, sig_b64, _test_key()):
+			return ""
+		return "unsigned_metadata"
+	if s["environment"] == "production":
+		var pem: String = production_keys.get(s["key_id"], "")
+		if pem == "":
+			return "unknown_key"
+		return "" if Manifest.signature_ok(manifest_bytes, sig_b64, pem) else "bad_signature"
+	# "test"
+	if not dev:
+		return "test_signed"
+	var tk := _test_key()
+	if tk == "" or Manifest.key_id(tk) != s["key_id"]:
+		return "unknown_key"
+	if production_keys.has(s["key_id"]):
+		return "production_key_used_for_test"
+	return "" if Manifest.signature_ok(manifest_bytes, sig_b64, tk) else "bad_signature"
 
 
 func _on_signature(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	var ok := result == HTTPRequest.RESULT_SUCCESS and code == 200 and Manifest.signature_ok(_manifest_bytes, body.get_string_from_utf8(), _public_key())
-	signature_verified = ok
-	if not ok and require_signature:
+	signature_problem = "no_signature" if result != HTTPRequest.RESULT_SUCCESS or code != 200 else check_signature(_manifest_bytes, body.get_string_from_utf8(), latest)
+	signature_verified = signature_problem == ""
+	if signature_problem != "":
+		_log("SIGNATURE refused %s" % signature_problem)
+	if not signature_verified and require_signature:
 		latest = {}
-		_set_state("signature_failed", "The update information isn't signed by Last Light. It was ignored.")
+		_set_state("signature_failed", "This update was signed with a test key, not Last Light's release key. It was ignored." if signature_problem == "test_signed" \
+			else "The update information isn't signed by Last Light. It was ignored.")
 		return
 	_decide()
 
@@ -382,7 +438,7 @@ func _build_ui() -> void:
 	title.add_theme_constant_override("shadow_offset_y", 3)
 	col.add_child(title)
 	var sub := Label.new()
-	sub.text = "Launcher  ·  version %s" % launcher_version
+	sub.text = "Launcher  ·  version %s" % launcher_version + ("   ·   TEST MODE (test keys, local servers)" if dev else "")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color", DIM)
 	col.add_child(sub)
