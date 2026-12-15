@@ -1,0 +1,4 @@
+MP_TEST restart_part1 PASS changed, not yet saved (version 0)
+MP_TEST_DONE 1/1
+MP_TEST restart_change_kept_and_saved PASS after the restart the room saved its unsaved change and let go: true (version 0 -> 1); reopened, the change is there: true
+MP_TEST_DONE 1/1

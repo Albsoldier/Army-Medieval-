@@ -63,9 +63,11 @@ const { chromium } = require('playwright');
   const joined = logs.A.find(l => /^NET_JOINED /.test(l)) || '';
   const code = joined.split(' ')[1];
   result.room = code;
-  result.a_url_has_room = (await A.url()).includes(`room=${code}`);
+  result.a_url_has_room = (await A.url()).includes(`room=${code}`) || (await A.url()).includes(`invite=${code}-`);   // (MP3 on: the invitation, which names the room)
   result.panel_line_A = logs.A.find(l => /^NET_PANEL/.test(l)) || null;
-  const B = await open('B', `${game}?${q}&room=${code}`);
+  // (MP3 on: a private room takes newcomers with its invitation, which page A's address carries)
+  const inv = new URL(await A.url()).searchParams.get('invite');
+  const B = await open('B', `${game}?${q}&${inv ? `invite=${inv}` : `room=${code}`}`);
   result.steps.b_joined = await waitLog('B', /^NET_JOINED /, 60);
   result.steps.a_sees_b = await waitLog('A', /^NET_PRESENCE join .* 2$/, 30);
   await A.waitForTimeout(3000);
