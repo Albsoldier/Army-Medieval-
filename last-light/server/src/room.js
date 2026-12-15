@@ -267,7 +267,7 @@ export class GameRoom {
   onLook(ws, att, msg) {
     const why = validateLook(msg);
     if (why) return this.send(ws, { t: "error", code: why });
-    att.lk = { a: msg.a, g: msg.g, h: msg.h };
+    att.lk = { a: msg.a, g: msg.g, h: msg.h, ...(msg.c ? { c: msg.c } : {}) };   // (PE1 step 2: c)
     ws.serializeAttachment(att);
     this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "pl", n: att.n, ...att.lk }), ws);
   }

@@ -282,8 +282,8 @@ func _run_game() -> void:
 		var pc_parts := {}
 		for pc_uv2 in pc_mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]:
 			pc_parts[int(pc_uv2.x)] = true
-		_check(pc_mat != null and pc_mat.shader.resource_path.ends_with("character_atlas.gdshader") and pc_parts.size() == 6,
-			"the ranger's parts (clothing, skin, hood, hair, armour, backpack) share one surface and one material (%d parts)" % pc_parts.size())
+		_check(pc_mat != null and pc_mat.shader.resource_path.ends_with("character_atlas.gdshader") and pc_parts.size() == 9,
+			"the ranger's parts (clothing, skin, hood, lowered hood, armour, backpack, and since PE1 step 2 beard, long and cropped hair) share one surface and one material (%d parts)" % pc_parts.size())
 		var pc_ap = main.player.Appearance
 		var pc_look: Dictionary = pc_ap.from_options({"hood": "down", "skin": "dark", "outfit": "earth", "backpack": "0"})
 		var pc_bad: Dictionary = pc_ap.from_options({"skin": "green", "outfit": "clown"})
@@ -303,8 +303,12 @@ func _run_game() -> void:
 		for t in range(0, hd_idx.size(), 3):
 			var hd_part := int(hd_uv2[hd_idx[t]].x)
 			hd_count[hd_part] = hd_count.get(hd_part, 0) + 1
-		_check(int(hd_count.get(2, 0)) > 2000 and int(hd_count.get(3, 0)) > 2500 and not main.dev_look,
-			"hood up and hood down are both in the one surface (%d and %d triangles); the F8 hood switch is off unless ?devlook=1" % [hd_count.get(2, 0), hd_count.get(3, 0)])
+		# (PE1 step 2: the hood up is the hood (2) and the cropped hair under it (8); the
+		# hood down is the lowered hood (3) and the long hair (7): the same as before.)
+		var hd_up := int(hd_count.get(2, 0)) + int(hd_count.get(8, 0))
+		var hd_down := int(hd_count.get(3, 0)) + int(hd_count.get(7, 0))
+		_check(hd_up > 2000 and hd_down > 2500 and int(hd_count.get(6, 0)) > 500 and not main.dev_look,
+			"hood up and hood down are both in the one surface (%d and %d triangles, beard %d); the F8 hood switch is off unless ?devlook=1" % [hd_up, hd_down, hd_count.get(6, 0)])
 		# Outfits (GRAPHICS_PLAYER_OUTFITS.md): the kit's two colourways of the same
 		# clothes, one texture each for the clothing only, chosen per character.
 		var of_mat := pc_mesh.mesh.surface_get_material(0) as ShaderMaterial

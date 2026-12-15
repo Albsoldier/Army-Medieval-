@@ -564,7 +564,33 @@ func flash() -> void:
 
 
 func is_modal() -> bool:
-	return _dialog_center.visible or _map_center.visible or is_inventory_open() or is_character_open() or is_menu_open() or is_talk_open()
+	return _dialog_center.visible or _map_center.visible or is_inventory_open() or is_character_open() or is_menu_open() or is_talk_open() \
+		or is_creator_open()
+
+
+# ---------- PE1 step 2: the character screen (character_creator.gd) ----------
+
+const CreatorView = preload("res://scripts/character_creator.gd")
+var _creator: Control = null
+
+
+## Opens the character screen on `look`; done(saved, look) when it closes.
+func open_creator(look: Dictionary, done: Callable) -> void:
+	if _creator == null:
+		_creator = CreatorView.new()
+		_creator.visible = false
+		_root.add_child(_creator)
+	_hide_screens()
+	hide_menu()
+	_creator.open(look, done)
+
+
+func is_creator_open() -> bool:
+	return _creator != null and _creator.visible
+
+
+func creator() -> Control:
+	return _creator
 
 
 # ---------- Phase 16C: conversations ----------
@@ -1534,6 +1560,13 @@ func is_character_open() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if is_creator_open() and not _dialog_center.visible:
+		# PE1 step 2: the character screen takes every key (none reach the game).
+		var ek := event as InputEventKey
+		if ek:
+			_creator.handle_key(ek)
+			get_viewport().set_input_as_handled()
+		return
 	if is_talk_open() and not _dialog_center.visible:
 		# Phase 16C: a conversation takes its keys (none reach the game).
 		var tk := event as InputEventKey

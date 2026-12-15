@@ -44,10 +44,16 @@ const HEAD_BONES := ["Head", "neck_01"]
 ## Parts (UV2.x), as character_atlas.gdshader knows them.
 const PART_CLOTH := 0
 const PART_SKIN := 1
-const PART_HOOD := 2  # drawn with the hood up: the hood over the head, cropped hair
-const PART_HAIR := 3  # drawn with the hood down: the hood folded down, hair
+const PART_HOOD := 2  # drawn with the hood up: the hood over the head
+const PART_HAIR := 3  # drawn with the hood down: the hood folded down
 const PART_ARMOUR := 4
 const PART_BACKPACK := 5
+## PE1 step 2 (PE1_STEP2_CHARACTER_CUSTOMIZATION_REPORT.md): the hair and beard are
+## parts of their own, so a character's hairstyle and beard can be chosen. Drawn as
+## before by default: long hair with the hood down, cropped hair under the hood, a beard.
+const PART_BEARD := 6
+const PART_LONG_HAIR := 7  # Hair_SimpleParted
+const PART_SHORT_HAIR := 8  # Hair_Buzzed
 ## Parts simplified (the share of triangles kept at most): small on screen,
 ## and modelled finely enough to cost far more than they show.
 const SIMPLIFY := {"Male_Ranger_Feet_Boots": 0.3, "Male_Ranger_Arms_Bracer": 0.55}
@@ -100,7 +106,7 @@ func _run() -> void:
 	for mi in body.find_children("*", "MeshInstance3D", true, false):
 		parts.append([mi, "head" if mi.name == "SuperHero_Male" else "whole"])  # eyes and eyebrows whole, the body cut to the head
 	for mi in beard.find_children("*", "MeshInstance3D", true, false):
-		parts.append([mi, "whole"])
+		parts.append([mi, "beard"])
 	for mi in hair.find_children("*", "MeshInstance3D", true, false):
 		parts.append([mi, "hair"])
 	for mi in buzzed.find_children("*", "MeshInstance3D", true, false):
@@ -315,9 +321,11 @@ func _merge(parts: Array) -> void:
 				if mode == "head" and on_head < 3:
 					label = -1  # the rest of the full body: the outfit covers it
 				elif mode == "hair":
-					label = PART_HAIR
+					label = PART_LONG_HAIR
 				elif mode == "hood hair":
-					label = PART_HOOD
+					label = PART_SHORT_HAIR
+				elif mode == "beard":
+					label = PART_BEARD
 				elif mode == "outfit" and mi.name == "Male_Ranger_Head_Hood" and on_head >= 1:
 					label = PART_HOOD  # over the head; the part on the shoulders stays
 				tri_part[t] = label

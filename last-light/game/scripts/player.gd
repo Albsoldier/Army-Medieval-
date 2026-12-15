@@ -117,7 +117,13 @@ static var use_ranger := true
 ## tone, outfit and backpack, as character_appearance.gd. Worn armour is drawn
 ## by the ranger's own armour shell, coloured for its tier.
 const Appearance = preload("res://scripts/character_appearance.gd")
+const Helmets = preload("res://scripts/character_helmets.gd")   # PE1 step 2
 static var appearance: Dictionary = Appearance.DEFAULT.duplicate()
+## PE1 step 2: this character's look (character_appearance.gd): your own is
+## `appearance`; another player's comes over the network (remote_players.gd).
+var look: Dictionary = {}
+var _helmet: Node3D
+var _helmet_key := ""
 ## Phase 4E.1 (GRAPHICS_PHASE_4E1_SWORDS.md): modelled swords and axe on one
 ## shared weapons material (tools/build_weapon_models.gd): each sword tier is
 ## its own weapon (iron: a gladius; steel: a spatha; gilded: a sword with gilded
@@ -207,7 +213,9 @@ func _ready() -> void:
 	_neck = _body.bone_follower("Neck")
 	if use_ranger:
 		_look_mesh = _body._meshes[0]
-		Appearance.apply(_look_mesh, appearance)
+		if look.is_empty():
+			look = Appearance.clean({} if remote else appearance)   # (another player: the default until their look arrives)
+		_apply_look()
 
 	# Spear and torch follow the hands but keep their own size and direction.
 	_spear = Node3D.new()
@@ -754,10 +762,10 @@ func armour_warmth() -> float:
 
 ## Colours the spear, sword and armour for the materials they're made of.
 func _restyle_gear() -> void:
-	var look := "%d/%d/%d/%d" % [spear_tier, sword_tier, armour_tier, shield_tier]
-	if look == _gear_look:
+	var gear_key := "%d/%d/%d/%d" % [spear_tier, sword_tier, armour_tier, shield_tier]
+	if gear_key == _gear_look:
 		return
-	_gear_look = look
+	_gear_look = gear_key
 	if spear_tier >= 0:
 		var g := Gear.info("spear", spear_tier)
 		if _spear_mesh:
@@ -776,22 +784,53 @@ func _restyle_gear() -> void:
 		_tint(_armour, [g["color"], g["color"].darkened(0.12), g["trim"], g["trim"]])
 
 
+## PE1 step 2: a new look for this character (cleaned: unknown values become the
+## defaults), shown at once: body, armour shell and helmet.
+func set_look(new_look: Dictionary) -> void:
+	look = Appearance.clean(new_look)
+	_apply_look()
+
+
+func _apply_look() -> void:
+	if _look_mesh == null:
+		return
+	Appearance.apply(_look_mesh, look)
+	_armour_look = ""   # (the shell is styled again next frame)
+	_restyle_ranger_armour()
+	var head := str(look.get("headgear", "hood"))
+	var accent: Color = Appearance.ACCENT_COLOURS.get(str(look.get("accent", "iron")), Appearance.ACCENT_COLOURS["iron"])
+	var key := "%s/%s" % [head, accent.to_html(false)]
+	if key == _helmet_key:
+		return
+	_helmet_key = key
+	if _helmet != null and is_instance_valid(_helmet):
+		_helmet.queue_free()
+	_helmet = Helmets.attach(_body, head, accent)
+	if _helmet != null:
+		_set_view_layers(_helmet)
+
+
+## The helmet follows the body's first-person setting (shadow only).
+func _set_view_layers(node: Node3D) -> void:
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		(mi as GeometryInstance3D).cast_shadow = (_look_mesh as GeometryInstance3D).cast_shadow
+
+
 ## The ranger's armour shell: shown while armour is worn (it is skinned, so it
 ## stays on through every animation, death included), in the tier's colours;
-## hide is leather, the rest metal.
+## hide is leather, the rest metal. PE1: the chosen look can show a style of its
+## own whatever is worn (cosmetic), and its accent and tabard (character_appearance.gd).
 func _restyle_ranger_armour() -> void:
 	if _look_mesh == null:
 		return
 	var on := armour and armour_on
-	var look := "%s/%d" % [on, armour_tier]
-	if look == _armour_look:
+	var key := "%s/%d/%s" % [on, armour_tier, look.hash()]
+	if key == _armour_look:
 		return
-	_armour_look = look
-	if on:
-		var g := Gear.info("armour", armour_tier)
-		Appearance.set_armour(_look_mesh, true, g["color"], g["trim"], 0.0 if armour_tier == 0 else 0.8)
-	else:
-		Appearance.set_armour(_look_mesh, false)
+	_armour_look = key
+	var g := Gear.info("armour", armour_tier) if on else {}
+	Appearance.apply_armour(_look_mesh, look, on, g.get("color", Color.GRAY), g.get("trim", Color.DIM_GRAY),
+		0.0 if armour_tier == 0 else 0.8)
 
 
 func _tint(node: Node3D, colors: Array) -> void:

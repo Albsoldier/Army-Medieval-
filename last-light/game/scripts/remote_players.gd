@@ -134,32 +134,29 @@ func _on_look(m: Dictionary) -> void:
 	var n := int(m.get("n", 0))
 	if n <= 0 or n == _me:
 		return
-	looks[n] = {"a": m.get("a", []), "g": m.get("g", []), "h": int(m.get("h", 0))}
+	looks[n] = {"a": m.get("a", []), "g": m.get("g", []), "h": int(m.get("h", 0)), "c": m.get("c", [])}
 	if remotes.has(n):
 		_apply_look(n)
 
 
-## Their hood, skin, outfit and backpack on the model.
+## Their look on the model: hood, skin, outfit and backpack (MP2), and PE1's armour
+## style, headgear, hair, beard, colours and tabard (c; an older game sends none:
+## the defaults). Anything out of range becomes the default.
 func _apply_look(n: int) -> void:
 	var body: Player = remotes[n]["node"]
 	remotes[n]["n"] = n
-	var a: Array = looks[n].get("a", [])
-	if body._look_mesh == null or a.size() != 4:
+	if body._look_mesh == null:
 		return
-	var skins: Array = Appearance.SKIN_TONES.keys()
-	Appearance.apply(body._look_mesh, {"hood": int(a[0]) == 1, "skin": skins[clampi(int(a[1]), 0, skins.size() - 1)],
-		"outfit": Appearance.OUTFITS[clampi(int(a[2]), 0, Appearance.OUTFITS.size() - 1)], "backpack": int(a[3]) == 1})
+	body.set_look(Appearance.from_wire(looks[n].get("a", []), looks[n].get("c", [])))
 
 
 ## Your own look, as sent: appearance, gear tiers, your horse's coat.
 func local_look() -> Dictionary:
-	var ap: Dictionary = Player.appearance
-	var skins: Array = Appearance.SKIN_TONES.keys()
-	var a := [1 if ap.get("hood", true) else 0, maxi(skins.find(str(ap.get("skin", "medium"))), 0),
-		maxi(Appearance.OUTFITS.find(str(ap.get("outfit", "ranger"))), 0), 1 if ap.get("backpack", true) else 0]
+	var wire := Appearance.to_wire(Player.appearance)
+	var a: Array = wire["a"]
 	var g := [clampi(local.spear_tier, -1, 9), clampi(local.sword_tier, -1, 9), clampi(local.armour_tier, -1, 9), clampi(local.shield_tier, -1, 9)]
 	var h := clampi(int(coat_fn.call()) if coat_fn.is_valid() else 0, 0, 15)
-	return {"a": a, "g": g, "h": h}
+	return {"a": a, "g": g, "h": h, "c": wire["c"]}
 
 
 func _on_presence(event: String, who: Dictionary, _members: Array) -> void:
@@ -429,9 +426,9 @@ func _send_tick(delta: float) -> void:
 	if _need_full or _look_t <= 0.0:
 		_look_t = 1.0
 		var lk := local_look()
-		var sig := [lk["a"], lk["g"], lk["h"]]
+		var sig := [lk["a"], lk["g"], lk["h"], lk["c"]]
 		if _need_full or sig != _look_sent:
-			if net.send_message({"t": "lk", "a": lk["a"], "g": lk["g"], "h": lk["h"]}):
+			if net.send_message({"t": "lk", "a": lk["a"], "g": lk["g"], "h": lk["h"], "c": lk["c"]}):
 				_look_sent = sig
 	_send_acc += delta
 	if _send_acc < 1.0 / SEND_HZ and not _need_full:
