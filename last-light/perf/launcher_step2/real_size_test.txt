@@ -1,2 +1,2 @@
-REAL_SIZE package 43118382 bytes; check + unpack + check: true in 925 ms; backup + install + check: true in 1371 ms; version 0.1.0 -> 0.2.0
+REAL_SIZE package 43118382 bytes; check + unpack + check: true in 1422 ms; backup + install + check: true in 1913 ms; version 0.1.0 -> 0.2.0
 REAL_SIZE PASS

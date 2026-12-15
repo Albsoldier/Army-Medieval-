@@ -1,0 +1,2 @@
+MEMORY mode=whole unpacked=109429873 bytes peak_over_start=144.0 MB time=596 ms
+MEMORY mode=stream unpacked=109429873 bytes peak_over_start=6.6 MB time=1072 ms

@@ -1,0 +1,22 @@
+REL_TEST killed_after_1_of_2_files_was_swapped PASS killed true; journal left true; game was mixed; recovery: restored -> old version; temporary files left []
+REL_TEST killed_after_both_files_were_swapped,_before_the_end PASS killed true; journal left true; game was new; recovery: completed -> new version; temporary files left []
+REL_TEST killed_before_any_file_was_swapped PASS killed true; journal left true; game was old; recovery: untouched -> old version; temporary files left []
+REL_TEST damaged_backup_touches_nothing PASS recovery: failed; game files unchanged true; journal kept true
+REL_TEST unreadable_journal_touches_nothing PASS The launcher found an unreadable update journal at <test dir>/badjournal/journal.json. Nothing was changed; check that Last Light starts, and delete the journal file.
+REL_TEST no_journal_no_action PASS 
+REL_TEST launcher_start_recovers PASS update refused first: recovery_pending; at start: restored; message: The last update was interrupted while installing. Your previous version 0.1.0 was restored from its backup and works again.
+REL_TEST free_space_read PASS 38761 MB free here
+REL_TEST disk_space_checks PASS 'Not enough free disk space for the update: it needs about 129 MB free, and there is 40 MB. Free some space and try again.' | enough: '' | game disk: 'Not enough free disk space in the game folder: the update needs about 69 MB free there, and there is 20 MB.'
+REL_TEST simulated_brief_lock_retried PASS failed removes 3, then installed true
+REL_TEST simulated_held_lock_rolls_back PASS The update couldn't be installed (couldn't replace LastLight.exe (is it in use?)). Your previous version 0.1.0 was restored and still works.
+REL_TEST real_write_failure_nothing_changed PASS install_failed: Couldn't copy the new files into the game folder (is it read-only, or full?). Nothing was changed.
+REL_TEST simulated_lock_blocks_rollback_then_recovered PASS install: rollback_failed (game left mixed true, journal kept true); next start: restored; old version back true
+REL_TEST zip_ZIP_bomb_(200_MB_of_zeros) PASS bad_contents in 2 ms: LastLight.pck in the package has the wrong size. It was rejected; nothing was changed.
+REL_TEST zip_local_header_disagrees PASS bad_contents in 23 ms: LastLight.pck couldn't be unpacked (local header disagrees with the directory). It was rejected; nothing was changed.
+REL_TEST zip_encrypted_entry PASS bad_contents in 18 ms: LastLight.exe in the package is encrypted. It was rejected; nothing was changed.
+REL_TEST zip_unsupported_compression PASS bad_zip in 17 ms: LastLight.exe in the package uses an unsupported compression. It was rejected; nothing was changed.
+REL_TEST zip_ZIP64_marker PASS bad_zip in 18 ms: The download isn't a valid ZIP archive (multi-part or ZIP64 archive). Nothing was changed.
+REL_TEST zip_wrong_CRC-32_on_a_deflated_file PASS bad_zip in 23 ms: LastLight.pck couldn't be unpacked (corrupt compressed data). It was rejected; nothing was changed.
+REL_TEST zip_deflated_good_package PASS accepted in 28 ms: 
+REL_TEST player_data_untouched PASS 2 files
+REL_TEST_DONE 21/21

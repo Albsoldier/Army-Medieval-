@@ -71,3 +71,80 @@ zipit('bad_version.zip', [(top + 'LastLight.exe', wrong_ver_exe), (top + 'LastLi
 zipit('bad_content.zip', [(top + 'LastLight.exe', new_exe), (top + 'LastLight.pck', new_pck[:-10] + b'tampered!!')])
 write('invalid.zip', bytes(rnd.getrandbits(8) for _ in range(300 * 1024)))
 print('packages in', OUT)
+
+
+# ---- Step 2 reliability: crafted archives (byte-level) ----
+import zlib
+
+
+def patched(src, fn):
+    data = bytearray(open(os.path.join(OUT, src), 'rb').read())
+    fn(data)
+    return bytes(data)
+
+
+def central_entries(data):
+    eocd = data.rfind(b'PK\x05\x06')
+    count = struct.unpack_from('<H', data, eocd + 10)[0]
+    at = struct.unpack_from('<I', data, eocd + 16)[0]
+    out = []
+    for _ in range(count):
+        nlen, xlen, clen = struct.unpack_from('<HHH', data, at + 28)
+        name = bytes(data[at + 46:at + 46 + nlen]).decode()
+        local = struct.unpack_from('<I', data, at + 42)[0]
+        out.append((name, at, local))
+        at += 46 + nlen + xlen + clen
+    return out, eocd
+
+
+def entry(data, leaf):
+    entries, _ = central_entries(data)
+    return next(e for e in entries if e[0].endswith(leaf))
+
+
+# A "ZIP bomb": the PCK unpacks to 200 MB of zeros (the release says 2.3 MB).
+buf = io.BytesIO()
+with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr(top + 'LastLight.exe', new_exe)
+    z.writestr(top + 'LastLight.pck', bytes(200 * 1024 * 1024))
+write('bad_bomb.zip', buf.getvalue())
+
+
+def mismatch(d):   # the local header names a different file than the directory
+    name, cen, loc = entry(d, 'LastLight.pck')
+    d[loc + 30 + len(name) - 3:loc + 30 + len(name)] = b'dll'
+write('bad_local_name.zip', patched('good.zip', mismatch))
+
+
+def encrypted(d):
+    name, cen, loc = entry(d, 'LastLight.exe')
+    struct.pack_into('<H', d, cen + 8, struct.unpack_from('<H', d, cen + 8)[0] | 1)
+    struct.pack_into('<H', d, loc + 6, struct.unpack_from('<H', d, loc + 6)[0] | 1)
+write('bad_encrypted.zip', patched('good.zip', encrypted))
+
+
+def bzip2(d):      # an unsupported compression method (12)
+    name, cen, loc = entry(d, 'LastLight.exe')
+    struct.pack_into('<H', d, cen + 10, 12)
+    struct.pack_into('<H', d, loc + 8, 12)
+write('bad_method.zip', patched('good.zip', bzip2))
+
+
+def zip64(d):      # ZIP64 markers
+    _, eocd = central_entries(d)
+    struct.pack_into('<H', d, eocd + 10, 0xFFFF)
+write('bad_zip64.zip', patched('good.zip', zip64))
+
+# A deflated good package (the release ZIPs are deflated; the ones above are stored).
+buf = io.BytesIO()
+with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr(top + 'LastLight.exe', new_exe)
+    z.writestr(top + 'LastLight.pck', new_pck)
+write('good_deflated.zip', buf.getvalue())
+print('crafted packages in', OUT)
+
+
+def bad_crc(d):    # a deflated file whose recorded CRC-32 is wrong
+    name, cen, loc = entry(d, 'LastLight.pck')
+    struct.pack_into('<I', d, cen + 16, struct.unpack_from('<I', d, cen + 16)[0] ^ 0xFFFF)
+write('bad_crc.zip', patched('good_deflated.zip', bad_crc))
