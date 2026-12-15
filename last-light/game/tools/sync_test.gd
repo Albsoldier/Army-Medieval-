@@ -13,6 +13,9 @@
 ## people who are standing still; a dropped connection removes the player and
 ## the reconnect brings exactly one back; a jump; a refused move isn't shown;
 ## leaving removes the player.
+## PE1 step 2: two players with different looks (armour, helmet, colours) each
+## see the other's; a newcomer sees both; a look with values out of range is
+## refused by the room and changes nothing.
 ## Prints SYNC_TEST <name> PASS|FAIL <detail>, then SYNC_TEST_DONE <passed>/<total>.
 extends SceneTree
 
@@ -20,6 +23,7 @@ const Api = preload("res://scripts/api.gd")
 const NetClient = preload("res://scripts/net_client.gd")
 const RemotePlayers = preload("res://scripts/remote_players.gd")
 const Fake = preload("res://tools/sync_fake.gd")
+const Appearance = preload("res://scripts/character_appearance.gd")
 
 var passed := 0
 var total := 0
@@ -62,6 +66,7 @@ func _run() -> void:
 		for n in [2, 4, 8]:
 			await _room(n)
 		await _events()
+		await _looks()
 	else:
 		print("SYNC_TEST_SKIPPED part 2 needs --api=http://127.0.0.1:PORT --mpdev=1 and a local room server")
 	print("SYNC_TEST_RESULTS " + JSON.stringify(results))
@@ -412,3 +417,50 @@ func _events() -> void:
 	for p in [a, b, c]:
 		_drop(p)
 	await _until(func(): return false, 0.5)
+
+
+## PE1 step 2: looks through a real room. (Every peer here shares one game's
+## Player.appearance, so A and B send theirs by hand, as the game would.)
+func _looks() -> void:
+	var a := _peer(0, "lk")
+	var b := _peer(1, "lk")
+	a.net.create_opts = {"quick": true, "public": true}
+	a.net.host()
+	await _until(func(): return a.net.is_joined(), 10.0)
+	b.net.join(a.net.room)
+	await _until(func(): return b.net.is_joined() and a.mgr.remote_count() == 1 and b.mgr.remote_count() == 1, 10.0)
+	var knight := Appearance.clean({"armour": "plate", "headgear": "closed_helm", "clothing": "royal_blue", "accent": "gold", "heraldry": "crimson", "hair": "cropped", "beard": false, "hair_colour": "black"})
+	var ranger := Appearance.clean({"armour": "leather", "headgear": "hood", "clothing": "earth", "accent": "brass", "heraldry": "none", "hair": "long", "hair_colour": "auburn", "skin": 3})
+	await _until(func(): return false, 1.5)   # (after their own first look went out)
+	for pair in [[a, knight], [b, ranger]]:
+		var w := Appearance.to_wire(pair[1])
+		pair[0].net.send_message({"t": "lk", "a": w["a"], "g": [0, 0, 0, 0], "h": 0, "c": w["c"]})
+	var an := int(a.net.you["n"])
+	var bn := int(b.net.you["n"])
+	var seen := await _until(func(): return _look_of(b, an) == knight and _look_of(a, bn) == ranger, 10.0)
+	_check(seen and knight != ranger, "looks_two_players_differ",
+		"B sees A as %s; A sees B as %s" % [_look_of(b, an).get("armour"), _look_of(a, bn).get("armour")])
+	var c := _peer(2, "lk")
+	c.net.join(a.net.room)
+	var late := await _until(func(): return c.net.is_joined() and _look_of(c, an) == knight and _look_of(c, bn) == ranger, 10.0)
+	_check(late, "looks_late_joiner", "C sees A %s and B %s" % [_look_of(c, an).get("headgear"), _look_of(c, bn).get("headgear")])
+	var errs: int = (a.net.stats["errors"] as Array).size()
+	var bad := Appearance.to_wire(knight)
+	var cbad: Array = (bad["c"] as Array).duplicate()
+	cbad[0] = 99
+	a.net.send_message({"t": "lk", "a": bad["a"], "g": [0, 0, 0, 0], "h": 0, "c": cbad})
+	a.net.send_message({"t": "lk", "a": bad["a"], "g": [0, 0, 0, 0], "h": 0, "c": ["res://evil.tscn", 0, 0, 0, 0, 0, 0, 0]})
+	var refused := await _until(func(): return (a.net.stats["errors"] as Array).size() >= errs + 2, 5.0)
+	await _until(func(): return false, 0.5)
+	_check(refused and _look_of(b, an) == knight and _look_of(c, an) == knight, "looks_invalid_refused",
+		"errors +%d %s; B still sees %s" % [(a.net.stats["errors"] as Array).size() - errs, (a.net.stats["errors"] as Array).slice(errs), _look_of(b, an).get("armour")])
+	for p in [a, b, c]:
+		_drop(p)
+	await _until(func(): return false, 0.5)
+
+
+func _look_of(p: Peer, n: int) -> Dictionary:
+	if not p.mgr.remotes.has(n):
+		return {}
+	var body = p.mgr.remotes[n]["node"]
+	return body.look if body.get("look") is Dictionary else {}

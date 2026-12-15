@@ -190,16 +190,25 @@ static func to_wire(look: Dictionary) -> Dictionary:
 static func from_wire(a: Variant, c: Variant) -> Dictionary:
 	var look := {}
 	var skins: Array = SKIN_TONES.keys()
+	# (whole numbers only: JSON gives floats, so 2.0 counts and 1.5 does not)
 	var pick := func(list: Array, v: Variant) -> Variant:
-		var i := int(v) if typeof(v) in [TYPE_INT, TYPE_FLOAT] else -1
+		var i := -1
+		if typeof(v) == TYPE_INT or (typeof(v) == TYPE_FLOAT and is_finite(v) and float(v) == floorf(v)):
+			i = int(v)
 		return list[i] if i >= 0 and i < list.size() else null
 	if typeof(a) == TYPE_ARRAY and (a as Array).size() == 4:
-		look["hood"] = int(a[0]) == 1
+		var hood: Variant = pick.call([false, true], a[0])
+		if hood != null:
+			look["hood"] = hood
 		var s: Variant = pick.call(skins, a[1])
 		if s != null:
 			look["skin"] = s
-		look["outfit"] = "earth" if int(a[2]) == 1 else "ranger"
-		look["backpack"] = int(a[3]) == 1
+		var outfit: Variant = pick.call(["ranger", "earth"], a[2])
+		if outfit != null:
+			look["outfit"] = outfit
+		var pack: Variant = pick.call([false, true], a[3])
+		if pack != null:
+			look["backpack"] = pack
 	if typeof(c) == TYPE_ARRAY and (c as Array).size() == 8:
 		var lists := [["armour", ARMOURS], ["headgear", HEADGEAR], ["hair", HAIR], ["beard", [false, true]],
 			["clothing", CLOTHING], ["accent", ACCENTS], ["heraldry", HERALDRY], ["hair_colour", HAIR_COLOURS]]

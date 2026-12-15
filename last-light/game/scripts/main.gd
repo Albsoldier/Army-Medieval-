@@ -9317,7 +9317,13 @@ var _look_from_url := false   # (developer URL options: tried, never saved)
 
 
 ## The look this browser keeps (user://profile.cfg, [appearance] look), or {}.
+## On the web also in localStorage, written at once (the file reaches the
+## browser's storage only later: save_game.gd), which is read first.
+const LOOK_WEB_KEY := "islander_look"
 func _profile_look() -> Dictionary:
+	var web := SaveGame.read_web_copy(LOOK_WEB_KEY)
+	if not web.is_empty():
+		return web
 	var cfg := ConfigFile.new()
 	cfg.load(Api.PROFILE_PATH)
 	var v: Variant = cfg.get_value("appearance", "look", {})
@@ -9333,6 +9339,7 @@ func set_appearance(new_look: Dictionary) -> void:
 		player.set_look(Player.appearance)
 	var cfg := ConfigFile.new()
 	cfg.load(Api.PROFILE_PATH)
+	SaveGame.write_web_copy(LOOK_WEB_KEY, JSON.stringify(Player.appearance))
 	cfg.set_value("appearance", "look", Player.appearance)
 	cfg.save(Api.PROFILE_PATH)
 	_save_timer = SAVE_INTERVAL - 1.0   # (saved within a second)

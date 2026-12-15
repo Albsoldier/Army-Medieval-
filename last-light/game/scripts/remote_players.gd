@@ -357,11 +357,13 @@ func _process(delta: float) -> void:
 			var where := []
 			for n in remotes:
 				var rp: Vector3 = (remotes[n]["node"] as Player).remote_point
-				where.append("%d:%.1f,%.1f:%s" % [n, rp.x, rp.z, (remotes[n]["node"] as Player).remote_anim])
+				var lk: Dictionary = (remotes[n]["node"] as Player).look
+				where.append("%d:%.1f,%.1f:%s:%s/%s" % [n, rp.x, rp.z, (remotes[n]["node"] as Player).remote_anim, lk.get("armour", "-"), lk.get("headgear", "-")])
 			var mine := "-" if local == null else "%.1f,%.1f" % [local.position.x, local.position.z]
-			print("NET_SYNC self=%s delay=%.0f me=%d remotes=%d sent=%d recv=%d snaps=%d late=%d extrap=%d buf=%.1f lag=%.0f send_hz=%.1f recv_hz=%.1f at=%s" % [
+			print("NET_SYNC self=%s delay=%.0f me=%d remotes=%d sent=%d recv=%d snaps=%d late=%d extrap=%d buf=%.1f lag=%.0f send_hz=%.1f recv_hz=%.1f look=%s/%s at=%s" % [
 				mine, delay_ms, _me, remotes.size(), stats["sent"], stats["received"], stats["snaps"], stats["late_dropped"], extrap,
-				stats["buffer_avg"], stats["last_lag_ms"], stats["send_rate"], stats["recv_rate"], " ".join(where)])
+				stats["buffer_avg"], stats["last_lag_ms"], stats["send_rate"], stats["recv_rate"],
+				Player.appearance.get("armour", "-"), Player.appearance.get("headgear", "-"), " ".join(where)])
 	_rate_t += delta
 	if _rate_t >= 1.0:
 		stats["send_rate"] = _rate_sent / _rate_t
