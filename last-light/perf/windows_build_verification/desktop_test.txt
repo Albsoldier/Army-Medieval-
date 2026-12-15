@@ -1,0 +1,17 @@
+DESK_TEST starts_windowed_resizable PASS desktop true, mode 0, size (1280, 720)
+DESK_TEST menus_quit_and_display PASS title ["continue", "saves", "char_look", "settings", "mp_open", "account", "quit_game"]; display row 1
+DESK_TEST single_player_begins PASS started true
+DESK_TEST keyboard_and_mouse PASS W moved 191.0 px; click attacking false; I opened the inventory true
+DESK_TEST fullscreen_keys_and_setting PASS F11 true, Alt+Enter false, setting true, remembered true
+DESK_TEST save_to_disk PASS day 3 at /root/.local/share/godot/app_userdata/Islander/save.json
+DESK_TEST account_create_logout_login PASS made true, logged in again true as desk895798
+DESK_TEST cloud_save_up_and_down PASS uploaded true; cloud day 3
+DESK_TEST multiplayer_room_joined PASS room MGMWBF
+DESK_TEST_DONE 9/9 (phase 1; now closing the window)
+DESK_TEST phase1_ran PASS 
+DESK_TEST reopened_save_from_closing PASS title ["continue", "saves", "char_look", "settings", "mp_open", "account", "quit_game"]; saved day 4 (4 was set just before closing)
+DESK_TEST fullscreen_restored PASS mode 3
+DESK_TEST look_kept PASS plate
+DESK_TEST continue_plays PASS day 4
+DESK_TEST still_logged_in_cloud_has_close_save PASS account desk895798; cloud day 4
+DESK_TEST_DONE 6/6 (phase 2)

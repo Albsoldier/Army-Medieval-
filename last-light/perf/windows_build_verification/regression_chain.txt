@@ -1,0 +1,5 @@
+desktop phase1 DESK_TEST_DONE 9/9 (phase 1; now closing the window) / phase2 DESK_TEST_DONE 6/6 (phase 2)
+smoke ok=396 FAIL=0 EXIT 0
+web export 0 11909696 /tmp/claude-0/web_wv/index.pck 43699190 /tmp/claude-0/web_wv/index.wasm 
+web two-browser test 0 LOOK_BROWSER PASS
+WVCHAIN_DONE
