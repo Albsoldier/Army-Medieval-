@@ -1,0 +1,4 @@
+45s everyone_loads_the_world PASS world w_2ef6e27f16c329c4; loads confirmed by the room: true,true
+55s everyone_builds_world_saved PASS walls seen by each 2,2 of 2; the room saved the world after: true
+144s world_as_left_for_everyone PASS a new room ZZ7A5Z (was HRHAVU); loads confirmed true,true; walls each game shows: 2,2 of 2
+{"ok":true,"steps":{"everyone_loads_the_world":true,"everyone_builds_world_saved":true,"world_as_left_for_everyone":true}}

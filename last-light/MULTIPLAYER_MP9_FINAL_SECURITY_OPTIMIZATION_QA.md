@@ -82,11 +82,18 @@ I reviewed the code paths for: tickets, room creation, lobby permissions, the We
 |---|---|---|
 | V1: the join re-reads the room's settings under its lock and refuses if the room is gone or closed | `room.js` `seat()` | code review; all join, invitation, kick and close scenarios pass |
 | V2: chest answers are capped at the amount the guest asked; answers to nothing are dropped | `room.js` `onChestRequest`/`onChestAnswer` | `chest_answer_capped_and_unasked_dropped`: asked 5, host said 99,999, guest got 5; a stray answer never reached the guest |
-| V3: in a world room, a chest snapshot is kept only if well-formed: only `items` and `growth`; tile keys; item names `[a-z_]`; counts 0–100,000; growth 0–1; at most 1,500 entries. Otherwise `bad_world`, and the last good one stays. | `room_world.js` `worldItemsOk` | `world_owner_not_removable_items_checked` |
+| V3: in a world room, a chest snapshot is kept only if well-formed: only `items` and `growth`; tile keys; item names `[a-z_]`; counts 0–100,000; growth 0–1; at most 1,500 entries. Its chunks are held aside until the last arrives, and the whole snapshot is checked; only a good one replaces the kept one and is passed on to the other players. Otherwise `bad_world`, and the last good one stays. | `room_world.js` `onWorldItems`, `worldItemsOk` | `world_owner_not_removable_items_checked`, `removed_member_needs_invitation` (a good snapshot, then a bad one: the good one's contents are saved) |
 | V4: the owner can't be removed from their world's room; a removed player stops being a member (in the room and in `world_members`) | `room.js` kick; `room_world.js` `worldForget`; `worlds.js` `removeMember` | `world_owner_not_removable_items_checked`, `removed_member_needs_invitation` |
 | V5: at most 12 new rooms per account per 10 minutes, counted by the existing directory room (no new service), including rooms made by opening a world. Answers `429 too_many_rooms`; `MP_ROOMS_PER_WINDOW` can change it. If the directory can't be reached, room creation isn't blocked. | `mp_routes.js`, `app.js`, `room.js` `/dir/limit` | `room_creation_limited_per_account`: 12 made, 13th refused, another account unaffected |
 
 V3 was first written to refuse snapshots naming a building the room didn't have. I loosened that before finishing: the game resends only when something changes, so refusing a snapshot that named a just-removed building could drop real chest updates. Stale tiles are harmless, because loading fills only buildings that exist.
+
+### Review fix (before the pull request)
+Reviewing the branch found a bug in the first version of V3:
+- **The bug:** a refused snapshot's chunks were still written over the kept snapshot's chunks in room storage. The kept snapshot's record then pointed at chunks that no longer matched, so the next world save would have **dropped the chests' contents**. That contradicted "the last good one stays".
+- **The fix:** in world rooms, chunks now go to a staging area (`wdn:<i>`). Only a complete, valid snapshot replaces the kept one (`wd:<i>`, `wd_meta`) and is passed on. Ordinary rooms are unchanged.
+- **The test:** the scenario now sends a good snapshot in two chunks, then a bad one. It passes with the fix (2/2). Run against the code before the fix, it fails: the 7 wood was not in the saved world (1/2).
+- **Logs:** `perf/multiplayer_mp9/review/`.
 
 ## 4. Server reliability improvements
 
@@ -159,7 +166,16 @@ These are this machine's rendering limits, not the network's; the timings above 
 
 ## 7. Regression test results
 
-All on the final code:
+After the review fix, the affected suites were run again on the final code, and all pass:
+- server 85/85;
+- MP1–MP7 room scenarios 197/197;
+- world scenarios 28/28;
+- restart 2/2;
+- smoke 396/396 twice;
+- Godot world 8/8, settlement 15/15, shared world 13/13, trade 13/13, lobby 14/14;
+- browser world (2 players) 3/3.
+
+The full run below is from before the review fix:
 
 | Test | Result |
 |---|---|

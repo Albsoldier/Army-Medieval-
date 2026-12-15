@@ -1,0 +1,13 @@
+server 0 # pass 85 # fail 0 
+load MP_TEST_DONE 197/197
+worlds MP_TEST_DONE 28/28
+wrestart 2/2
+smoke on ok=396 FAIL=0 EXIT 0
+smoke mp_no_server ok=396 FAIL=0 EXIT 0
+world WORLD_TEST_DONE 8/8
+settlement SETTLE_TEST_DONE 15/15
+shared SHARED_TEST_DONE 13/13
+trade TRADE_TEST_DONE 13/13
+lobby LOBBY_TEST_DONE 14/14
+browser world 2 0 3/3
+CHAIN_DONE

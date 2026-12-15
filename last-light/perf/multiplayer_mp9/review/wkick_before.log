@@ -1,0 +1,3 @@
+MP_TEST world_owner_not_removable_items_checked PASS the new host removing the owner: bad_target; a chest built 1; a good snapshot (2 chunks) reached the guest: true; then a malformed one (a negative count, a bad name, an extra part): bad_world, passed on: false
+MP_TEST removed_member_needs_invitation FAIL members after: 1 (the guest: false); the guest coming back without an invitation: bad_invite; the good snapshot's 7 wood saved despite the bad one after it: false
+MP_TEST_DONE 1/2
