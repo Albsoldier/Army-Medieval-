@@ -3093,9 +3093,11 @@ func fade_terrain_season(before: Dictionary, seconds: float) -> void:
 func terrain_season() -> Dictionary:
 	if _terrain_mat == null:
 		return {}
-	return {"snow": float(_terrain_mat.get_shader_parameter("snow")),
-		"autumn": float(_terrain_mat.get_shader_parameter("autumn")),
-		"summer": float(_terrain_mat.get_shader_parameter("summer"))}
+	var out := {}
+	for k in ["snow", "autumn", "summer"]:
+		var v: Variant = _terrain_mat.get_shader_parameter(k)
+		out[k] = float(v) if v != null else 0.0   # (unset, as on a headless run: none)
+	return out
 
 
 ## A prop part's colour this season, or a transparent colour to hide it.

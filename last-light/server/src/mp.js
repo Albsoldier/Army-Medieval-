@@ -326,6 +326,8 @@ export const CLIENT_TYPES = {
   gv: { n: "int", it: "items", r: "int" },
   tv: { q: "int", ok: "int", w: "string?" },
   tk: { x: "string" },
+  // MP8: your game has loaded world version wv: np changed cells, nb buildings (the room checks).
+  wk: { wv: "int", np: "int", nb: "int" },
 };
 
 // Validates a raw incoming message (a string). Returns {msg} or {error}.

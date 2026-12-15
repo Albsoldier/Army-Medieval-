@@ -33,6 +33,8 @@ const DEPLOYED = !!arg("deployed", false);
 const SHORT = !!arg("short", false);
 const OUT = arg("out", "");
 const ONLY = arg("only", "");
+const WORLDS = !!arg("worlds", false);   // MP8: the world scenarios (a server with a database: see below)
+const DB = String(arg("db", "")).replace(/\/$/, "");   // MP8: scripts/dev-db.mjs (failures on purpose, looking at rows)
 
 const results = { base: BASE, deployed: DEPLOYED, short_timings: SHORT, started: new Date().toISOString(), scenarios: [], measurements: {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1890,6 +1892,474 @@ async function scenarioPersist2() {
   g.close();
 }
 
+// ---------- MP8: persistent worlds ----------
+// Against a local server whose Turso is scripts/dev-db.mjs (--db its URL), with
+// short timings so rooms empty and save quickly:
+//   wrangler dev ... --var TURSO_DATABASE_URL:http://127.0.0.1:8799 --var MP_EMPTY_ROOM_MS:3000
+//     --var MP_GRACE_MS:3000 --var MP_WORLD_SAVE_MS:2000 --var MP_WORLD_RETRY_MS:1000
+//   node scripts/mp-load-test.mjs --url ... --secret ... --worlds --db http://127.0.0.1:8799
+// Players are real accounts (POST /api/players, in that test database): worlds
+// belong to accounts. Their tickets are signed here, as everywhere in this file.
+
+async function acct(name) {
+  const r = await fetch(`${BASE}/api/players`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+  const p = await r.json();
+  return { pid: p.id, name, token: p.token };
+}
+
+async function api(method, path, who, body) {
+  const r = await fetch(`${BASE}${path}`, { method, headers: { "Content-Type": "application/json", ...(who ? { Authorization: `Bearer ${who.token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  let data = {};
+  try {
+    data = await r.json();
+  } catch {}
+  return { status: r.status, data };
+}
+
+async function newWorld(owner, name = "Test world") {
+  return (await api("POST", "/api/mp/worlds", owner, { name })).data.world;
+}
+
+async function openWorld(owner, id, body = { quick: true }) {
+  const r = await api("POST", `/api/mp/worlds/${id}/open`, owner, body);
+  if (r.data.invite) invites[r.data.room] = r.data.invite.split("-")[1];
+  return r;
+}
+
+async function dbSql(sql, args = []) {
+  const r = await fetch(`${DB}/_sql`, { method: "POST", body: JSON.stringify({ sql, args }) });
+  return r.json();
+}
+const dbFail = (f) => fetch(`${DB}/_fail`, { method: "POST", body: JSON.stringify(f) });
+const dbStats = async () => (await fetch(`${DB}/_stats`)).json();
+const worldRow = async (id) => (await dbSql("SELECT id, version, saved_at, room, lease_until, state, state_hash, state_size FROM worlds WHERE id = ?", [id])).rows?.[0];
+
+// Until the world's row says `pred` (polled), or null.
+async function rowWhen(id, pred, ms = 20000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    const r = await worldRow(id);
+    if (r && pred(r)) return r;
+    await sleep(250);
+  }
+  return null;
+}
+
+// The latest whole shared-world snapshot (ps) a client has.
+const psOf = (c) => {
+  const last = [...c.msgs].reverse().find((m) => m.t === "ps");
+  if (!last) return null;
+  const parts = c.msgs.filter((m) => m.t === "ps" && m.s === last.s).sort((a, b) => a.i - b.i);
+  if (parts.length < last.of) return null;
+  return JSON.parse(parts.map((m) => m.d).join(""));
+};
+async function waitPs(c, ms = 5000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    const s = psOf(c);
+    if (s) return s;
+    await sleep(50);
+  }
+  return null;
+}
+
+// Joins a world's room as a game would: answers the room's building checks,
+// waits for the world (wi, ps, bs) and says what it loaded (wk).
+async function worldJoin(room, player, name, opts = {}) {
+  const c = new Client(name);
+  c.player = player;
+  autoHost(c, []);
+  const w = await c.join(room, player, packOf(opts.pack ?? PACK, opts.m ?? 0));
+  if (w?.t !== "welcome") return { c, w };
+  const wi = await c.wait((m) => m.t === "wi", 5000);
+  const ps = await waitPs(c);
+  const bs = await waitBs(c);
+  if (opts.ack !== false && wi) {
+    c.send({ v: 1, t: "wk", wv: wi.wv, np: ps?.p?.length ?? -1, nb: bs?.b?.length ?? -1 });
+    c.wko = await c.wait((m) => m.t === "wko", 5000);
+  }
+  return { c, w, wi, ps, bs, wko: c.wko };
+}
+
+// Fells n trees (one strike each: a tree in three) and builds a wall: the world changes.
+async function changeWorld(c, trees, wallNear) {
+  const got = [];
+  for (const [x, z] of trees) {
+    await standAt(c, x, z);
+    got.push(await strikeOf(c, x, z));
+  }
+  let wall = null;
+  if (wallNear) {
+    const spot = clearCells(1, wallNear[0], wallNear[1])[0];
+    await standAt(c, spot[0], spot[1]);
+    wall = await act(c, "b", { k: "wood_wall", c: spot });
+  }
+  return { got, wall };
+}
+
+const hasProp = (state, x, z) => (state?.props ?? []).some((r) => r[0] === z * WORLD_SIZE + x);
+
+async function scenarioWorldBasic() {
+  const owner = await acct("WOwner");
+  const other = await acct("WOther");
+  const t0 = performance.now();
+  const w = await newWorld(owner, "Ann's hold");
+  const mine = (await api("GET", "/api/mp/worlds", owner)).data.worlds ?? [];
+  const theirs = (await api("GET", "/api/mp/worlds", other)).data.worlds ?? [];
+  check("world_created", /^w_[0-9a-f]{16}$/.test(w?.id ?? "") && w.seed === 20261119 && mine.length === 1 && mine[0].id === w.id && theirs.length === 0,
+    `${w?.id} seed ${w?.seed}; listed for its owner (${mine.length}), not for others (${theirs.length})`);
+  const o = await openWorld(owner, w.id);
+  const openMs = performance.now() - t0;
+  const row = await worldRow(w.id);
+  check("world_opened_holds_lease", o.status === 200 && o.data.live === false && row?.room === o.data.room && Number(row.lease_until) > Date.now(),
+    `${o.status} room ${o.data.room}; the row's lease is that room's for ${Math.round((Number(row?.lease_until) - Date.now()) / 1000)} s`);
+  const j = await worldJoin(o.data.room, owner, "WOh");
+  const asked = j.c.msgs.some((m) => m.t === "wq" || m.t === "bwq");
+  check("new_world_is_pristine_and_shared", j.wi?.seed === 20261119 && j.wi.wv === 0 && j.ps?.p?.length === 0 && j.bs?.b?.length === 0 && !asked && j.wko && !j.wko.bad,
+    `wi ${JSON.stringify({ seed: j.wi?.seed, wv: j.wi?.wv, np: j.wi?.np, nb: j.wi?.nb })}; host asked for its own world: ${asked}; ack ${JSON.stringify(j.wko)}`);
+  // A game never sends its own world or settlement over a world's.
+  j.c.send({ v: 1, t: "pw", s: 1, i: 0, of: 1, d: JSON.stringify({ p: [[100, 100, 0, 0, 0]], lo: [] }) });
+  j.c.send({ v: 1, t: "bw", s: 1, i: 0, of: 1, d: JSON.stringify({ b: [[300, 300, "house", 0, 1, 100, 0, 0]] }) });
+  const refused = await j.c.wait((m) => m.t === "error" && m.code === "world_room", 3000);
+  await sleep(400);
+  const refused2 = j.c.msgs.filter((m) => m.t === "error" && m.code === "world_room").length;
+  check("client_world_snapshot_refused", !!refused && refused2 === 2, `${refused2} of 2 refused (world_room)`);
+  // Opened again while it's live: the same room.
+  const again = await openWorld(owner, w.id);
+  check("open_live_world_same_room", again.data.live === true && again.data.room === o.data.room, JSON.stringify(again.data));
+  results.measurements.world_open_ms = Math.round(openMs);
+  j.c.send({ v: 1, t: "leave" });
+  j.c.close();
+  const freed = await rowWhen(w.id, (r) => r.room === null, 30000);
+  check("empty_world_room_lets_go", !!freed, freed ? `released; version ${freed.version}` : "still held");
+}
+
+// A world changed, everyone leaves, it's opened again later: as it was.
+async function scenarioWorldCycle() {
+  const owner = await acct("WCOwner");
+  const guestP = await acct("WCGuest");
+  const w = await newWorld(owner, "Cycle");
+  const o = await openWorld(owner, w.id);
+  const h = await worldJoin(o.data.room, owner, "WCh");
+  const g = await worldJoin(o.data.room, guestP, "WCg", { m: 1 });
+  const trees = findProps("tree", 3);
+  const place = clearCells(1, 520, 520)[0];
+  const ch = await changeWorld(g.c, trees, place);
+  check("world_changes_made", ch.got.every((a) => a?.ok === 1) && ch.wall?.ok === 1, `${ch.got.filter((a) => a?.ok).length}/3 strikes, wall ${JSON.stringify(ch.wall)}`);
+  // Saved while they play (not every change: within MP_WORLD_SAVE_MS).
+  const t0 = Date.now();
+  const has = (r) => {
+    const s = r?.state ? JSON.parse(r.state) : null;
+    return !!s && trees.every(([x, z]) => hasProp(s, x, z)) && s.b?.length === 1;
+  };
+  const row = await rowWhen(w.id, has, 15000);
+  const st = row?.state ? JSON.parse(row.state) : null;
+  const told = h.c.msgs.filter((m) => m.t === "wsv" && !m.err).length;
+  check("world_saved_while_playing", !!row && told >= 1,
+    `in the row within ${Date.now() - t0} ms of the last change (saves every MP_WORLD_SAVE_MS while changed): version ${row?.version}, ${st?.props?.length} changed cells, ${st?.b?.length} buildings, ${row?.state_size} bytes; players told of ${told} saves (wsv)`);
+  results.measurements.world_state_bytes_small = Number(row?.state_size ?? 0);
+  // One more change, and everyone leaves at once: the room saves before it goes.
+  const late = findProps("rock", 1)[0];
+  await standAt(g.c, late[0], late[1]);
+  const lr = await strikeOf(g.c, late[0], late[1]);
+  for (const c of [h.c, g.c]) {
+    c.send({ v: 1, t: "leave" });
+    c.close();
+  }
+  const freed = await rowWhen(w.id, (r) => r.room === null, 30000);
+  const fst = freed?.state ? JSON.parse(freed.state) : null;
+  check("all_leave_world_saved_then_freed", lr?.ok === 1 && !!freed && hasProp(fst, late[0], late[1]) && Number(freed.version) > Number(row.version),
+    `the last change (a rock) ${lr?.ok ? "made" : "refused"}; freed ${!!freed} at version ${freed?.version}; the rock in it: ${hasProp(fst, late[0], late[1])}`);
+  // Later: opened again (a new room), the guest comes back without an invitation (a member now).
+  const listed = (await api("GET", "/api/mp/worlds", guestP)).data.worlds ?? [];
+  const o2 = await openWorld(owner, w.id);
+  delete invites[o2.data.room];
+  const h2 = await worldJoin(o2.data.room, owner, "WCh2");
+  const g2 = await worldJoin(o2.data.room, guestP, "WCg2");
+  const felled = trees.every(([x, z]) => g2.ps?.p?.some((r) => r[0] === x && r[1] === z)) && g2.ps?.p?.some((r) => r[0] === late[0] && r[1] === late[1]);
+  const wallBack = g2.bs?.b?.length === 1 && g2.bs.b[0][1] === "wood_wall";
+  check("world_restored_on_reopen", o2.data.room !== o.data.room && g2.w?.t === "welcome" && felled && wallBack && g2.wi?.wv === Number(freed?.version) && g2.wko && !g2.wko.bad && h2.wko && !h2.wko.bad,
+    `new room ${o2.data.room}; the guest (listed: ${listed.length}) in without an invitation: ${g2.w?.t}; felled trees and rock back: ${felled}; wall back: ${wallBack}; version ${g2.wi?.wv}; both games' loads confirmed: ${!!g2.wko && !g2.wko.bad && !!h2.wko && !h2.wko.bad}`);
+  // The felled trees can't be gathered twice across sessions (the room has them as stumps).
+  await standAt(g2.c, trees[0][0], trees[0][1]);
+  for (const c of [h2.c, g2.c]) {
+    c.send({ v: 1, t: "leave" });
+    c.close();
+  }
+  await rowWhen(w.id, (r) => r.room === null, 30000);
+}
+
+// n players in one world; it's left, opened again, they all come back and load the same.
+async function scenarioWorldPlayers(n) {
+  const owner = await acct(`WP${n}Owner`);
+  const w = await newWorld(owner, `Party of ${n}`);
+  const o = await openWorld(owner, w.id);
+  const host = await worldJoin(o.data.room, owner, `WP${n}h`);
+  const guests = [];
+  for (let i = 0; i < n - 1; i++) guests.push(await worldJoin(o.data.room, await acct(`WP${n}g${i}`), `WP${n}g${i}`, { m: 1 }));
+  const all = [host, ...guests];
+  // Each player fells a tree of their own, all at once.
+  const trees = findProps("tree", n);
+  await Promise.all(all.map((j, i) => standAt(j.c, trees[i][0], trees[i][1])));
+  const got = await Promise.all(all.map((j, i) => strikeOf(j.c, trees[i][0], trees[i][1])));
+  await sleep(500);
+  for (const j of all) {
+    j.c.send({ v: 1, t: "leave" });
+    j.c.close();
+  }
+  const freed = await rowWhen(w.id, (r) => r.room === null, 30000);
+  const o2 = await openWorld(owner, w.id);
+  delete invites[o2.data.room];
+  const t0 = performance.now();
+  const back = [await worldJoin(o2.data.room, owner, `WP${n}h2`)];
+  for (const j of guests) back.push(await worldJoin(o2.data.room, j.c.player, `${j.c.name}b`));
+  const ms = performance.now() - t0;
+  const same = back.every((b) => b.ps && trees.every(([x, z]) => b.ps.p.some((r) => r[0] === x && r[1] === z)));
+  const acks = back.filter((b) => b.wko && !b.wko.bad).length;
+  check(`world_players_${n}`, got.every((a) => a?.ok === 1) && !!freed && back.every((b) => b.w?.t === "welcome") && same && acks === n,
+    `${n} strikes at once: ${got.filter((a) => a?.ok).length} ok; saved and freed: ${!!freed}; reopened: ${back.filter((b) => b.w?.t === "welcome").length}/${n} back in ${ms.toFixed(0)} ms, all with the ${n} felled trees: ${same}; loads confirmed (wk): ${acks}/${n}`);
+  results.measurements[`world_rejoin_${n}`] = { all_back_ms: Math.round(ms), snapshot_bytes: JSON.stringify(back[0].ps ?? {}).length };
+  for (const b of back) {
+    b.c.send({ v: 1, t: "leave" });
+    b.c.close();
+  }
+  await rowWhen(w.id, (r) => r.room === null, 30000);
+}
+
+// Someone else's newer save (a stale room): this room's save changes nothing, and it says so.
+async function scenarioWorldStale() {
+  const owner = await acct("WSOwner");
+  const w = await newWorld(owner, "Stale");
+  const o = await openWorld(owner, w.id);
+  const h = await worldJoin(o.data.room, owner, "WSh");
+  await changeWorld(h.c, findProps("tree", 1));
+  await h.c.wait((m) => m.t === "wsv" && !m.err, 15000);
+  const before = await worldRow(w.id);
+  // Another writer moves the world on (as a second room or a restore would).
+  await dbSql("UPDATE worlds SET version = version + 5, state = ?, state_hash = 'other' WHERE id = ?", ['{"f":1,"props":[],"b":[]}', w.id]);
+  await changeWorld(h.c, [findProps("tree", 2)[1]]);
+  const told = await h.c.wait((m) => m.t === "wsv" && m.err === "conflict", 15000);
+  const after = await worldRow(w.id);
+  check("stale_save_rejected", !!told && after.state_hash === "other" && Number(after.version) === Number(before.version) + 5,
+    `the room was told: ${JSON.stringify(told)}; the newer row kept (version ${after.version}, its state untouched: ${after.state_hash === "other"})`);
+  h.c.send({ v: 1, t: "leave" });
+  h.c.close();
+  const freed = await rowWhen(w.id, (r) => r.room === null, 30000);
+  check("stale_room_still_lets_go", !!freed && freed.state_hash === "other", `freed ${!!freed}; still the newer state: ${freed?.state_hash === "other"}`);
+}
+
+// A save that went through but whose answer was lost: tried again, known as done, applied once.
+async function scenarioWorldDrop() {
+  const owner = await acct("WDOwner");
+  const w = await newWorld(owner, "Dropped");
+  const o = await openWorld(owner, w.id);
+  const h = await worldJoin(o.data.room, owner, "WDh");
+  await h.c.wait((m) => m.t === "wsv" && !m.err, 15000);   // (a new world's first save, if it comes)
+  await sleep(500);
+  const v0 = Number((await worldRow(w.id)).version);
+  const mark = h.c.msgs.length;
+  await dbFail({ mode: "drop", n: 1 });
+  const s0 = await dbStats();
+  await changeWorld(h.c, findProps("tree", 1));
+  const after = (pred) => h.c.wait((m) => h.c.msgs.indexOf(m) >= mark && pred(m), 20000);
+  const retry = await after((m) => m.t === "wsv" && m.err === "retrying");
+  const ok = await after((m) => m.t === "wsv" && !m.err);
+  const row = await worldRow(w.id);
+  const s1 = await dbStats();
+  // The lost save is stored (v0+1). The retry is a new snapshot (the clock moved on): if it's
+  // the same text it's known by its hash (v0+1); if not, the room sees the stored version is
+  // its own lost save and saves the new state over it (v0+2). Never a conflict, never stopped.
+  const conflict = h.c.msgs.some((m, i) => i >= mark && m.t === "wsv" && ["conflict", "lease_lost"].includes(m.err));
+  const tree = findProps("tree", 1)[0];
+  check("interrupted_save_applied_once", !!retry && !!ok && !conflict && [v0 + 1, v0 + 2].includes(ok.v) && Number(row.version) === ok.v
+    && hasProp(JSON.parse(row.state ?? "{}"), tree[0], tree[1]) && s1.dropped - s0.dropped === 1,
+    `answer lost once (${s1.dropped - s0.dropped}); the room retried, recognised its lost save and carried on (no conflict: ${!conflict}); told version ${ok?.v}; the row: version ${v0} -> ${row?.version}, with the change`);
+  // Another change: saved over it normally.
+  await changeWorld(h.c, [findProps("tree", 2)[1]]);
+  const ok2 = await h.c.wait((m) => m.t === "wsv" && !m.err && m.v > (ok?.v ?? 0), 15000);
+  check("saves_carry_on_after_lost_answer", !!ok2, `next save version ${ok2?.v}`);
+  h.c.send({ v: 1, t: "leave" });
+  h.c.close();
+  await rowWhen(w.id, (r) => r.room === null, 30000);
+}
+
+// The database failing: saves are tried again with growing gaps; nothing is lost;
+// the room doesn't go until its world is saved; opening fails cleanly.
+async function scenarioWorldDbErrors() {
+  const owner = await acct("WEOwner");
+  const w = await newWorld(owner, "Flaky");
+  const o = await openWorld(owner, w.id);
+  const h = await worldJoin(o.data.room, owner, "WEh");
+  await dbFail({ mode: "error", n: 3 });
+  const trees = findProps("tree", 2);
+  await changeWorld(h.c, [trees[0]]);
+  const t0 = Date.now();
+  const ok = await h.c.wait((m) => m.t === "wsv" && !m.err, 30000);
+  const retries = h.c.msgs.filter((m) => m.t === "wsv" && m.err === "retrying").length;
+  const row = await worldRow(w.id);
+  check("db_errors_retried_then_saved", !!ok && retries >= 1 && hasProp(JSON.parse(row.state ?? "{}"), trees[0][0], trees[0][1]),
+    `told of the trouble ${retries}x; saved after ${Date.now() - t0} ms (3 failures, backoff from MP_WORLD_RETRY_MS)`);
+  // The database down as everyone leaves: the room stays (its world unsaved) until it's back.
+  await changeWorld(h.c, [trees[1]]);
+  await dbFail({ mode: "error", n: 1000 });
+  h.c.send({ v: 1, t: "leave" });
+  h.c.close();
+  await sleep(9000);
+  const held = await worldRow(w.id);
+  await dbFail({ mode: "off" });
+  const freed = await rowWhen(w.id, (r) => r.room === null, 40000);
+  check("room_waits_for_db_before_going", held?.room === o.data.room && !!freed && hasProp(JSON.parse(freed.state ?? "{}"), trees[1][0], trees[1][1]),
+    `with the database down 9 s after everyone left: still held by its room (${held?.room === o.data.room}); once it was back: saved with the last change and freed (${!!freed})`);
+  // Opening while the database is down: a clean error, no room left holding it.
+  await dbFail({ mode: "error", n: 1 });
+  const bad = await openWorld(owner, w.id);
+  await dbFail({ mode: "off" });
+  const row2 = await worldRow(w.id);
+  check("open_with_db_down_fails_cleanly", bad.status >= 500 && row2.room === null, `${bad.status} ${JSON.stringify(bad.data)}; lease ${row2.room}`);
+}
+
+async function scenarioWorldAccess() {
+  const owner = await acct("WAOwner");
+  const stranger = await acct("WAStranger");
+  const w = await newWorld(owner, "Private");
+  const w2 = await newWorld(stranger, "Theirs");
+  const notOwner = await openWorld(stranger, w.id);
+  const noAuth = await api("POST", `/api/mp/worlds/${w.id}/open`, null, {});
+  check("open_world_owner_only", notOwner.status === 403 && noAuth.status === 401, `stranger ${notOwner.status} ${notOwner.data.error}; nobody ${noAuth.status}`);
+  const o = await openWorld(owner, w.id, {});   // (a lobby, private)
+  const inv = invites[o.data.room];
+  delete invites[o.data.room];
+  const h = await worldJoin(o.data.room, owner, "WAh");
+  const s = new Client("WAs");
+  const sw = await s.join(o.data.room, stranger);
+  check("world_room_needs_invite_for_strangers", h.w?.t === "welcome" && sw?.t === "error" && sw.code === "bad_invite", `owner ${h.w?.t}; stranger ${sw?.t} ${sw?.code}`);
+  s.close();
+  invites[o.data.room] = inv;
+  // A ticket for another room (another world's) is refused there.
+  const o2 = await openWorld(stranger, w2.id);
+  const x = new Client("WAx");
+  await x.open(o.data.room);
+  x.send({ v: 1, t: "auth", ticket: await ticketFor(stranger, o2.data.room) });
+  const xw = await x.wait((m) => m.t === "welcome" || m.t === "error");
+  check("no_cross_world_ticket", xw?.t === "error", `${xw?.t} ${xw?.code}`);
+  x.close();
+  for (const c of [h.c]) {
+    c.send({ v: 1, t: "leave" });
+    c.close();
+  }
+  await rowWhen(w.id, (r) => r.room === null, 30000);
+  await rowWhen(w2.id, (r) => r.room === null, 30000);
+}
+
+// A world opened as a lobby (not started at once): its world reaches everyone when the host starts.
+async function scenarioWorldLobby() {
+  const owner = await acct("WLOwner");
+  const g = await acct("WLGuest");
+  const w = await newWorld(owner, "Lobby first");
+  const o1 = await openWorld(owner, w.id);
+  const h1 = await worldJoin(o1.data.room, owner, "WLh1");
+  await changeWorld(h1.c, findProps("tree", 1));
+  h1.c.send({ v: 1, t: "leave" });
+  h1.c.close();
+  await rowWhen(w.id, (r) => r.room === null, 30000);
+  const o = await openWorld(owner, w.id, {});
+  const h = new Client("WLh");
+  autoHost(h, []);
+  const hw = await h.join(o.data.room, owner, packOf(PACK, 0));
+  const gc = new Client("WLg");
+  autoHost(gc, []);
+  const gw = await gc.join(o.data.room, g, packOf(PACK, 1));
+  const lob = await lobbyWhere(gc, (l) => l.world?.id === w.id, 5000);
+  const early = [h, gc].some((c) => c.msgs.some((m) => m.t === "wi" || m.t === "ps"));
+  gc.send({ v: 1, t: "rd", r: 1 });
+  await lobbyWhere(h, (l) => l.members?.some((m) => m.ready), 5000);
+  h.send({ v: 1, t: "go", id: 1 });
+  const got = await Promise.all([h, gc].map(async (c) => ({ wi: await c.wait((m) => m.t === "wi", 5000), ps: await waitPs(c), bs: await waitBs(c), tm: await c.wait((m) => m.t === "tm", 5000) })));
+  const tree = findProps("tree", 1)[0];
+  check("world_lobby_start_sends_world", hw?.t === "welcome" && gw?.t === "welcome" && !!lob && !early
+    && got.every((x) => x.wi && x.ps?.p?.some((r) => r[0] === tree[0] && r[1] === tree[1]) && x.bs && x.tm),
+    `lobby names the world: ${!!lob}; nothing sent before the start: ${!early}; after it, host and guest each have the world (wi, ps with the felled tree, bs, the world's time): ${got.map((x) => !!(x.wi && x.ps && x.bs && x.tm)).join(",")}`);
+  for (const c of [h, gc]) {
+    c.send({ v: 1, t: "leave" });
+    c.close();
+  }
+  await rowWhen(w.id, (r) => r.room === null, 30000);
+}
+
+// The host leaves; another player becomes host; the world goes on saving (no one's game holds it).
+async function scenarioWorldHost() {
+  const owner = await acct("WHOwner");
+  const g = await acct("WHGuest");
+  const w = await newWorld(owner, "Hand-over");
+  const o = await openWorld(owner, w.id);
+  const h = await worldJoin(o.data.room, owner, "WHh");
+  const gj = await worldJoin(o.data.room, g, "WHg", { m: 1 });
+  h.c.send({ v: 1, t: "leave" });
+  h.c.close();
+  const lob = await lobbyWhere(gj.c, (l) => l.host?.id === g.pid, 8000);
+  const asked = gj.c.msgs.some((m) => m.t === "wq" || m.t === "bwq");
+  await changeWorld(gj.c, findProps("tree", 1));
+  const saved = await gj.c.wait((m) => m.t === "wsv" && !m.err, 15000);
+  check("host_leaves_world_carries_on", !!lob && !asked && !!saved, `new host ${lob?.host?.name}; the new host's game asked for its own world: ${asked}; saved after: v${saved?.v}`);
+  gj.c.send({ v: 1, t: "leave" });
+  gj.c.close();
+  await rowWhen(w.id, (r) => r.room === null, 30000);
+}
+
+// The host closes the lobby: the world is saved, then the room goes.
+async function scenarioWorldClose() {
+  const owner = await acct("WXOwner");
+  const w = await newWorld(owner, "Closed");
+  const o = await openWorld(owner, w.id);
+  const h = await worldJoin(o.data.room, owner, "WXh");
+  const tree = findProps("tree", 1)[0];
+  await changeWorld(h.c, [tree]);
+  h.c.send({ v: 1, t: "close", id: 1 });
+  const freed = await rowWhen(w.id, (r) => r.room === null, 20000);
+  const late = new Client("WXl");
+  const lw = await late.join(o.data.room, owner);
+  check("close_saves_world_first", !!freed && hasProp(JSON.parse(freed.state ?? "{}"), tree[0], tree[1]) && lw?.t === "error",
+    `freed with the change: ${!!freed}; joining the closed room afterwards: ${lw?.t} ${lw?.code}`);
+  late.close();
+}
+
+// A room restart (the server stopped between part 1 and part 2): the change made
+// just before is in the room's own storage, saved when it wakes; nobody's lost.
+const WPERSIST = "/tmp/claude-0/-home-user/ee76dee7-bf47-5776-9b2c-053c2f94adc9/scratchpad/mp8/wpersist.json";
+async function scenarioWorldRestart1() {
+  const owner = await acct("WROwner");
+  const w = await newWorld(owner, "Restarted");
+  const o = await openWorld(owner, w.id);
+  const h = await worldJoin(o.data.room, owner, "WRh");
+  const trees = findProps("tree", 1);
+  await dbFail({ mode: "error", n: 1000 });   // (so the change can't be saved before the restart)
+  const ch = await changeWorld(h.c, trees);
+  await sleep(500);
+  const row = await worldRow(w.id);
+  writeFileSync(WPERSIST, JSON.stringify({ id: w.id, owner, room: o.data.room, tree: trees[0], version: Number(row.version) }));
+  check("restart_part1", ch.got[0]?.ok === 1 && !hasProp(JSON.parse(row.state ?? "{}"), trees[0][0], trees[0][1]), `changed, not yet saved (version ${row.version})`);
+  h.c.close();
+}
+
+async function scenarioWorldRestart2() {
+  const p = JSON.parse(readFileSync(WPERSIST, "utf8"));
+  await dbFail({ mode: "off" });
+  // The restarted room wakes by its own alarm: its players are gone (their grace
+  // ran out), so it saves what it had (the change never saved before) and lets go.
+  const freed = await rowWhen(p.id, (r) => r.room === null, 60000);
+  const saved = hasProp(JSON.parse(freed?.state ?? "{}"), p.tree[0], p.tree[1]);
+  // Opened again: the change is there.
+  const o = await openWorld(p.owner, p.id);
+  const back = await worldJoin(o.data.room, p.owner, "WRh2");
+  const felled = back.ps?.p?.some((r) => r[0] === p.tree[0] && r[1] === p.tree[1]);
+  check("restart_change_kept_and_saved", !!freed && saved && back.w?.t === "welcome" && felled,
+    `after the restart the room saved its unsaved change and let go: ${!!freed && saved} (version ${p.version} -> ${freed?.version}); reopened, the change is there: ${felled}`);
+  back.c.send({ v: 1, t: "leave" });
+  back.c.close();
+  await rowWhen(p.id, (r) => r.room === null, 30000);
+}
+
 // ---------- MP7: trades and gifts ----------
 
 let trR = 1;
@@ -2154,7 +2624,20 @@ async function scenarioTradePersist2() {
 
 const run = async () => {
   const only = (k) => !ONLY || String(ONLY).split(",").includes(k);
-  if (SHORT) {
+  if (WORLDS) {
+    if (only("wbasic")) await scenarioWorldBasic();
+    if (only("wcycle")) await scenarioWorldCycle();
+    if (only("wplayers")) for (const n of [2, 4, 8]) await scenarioWorldPlayers(n);
+    if (only("wstale")) await scenarioWorldStale();
+    if (only("wdrop")) await scenarioWorldDrop();
+    if (only("wdberr")) await scenarioWorldDbErrors();
+    if (only("waccess")) await scenarioWorldAccess();
+    if (only("whost")) await scenarioWorldHost();
+    if (only("wlobby")) await scenarioWorldLobby();
+    if (only("wclose")) await scenarioWorldClose();
+    if (ONLY && only("wrestart1")) await scenarioWorldRestart1();
+    if (ONLY && only("wrestart2")) await scenarioWorldRestart2();
+  } else if (SHORT) {
     if (only("timings")) await scenarioTimings();
     if (only("expiry")) await scenarioInviteExpiry();
     if (only("texpiry")) await scenarioTradeExpiry();

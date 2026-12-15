@@ -103,7 +103,20 @@ func ensure_registered(callback: Callable) -> void:
 	if token != "":
 		callback.call(true)
 		return
-	_request(HTTPClient.METHOD_POST, "/api/players", {"name": player_name}, _on_registered.bind(callback))
+	# (one sign-up at a time: callers meanwhile wait for it, and so share one account)
+	_registering.append(callback)
+	if _registering.size() > 1:
+		return
+	_request(HTTPClient.METHOD_POST, "/api/players", {"name": player_name}, _on_registered.bind(func(ok: bool) -> void:
+		var waiting := _registering.duplicate()
+		_registering.clear()
+		for cb in waiting:
+			if cb.is_valid():
+				cb.call(ok)))
+
+
+var _registering: Array = []   # callbacks waiting for the sign-up under way
+var _dev_tried_account := false   # local development: an account tried once (MP8)
 
 
 func start_run(seed_value: int, callback: Callable) -> void:
@@ -190,6 +203,12 @@ func fetch_leaderboard(seed_value: int, callback: Callable) -> void:
 ## name in the ticket, so the room never trusts an identity the client claims.
 ## Callback receives (ok, data) with data.ticket.
 func mp_ticket(room: String, callback: Callable) -> void:
+	if mp_dev and token == "" and not _dev_tried_account:
+		# (local development: an account if the local server has a database, as a real
+		# player has; MP8's worlds list their members by account. Otherwise a dev id.)
+		_dev_tried_account = true
+		ensure_registered(func(_ok: bool) -> void: mp_ticket(room, callback))
+		return
 	if mp_dev:
 		var pid := player_id if player_id != "" else _dev_pid()
 		var body := {"name": player_name if player_name != "" else "Tester", "room": room, "pid": pid}
@@ -233,6 +252,36 @@ func mp_create_room(ticket: String, callback: Callable, opts: Dictionary = {}) -
 ## MP3: a page of public lobbies (data.lobbies, data.next for the following page).
 func mp_lobbies(after: String, callback: Callable) -> void:
 	_request(HTTPClient.METHOD_GET, "/api/mp/lobbies" + (("?after=" + after.uri_encode()) if after != "" else ""), null, callback)
+
+
+# ---------- MP8: persistent worlds ----------
+# A world belongs to an account (yours, once you're registered); the server keeps
+# it. Callbacks receive (ok, data).
+
+## Your worlds and those you've played in: data.worlds [{id, name, owner_name, mine, saved_at, version, room}].
+func mp_worlds(callback: Callable) -> void:
+	_as_account(func() -> void: _request(HTTPClient.METHOD_GET, "/api/mp/worlds", null, callback), callback)
+
+
+## A new world (on this island, its seed): data.world {id, name, seed}.
+func mp_new_world(world_name: String, callback: Callable) -> void:
+	_as_account(func() -> void: _request(HTTPClient.METHOD_POST, "/api/mp/worlds", {"name": world_name}, callback), callback)
+
+
+## Opens your world: a room for it (or the one it's live in): data.room, data.invite, data.live.
+func mp_open_world(id: String, opts: Dictionary, callback: Callable) -> void:
+	_as_account(func() -> void: _request(HTTPClient.METHOD_POST, "/api/mp/worlds/%s/open" % id.uri_encode(), opts, callback), callback)
+
+
+func _as_account(then: Callable, callback: Callable) -> void:
+	if token != "":
+		then.call()
+		return
+	ensure_registered(func(ok: bool) -> void:
+		if ok:
+			then.call()
+		elif callback.is_valid():
+			callback.call(false, {"error": "not_registered"}))
 
 
 # ---------- Internals ----------

@@ -291,6 +291,7 @@ const RemotePlayers = preload("res://scripts/remote_players.gd")   # MP2
 const SharedWorld = preload("res://scripts/shared_world.gd")       # MP2
 const SharedBuilding = preload("res://scripts/shared_building.gd")   # MP6
 const SharedTrade = preload("res://scripts/shared_trade.gd")         # MP7
+const WorldSession = preload("res://scripts/world_session.gd")       # MP8
 const SharedProps = preload("res://scripts/shared_props.gd")       # MP4
 const SharedCombat = preload("res://scripts/shared_combat.gd")     # MP5
 const LobbyUI = preload("res://scripts/lobby_ui.gd")               # MP3: the multiplayer menus
@@ -9573,7 +9574,7 @@ func _setup_multiplayer() -> void:
 	if mpmenu != "":
 		(func() -> void:
 			await get_tree().create_timer(1.0).timeout
-			lobby_ui.on_action({"menu": "mp_open", "create": "mp_create", "join": "mp_join", "browse": "mp_browse"}.get(mpmenu, "mp_open"))).call()
+			lobby_ui.on_action({"menu": "mp_open", "create": "mp_create", "join": "mp_join", "browse": "mp_browse", "worlds": "mp_worlds", "world_new": "mp_world_new"}.get(mpmenu, "mp_open"))).call()
 	if mp_flag != "1":
 		return
 	# MP3: ?mp=1&lobby=new makes a lobby straight away (&lobbyname=, &public=1, &min=N).
@@ -9581,9 +9582,38 @@ func _setup_multiplayer() -> void:
 		mp_start("lobby", {"name": PerfOverlay.url_value("lobbyname"), "public": PerfOverlay.url_value("public") == "1",
 			"min": maxi(1, PerfOverlay.url_value("min").to_int()) if PerfOverlay.url_value("min") != "" else 1, "join_in_game": true})
 		return
+	# MP8: ?mp=1&world=new (&worldname=) makes a world and opens it; ?world=<id> opens yours.
+	var world_arg := PerfOverlay.url_value("world")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--world="):
+			world_arg = arg.trim_prefix("--world=")
+	if world_arg != "":
+		_mp_open_world_arg(world_arg)
+		return
 	if room_arg == "":
 		return   # (?mp=1 alone: the Multiplayer menu is on the title screen and the pause menu)
 	mp_start(room_arg)
+
+
+## MP8 (tests and links): makes a world ("new") or opens yours by its id, started at once.
+func _mp_open_world_arg(id: String) -> void:
+	var log_it := PerfOverlay.url_value("nettest") == "1" or "--nettest=1" in OS.get_cmdline_user_args()
+	var open_it := func(wid: String) -> void:
+		api.mp_open_world(wid, {"quick": true}, func(ok: bool, data: Dictionary) -> void:
+			if log_it:
+				print("NET_WORLDS open %s %s %s" % [wid, "ok" if ok else "failed", str(data.get("room", data.get("error", "")))])
+			if ok:
+				mp_start(str(data.get("invite", "")) if str(data.get("invite", "")) != "" else str(data.get("room", "")))
+			else:
+				hud.notify("Couldn't open that world (%s)." % str(data.get("error", "")), "warning"))
+	if id != "new":
+		open_it.call(id)
+		return
+	api.mp_new_world(PerfOverlay.url_value("worldname"), func(ok: bool, data: Dictionary) -> void:
+		if ok:
+			open_it.call(str(data.get("world", {}).get("id", "")))
+		else:
+			hud.notify("Couldn't make a world (%s)." % str(data.get("error", "")), "warning"))
 
 
 ## Starts multiplayer. "lobby" makes a lobby with `opts` (MP3: name, public, min,
@@ -9633,6 +9663,11 @@ func mp_start(room_arg: String, opts: Dictionary = {}) -> void:
 	add_child(shared_trade)
 	shared_trade.attach(net, self)
 	shared_trade.log_lines = _net_log
+	world_session = WorldSession.new()
+	world_session.name = "WorldSession"
+	add_child(world_session)
+	world_session.attach(net, self)
+	world_session.log_lines = _net_log
 	api.dev_pack_fn = func() -> Dictionary:   # MP6: local development only (a real ticket's pack is read from the cloud save)
 		var inv := {}
 		for item in player.inventory:
@@ -9691,13 +9726,14 @@ func mp_stop() -> void:
 	Wolf.net_hurt = Callable()
 	for w in wolves:
 		w.net_id = -1   # (your own fight again)
-	for node in [remote_players, shared_world, shared_props, shared_combat, _net_panel, net]:
+	for node in [remote_players, shared_world, shared_props, shared_combat, world_session, _net_panel, net]:
 		if node != null and is_instance_valid(node):
 			node.queue_free()
 	shared_combat = null
 	remote_players = null
 	shared_world = null
 	shared_props = null
+	world_session = null
 	_net_panel = null
 	net = null
 
@@ -9924,6 +9960,13 @@ func mp_is_visiting() -> bool:
 	return _mp_visiting
 
 
+## MP8: whether this room holds a persistent world: then everyone visits it, the
+## host too (your own settlement, felled trees and days are set aside, and are
+## what your own save keeps); the room loads and saves the world.
+func mp_world_bound() -> bool:
+	return net != null and not net.world().is_empty()
+
+
 ## A guest: shows the host's settlement in place of your own. The first time,
 ## your own buildings, where you wake and your settlers are set aside (not
 ## lost: they are what is saved, and they come back when you leave the room).
@@ -10069,6 +10112,7 @@ func mp_check_build(kind: String, cell: Vector2i, facing: int) -> String:
 
 var shared_building: Node = null
 var shared_trade: Node = null   # MP7: trading and giving (shared_trade.gd)
+var world_session: Node = null  # MP8: a persistent world's room (world_session.gd)
 var mp_trades: Array = []       # MP7: the trades and gifts applied to your pack (their ids, the last 16), saved
 var _mp_owners := {}   # "x,y" -> who built it (a player id), kept with your own settlement
 
@@ -10328,7 +10372,7 @@ func mp_props_snapshot() -> Dictionary:
 ## back on leaving); the host keeps any ground its game cleared that the room
 ## hasn't heard of yet.
 func mp_apply_shared_props(snap: Dictionary) -> void:
-	var host: bool = net != null and net.is_host()
+	var host: bool = net != null and net.is_host() and not mp_world_bound()   # (MP8: in a world, the host visits too)
 	if not host and _mp_props_own.is_empty():
 		_mp_props_own = {"props": world.export_changes(), "looted": poi_looted.duplicate()}
 	var keep := {}
@@ -10443,7 +10487,7 @@ func weather_day() -> int:
 ## The host's day, season and clock: your sky, light, season and weather follow
 ## them in its world. Your own day count (your survival, your saves) stays yours.
 func mp_set_world_time(d: int, se: int, c: float) -> void:
-	if net == null or net.is_host():
+	if net == null or (net.is_host() and not mp_world_bound()):
 		return
 	_mp_world_day = maxi(d, 1)
 	clock = clampf(c, 0.0, DAY_LENGTH - 0.01)

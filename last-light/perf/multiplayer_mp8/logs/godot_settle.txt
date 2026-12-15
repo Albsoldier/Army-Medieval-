@@ -1,0 +1,16 @@
+SETTLE_TEST room_takes_host_settlement PASS joined as host true; the room keeps it true with 2 ids
+SETTLE_TEST guest_gets_room_settlement PASS 2 buildings in the guest's snapshot
+SETTLE_TEST guest_build_shown_in_host_game PASS answer 1.0; in the host's game true; host checks 1
+SETTLE_TEST host_build_paid_on_yes PASS sent true; nothing paid or built before the answer true; built true; wood 30 -> 28; the guest saw it true
+SETTLE_TEST host_damage_reaches_guest PASS the guest saw the wall at 70: true
+SETTLE_TEST guest_repair_seen_by_host PASS answer 1.0; host's wall hp 100
+SETTLE_TEST guest_upgrade_and_help_seen_by_host PASS work shown true; level 2
+SETTLE_TEST take_down_permissions_in_game PASS guest on the host's: not_yours; host on the guest's: gone true, refund true (wood 28 -> 35)
+SETTLE_TEST destroyed_in_host_game_gone_for_all PASS the guest was told true
+SETTLE_TEST host_save_keeps_settlement_and_owner PASS in the save true; built by settle-guest
+SETTLE_TEST guest_sees_room_settlement PASS visiting true; host's two true; own wall set aside true
+SETTLE_TEST guest_build_paid_on_yes PASS nothing paid before the answer true; built and paid true (wood 36)
+SETTLE_TEST not_enough_then_saved_and_retried PASS refused first 1; up after the save true; stone 4
+SETTLE_TEST reconnect_same_settlement PASS back true; buildings 4 (were 4); ids 4
+SETTLE_TEST leaving_brings_own_back PASS own wall true
+SETTLE_TEST_DONE 15/15

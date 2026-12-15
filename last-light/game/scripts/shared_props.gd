@@ -115,11 +115,17 @@ func _process(delta: float) -> void:
 			stats["finds_sent"] += 1
 	if not _pending.is_empty() and now - float(_pending["at"]) > ANSWER_WAIT:
 		_send_pending_again()
-	if net.is_host() and world_ready:
+	if net.is_host() and world_ready and (time_heard or not main.mp_world_bound()):   # (MP8: a world's time first)
 		_check_t -= delta
 		if _check_t <= 0.0:
 			_check_t = CHECK_EVERY
 			_host_tell_changes()
+
+
+## MP8: the world's time has come from the room (a world's host follows it, then tells it on).
+var time_heard := false
+## MP8: how many changed cells the last snapshot had (what this game says it loaded: wk).
+var last_snapshot_rows := -1
 
 
 # ---------- Requests ----------
@@ -232,6 +238,7 @@ func _on_message(m: Dictionary) -> void:
 		"lx":
 			main.mp_place_taken(str(m.get("p", "")), int(m.get("n", 0)))
 		"tm":
+			time_heard = true
 			main.mp_set_world_time(int(m.get("d", 1)), int(m.get("se", 0)), float(m.get("c", 0.0)))
 		"kk":
 			_told_no_tool = false
@@ -268,7 +275,11 @@ func _on_snapshot_chunk(m: Dictionary) -> void:
 		if typeof(row) == TYPE_ARRAY and row.size() >= 3:
 			found[str(row[0])] = str(row[2])
 	main.mp_apply_shared_props(snap)
+	for row in snap.get("p", []):
+		if typeof(row) == TYPE_ARRAY and row.size() == 5 and int(row[2]) == World_CLEARED:
+			_cleared_sent[Vector2i(int(row[0]), int(row[1]))] = true   # (the room has these)
 	world_ready = true
+	last_snapshot_rows = (snap.get("p", []) as Array).size()
 	stats["snapshots_applied"] += 1
 	stats["last_snapshot_bytes"] = text.length()
 	if log_lines:

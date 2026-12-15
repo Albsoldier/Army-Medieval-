@@ -12,7 +12,7 @@ export async function handleMultiplayer(request, env) {
   const url = new URL(request.url);
   const parts = url.pathname.replace(/\/+$/, "").split("/").filter(Boolean);
   if (parts[0] !== "api" || parts[1] !== "mp") return null;
-  if (parts[2] === "ticket") return null;   // (app.js: it needs the account)
+  if (parts[2] === "ticket" || parts[2] === "worlds") return null;   // (app.js: they need the account and the database)
   const cors = {
     "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -80,6 +80,17 @@ export async function handleMultiplayer(request, env) {
     return json(500, { error: "server_error" });
   }
 }
+
+// A room made by the Worker: its /init with these settings. {ok, invite, invite_exp}
+// or {ok: false, status, error} (409: the code is taken).
+export async function makeRoom(env, code, init) {
+  const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+  const res = await stub.fetch("https://room/init", { method: "POST", body: JSON.stringify({ code, ...init }) });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 200) return { ok: true, invite: data.invite, invite_exp: data.invite_exp };
+  return { ok: false, status: res.status, error: data.error };
+}
+makeRoom.newCode = () => newRoomCode();
 
 async function readJson(request) {
   const text = await request.text();

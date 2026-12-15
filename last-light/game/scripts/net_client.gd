@@ -298,6 +298,12 @@ func invite_code() -> String:
 
 
 ## MP2: whether you are the room's host (whose world everyone shares).
+## MP8: the persistent world this room holds ({id, name}), or {} for an ordinary room.
+func world() -> Dictionary:
+	var w: Variant = lobby.get("world", {})
+	return w if typeof(w) == TYPE_DICTIONARY else {}
+
+
 func is_host() -> bool:
 	return not room_host.is_empty() and str(room_host.get("id", "")) == str(you.get("id", "-"))
 

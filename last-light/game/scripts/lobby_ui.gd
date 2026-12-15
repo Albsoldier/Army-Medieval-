@@ -13,6 +13,9 @@
 ##             for the host: new, revoke), ready, start, settings, remove, hand
 ##             over, close, leave; once started, the same without ready and start
 ##   settings  the host's: as create, saved to the room
+##   worlds    MP8: your persistent worlds and those you've played in (open
+##             yours; join one that's live); New world
+##   world_new MP8: the new world's name; Create (then it opens as your lobby)
 extends Node
 
 const NetClient = preload("res://scripts/net_client.gd")
@@ -38,6 +41,10 @@ const WHY := {
 	"no_such_player": "They're no longer in the lobby.",
 	"bad_room_code": "That isn't an invitation: it looks like ABC234-K7QX9MPT2W.",
 	"network": "Couldn't reach the island server.",
+	"too_many_worlds": "You have the most worlds allowed (10).",
+	"not_owner": "Only the world's owner can open it. Ask them to, then join.",
+	"no_such_world": "That world no longer exists.",
+	"server_error": "The island server couldn't open the world just now. Try again in a moment.",
 }
 
 var main: Node
@@ -46,6 +53,7 @@ var draft := {"name": "", "public": false, "min": 1, "join_in_game": true, "host
 var _browse: Array = []
 var _browse_next := ""
 var _browse_after := ""
+var _worlds: Array = []       # MP8: the last list fetched
 var _message := ""
 var _message_ok := true
 var _wired: Node = null       # the connection whose signals are connected
@@ -144,6 +152,13 @@ func _show(keep_focus := false) -> void:
 			main.hud.show_menu("mp", _join_model(), main._on_menu_action, keep_focus)
 		"browse":
 			main.hud.show_menu("mp", _browse_model(), main._on_menu_action, keep_focus)
+		"worlds":
+			main.hud.show_menu("mp", _worlds_model(), main._on_menu_action, keep_focus)
+		"world_new":
+			main.hud.show_menu("mp", {"title": "New world", "subtitle": "A world of your own on %s, kept on the island server. Your friends play in it with you; it's saved as you go." % main.island_name,
+				"field": {"label": "The world's name", "placeholder": ("%s's world" % main.api.player_name) if main.api.player_name != "" else "Your world", "text": "", "max": 40, "submit": "mp_world_create"},
+				"items": [{"icon": "m_scroll", "label": "Create", "action": "mp_world_create"}, {"icon": "m_door", "label": "Back", "action": "mp_back"}]},
+				main._on_menu_action, keep_focus)
 		"wait":
 			main.hud.show_menu("mp", {"title": "Multiplayer", "subtitle": "One moment…", "info": [_wait_text],
 				"items": [{"icon": "m_door", "label": "Cancel", "action": "mp_cancel"}]}, main._on_menu_action, keep_focus)
@@ -157,8 +172,29 @@ func _menu_model() -> Dictionary:
 		{"icon": "torch", "label": "Create a lobby", "detail": "Invite friends, or open it to anyone", "action": "mp_create"},
 		{"icon": "m_scroll", "label": "Join with an invitation", "detail": "A code like ABC234-K7QX9MPT2W", "action": "mp_join"},
 		{"icon": "m_horn", "label": "Public lobbies", "detail": "Find one to join", "action": "mp_browse"},
+		{"icon": "m_cog", "label": "Your worlds", "detail": "Saved worlds you come back to", "action": "mp_worlds"},   # MP8
 		{"icon": "m_door", "label": "Back", "action": "mp_back"},
 	]}
+
+
+## MP8: your worlds (opened by you, their owner) and those you've played in (joined while live).
+func _worlds_model() -> Dictionary:
+	var items := []
+	for w in _worlds:
+		var mine := bool(w.get("mine", false))
+		var live := str(w.get("room", "")) != "" and w.get("room") != null
+		var saved := float(w.get("saved_at", 0))
+		var when := Time.get_datetime_string_from_unix_time(int(saved / 1000.0), true).left(16) if saved > 0.0 else "never played"
+		var whose := "Yours" if mine else "%s's" % str(w.get("owner_name", "Someone"))
+		items.append({"icon": "m_horn" if live else "m_scroll", "label": str(w.get("name", "World")),
+			"action": "mp_world:" + str(w.get("id", "")), "enabled": mine or live,
+			"detail": "%s · %s · %s" % [whose, "live now" if live else "saved " + when if saved > 0.0 else when,
+				"open" if mine and not live else ("join" if live else "its owner opens it")]})
+	items.append({"icon": "torch", "label": "New world", "detail": "Up to 10 of your own", "action": "mp_world_new"})
+	items.append({"icon": "m_horn", "label": "Refresh", "action": "mp_worlds"})
+	items.append({"icon": "m_door", "label": "Back", "action": "mp_back"})
+	return {"title": "Your worlds", "subtitle": "Worlds are kept on the island server: felled trees, buildings and found places stay as you left them. Your own pack and progress stay yours.",
+		"info": [] if not _worlds.is_empty() else ["No worlds yet. Make one, and invite your friends into it."], "items": items}
 
 
 func _create_model() -> Dictionary:
@@ -256,7 +292,8 @@ func lobby_model() -> Dictionary:
 	buttons.append({"icon": "m_door", "label": "Leave", "action": "lb_leave", "danger": not is_host})
 	var exp := float(lb.get("invite_exp", 0)) / 1000.0
 	var left := exp - Time.get_unix_time_from_system()
-	var sub := "%s lobby · %d of %d · %s" % ["Public" if int(lb.get("pv", 0)) == 1 else "Private", here, int(lb.get("max", 8)),
+	var wname := str(lb.get("world", {}).get("name", "")) if typeof(lb.get("world", {})) == TYPE_DICTIONARY else ""
+	var sub := "%s%s lobby · %d of %d · %s" % ["World: %s · " % wname if wname != "" else "", "Public" if int(lb.get("pv", 0)) == 1 else "Private", here, int(lb.get("max", 8)),
 		"started" if playing else ("ready to start" if can_start else "needs %d to start" % mn if here < mn else "waiting for everyone to be ready")]
 	return {"name": str(lb.get("name", "Lobby")), "subtitle": sub, "players": players, "is_host": is_host, "playing": playing,
 		"trade": main.shared_trade != null and main.shared_trade.supported,   # MP7: Trade and Give beside each player
@@ -283,8 +320,11 @@ func on_action(a: String) -> void:
 			open_menu()
 		"mp_back", "back":
 			match screen:
-				"create", "join", "browse":
+				"create", "join", "browse", "worlds":
 					screen = "menu"
+					_show()
+				"world_new":
+					screen = "worlds"
 					_show()
 				"settings":
 					open_lobby()
@@ -339,6 +379,24 @@ func on_action(a: String) -> void:
 		"mp_cancel":
 			main.mp_stop()
 			open_menu()
+		"mp_worlds":
+			_fetch_worlds()
+		"mp_world_new":
+			screen = "world_new"
+			_show()
+		"mp_world_create":
+			var wn: String = main.hud._menu_view.field_edit.text.strip_edges()
+			_wait("Making your world…")
+			main.api.mp_new_world(wn, func(ok: bool, data: Dictionary) -> void:
+				if screen != "wait":
+					return
+				if not ok:
+					screen = "worlds"
+					_message = WHY.get(str(data.get("error", "network")), "Couldn't make the world.")
+					_message_ok = false
+					_show()
+					return
+				_open_world(str(data.get("world", {}).get("id", ""))))
 		"lb_ready":
 			if net != null:
 				var mine := false
@@ -386,7 +444,15 @@ func on_action(a: String) -> void:
 			main.hud.hide_menu()
 			screen = ""
 		_:
-			if a.begins_with("mp_pick:"):
+			if a.begins_with("mp_world:"):   # MP8
+				var id := a.trim_prefix("mp_world:")
+				for w in _worlds:
+					if str(w.get("id", "")) == id and not bool(w.get("mine", false)) and str(w.get("room", "")) != "" and w.get("room") != null:
+						_wait("Joining the world…")
+						main.mp_start(str(w["room"]))   # (you've played there: a member comes in without an invitation)
+						return
+				_open_world(id)
+			elif a.begins_with("mp_pick:"):
 				_wait("Joining the lobby…")
 				main.mp_start(a.trim_prefix("mp_pick:"))
 			elif a.begins_with("lb_kick:") and net != null:
@@ -427,6 +493,41 @@ func _fetch_page() -> void:
 			_message = "%d public lobb%s." % [_browse.size(), "y" if _browse.size() == 1 else "ies"]
 			_message_ok = true
 		_show(true))
+
+
+## MP8: the list of your worlds (fetched when opened or refreshed, never polled).
+func _fetch_worlds() -> void:
+	screen = "worlds"
+	_show()
+	main.hud.menu_message("Looking for your worlds…", true)
+	main.api.mp_worlds(func(ok: bool, data: Dictionary) -> void:
+		if screen != "worlds":
+			return
+		if not ok:
+			_message = WHY.get(str(data.get("error", "network")), "Couldn't reach the island server.")
+			_message_ok = false
+		else:
+			_worlds = data.get("worlds", [])
+			_message = "%d world%s." % [_worlds.size(), "" if _worlds.size() == 1 else "s"]
+			_message_ok = true
+		_show(true))
+
+
+## MP8: opens your world: the server makes a room for it (a private lobby, its
+## invitation yours to share) and the room loads it; or it's live already: in.
+func _open_world(id: String) -> void:
+	_wait("Opening the world…")
+	main.api.mp_open_world(id, {"public": false, "min": 1, "join_in_game": true}, func(ok: bool, data: Dictionary) -> void:
+		if screen != "wait":
+			return
+		if not ok:
+			screen = "worlds"
+			_message = WHY.get(str(data.get("error", "network")), "Couldn't open the world.")
+			_message_ok = false
+			_show()
+			return
+		var inv := str(data.get("invite", ""))
+		main.mp_start(inv if inv != "" else str(data.get("room", ""))))
 
 
 static func _looks_like_invite(code: String) -> bool:

@@ -75,6 +75,7 @@ export const BuildingRoom = {
     await this.state.storage.put(put);
     if (gone.length) await this.state.storage.delete(gone.map((id) => `b:${id}`));
     this.buildStats.writes += 1;
+    await this.worldDirty?.();   // MP8: the world is saved with it
   },
 
   // ---------- Joining ----------
@@ -112,6 +113,7 @@ export const BuildingRoom = {
   // The host's game's settlement, in chunks (bw): the room's from now on.
   // Rows: [x, z, kind, facing, level, hp, to, left, owner pid?].
   async onHostBuildings(ws, att, msg) {
+    if ((await this.state.storage.get("meta"))?.world) return this.send(ws, { t: "error", code: "world_room" });   // (MP8)
     const meta = await this.state.storage.get("meta");
     if (att.pid !== hostOf(meta)) return this.send(ws, { t: "error", code: "not_host" });
     await this.loadBuildings();

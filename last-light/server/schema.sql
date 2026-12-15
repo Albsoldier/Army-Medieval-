@@ -66,3 +66,32 @@ CREATE TABLE IF NOT EXISTS login_failures (
   at           INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS login_failures_key ON login_failures (username_key, at);
+
+-- MP8: persistent multiplayer worlds (src/worlds.js). The Worker also creates
+-- these on demand (LATER_TABLES in src/app.js), so no migration step is needed;
+-- nothing existing is changed.
+CREATE TABLE IF NOT EXISTS worlds (
+  id           TEXT PRIMARY KEY,
+  owner_id     TEXT NOT NULL REFERENCES players(id),
+  name         TEXT NOT NULL,
+  seed         INTEGER NOT NULL,
+  island       INTEGER NOT NULL,
+  format       INTEGER NOT NULL DEFAULT 1,
+  created_at   INTEGER NOT NULL,
+  version      INTEGER NOT NULL DEFAULT 0,
+  saved_at     INTEGER NOT NULL DEFAULT 0,
+  state        TEXT,
+  state_hash   TEXT,
+  state_size   INTEGER NOT NULL DEFAULT 0,
+  room         TEXT,
+  lease_until  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS worlds_owner ON worlds (owner_id, created_at);
+CREATE TABLE IF NOT EXISTS world_members (
+  world_id   TEXT NOT NULL REFERENCES worlds(id),
+  player_id  TEXT NOT NULL REFERENCES players(id),
+  role       TEXT NOT NULL CHECK (role IN ('owner', 'player')),
+  added_at   INTEGER NOT NULL,
+  PRIMARY KEY (world_id, player_id)
+);
+CREATE INDEX IF NOT EXISTS world_members_player ON world_members (player_id);

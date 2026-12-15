@@ -29,6 +29,7 @@ var main: Node
 var log_lines := false
 
 var supported := false         # the room keeps the settlement (it sent "bs")
+var last_rows := -1            # MP8: buildings in the last snapshot applied (what this game says it loaded)
 var src := ""                  # whose save the room's settlement came from
 var version := 0
 var builders := 0              # the host's setting: 0 everyone builds, 1 the host only
@@ -191,6 +192,7 @@ func _on_snapshot(m: Dictionary) -> void:
 			owners[int(row[0])] = str(row[9])
 			_hp_told[int(row[0])] = int(row[6])
 	main.mp_apply_buildings(rows, src)
+	last_rows = rows.size()
 	stats["snapshots"] += 1
 	if log_lines:
 		print("NET_BUILD snapshot v%d: %d buildings (from %s)" % [version, rows.size(), src.left(10)])
