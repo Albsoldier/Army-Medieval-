@@ -8,16 +8,17 @@ Branch: `claude/windows-build-verification` (from `main` after PR #102). Not mer
 |---|---|
 | Build (`LastLight.exe` + `LastLight.pck`, production server address) | **Done**, here, with Godot 4.4.1 and its Windows templates |
 | Packaging: files, name, version, icon, contents, no secrets | **Checked** by inspecting the files |
-| **Actual executable on Windows 10/11** | **Not done.** No Windows machine was usable from this session (below) |
+| ZIP package (`LastLight-0.1.0-windows-x86_64.zip`) | **Made and checked** (section 2a) |
+| **Actual executable on Windows 10/11** | **NOT TESTED.** This environment cannot run Windows applications (below). Nothing here shows the Windows app works. |
 | Exported game data, run by the Linux build of the same engine (not counted as a Windows test) | Passed: start, room, resize, from another folder |
 | Browser regression (web export from this branch) | **Passed** (two browsers, local server) |
 
-**Why the .exe wasn't run:**
+**Why the .exe wasn't run.** This environment cannot run Windows applications:
 
 - **Wine** installs in this container but fails on every program, even `wine cmd /c echo hi` (`free(): invalid pointer`).
 - **Your Windows PC (PC-IT3)** appears in your Remote Control list, but it offers no folders to cloud sessions (both listed folders, "medieval village" and "fantasy props", are marked not available), so this session can't run anything on it.
 
-So **none** of the 10 executable tests in section 3 are counted as passed. They are waiting for a run on Windows. `tools/verify_windows_build.ps1` (section 6) automates what it can and records the rest.
+So **none** of the 10 executable tests in section 3 are counted as passed. All are **NOT TESTED**. They are waiting for a run on Windows. `tools/verify_windows_build.ps1` (section 6) automates what it can and records the rest.
 
 ## 1. Build
 
@@ -37,7 +38,12 @@ So **none** of the 10 executable tests in section 3 are counted as passed. They 
 | `build/windows/LastLight.pck` | 11,909,744 bytes (11.4 MiB) | `b93082d9bf2d9a3be50b202e01beb54db743a61842ef565518bdb61e395d182d` |
 | Total | 109.4 MB | |
 
-The .exe is byte-identical to the one built for PR #102: only the game data changed, by the server address.
+The .exe is byte-identical to the one built for PR #102: only the game data changed, by the server address. A second build, run afterwards, gave the same two hashes: the build is reproducible.
+
+**Sizes are as expected:**
+
+- `LastLight.exe` is the official Godot 4.4.1 Windows release template (97,520,128 bytes) with its resources edited in place, so the size is unchanged.
+- `LastLight.pck` (11.4 MiB) matches the web build's `index.pck` (11,909,696 bytes) to within 48 bytes, the server address.
 
 ## 2. Packaging
 
@@ -55,22 +61,36 @@ The .exe is byte-identical to the one built for PR #102: only the game data chan
 | Runs from a different folder | **on Linux only** | both files copied to `/tmp/…/Last Light/` (a path with a space), run from there by the Linux engine: started, joined a room, resized. On Windows: see section 6. |
 | Save data under `%APPDATA%\LastLight\` | **not checked on Windows** | set by the `.windows` override (above); the folder is checked by the Windows script |
 
-## 3. Actual executable tests (Windows 10/11)
+## 2a. ZIP package
 
-**Windows version used: none.** No Windows machine was usable (see the summary).
+`tools/package_windows.sh` packs `build/windows/` into `build/LastLight-0.1.0-windows-x86_64.zip`. The ZIP is local only, not committed (`build/` is ignored) and not distributed.
+
+| Check | Result |
+|---|---|
+| Contents | one folder, `LastLight-0.1.0-windows-x86_64/`, with `LastLight.exe` (97,520,128 bytes), `LastLight.pck` (11,909,744 bytes) and `README.txt` (how to run it, the SmartScreen warning, where saves are kept; Windows line endings) |
+| Size | 42,928,888 bytes (40.9 MiB) compressed; 109,430,625 bytes unpacked |
+| SHA-256 | `47bef4e181aa5ec9f2149e439a9cf5db86daa3ff4059bddbbb6f640e86d4d625` |
+| Integrity | `unzip -t`: no errors |
+| Same files as the build | extracted elsewhere, `LastLight.exe` and `LastLight.pck` have the build's exact SHA-256 |
+| No secrets in the packed files | searched again after extracting: none |
+| Reproducible | packed twice: identical SHA-256 (fixed file times, no extra attributes) |
+
+## 3. Actual executable tests (Windows 10/11): NOT TESTED
+
+**Windows version used: none.** This environment cannot run Windows applications. Every test below is **NOT TESTED**; none is replaced by a Linux result.
 
 | # | Test | Result |
 |---|---|---|
-| 1 | First launch | not run |
-| 2 | Main menu | not run |
-| 3 | Single player | not run |
-| 4 | Account login | not run |
-| 5 | Cloud save loading | not run |
-| 6 | Multiplayer room joining | not run |
-| 7 | Full screen and window resizing | not run |
-| 8 | Saving and reopening | not run |
-| 9 | Closing, and the cloud save upload | not run |
-| 10 | Quit buttons | not run |
+| 1 | First launch | **NOT TESTED** |
+| 2 | Main menu | **NOT TESTED** |
+| 3 | Single player | **NOT TESTED** |
+| 4 | Account login | **NOT TESTED** |
+| 5 | Cloud save loading | **NOT TESTED** |
+| 6 | Multiplayer room joining | **NOT TESTED** |
+| 7 | Full screen and window resizing | **NOT TESTED** |
+| 8 | Saving and reopening | **NOT TESTED** |
+| 9 | Closing, and the cloud save upload | **NOT TESTED** |
+| 10 | Quit buttons | **NOT TESTED** |
 
 ## 4. What was tested instead (not counted as Windows tests)
 
@@ -157,7 +177,7 @@ The script parses without errors in PowerShell 7.4. It hasn't been run on Window
 
 ## 7. Known limitations
 
-- **Not run on Windows yet** (the main gap).
+- **The Windows app is NOT TESTED** (the main gap). Don't treat it as working until it has run on a real Windows 10 or 11 PC, using section 6.
 - **Unsigned:** SmartScreen will warn on first run (More info → Run anyway) until the .exe is code-signed.
 - **Two files:** `LastLight.exe` and `LastLight.pck` must stay together.
 - **The server address is fixed at build time.** This build uses the production Worker; a build without it is offline.
