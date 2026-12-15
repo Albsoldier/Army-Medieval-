@@ -4,14 +4,14 @@ UPDATE_TEST unapproved_host_refused PASS The update information was not valid (p
 UPDATE_TEST signed_update_offered PASS update_available, signature verified true
 UPDATE_TEST no_two_updates_at_once PASS first '', second 'busy'
 UPDATE_TEST download_verify_install_success PASS outcome installed; installed files match the release
-UPDATE_TEST download_progress_shown PASS e.g. 'Downloading 0.2.0  ·  4.6 MB of 5.3 MB  ·  0.0 MB/s  ·  88%'
+UPDATE_TEST download_progress_shown PASS e.g. 'Downloading 0.2.0  ·  4.2 MB of 5.3 MB  ·  0.0 MB/s  ·  79%'
 UPDATE_TEST version_recorded_after_success_play_ready PASS installed 0.2.0, recorded 0.2.0, state up_to_date, Play enabled true
-UPDATE_TEST backup_kept_outside_game_folder PASS %APPDATA%\LastLightLauncher (Linux test: ~/.local/share/LastLightLauncher)/updates/backup/0.1.0-1797342129
+UPDATE_TEST backup_kept_outside_game_folder PASS %APPDATA%\LastLightLauncher (Linux test: ~/.local/share/LastLightLauncher)/updates/backup/0.1.0-1797343325
 UPDATE_TEST no_temporary_files_left PASS game folder: ["LastLight.exe", "LastLight.pck", "my notes.txt"]
 UPDATE_TEST repeat_when_up_to_date_does_nothing PASS up_to_date
 UPDATE_TEST zip_with_files_at_top_level_installs PASS ["", "installed"]
 UPDATE_TEST rejected_bad_hash PASS outcome bad_hash (wanted bad_hash); game untouched true; message: The download doesn't match the release's checksum (SHA-256). It was deleted; nothing was changed.
-UPDATE_TEST rejected_invalid_ZIP PASS outcome bad_zip (wanted bad_zip); game untouched true; message: The download isn't a valid ZIP archive. Nothing was changed.
+UPDATE_TEST rejected_invalid_ZIP PASS outcome bad_zip (wanted bad_zip); game untouched true; message: The download isn't a valid ZIP archive (no ZIP directory). Nothing was changed.
 UPDATE_TEST rejected_unexpected_file_(evil.dll) PASS outcome bad_contents (wanted bad_contents); game untouched true; message: The package contains something it shouldn't (an unexpected file: LastLight-0.2.0-windows-x86_64/evil.dll). It was rejected; nothing was changed.
 UPDATE_TEST rejected_unexpected_script_(install.bat) PASS outcome bad_contents (wanted bad_contents); game untouched true; message: The package contains something it shouldn't (an unexpected file: LastLight-0.2.0-windows-x86_64/install.bat). It was rejected; nothing was changed.
 UPDATE_TEST rejected_path_traversal_(../) PASS outcome bad_contents (wanted bad_contents); game untouched true; message: The package contains something it shouldn't (an unsafe path: ../LastLight.exe). It was rejected; nothing was changed.

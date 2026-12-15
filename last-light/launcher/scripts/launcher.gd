@@ -48,6 +48,7 @@ var game_pid := -1
 var signature_verified := false
 var updater: Node
 var last_outcome := ""      # the last update's outcome (tests)
+var recovery: Dictionary = {}   # what start-up recovery did
 var _play_cooldown := 0.0
 
 var _installed_label: Label
@@ -91,7 +92,10 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(CONFIG)
 	game_dir = GameInstall.find_folder(str(cfg.get_value("game", "folder", "")))
+	recovery = updater.recover_if_needed()   # (an update interrupted last time: finish or undo it first)
 	_refresh_install()
+	if str(recovery.get("action", "none")) != "none":
+		_show_message("Update recovered" if recovery["action"] != "failed" else "Update needs attention", str(recovery["message"]))
 	check_for_update()
 
 
@@ -277,6 +281,8 @@ func start_update() -> String:
 			"no_game": "Choose the game folder in Settings first.",
 			"host_not_allowed": "The update would come from a server that isn't approved, so it wasn't downloaded.",
 			"game_running": "Last Light is running. Close the game, then press Update again.",
+			"no_space": updater.get("_last_space_message"),
+			"recovery_pending": "An earlier update was interrupted. Restart the launcher so it can put that right first.",
 			"download_failed": "The download couldn't start."}.get(why, why))
 		_log("UPDATE refused %s" % why)
 		return why

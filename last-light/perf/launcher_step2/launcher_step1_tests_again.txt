@@ -1,7 +1,7 @@
 LAUNCHER_TEST version_format_and_compare PASS 
 LAUNCHER_TEST invalid_manifests_refused_unknown_fields_dropped PASS 11 bad cases; wrong: []
 LAUNCHER_TEST startup_not_configured PASS state not_configured: The update server isn't set up yet.
-LAUNCHER_TEST installed_version_from_exe PASS read 0.1.0 from /tmp/claude-0/-home-user/ee76dee7-bf47-5776-9b2c-053c2f94adc9/scratchpad/l2/s1/game/LastLight.exe
+LAUNCHER_TEST installed_version_from_exe PASS read 0.1.0 from /tmp/claude-0/-home-user/ee76dee7-bf47-5776-9b2c-053c2f94adc9/scratchpad/l3/s1F/game/LastLight.exe
 LAUNCHER_TEST update_available PASS update_available; button 'Update to 0.2.0'; notes shown as plain text
 LAUNCHER_TEST no_update_available PASS up_to_date
 LAUNCHER_TEST needs_newer_launcher PASS Version 0.2.0 needs a newer launcher (9.0.0 or later). Download the new launcher.
@@ -12,7 +12,7 @@ LAUNCHER_TEST offline_server_handled PASS Couldn't reach the update server (can'
 LAUNCHER_TEST plain_http_refused PASS The update address must use HTTPS (not_https).
 LAUNCHER_TEST signature_verifies_and_detects_tampering PASS 
 LAUNCHER_TEST unsigned_manifest_refused_when_required PASS The update information isn't signed by Last Light. It was ignored.
-LAUNCHER_TEST missing_exe_error PASS LastLight.exe wasn't found in: /tmp/claude-0/-home-user/ee76dee7-bf47-5776-9b2c-053c2f94adc9/scratchpad/l2/s1/empty  Choose the right folder in Settings.
-LAUNCHER_TEST play_starts_once PASS pid 1941; started 1 time(s); while running: 'Playing...', disabled true
+LAUNCHER_TEST missing_exe_error PASS LastLight.exe wasn't found in: /tmp/claude-0/-home-user/ee76dee7-bf47-5776-9b2c-053c2f94adc9/scratchpad/l3/s1F/empty  Choose the right folder in Settings.
+LAUNCHER_TEST play_starts_once PASS pid 1600; started 1 time(s); while running: 'Playing...', disabled true
 LAUNCHER_TEST play_again_after_exit PASS button 'Play'
 LAUNCHER_TEST_DONE 17/17
