@@ -1,0 +1,11 @@
+smoke on ok=396 FAIL=0 EXIT 0
+smoke mp_no_server ok=396 FAIL=0 EXIT 0
+apptest APP_TEST_DONE 20/20
+lobby LOBBY_TEST_DONE 14/14
+net NET_TEST_DONE 9/10
+sync SYNC_TEST_DONE 27/27
+web export 0 /tmp/claude-0/web_win/index.pck
+web appearance browser test 0 LOOK_BROWSER PASS
+WINCHAIN_DONE
+NET_TEST_DONE 10/10
+NET_TEST_DONE 10/10

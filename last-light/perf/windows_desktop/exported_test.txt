@@ -1,0 +1,4 @@
+EXPORTED_TEST started PASS window 2097155 geometry 1280x720
+EXPORTED_TEST room_joined PASS NET_JOINED XJDDDW 1 0
+EXPORTED_TEST resized PASS geometry now 1000x750
+EXPORTED_TEST no_script_errors PASS 0

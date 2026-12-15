@@ -1,0 +1,17 @@
+build/windows/LastLight.exe 97520128 8645a33228632383d11b09356a19437946779ad60ad866b3b72c25d5643bbac7
+build/windows/LastLight.pck 11909696 0cd5fbd2fa7a218a9a50eac495da3496e6a0369949d8c30c3a231653c1737b4b
+machine 0x8664 (x86-64) subsystem 2 (Windows GUI)
+  CompanyName = 
+  FileDescription = Last Light
+  FileVersion = 0.1.0
+  ProductName = Last Light
+  Licence = MIT
+  LegalCopyright = 
+  Info = https://godotengine.org
+  ProductVersion = 0.1.0
+  InternalName = LastLight
+  OriginalFilename = LastLight.exe
+resource RT_ICON 6
+resource RT_GROUP_ICON 1
+resource RT_VERSION 1
+resource RT_MANIFEST 1
