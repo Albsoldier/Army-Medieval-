@@ -293,12 +293,8 @@ export class GameRoom {
     if (msg.of < 1 || msg.of > MAX_WORLD_CHUNKS || msg.i < 0 || msg.i >= msg.of || msg.s < 0) {
       return this.send(ws, { t: "error", code: "bad_world" });
     }
+    if (meta.world) return this.onWorldItems(ws, att, msg);   // MP9: checked whole before it replaces the kept one
     await this.state.storage.put(`wd:${msg.i}`, { s: msg.s, of: msg.of, d: msg.d });
-    if (msg.i === msg.of - 1 && meta.world && !(await this.worldItemsOk(msg.s, msg.of))) {
-      // MP9: a world's chests and fields are saved with it: only a well-formed snapshot of
-      // the room's own buildings is kept (and passed on).
-      return this.send(ws, { t: "error", code: "bad_world" });
-    }
     if (msg.i === msg.of - 1) {
       await this.state.storage.put("wd_meta", { s: msg.s, of: msg.of });
       const stale = [];

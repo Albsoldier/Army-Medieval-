@@ -14,7 +14,7 @@
 //   only then does it remove itself. If that save fails, it stays and tries again.
 // Storage: "pwm" {id, name, owner, seed, version, rev, saved_rev, saved_at, fails, next_try, state: "ok"|"conflict"|"lease_lost", members}.
 import { createClient } from "@libsql/client/web";
-import { PROTOCOL_MAX } from "./mp.js";
+import { PROTOCOL_MAX, MAX_WORLD_CHUNKS as MAX_WORLD_CHUNKS_W } from "./mp.js";
 import { buildState, readState, saveWorld, renewLease, releaseLease, addMember, removeMember, sha256Hex,
   SAVE_EVERY_MS, LEASE_RENEW_MS, RETRY_MS, MAX_MEMBERS } from "./worlds.js";
 import { DAY_LENGTH_S } from "./world.js";
@@ -284,16 +284,39 @@ export const WorldRoom = {
   // "x,y" a tile (a building's; one just taken down may still be named: loading fills
   // only buildings that exist), item names as the game's, counts 0..100000, at most
   // as many entries as buildings may stand.
-  async worldItemsOk(s, of) {
+  // A world room's "wd" chunks: kept aside (wdn:<i>) until the last one is in; the whole
+  // snapshot is then checked, and only if it's good does it replace the kept one (wd:<i>,
+  // wd_meta) and go to the other players. A bad one changes nothing.
+  async onWorldItems(ws, att, msg) {
+    await this.state.storage.put(`wdn:${msg.i}`, { s: msg.s, of: msg.of, d: msg.d });
+    if (msg.i !== msg.of - 1) return;
     const keys = [];
-    for (let i = 0; i < of; i++) keys.push(`wd:${i}`);
+    for (let i = 0; i < msg.of; i++) keys.push(`wdn:${i}`);
     const parts = await this.state.storage.get(keys);
-    let text = "";
-    for (let i = 0; i < of; i++) {
-      const c = parts.get(`wd:${i}`);
-      if (!c || c.s !== s) return false;
-      text += c.d;
+    const chunks = [];
+    for (let i = 0; i < msg.of; i++) {
+      const c = parts.get(`wdn:${i}`);
+      if (!c || c.s !== msg.s) {
+        chunks.length = 0;
+        break;
+      }
+      chunks.push(c);
     }
+    const stagedOld = [];
+    for (let i = 0; i < MAX_WORLD_CHUNKS_W; i++) stagedOld.push(`wdn:${i}`);
+    await this.state.storage.delete(stagedOld);
+    if (!chunks.length || !this.worldItemsOk(chunks.map((c) => c.d).join(""))) return this.send(ws, { t: "error", code: "bad_world" });
+    const put = { wd_meta: { s: msg.s, of: msg.of } };
+    chunks.forEach((c, i) => (put[`wd:${i}`] = c));
+    await this.state.storage.put(put);
+    const stale = [];
+    for (let i = msg.of; i < MAX_WORLD_CHUNKS_W; i++) stale.push(`wd:${i}`);
+    await this.state.storage.delete(stale);
+    await this.worldDirty();
+    chunks.forEach((c, i) => this.broadcastRaw(JSON.stringify({ v: PROTOCOL_MAX, t: "wd", n: att.n, s: msg.s, i, of: msg.of, d: c.d }), ws));
+  },
+
+  worldItemsOk(text) {
     let snap;
     try {
       snap = JSON.parse(text);

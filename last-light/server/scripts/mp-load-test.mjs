@@ -2418,15 +2418,21 @@ async function scenarioWorldKickAndItems() {
   const spot = clearCells(1, 560, 560)[0];
   await standAt(h.c, spot[0], spot[1]);
   const built = await act(h.c, "b", { k: "chest", c: spot });
-  const junk = JSON.stringify({ items: { [`${spot[0]},${spot[1]}`]: { wood: -5, "<b>": 1 } }, extra: 1 });
-  h.c.send({ v: 1, t: "wd", s: 1, i: 0, of: 1, d: junk });
-  const bad = await h.c.wait((m) => m.t === "error" && m.code === "bad_world", 4000);
+  // A good snapshot (in two chunks), then a malformed one: the bad one is refused, never
+  // reaches the guest, and leaves the good one as kept (and saved).
   const fine = JSON.stringify({ items: { [`${spot[0]},${spot[1]}`]: { wood: 7 } }, growth: {} });
-  h.c.send({ v: 1, t: "wd", s: 2, i: 0, of: 1, d: fine });
+  const half = Math.ceil(fine.length / 2);
+  h.c.send({ v: 1, t: "wd", s: 2, i: 0, of: 2, d: fine.slice(0, half) });
+  h.c.send({ v: 1, t: "wd", s: 2, i: 1, of: 2, d: fine.slice(half) });
+  const goodSeen = await gj.c.wait((m) => m.t === "wd" && m.s === 2 && m.i === 1, 4000);
+  const junk = JSON.stringify({ items: { [`${spot[0]},${spot[1]}`]: { wood: -5, "<b>": 1 } }, extra: 1 });
+  h.c.send({ v: 1, t: "wd", s: 3, i: 0, of: 1, d: junk });
+  const bad = await h.c.wait((m) => m.t === "error" && m.code === "bad_world", 4000);
   await sleep(500);
+  const badSeen = gj.c.msgs.some((m) => m.t === "wd" && m.s === 3);
   const refusedAgain = h.c.msgs.filter((m) => m.t === "error" && m.code === "bad_world").length;
-  check("world_owner_not_removable_items_checked", no?.code === "bad_target" && built?.ok === 1 && !!bad && refusedAgain === 1,
-    `the new host removing the owner: ${no?.code}; a chest built ${built?.ok}; a malformed snapshot (a negative count, a bad name, an extra part): ${bad?.code}; a well-formed one: kept (${refusedAgain === 1})`);
+  check("world_owner_not_removable_items_checked", no?.code === "bad_target" && built?.ok === 1 && !!goodSeen && !!bad && !badSeen && refusedAgain === 1,
+    `the new host removing the owner: ${no?.code}; a chest built ${built?.ok}; a good snapshot (2 chunks) reached the guest: ${!!goodSeen}; then a malformed one (a negative count, a bad name, an extra part): ${bad?.code}, passed on: ${badSeen}`);
   // The owner (host again) removes the guest: no longer a member.
   h.c.send({ v: 1, t: "kick", n: gj.w.you.n, id: 5 });
   await gj.c.closedOrBye(4000);
@@ -2440,7 +2446,7 @@ async function scenarioWorldKickAndItems() {
   const back = new Client("WKg2");
   const bw = await back.join(o2.data.room, g);
   check("removed_member_needs_invitation", !members.includes(g.pid) && members.includes(owner.pid) && bw?.t === "error" && bw.code === "bad_invite" && items.includes('"wood":7'),
-    `members after: ${members.length} (the guest: ${members.includes(g.pid)}); the guest coming back without an invitation: ${bw?.code}; the chest's 7 wood saved: ${items.includes('"wood":7')}`);
+    `members after: ${members.length} (the guest: ${members.includes(g.pid)}); the guest coming back without an invitation: ${bw?.code}; the good snapshot's 7 wood saved despite the bad one after it: ${items.includes('"wood":7')}`);
   back.close();
   const h2 = new Client("WKh2");
   await h2.join(o2.data.room, owner);
