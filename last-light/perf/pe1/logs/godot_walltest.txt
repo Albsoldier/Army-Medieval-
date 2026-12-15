@@ -1,0 +1,13 @@
+WALL_TEST palisade_steps_on_the_inside PASS []
+WALL_TEST every_wall_top_walkable_not_the_gate PASS 27
+WALL_TEST climb_onto_the_palisade_E PASS floor 2 at (0, 3), y 2.14 (want 2.14), hint 'E: climb onto the wall'
+WALL_TEST walk_along_the_wall_not_off_its_side PASS at (0, 1) (x was 11838.1, now 11838.1)
+WALL_TEST round_the_corner_onto_the_stone_wall_higher PASS at (8, 0) y 2.97 (want 2.97)
+WALL_TEST climb_down_E_inside PASS floor 0 at (4, 1)
+WALL_TEST guards_posted_on_the_walls PASS 4 of 8 on wall posts
+WALL_TEST guards_climb_up_and_stand_on_the_walls PASS 4 of 4 at their wall posts, heights true
+WALL_TEST a_patrol_walks_the_walls PASS patrol true, route on walls true, wall tiles walked 21
+WALL_TEST ordered_to_follow_they_come_down PASS 8 of 8 down
+WALL_TEST save_and_load_on_the_walls_nothing_new_saved PASS guards up 6 -> 6, you on floor 2, new keys []
+WALL_TEST wall_gone_guard_comes_down PASS on wall false at (8, 1)
+WALL_TEST_DONE 12/12

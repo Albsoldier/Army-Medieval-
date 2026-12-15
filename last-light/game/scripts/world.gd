@@ -1162,6 +1162,8 @@ func _chunk_props(ck: Vector2i) -> Dictionary:
 						kind = "rock"
 			if kind == "tree" and roads != null and _road_near(cell, TREE_ROAD_CLEAR):
 				continue   # (no tree's crown over a road: trees keep back from them)
+			if kind == "tree" and _hash01(cell.x, cell.y, TREE_THIN_SALT) >= TREE_KEEP:
+				continue   # (PE1: about half the trees, chosen by the tile itself: the same every time, for everyone)
 			if kind != "":
 				props[cell] = kind
 	_base_props[ck] = props
@@ -1170,6 +1172,14 @@ func _chunk_props(ck: Vector2i) -> Dictionary:
 
 ## Trees keep this many tiles back from a road's edge, so no crown hangs over it.
 const TREE_ROAD_CLEAR := 2
+
+## PE1 (PE1_STEP1_TREE_DENSITY_REPORT.md): the share of tree tiles that keep their
+## tree. Each tile decides with its own hash (TREE_THIN_SALT, used for nothing else),
+## after the ground's own roll, so bushes, rocks and ore are exactly where they were,
+## and a seed always gives the same trees. The room server has the same island in
+## server/src/world_table.js (made from this by tools/export_world_table.gd).
+const TREE_KEEP := 0.5
+const TREE_THIN_SALT := 211
 
 
 ## Whether a road or trail is within `r` tiles of `cell`.

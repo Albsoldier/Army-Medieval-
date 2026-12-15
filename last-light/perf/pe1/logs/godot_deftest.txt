@@ -1,0 +1,11 @@
+DEF_TEST walls_drawn_as_their_joins_corner_T_cross_end_lone PASS []
+DEF_TEST walls_block_the_same_tiles PASS 
+DEF_TEST taken_down_neighbours_redrawn PASS 
+DEF_TEST gate_in_the_wall_line PASS mask 10
+DEF_TEST gate_opens_for_you_shuts_behind_wolves_still_stopped PASS shut far true, opened true (swung true), walked through true, wolves stopped true, shut again true
+DEF_TEST gate_opens_for_a_soldier PASS 
+DEF_TEST levels_draw_the_levels_pieces_no_trim PASS []
+DEF_TEST tower_guard_post_outside_its_door PASS (11600.0, 7505.2)
+DEF_TEST tower_guard_takes_its_post PASS post (11600.0, 7505.2), at (11600.0, 7506.202)
+DEF_TEST save_loads_walls_drawn_to_their_joins_nothing_new_saved PASS 
+DEF_TEST_DONE 10/10
