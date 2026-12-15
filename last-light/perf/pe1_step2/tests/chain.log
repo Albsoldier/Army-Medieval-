@@ -1,0 +1,33 @@
+server 0 # pass 85 # fail 0 
+server 8787 up: 500
+load MP_TEST_DONE 197/197
+props PROPS_TEST_DONE 15/15
+shared SHARED_TEST_DONE 13/13
+settlement SETTLE_TEST_DONE 15/15
+trade TRADE_TEST_DONE 13/13
+combat COMBAT_TEST_DONE 13/14
+sync SYNC_TEST_DONE 27/27
+lobby LOBBY_TEST_DONE 14/14
+net_test NET_TEST_DONE 10/10
+Terminated
+server 8795 up: 200
+worlds MP_TEST_DONE 28/28
+world WORLD_TEST_DONE 8/8
+Terminated
+smoke on ok=396 FAIL=0 EXIT 0
+smoke mp_no_server ok=396 FAIL=0 EXIT 0
+apptest APP_TEST_DONE 20/20
+buildtest BUILD_TEST_DONE 21/21
+entertest ENTER_TEST_DONE 103/103
+uptest UP_TEST_DONE 43/43
+deftest DEF_TEST_DONE 10/10
+walltest WALL_TEST_DONE 12/12
+prodtest PROD_TEST_DONE 5/5
+dlgtest DLG_TEST_DONE 13/13
+objtest OBJ_TEST_DONE 38/38
+progtest PROG_TEST_DONE 61/61
+questtest QUEST_TEST_DONE 44/44
+unlocktest UNLOCK_TEST_DONE 44/44
+rewardtest REWARD_TEST_DONE 29/29
+storytest STORY_TEST_DONE 11/11
+CHAIN_DONE

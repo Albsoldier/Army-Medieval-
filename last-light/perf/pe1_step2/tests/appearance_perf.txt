@@ -1,0 +1,4 @@
+APPEARANCE_PERF none {"characters":0,"draw_calls":221,"frame_ms_avg":328.23,"frame_ms_max":413.87,"frame_ms_p95":386.08,"objects":221,"primitives":925410,"texture_mem_mb":23.1,"video_mem_mb":41.6}
+APPEARANCE_PERF default_8 {"characters":8,"draw_calls":241,"frame_ms_avg":362.68,"frame_ms_max":475.91,"frame_ms_p95":425.1,"objects":241,"primitives":1234250,"texture_mem_mb":23.2,"video_mem_mb":47.7}
+APPEARANCE_PERF heavy_8 {"characters":8,"draw_calls":259,"frame_ms_avg":364.6,"frame_ms_max":489.3,"frame_ms_p95":427.23,"objects":259,"primitives":1241810,"texture_mem_mb":23.2,"video_mem_mb":47.7}
+APPEARANCE_PERF mixed_8 {"characters":8,"draw_calls":249,"frame_ms_avg":358.01,"frame_ms_max":524.43,"frame_ms_p95":434.63,"objects":249,"primitives":1237418,"texture_mem_mb":23.2,"video_mem_mb":47.8}

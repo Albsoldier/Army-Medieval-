@@ -1,0 +1,21 @@
+APP_TEST options_named_and_match_room PASS unnamed []; sizes [6, 4, 3, 2, 8, 6, 8, 5] (room [6, 4, 3, 2, 8, 6, 8, 5])
+APP_TEST clean_defaults PASS default { "hood": true, "skin": "medium", "outfit": "ranger", "backpack": true, "armour": "worn", "headgear": "hood", "hair": "long", "beard": true, "clothing": "green", "accent": "iron", "heraldry": "none", "hair_colour": "brown" }
+APP_TEST clean_tampered_gives_defaults PASS { "hood": true, "skin": "medium", "outfit": "ranger", "backpack": true, "armour": "worn", "headgear": "hood", "hair": "long", "beard": true, "clothing": "green", "accent": "iron", "heraldry": "none", "hair_colour": "brown" }
+APP_TEST clean_old_look_maps_over PASS { "hood": false, "skin": "dark", "outfit": "earth", "backpack": false, "armour": "worn", "headgear": "none", "hair": "long", "beard": true, "clothing": "earth", "accent": "iron", "heraldry": "none", "hair_colour": "brown" }
+APP_TEST wire_every_value_round_trip PASS 49 values, broken []
+APP_TEST wire_invalid_gives_defaults PASS 7 bad cases; older game's look { "hood": false, "skin": "dark", "outfit": "earth", "backpack": false, "armour": "worn", "headgear": "none", "hair": "long", "beard": true, "clothing": "earth", "accent": "iron", "heraldry": "none", "hair_colour": "brown" }
+APP_TEST every_value_on_survivor PASS 49 values; wrong []
+APP_TEST armour_headgear_combinations_animate PASS 24 combinations x 3 clips; helmet off the head: []
+APP_TEST cosmetic_only PASS armour reduction 0.00, damage 1, health 100, armour worn false: unchanged
+APP_TEST save_writes_look PASS save plate, profile plate
+APP_TEST load_restores_look PASS applied true; now closed_helm, survivor closed_helm
+APP_TEST old_save_keeps_profile_look PASS plate
+APP_TEST tampered_save_gives_defaults PASS { "hood": true, "skin": "medium", "outfit": "ranger", "backpack": true, "armour": "worn", "headgear": "hood", "hair": "long", "beard": true, "clothing": "green", "accent": "iron", "heraldry": "none", "hair_colour": "brown" }
+APP_TEST screen_opens_with_look PASS open true, game waits true
+APP_TEST screen_arrows_change_preview PASS armour plate->worn, headgear closed_helm->open_helm
+APP_TEST screen_default_resets PASS worn
+APP_TEST screen_cancel_changes_nothing PASS [[false, { "hood": false, "skin": "medium", "outfit": "ranger", "backpack": true, "armour": "plate", "headgear": "closed_helm", "hair": "cropped", "beard": false, "clothing": "royal_blue", "accent": "gold", "heraldry": "crimson", "hair_colour": "brown" }]]
+APP_TEST screen_keys_and_enter_save PASS hood
+APP_TEST pause_menu_opens_screen PASS 
+APP_TEST screen_save_changes_survivor PASS heraldry royal_blue
+APP_TEST_DONE 20/20

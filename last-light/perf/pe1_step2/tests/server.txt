@@ -1,0 +1,93 @@
+# Subtest: an anonymous player's save is kept on the server
+# Subtest: an older save never replaces a newer one
+# Subtest: saves are checked for shape and size
+# Subtest: create an account, then log in from a new browser and get the save back
+# Subtest: account rules: valid names and passwords, unique usernames, one account per player
+# Subtest: wrong passwords are refused and rate-limited
+# Subtest: passwords are not stored in plain text
+# Subtest: health and CORS preflight
+# Subtest: registers players and cleans names
+# Subtest: rejects missing or bad tokens
+# Subtest: only the permanent island accepts runs and traces
+# Subtest: positions across the whole big island are accepted
+# Subtest: notes, camps and stashes show up for other players
+# Subtest: each player has a limited number of notes per island
+# Subtest: a stash can be taken once, and not by its owner
+# Subtest: dying leaves a grave and ranks the leaderboard
+# Subtest: unknown routes and bad JSON
+# Subtest: the room's building table is the game's (structure.gd costs and health)
+# Subtest: footprints: rooms cover their plan, turned with their facing; small buildings one tile
+# Subtest: refunds: all of it in the first minute, half after; upgrades too
+# Subtest: repairs: 40% of full health (more with Mender), never above full
+# Subtest: upgrade work runs down by itself
+# Subtest: the ledger: affordable, charged, credited; bad items ignored
+# Subtest: a ticket carries the saved pack, cleaned, and stays within its size
+# Subtest: building messages are checked
+# Subtest: MP5: weapons come from the saved kit, with the game's numbers
+# Subtest: MP5: blows on an enemy apply once; a death once; the dead take no more
+# Subtest: MP5: combat messages are validated
+# Subtest: room codes: six letters and digits, none easily confused
+# Subtest: tickets: signed, expire, are for one room, and can't be forged or altered
+# Subtest: messages: validated by type, field, size and version
+# Subtest: MP2 movement: message shape checked; no player id can be sent
+# Subtest: MP2 movement: bounds, rotation, state, order, rate and speed
+# Subtest: MP2 island outline: land, shallows and open sea; on foot only off the open sea
+# Subtest: MP2 looks and build requests: shape and ranges
+# Subtest: MP3 invitations: made by the server, hard to guess, parsed strictly
+# Subtest: MP3 lobby names and settings
+# Subtest: rate limit: a burst, then the sustained rate
+# Subtest: version negotiation
+# Subtest: ticket endpoint: only for a real account token; names you as the server knows you
+# Subtest: room routes: off without the secret; codes checked; dev tickets only locally and when enabled
+# Subtest: the server's objectives are the game's (game/scripts/objectives.gd)
+# Subtest: objectives a game can hold are accepted
+# Subtest: objectives no game could hold are refused
+# Subtest: a cloud save with impossible objectives is refused; others are kept
+# Subtest: the server's rules are the game's (game/scripts/progression.gd)
+# Subtest: progression a game can have is accepted
+# Subtest: progression no game could have is refused
+# Subtest: a cloud save with impossible progression is refused; others are kept
+# Subtest: the server's quests are the game's (game/scripts/quests.gd)
+# Subtest: quests a game can hold are accepted
+# Subtest: quests no game could hold are refused
+# Subtest: a cloud save with impossible quests is refused; others are kept
+# Subtest: the server's tables are the game's (rewards.gd, poi.gd, world.gd, main.gd)
+# Subtest: rewards a game can hold are accepted
+# Subtest: rewards no game could hold are refused
+# Subtest: a cloud save with impossible rewards is refused; others are kept
+# Subtest: the tradeable items are the game's own (main.gd ITEM_NAMES)
+# Subtest: offers: known items, whole non-negative counts, no more than the game holds
+# Subtest: a trade's two sides: what each gets less what it gives; nothing below zero
+# Subtest: a ticket carries the save's applied trades and when the Worker stored it
+# Subtest: trade messages are checked
+# Subtest: the server's unlocks are the game's (game/scripts/unlocks.gd)
+# Subtest: unlocks a game can hold are accepted
+# Subtest: unlocks no game could hold are refused
+# Subtest: a cloud save with impossible unlocks is refused; others are kept
+# Subtest: the server's upgrades are the game's (game/scripts/upgrades.gd)
+# Subtest: saves without upgrades are accepted, as before
+# Subtest: honest upgrades are accepted
+# Subtest: impossible upgrades are refused
+# Subtest: a building that isn't upgradable is refused
+# Subtest: MP4: the exported island decodes to the game's own count and checksum
+# Subtest: MP4: a strike gives what the game's harvest() gives
+# Subtest: MP4: changes override what grew, and grow back on their day
+# Subtest: MP4: the host's changes and the places are checked
+# Subtest: MP4: the shared-world messages are validated
+# Subtest: MP4: the kit comes from the cloud save and is signed into tickets
+# Subtest: MP4: the room works out a strike's yield as the game does
+# Subtest: a world: made with the island's seed, an id, its owner as a member; at most a few per player
+# Subtest: leases: one room holds a world; others are told the live room; it lapses if not renewed
+# Subtest: saves: only over the version held, by the room holding the lease; a retried save is known; stale ones change nothing
+# Subtest: state: built from the room's state and read back as it was; nonsense left out
+# Subtest: routes: make, list, open (owner only), a live world's room, members' list
+# Subtest: routes: a room code taken is tried again; a room that can't load the world frees it
+# Subtest: schema: adding the world tables keeps every existing row
+# tests 85
+# suites 0
+# pass 85
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 760.110669

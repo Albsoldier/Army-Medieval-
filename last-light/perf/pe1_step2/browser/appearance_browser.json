@@ -1,0 +1,33 @@
+{
+  "steps": {
+    "p1_made_room": true,
+    "p2_joined": true,
+    "each_sees_the_others_look": true,
+    "refresh_keeps_look": true
+  },
+  "timeline": [
+    "79s p1_made_room PASS invitation in the address",
+    "124s p2_joined PASS ",
+    "127s each_sees_the_others_look PASS P1 is plate/closed_helm, sees leather/none; P2 is leather/none, sees plate/closed_helm",
+    "157s refresh_keeps_look PASS after the refresh P2 is leather/none, P1 sees leather/none"
+  ],
+  "errors": [
+    "P3: Failed to load resource: the server responded with a status of 404 (File not found)",
+    "P1: Failed to load resource: the server responded with a status of 404 (File not found)",
+    "P1: Access to fetch at 'http://127.0.0.1:8787/api/players' from origin 'http://127.0.0.1:8859' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "P1: TypeError: Failed to fetch\n    at Object.create (http://127.0.0.1:8859/index.js:9:203843)\n    at _godot_js_fetch_create (http://127.0.0.1:8859/index.js:9:204856)\n    at wasm://wasm/0a6b2fda:wasm-function[682]:0x86893\n    at wasm://wasm/0a6b2fda:wasm-function[16890]:0x123f151\n    at wasm://wasm/0a6b2fda:wasm-function[16920]:0x1240a37\n    at wasm://wasm/0a6b2fda:wasm-function[62070]:0x24191e4\n    at wasm://wasm/0a6b2fda:wasm-function[17483]:0x12763b0\n    at wasm://wasm/0a6b2fda:wasm-function[17478]:0x1275338\n    at wasm://wasm/0a6b2fda:wasm-function[17488]:0x12766f4\n    at wasm://wasm/0a6b2fda:wasm-function[746]:0x9da1c",
+    "P1: Access to fetch at 'http://127.0.0.1:8787/api/players' from origin 'http://127.0.0.1:8859' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "P1: TypeError: Failed to fetch\n    at Object.create (http://127.0.0.1:8859/index.js:9:203843)\n    at _godot_js_fetch_create (http://127.0.0.1:8859/index.js:9:204856)\n    at wasm://wasm/0a6b2fda:wasm-function[682]:0x86893\n    at wasm://wasm/0a6b2fda:wasm-function[16890]:0x123f151\n    at wasm://wasm/0a6b2fda:wasm-function[16920]:0x1240a37\n    at wasm://wasm/0a6b2fda:wasm-function[62070]:0x24191e4\n    at wasm://wasm/0a6b2fda:wasm-function[17483]:0x12763b0\n    at wasm://wasm/0a6b2fda:wasm-function[17478]:0x1275338\n    at wasm://wasm/0a6b2fda:wasm-function[17488]:0x12766f4\n    at wasm://wasm/0a6b2fda:wasm-function[746]:0x9da1c",
+    "P2: Failed to load resource: the server responded with a status of 404 (File not found)",
+    "P2: Access to fetch at 'http://127.0.0.1:8787/api/players' from origin 'http://127.0.0.1:8859' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "P2: TypeError: Failed to fetch\n    at Object.create (http://127.0.0.1:8859/index.js:9:203843)\n    at _godot_js_fetch_create (http://127.0.0.1:8859/index.js:9:204856)\n    at wasm://wasm/0a6b2fda:wasm-function[682]:0x86893\n    at wasm://wasm/0a6b2fda:wasm-function[16890]:0x123f151\n    at wasm://wasm/0a6b2fda:wasm-function[16920]:0x1240a37\n    at wasm://wasm/0a6b2fda:wasm-function[62070]:0x24191e4\n    at wasm://wasm/0a6b2fda:wasm-function[17483]:0x12763b0\n    at wasm://wasm/0a6b2fda:wasm-function[17478]:0x1275338\n    at wasm://wasm/0a6b2fda:wasm-function[17488]:0x12766f4\n    at wasm://wasm/0a6b2fda:wasm-function[746]:0x9da1c",
+    "P2: Access to fetch at 'http://127.0.0.1:8787/api/players' from origin 'http://127.0.0.1:8859' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "P2: TypeError: Failed to fetch\n    at Object.create (http://127.0.0.1:8859/index.js:9:203843)\n    at _godot_js_fetch_create (http://127.0.0.1:8859/index.js:9:204856)\n    at wasm://wasm/0a6b2fda:wasm-function[682]:0x86893\n    at wasm://wasm/0a6b2fda:wasm-function[16890]:0x123f151\n    at wasm://wasm/0a6b2fda:wasm-function[16920]:0x1240a37\n    at wasm://wasm/0a6b2fda:wasm-function[62070]:0x24191e4\n    at wasm://wasm/0a6b2fda:wasm-function[17483]:0x12763b0\n    at wasm://wasm/0a6b2fda:wasm-function[17478]:0x1275338\n    at wasm://wasm/0a6b2fda:wasm-function[17488]:0x12766f4\n    at wasm://wasm/0a6b2fda:wasm-function[746]:0x9da1c",
+    "P2: Failed to load resource: the server responded with a status of 404 (File not found)",
+    "P2: Access to fetch at 'http://127.0.0.1:8787/api/players' from origin 'http://127.0.0.1:8859' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "P2: TypeError: Failed to fetch\n    at Object.create (http://127.0.0.1:8859/index.js:9:203843)\n    at _godot_js_fetch_create (http://127.0.0.1:8859/index.js:9:204856)\n    at wasm://wasm/0a6b2fda:wasm-function[682]:0x86893\n    at wasm://wasm/0a6b2fda:wasm-function[16890]:0x123f151\n    at wasm://wasm/0a6b2fda:wasm-function[16920]:0x1240a37\n    at wasm://wasm/0a6b2fda:wasm-function[62070]:0x24191e4\n    at wasm://wasm/0a6b2fda:wasm-function[17483]:0x12763b0\n    at wasm://wasm/0a6b2fda:wasm-function[17478]:0x1275338\n    at wasm://wasm/0a6b2fda:wasm-function[17488]:0x12766f4\n    at wasm://wasm/0a6b2fda:wasm-function[746]:0x9da1c",
+    "P2: Access to fetch at 'http://127.0.0.1:8787/api/players' from origin 'http://127.0.0.1:8859' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+    "P2: TypeError: Failed to fetch\n    at Object.create (http://127.0.0.1:8859/index.js:9:203843)\n    at _godot_js_fetch_create (http://127.0.0.1:8859/index.js:9:204856)\n    at wasm://wasm/0a6b2fda:wasm-function[682]:0x86893\n    at wasm://wasm/0a6b2fda:wasm-function[16890]:0x123f151\n    at wasm://wasm/0a6b2fda:wasm-function[16920]:0x1240a37\n    at wasm://wasm/0a6b2fda:wasm-function[62070]:0x24191e4\n    at wasm://wasm/0a6b2fda:wasm-function[17483]:0x12763b0\n    at wasm://wasm/0a6b2fda:wasm-function[17478]:0x1275338\n    at wasm://wasm/0a6b2fda:wasm-function[17488]:0x12766f4\n    at wasm://wasm/0a6b2fda:wasm-function[746]:0x9da1c"
+  ],
+  "pass": true
+}
