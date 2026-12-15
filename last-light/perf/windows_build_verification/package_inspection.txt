@@ -1,0 +1,15 @@
+LastLight.exe 97520128 bytes 8645a33228632383d11b09356a19437946779ad60ad866b3b72c25d5643bbac7
+LastLight.pck 11909744 bytes b93082d9bf2d9a3be50b202e01beb54db743a61842ef565518bdb61e395d182d
+machine 0x8664 (x86-64); subsystem 2 (Windows GUI); min OS 4 . 0
+  CompanyName = 
+  FileDescription = Last Light
+  FileVersion = 0.1.0
+  ProductName = Last Light
+  Licence = MIT
+  LegalCopyright = 
+  Info = https://godotengine.org
+  ProductVersion = 0.1.0
+  InternalName = LastLight
+  OriginalFilename = LastLight.exe
+icon images [9351, 67624, 16936, 9640, 4264, 1128]
+format 2 godot 4.4.1 flags 0 files 391

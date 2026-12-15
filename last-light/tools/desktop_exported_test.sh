@@ -18,7 +18,7 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 out="${1:?out dir}"; shift
 [[ "${1:-}" == "--" ]] && shift
 godot="${GODOT:-godot}"
-pck="$here/build/windows/LastLight.pck"
+pck="${PCK:-$here/build/windows/LastLight.pck}"   # (PCK=...: a copy elsewhere)
 mkdir -p "$out"
 disp=":57"
 Xvfb "$disp" -screen 0 1920x1080x24 > /dev/null 2>&1 &
