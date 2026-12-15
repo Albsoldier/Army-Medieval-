@@ -140,6 +140,14 @@ I exported the web build from this branch (`index.pck` 11.9 MB, `index.wasm` 43.
 | each chose a look in the character screen and sees the other's | PASS |
 | player 2 refreshes and keeps the look; player 1 sees it again | PASS |
 
+**Run again after the final build and packaging:**
+
+- **Fresh web export:** `index.pck` 11,909,696 bytes, `index.wasm` 43,699,190 bytes.
+- **Smoke test:** 396/396.
+- **Two-browser test:** all 4 steps passed again. Player 1 is plate/closed helmet and sees leather/bare-headed; player 2 sees the reverse; player 2's refresh keeps the look.
+
+Logs: `perf/windows_build_verification/web_browser_test_final.txt`.
+
 The Cloudflare deployment wasn't touched.
 
 ## 6. Running the Windows checks (`tools/verify_windows_build.ps1`)

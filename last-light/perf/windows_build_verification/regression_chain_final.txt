@@ -1,0 +1,6 @@
+local server 200
+smoke ok=396 FAIL=0 EXIT 0
+web export 0 index.apple-touch-icon.png=9810 index.audio.position.worklet.js=3149 index.audio.worklet.js=7298 index.html=5433 index.icon.png=4638 index.js=317142 index.pck=11909696 index.png=21443 index.wasm=43699190 
+web two-browser test 0 LOOK_BROWSER PASS
+Terminated
+WZCHAIN_DONE
