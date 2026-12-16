@@ -1,13 +1,17 @@
 # Last Light: production release guide (launcher updates)
 
-**Stage 3 of the launcher:** production signing and release infrastructure.
+**Stages 3 and 4 of the launcher:** production signing and release infrastructure (stage 3), and activating the production key (stage 4).
 
-**Status:**
+**Status (stage 4):**
 
-- Everything here is **prepared, not activated**.
-- No production key exists yet; you make it yourself (section 2).
-- No R2 bucket exists, and nothing has been uploaded.
-- **The launcher has still not been verified on real Windows.** Every test below ran on Linux; see `LAST_LIGHT_LAUNCHER_WINDOWS_TEST_PLAN.md`.
+| Step | State |
+|---|---|
+| Signing in the launcher and the release tool | built and tested (section 10) |
+| Production key generated and backed up (section 2) | **waiting for you**, on your own PC |
+| Public key installed in the launcher (section 3) | **not yet**: after you confirm the key is made and backed up |
+| R2 bucket, domain, upload token (section 5) | not done |
+| First release published (section 6) | not done |
+| **Full Windows updater testing** | **skipped**: not run on Windows. Every test here ran on Linux; see `LAST_LIGHT_LAUNCHER_WINDOWS_TEST_PLAN.md`. |
 
 Related: `LAST_LIGHT_LAUNCHER_STEP1_REPORT.md`, `LAST_LIGHT_LAUNCHER_STEP2_REPORT.md`, `LAST_LIGHT_LAUNCHER_WINDOWS_TEST_PLAN.md`.
 
@@ -64,79 +68,237 @@ A debug launcher in `--dev` shows **"TEST MODE (test keys, local servers)"** und
 
 ## 2. Making the production key (manual, on your Windows PC)
 
-**Nothing here was done for you.** The private key must be made on your own computer, and must never be in the repository, in CI, in chat or in a log.
+**Nothing here was done for you.**
+- The private key is made only on your own PC, by you.
+- It must never be in the repository, CI, GitHub, chat or a log.
+- **Nobody, including Claude, needs your passphrase.** Never type it anywhere except the hidden prompt of `release.mjs` on your own PC.
 
-**You need:**
-- Node.js 18 or newer (nodejs.org).
-- A clone of the repository.
-- A password manager.
-- Two USB drives for backups.
+**Before you start, you need:**
+- **Node.js 18 or newer** (nodejs.org).
+- **A clone of the repository**, up to date with `main`.
+- **A password manager** (Bitwarden, 1Password, KeePassXC, ...).
+- **Two USB drives** for the backups.
 
-**1. Generate a passphrase.**
-- Use the password manager: at least 5 random words, or 20+ random characters.
-- Save it there as "Last Light release key passphrase".
+Use **PowerShell** (Windows Terminal or the PowerShell window), not PowerShell ISE: ISE can't show the hidden prompt.
 
-**2. Make a protected folder** outside the repository and outside anything synced (OneDrive syncs `Documents` and `Desktop` by default). In **PowerShell**:
+### 2.1 Check the tools
+
+In a PowerShell window, go to the repository's `last-light` folder (adjust the path to your clone):
+
+```powershell
+cd C:\src\Army-Medieval-\last-light
+```
+
+Make sure the clone is up to date:
+
+```powershell
+git pull
+```
+
+Check the Node.js version:
+
+```powershell
+node --version
+```
+
+It must print `v18` or higher. Then run the tool once:
+
+```powershell
+node tools\release\release.mjs
+```
+
+It should print a usage line listing `genkey`, `check-key` and the other commands, then stop.
+
+### 2.2 Make the passphrase
+
+- In the password manager, generate a passphrase: **at least 5 random words**, or **20+ random characters**.
+- Save it as **"Last Light release key passphrase"**.
+- Don't write it in a file, a note on the PC, an email or chat.
+
+### 2.3 Make a protected folder outside the repository
+
+Make the folder:
 
 ```powershell
 New-Item -ItemType Directory "$env:USERPROFILE\LastLightSigning"
 ```
 
+Limit it to your own account:
+
 ```powershell
 icacls "$env:USERPROFILE\LastLightSigning" /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F"
 ```
 
-The second command removes inherited permissions so only your account can open the folder. If your PC has BitLocker (Settings → Privacy & security → Device encryption), make sure it's on.
+- `icacls` removes the inherited permissions, so only your account can open the folder. It should print `Successfully processed 1 files`.
+- `%USERPROFILE%` itself is not synced by OneDrive; only its `Documents`, `Desktop` and `Pictures` folders may be.
 
-**3. Generate the key**, from the repository folder (e.g. `cd C:\src\Army-Medieval-\last-light`):
+Check the folder isn't inside OneDrive:
+
+```powershell
+"$env:USERPROFILE\LastLightSigning" -like "$env:OneDrive*"
+```
+
+It must print `False`. If it prints `True`, pick another folder outside OneDrive.
+
+If your PC has BitLocker / Device encryption (Settings → Privacy & security → Device encryption), make sure it's **on**.
+
+### 2.4 Generate the key pair
 
 ```powershell
 node tools\release\release.mjs genkey --out-dir "$env:USERPROFILE\LastLightSigning"
 ```
 
-- It asks for the passphrase twice, without showing it.
-- It refuses a folder inside the repository, and refuses to overwrite an existing key.
-- It writes:
+**What happens:**
+- It asks **"Passphrase (not shown):"**. Paste or type the passphrase from the password manager; nothing appears as you type. Press Enter.
+- It asks **"Same passphrase again:"**. Enter it again.
+- It refuses a passphrase under 12 characters, two passphrases that differ, a folder inside the repository, and overwriting an existing key.
+- It writes two files and prints their names, the `key_id` and `bits: 3072`:
   - `last-light-release-private.pem`: RSA-3072, PKCS#8, **encrypted with AES-256 under your passphrase**;
   - `last-light-release-public.pem`.
-- It prints the `key_id`. Copy the `key_id` into the password manager entry.
+- It never prints the key or the passphrase.
 
-If the hidden prompt doesn't work in your terminal, give the passphrase through an environment variable instead. These commands keep it out of your history:
+**Copy the printed `key_id`** (64 characters) into the password manager entry, next to the passphrase.
+
+**If the hidden prompt doesn't work** in your terminal (this prompt hasn't been tested on Windows), use this instead. It also never shows the passphrase or stores it in your history.
+
+Ask for the passphrase without echoing it:
 
 ```powershell
 $s = Read-Host -AsSecureString "Passphrase"
 ```
 
+Put it in a temporary environment variable:
+
 ```powershell
 $env:LL_SIGN_PASS = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
 ```
+
+Generate the key, reading the passphrase from that variable:
 
 ```powershell
 node tools\release\release.mjs genkey --out-dir "$env:USERPROFILE\LastLightSigning" --passphrase-env LL_SIGN_PASS
 ```
 
+Then remove the variable and the secure string:
+
 ```powershell
-Remove-Item Env:LL_SIGN_PASS
+Remove-Item Env:LL_SIGN_PASS; Remove-Variable s
 ```
 
-The tool never prints the value.
+`--passphrase-env` only names the variable; the tool never prints its value. Type the passphrase carefully: this route asks only once.
 
-**4. Back up the private key.**
-- Copy `last-light-release-private.pem` (it is encrypted) to **two** USB drives. Keep them in different places, away from the PC.
-- Keep the passphrase only in the password manager, **never on the same drive** as the key.
-- Without both the file and the passphrase, the key is lost (section 8).
+### 2.5 Check the key
 
-**5. (Recommended) Make a backup key now.**
-- Repeat step 3 with `--out-dir "$env:USERPROFILE\LastLightSigning\next"`, then move that folder's private key **off the PC** onto the USB drives only.
-- Its public key goes into the launcher as the "next" key (section 3). Then a lost primary key doesn't strand players (section 8).
+Confirm the private key file is encrypted:
 
-**6. Check nothing private is in the repository:**
+```powershell
+Select-String -Path "$env:USERPROFILE\LastLightSigning\last-light-release-private.pem" -Pattern "BEGIN ENCRYPTED PRIVATE KEY" -Quiet
+```
+
+It must print `True`. It reads only the header and prints nothing from the file.
+
+Confirm the passphrase opens it:
+
+```powershell
+node tools\release\release.mjs check-key --key "$env:USERPROFILE\LastLightSigning\last-light-release-private.pem"
+```
+
+It asks for the passphrase (hidden), then prints `"ok": true`, the same `key_id`, `"bits": 3072`, `"encrypted": true` and `"embedded_in_launcher": null` (not installed yet).
+
+Show the public key's details:
+
+```powershell
+node tools\release\release.mjs keyinfo --public "$env:USERPROFILE\LastLightSigning\last-light-release-public.pem"
+```
+
+It prints the same `key_id`.
+
+### 2.6 Two offline backups
+
+The backups are **copies of the encrypted private key file**. They are useless without the passphrase, which stays only in the password manager.
+
+**1.** Plug in **both** USB drives and note their letters in File Explorer, e.g. `E:` and `F:`.
+
+**2.** *(Optional, recommended, Windows Pro/Enterprise)* Encrypt each drive: right-click it in File Explorer → **Turn on BitLocker** → *Use a password to unlock the drive*. Use a different password from the key's passphrase, also stored in the password manager.
+
+**3.** Copy the key files to both drives (change `E:` and `F:` to your letters):
+
+```powershell
+$src = "$env:USERPROFILE\LastLightSigning"
+```
+
+```powershell
+foreach ($d in "E:\LastLightKeyBackup", "F:\LastLightKeyBackup") { New-Item -ItemType Directory -Force $d | Out-Null; Copy-Item "$src\last-light-release-private.pem", "$src\last-light-release-public.pem" $d }
+```
+
+**4.** Check that the copies are identical:
+
+```powershell
+Get-FileHash "$src\last-light-release-private.pem", "E:\LastLightKeyBackup\last-light-release-private.pem", "F:\LastLightKeyBackup\last-light-release-private.pem" | Format-Table Hash, Path
+```
+
+All three hashes must be the same. (A hash of the encrypted file reveals nothing about the key.)
+
+**5.** Check that each backup opens with your passphrase. Run this once for `E:`:
+
+```powershell
+node tools\release\release.mjs check-key --key "E:\LastLightKeyBackup\last-light-release-private.pem"
+```
+
+Then once for `F:`:
+
+```powershell
+node tools\release\release.mjs check-key --key "F:\LastLightKeyBackup\last-light-release-private.pem"
+```
+
+Each must print `"ok": true` and the same `key_id`.
+
+**6.** Eject both drives (right-click → Eject).
+
+**7.** Store them in **two different physical places**, e.g. one at home and one at a trusted relative's or in a safe. Not in the same bag as the PC.
+
+**Rules for the backups:**
+- **Never on the same drive as the passphrase.** The passphrase lives only in the password manager, and the password manager has its own backup or emergency kit.
+- **Never in the repository, GitHub, OneDrive, Google Drive, email or chat.**
+- **Check them about once a year**, with `check-key` on each drive.
+
+### 2.7 (Recommended) A second, backup signing key
+
+A second key built into the launcher means a **lost** primary key doesn't strand players (section 8).
+
+**1.** Generate it into its own folder, with a **different passphrase**, also in the password manager as "Last Light release key passphrase (backup key)":
+
+```powershell
+New-Item -ItemType Directory "$env:USERPROFILE\LastLightSigning\next"
+```
+
+```powershell
+node tools\release\release.mjs genkey --out-dir "$env:USERPROFILE\LastLightSigning\next"
+```
+
+**2.** Copy `next\last-light-release-private.pem` and `next\last-light-release-public.pem` to `E:\LastLightKeyBackup\next\` and `F:\LastLightKeyBackup\next\`. Check them as in 2.6, steps 4 and 5.
+
+**3.** Keep `next\last-light-release-public.pem` on the PC: it gets installed in section 3. Then remove the backup **private** key from the PC; it lives only on the USB drives:
+
+```powershell
+Remove-Item "$env:USERPROFILE\LastLightSigning\next\last-light-release-private.pem"
+```
+
+### 2.8 Final check: nothing private in the repository
 
 ```powershell
 node tools\release\release.mjs scan --tracked
 ```
 
-It must report `"found": []`.
+It must report `"found": []`. Then:
+
+```powershell
+git status
+```
+
+It must show **no** `.pem` files.
+
+**When this is done, tell Claude** that the key is made and backed up. Don't send the passphrase or the private key; the public key and `key_id` are fine to share. The next step is section 3.
 
 ---
 
@@ -148,7 +310,7 @@ Run from the repository:
 node tools\release\release.mjs install-public-key --public "$env:USERPROFILE\LastLightSigning\last-light-release-public.pem"
 ```
 
-Then, if you made the backup key in section 2, step 5:
+Then, if you made the backup key in section 2.7:
 
 ```powershell
 node tools\release\release.mjs install-public-key --public "$env:USERPROFILE\LastLightSigning\next\last-light-release-public.pem" --next
@@ -160,6 +322,13 @@ node tools\release\release.mjs install-public-key --public "$env:USERPROFILE\Las
 - **Build:** `tools/build_launcher_windows.sh release` prints the embedded `key_id`. It warns if no key is present, and stops if a private key is anywhere in `launcher/`.
 
 The public key is not secret. Anyone may see it; it can only *check* signatures.
+
+**After installing, check:**
+
+1. `node tools\release\release.mjs keyinfo --public launcher\keys\manifest_public.pem` prints your `key_id`, with `"committed"` set to the file.
+2. `node tools\release\release.mjs check-key --key "$env:USERPROFILE\LastLightSigning\last-light-release-private.pem"` now reports `"embedded_in_launcher": "manifest_public.pem"`.
+3. `git status` shows only `launcher/keys/manifest_public.pem` and `manifest_public.key_id.txt` (plus the `_next` pair if installed). **No private key.**
+4. `node tools\release\release.mjs scan --tracked` reports `"found": []`.
 
 ---
 
@@ -391,8 +560,8 @@ Passphrase-only compromise (the encrypted file stayed safe) is less urgent; stil
 | `launcher/scripts/launcher.gd` | `--dev` works only in debug builds. Loads the embedded production key(s) (current + next) by `key_id`. Adds `check_signature()` (section 1.3), a clearer message for test-signed manifests, and a "TEST MODE" marker. |
 | `launcher/export_presets.cfg` | `include_filter="keys/*.pem"`, so the public key file is packed into the export. Tested: an exported pack loads the key. |
 | `tools/build_launcher_windows.sh` | Release builds print the embedded `key_id`, warn when no key is present, and stop if a private key is in `launcher/`. |
-| `tools/release/release.mjs` (new) | `genkey`, `keyinfo`, `install-public-key`, `package`, `sign`, `verify`, `scan`. |
-| `tools/release/release.test.mjs` (new) | Node tests of the tool, with disposable keys. |
+| `tools/release/release.mjs` (new) | `genkey`, `keyinfo`, `install-public-key`, `package`, `sign`, `verify`, `scan`. Stage 4 added `check-key`: opens a private key (e.g. a backup copy) with its passphrase and prints only its `key_id`. |
+| `tools/release/release.test.mjs` (new) | Node tests of the tool, with disposable keys. Stage 4: a `check-key` test, and the fake R2 credential in the scanner test is now built at run time (the file used to trip its own repository scan once it was tracked). |
 | `launcher/tools/signing_test.gd`, `run_signing_test.sh`, `make_signing_fixtures.mjs` (new) | Launcher tests on manifests signed by the real tool. |
 | `launcher/keys/README.txt` | Points here. |
 | `LAST_LIGHT_LAUNCHER_WINDOWS_TEST_PLAN.md` | `--dev` tests need a **debug** launcher build; adds W11 (a release build ignores `--dev`). |
@@ -404,6 +573,35 @@ Passphrase-only compromise (the encrypted file stayed safe) is less urgent; stil
 ---
 
 ## 10. Tests (all on Linux; none on Windows)
+
+### Stage 4 run (branch `claude/launcher-production-key`, from `main` at the merged stage 3)
+
+| Suite | Result |
+|---|---|
+| `node --test tools/release/release.test.mjs` | **12/12**. On the first run, 10/11: the repository scan flagged the test file's own fake R2 access key, a test flaw, now fixed; plus the new `check-key` test. |
+| `launcher/tools/run_signing_test.sh` | **20/20** |
+| Launcher step 1 / update / reliability | **17/17, 35/35, 21/21** |
+
+**Exported builds.** The launcher was exported with a throwaway stand-in production public key in `launcher/keys/` (removed afterwards; never committed). It was run on the Godot **linux_release** and **linux_debug** templates, each with and without `--dev --public-key=<test key>`, on manifests made by the real tool:
+
+| Build | `--dev` | TEST MODE | production release | test-signed | tampered | unsigned | no `signing` block | test key relabelled | other key claiming the prod id | next key (not embedded) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| release | no | no | **accepted** | refused | refused | refused | refused | refused | refused | refused |
+| release | yes (ignored) | no | **accepted** | refused | refused | refused | refused | refused | refused | refused |
+| debug | no | no | **accepted** | refused | refused | refused | refused | refused | refused | refused |
+| debug | yes | **yes** | **accepted** | **accepted** | refused | refused | refused | refused | refused | refused |
+
+**Secret scans:**
+
+| Scanned | Files | Found |
+|---|---|---|
+| Tracked repository files | 3,388 | none |
+| Test logs, exported launcher pack, `build/windows`, `build/launcher` | 4 | none |
+| The temporary test fixtures (control) | | all 4 disposable test private keys found, as expected; then deleted |
+
+`git status --ignored` showed no key files.
+
+### Stage 3 run
 
 | Suite | Result | What it covers |
 |---|---|---|
@@ -429,8 +627,16 @@ Passphrase-only compromise (the encrypted file stayed safe) is less urgent; stil
 
 ## 11. Still to do by hand
 
-1. Make the production key, and ideally a backup key (section 2), on your PC.
-2. Install the public key(s) (section 3) and commit them.
+1. **Now:**
+   - make the production key and its two offline backups (sections 2.1–2.6), plus ideally a backup key (2.7), on your PC;
+   - run the final check (2.8);
+   - then tell Claude it's done. Never send the passphrase or private key.
+2. Install the public key(s) (section 3) and commit them. This happens after step 1 is confirmed.
 3. Create the R2 bucket, custom domain and scoped token (section 5).
 4. Build a release launcher with the manifest address and download host, and run the Windows test plan, including the new W11.
 5. Publish the first real release (section 6) to a test PC before telling players.
+6. **Full Windows updater testing was skipped** in stages 1–4. Until the Windows test plan is run, the updater's behaviour on Windows is unverified, including:
+   - file locks, antivirus and SmartScreen;
+   - the hidden passphrase prompt;
+   - `icacls`;
+   - the AWS CLI.
