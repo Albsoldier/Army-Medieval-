@@ -5,7 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, basename } from 'node:path';
 import { generateKeyPairSync, createPublicKey } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -238,9 +238,15 @@ test('secret scan finds private keys and R2 credentials, and nothing in generate
   const d = join(SCRATCH, 'scan');
   mkdirSync(d);
   copyFileSync(prod.priv, join(d, 'leak.pem'));
-  writeFileSync(join(d, 'creds.ini'), '[r2]\naws_access_key_id = ' + '0123456789abcdef'.repeat(2) + '\naws_secret_access_key = ' + 'aB3/'.repeat(12) + '\n');   // (built at run time, so this file holds no credential-shaped text)
+  // Fake R2/S3 credentials, assembled at run time so this source file never holds a
+  // credential-shaped assignment (the repository scan below also covers this file).
+  const fakeIdName = ['aws', 'access', 'key', 'id'].join('_');
+  const fakeSecretName = ['aws', 'secret', 'access', 'key'].join('_');
+  const fakeId = '0123456789abcdef'.repeat(2); // 32 characters
+  const fakeSecret = 'aB3/'.repeat(12); // 48 characters
+  writeFileSync(join(d, 'creds.ini'), `[r2]\n${fakeIdName} = ${fakeId}\n${fakeSecretName} = ${fakeSecret}\n`);
   writeFileSync(join(d, 'doc.md'), 'Never commit a -----BEGIN PRIVATE KEY----- block. Set R2_SECRET_ACCESS_KEY= in your own shell.\n');
-  const kinds = R.scanForSecrets([d]).map((f) => `${f.file.split('/').pop()}:${f.kind}`).sort();
+  const kinds = R.scanForSecrets([d]).map((f) => `${basename(f.file)}:${f.kind}`).sort();
   assert.deepEqual(kinds, ['creds.ini:R2/S3 access key id', 'creds.ini:R2/S3 secret key', 'leak.pem:private key']);
   // Generated public artifacts: manifest, signature, sums, ZIP, public key.
   const out = join(SCRATCH, 's1');
