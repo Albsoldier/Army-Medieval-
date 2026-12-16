@@ -178,6 +178,21 @@ test('tampered and unsigned manifests are refused', async () => {
   assert.equal(R.verifyManifest({ manifest: mf }).reason, 'unsigned_metadata');
 });
 
+test('check-key: opens a (backup) key with its passphrase and reports only its key_id', async () => {
+  const r = await R.checkKey({ key: prod.priv, 'passphrase-env': 'LL_PASS' });
+  assert.deepEqual(r, { ok: true, key_id: prod.id, bits: 3072, encrypted: true, embedded_in_launcher: 'manifest_public.pem' });
+  const backup = join(SCRATCH, 'usb1');
+  mkdirSync(backup);
+  copyFileSync(prod.priv, join(backup, 'copy.pem'));
+  assert.equal((await R.checkKey({ key: join(backup, 'copy.pem'), 'passphrase-env': 'LL_PASS' })).key_id, prod.id);
+  process.env.LL_WRONG2 = 'definitely wrong';
+  await assert.rejects(R.checkKey({ key: prod.priv, 'passphrase-env': 'LL_WRONG2' }), /could not open the private key/);
+  await assert.rejects(R.checkKey({ key: prod.pub, 'passphrase-env': 'LL_PASS' }), /not a PEM private key/);
+  const inRepo = join(R.LIGHT, 'tools', 'release', '.tmp-check-key.pem');
+  copyFileSync(prod.priv, inRepo);
+  try { await assert.rejects(R.checkKey({ key: inRepo, 'passphrase-env': 'LL_PASS' }), /inside the repository/); } finally { rmSync(inRepo); }
+});
+
 test('genkey: refuses a folder inside the repo and overwriting; writes an encrypted key', async () => {
   await assert.rejects(R.genkey({ 'out-dir': join(R.LIGHT, 'launcher', 'keys'), 'passphrase-env': 'LL_PASS' }), /inside the repository/);
   await assert.rejects(R.genkey({ 'out-dir': join(R.REPO, 'x'), 'passphrase-env': 'LL_PASS' }), /inside the repository/);
@@ -200,6 +215,8 @@ test('command line: errors are short and never print key material or the passphr
     ['sign', '--manifest', join(out, 'manifest.json'), '--key', prod.priv, '--production', '--passphrase-env', 'LL_PASS'],
     ['verify', '--manifest', join(out, 'manifest.json')],
     ['keyinfo', '--public', prod.pub],
+    ['check-key', '--key', prod.priv, '--passphrase-env', 'LL_PASS'],
+    ['check-key', '--key', prod.priv, '--passphrase-env', 'LL_WRONG'],
   ]) {
     const r = run(...args);
     outputs.push(r.stdout + r.stderr);
@@ -207,6 +224,8 @@ test('command line: errors are short and never print key material or the passphr
   assert.match(outputs[0], /could not open the private key/);
   assert.match(outputs[1], /private key not found/);
   assert.match(outputs[3], /"ok": true/);
+  assert.match(outputs[5], /"key_id": "[0-9a-f]{64}"/);
+  assert.match(outputs[6], /could not open the private key/);
   const privBody = readFileSync(prod.priv, 'utf8').split('\n')[1];
   for (const o of outputs) {
     assert.doesNotMatch(o, /PRIVATE KEY-----/);
@@ -219,7 +238,7 @@ test('secret scan finds private keys and R2 credentials, and nothing in generate
   const d = join(SCRATCH, 'scan');
   mkdirSync(d);
   copyFileSync(prod.priv, join(d, 'leak.pem'));
-  writeFileSync(join(d, 'creds.ini'), '[r2]\naws_access_key_id = 0123456789abcdef0123456789abcdef\naws_secret_access_key = ' + 'aB3/'.repeat(12) + '\n');
+  writeFileSync(join(d, 'creds.ini'), '[r2]\naws_access_key_id = ' + '0123456789abcdef'.repeat(2) + '\naws_secret_access_key = ' + 'aB3/'.repeat(12) + '\n');   // (built at run time, so this file holds no credential-shaped text)
   writeFileSync(join(d, 'doc.md'), 'Never commit a -----BEGIN PRIVATE KEY----- block. Set R2_SECRET_ACCESS_KEY= in your own shell.\n');
   const kinds = R.scanForSecrets([d]).map((f) => `${f.file.split('/').pop()}:${f.kind}`).sort();
   assert.deepEqual(kinds, ['creds.ini:R2/S3 access key id', 'creds.ini:R2/S3 secret key', 'leak.pem:private key']);

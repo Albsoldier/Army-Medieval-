@@ -5,6 +5,7 @@
 //
 //   node tools/release/release.mjs genkey --out-dir <folder outside the repo>
 //   node tools/release/release.mjs keyinfo --public <public.pem>
+//   node tools/release/release.mjs check-key --key <private.pem> [--passphrase-env NAME]
 //   node tools/release/release.mjs install-public-key --public <public.pem> [--next]
 //   node tools/release/release.mjs package --version 0.2.0 --game-dir build/windows \
 //        --notes notes.txt --out <folder> [--base-url https://downloads.<domain>/last-light/windows/stable]
@@ -125,6 +126,23 @@ export function keyinfo(opts) {
   const id = keyId(k);
   const committed = committedKeys().find((c) => c.id === id);
   return { key_id: id, bits: k.asymmetricKeyDetails.modulusLength, committed: committed ? relative(REPO, committed.path) : null };
+}
+
+/** Opens a private key with its passphrase (e.g. a backup copy) and reports only its key_id. */
+export async function checkKey(opts) {
+  const keyPath = opts.key || fail('check-key needs --key <private key file>');
+  if (!existsSync(keyPath)) fail(`private key not found: ${keyPath}`);
+  if (insideRepo(keyPath)) fail(`refusing a private key stored inside the repository (${keyPath}). Move it out, and never commit it.`);
+  const pem = readFileSync(keyPath, 'utf8');
+  if (!/-----BEGIN (ENCRYPTED |RSA )?PRIVATE KEY-----/.test(pem)) fail(`${keyPath} is not a PEM private key`);
+  const encrypted = /-----BEGIN ENCRYPTED PRIVATE KEY-----|Proc-Type: 4,ENCRYPTED/.test(pem);
+  let key;
+  try { key = createPrivateKey(encrypted ? { key: pem, passphrase: await passphrase(opts, false) } : pem); }
+  catch (e) { if (e instanceof ReleaseError) throw e; fail('could not open the private key (wrong passphrase, or not an RSA key)'); }
+  if (key.asymmetricKeyType !== 'rsa') fail('the launcher only verifies RSA keys');
+  const id = keyId(createPublicKey(key));
+  const committed = committedKeys().find((c) => c.id === id);
+  return { ok: true, key_id: id, bits: key.asymmetricKeyDetails.modulusLength, encrypted, embedded_in_launcher: committed ? basename(committed.path) : null };
 }
 
 export function installPublicKey(opts) {
@@ -356,6 +374,7 @@ async function main() {
   switch (cmd) {
     case 'genkey': r = await genkey(opts); break;
     case 'keyinfo': r = keyinfo(opts); break;
+    case 'check-key': r = await checkKey(opts); break;
     case 'install-public-key': r = installPublicKey(opts); break;
     case 'package': r = pack(opts); break;
     case 'sign': r = await signManifest(opts); break;
@@ -369,7 +388,7 @@ async function main() {
       process.exit(f.length ? 3 : 0);
     }
     default:
-      console.error('usage: release.mjs genkey|keyinfo|install-public-key|package|sign|verify|scan [options]  (see the top of this file)');
+      console.error('usage: release.mjs genkey|keyinfo|check-key|install-public-key|package|sign|verify|scan [options]  (see the top of this file)');
       process.exit(2);
   }
   console.log(JSON.stringify(r, null, 2));
