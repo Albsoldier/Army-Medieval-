@@ -1,0 +1,15 @@
+# last-light-downloads: serves launcher updates (LAST_LIGHT_PRODUCTION_RELEASE_GUIDE.md,
+# section 5) from the PRIVATE R2 bucket last-light-releases. Read-only: it answers
+# GET and HEAD for an allowlist of release files and never writes to the bucket.
+# Separate from last-light-api (../server), which CI deploys; this Worker is
+# deployed by hand from this folder (`npx wrangler deploy`). No secrets here.
+name = "last-light-downloads"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+# Only the one workers.dev address: no per-version preview addresses.
+preview_urls = false
+
+[[r2_buckets]]
+binding = "RELEASES"
+bucket_name = "last-light-releases"
