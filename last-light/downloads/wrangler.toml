@@ -10,6 +10,14 @@ workers_dev = true
 # Only the one workers.dev address: no per-version preview addresses.
 preview_urls = false
 
+# Workers observability and Workers Logs, as set in the Cloudflare dashboard. Kept
+# here so a deploy from this file doesn't switch them off.
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+
 [[r2_buckets]]
 binding = "RELEASES"
 bucket_name = "last-light-releases"
