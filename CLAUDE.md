@@ -160,20 +160,47 @@ These are rules for every release. `release.mjs` doesn't yet enforce A–C itsel
 - `main` at `54f4b6e` has `config/version="0.1.0"` in both `last-light/game/project.godot` and `last-light/launcher/project.godot`.
 - The owner states that **0.1.1** is published.
 
-**Evidence collected (read-only):**
+### Evidence (read-only)
+
+**From the repository:**
 - **No commit sets 0.1.1:** no commit in any branch or history sets `config/version="0.1.1"` (`git log --all -S`).
 - **No remote branch has it:** no branch on GitHub has a game or launcher version other than 0.1.0.
 - **No tags or releases:** the repository has no Git tags and no GitHub Releases.
 - **No 0.1.1 anywhere in `main`:** no tracked file there mentions it.
 - **Pull requests:** all recent ones are merged except `claude/windows-installer` (#110), which doesn't change any version.
-- **Published release not inspected:** the cloud session's network blocks the download Worker's host, so the published `manifest.json` (its `version`, `released` date and package hashes) could not be read.
+- **Last game change on `main`:** `9cf36a7` (2026-12-15).
 
-**Conclusion: unresolved.** The evidence rules out any commit or branch on GitHub as the source of 0.1.1. It doesn't show whether 0.1.1 was built from uncommitted local changes, a local-only branch or commit, or a version set some other way. Nothing here is a guess beyond that.
+**From the published release** (read through the download Worker):
 
-**To resolve before releasing 0.1.2:**
-1. **Read the published `manifest.json`** (`version`, `released`, `package.sha256`, `files[]`) and keep a copy with the release records.
-2. **Find what 0.1.1 was built from.** On the PC that built it, run `git status`, `git log -3` and `git stash list` in the repository, and look for uncommitted changes to `game/project.godot` or the game code.
-3. **Get that source onto `main` through a reviewed PR,** so 0.1.2 is built from it plus the new work. This way no shipped change is lost and no version number is reused.
-4. **Then set `config/version="0.1.2"`** for the next release.
+| Item | Value |
+|---|---|
+| `manifest.json` | `version` **0.1.1**, `released` **2026-12-17**, channel `stable`, `min_launcher` 0.1.0 |
+| Signature | **valid**: production, `key_id 9f00c7b9…21174`, the committed public key (`release.mjs verify`: ok) |
+| Package | `LastLight-0.1.1-windows-x86_64.zip`, 43,787,165 bytes, SHA-256 `eb525cb0b5fa65d84cc8faba03177888653075a9fd55919454a3ae9aaf80ef32`. The downloaded ZIP matches the manifest's size and hash, and passes a ZIP integrity check. |
+| ZIP contents | `LastLight.exe` (97,520,128 bytes, SHA-256 `1775b110…cd649`), `LastLight.pck` (11,911,728 bytes, SHA-256 `861b8f71…0e8f`), `README.txt`, in one top folder. Both program files match the manifest. |
+| `LastLight.exe` version stamp | **0.1.1** |
 
-Until this is resolved, don't build or publish 0.1.2.
+**Comparing the published `LastLight.pck` with a 0.1.0 Windows build of the game** (made on 2026-12-15 from game code that includes `9cf36a7`):
+- **File list:** the same 391 files in both. Nothing added, nothing removed.
+- **Scripts:** all compiled game scripts are byte-identical **except two**: `scripts/hud.gdc` (4 bytes smaller in 0.1.1) and `scripts/gpu_validation.gdc` (same size, different bytes). Their compiled form couldn't be decoded here, so whether these are code changes is **unknown**.
+- **Shaders:** every `.gdshader` is about 3% larger in 0.1.1. That is consistent with Windows (CRLF) line endings from a Windows checkout, but wasn't proven line by line.
+- **Import and texture data:** `.import` files differ by about ±1 byte, and imported textures and models have different bytes at the same sizes. That is consistent with importing on a different machine, but also not proven.
+
+### Conclusion
+
+- **Certain:** 0.1.1 was built from a working tree whose `game/project.godot` said `0.1.1`. That change isn't on GitHub, because the build takes the version from that file. So 0.1.1 came from **local changes not committed or not pushed to GitHub**. It did not come from any GitHub branch or commit.
+- **Likely, not proven:** apart from the version, the game content is the code on `main`, built on a Windows PC. The file list is identical, and the other differences match a Windows checkout and import.
+- **Unresolved:**
+  - whether `hud.gd` and `gpu_validation.gd` had local edits in that build;
+  - exactly which commit the local tree was on.
+
+### To resolve before releasing 0.1.2
+
+1. **On the PC that built 0.1.1, in the repository:** run `git status`, `git diff`, `git log -3 --oneline` and `git stash list`.
+   - Note the commit.
+   - Check for changes to `game/project.godot`, `game/scripts/hud.gd` and `game/scripts/gpu_validation.gd`.
+2. **Get any real code changes onto `main`** through a reviewed PR, so 0.1.2 includes everything 0.1.1 shipped.
+3. **Merge `config/version="0.1.1"`**, then `0.1.2` for the next release, so `main` matches what is published. No version number is reused.
+4. **Keep the 0.1.1 manifest and `SHA256SUMS`** with the release records.
+
+Until steps 1–3 are done, don't build or publish 0.1.2.
