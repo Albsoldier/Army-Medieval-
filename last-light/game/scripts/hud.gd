@@ -5,7 +5,7 @@ extends CanvasLayer
 const HELP_TEXT := """[ Controls ]
 WASD / arrows   move
 E (hold)          chop, mine, pick, use, read
-Space / click   attack
+Click              attack     Space  jump
 1 – 5              hands, spear, axe, pickaxe, sword
                       (press again to put away)
 I / Tab            inventory and crafting

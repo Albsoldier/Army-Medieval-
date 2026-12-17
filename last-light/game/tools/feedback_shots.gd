@@ -326,14 +326,15 @@ func _input_test() -> void:
 		main._update_hint()
 		await process_frame
 	res["prompt_hides_out_of_reach"] = not f._prompt_shown or f._prompt.get("label", "") != "Chop tree"
-	# Space at a wolf: a hit marker and its number.
+	# An attack at a wolf (the left mouse button; Space was the attack key
+	# before jumping took it): a hit marker and its number.
 	bench._go(_start)
 	p.facing = Vector2.UP
 	var wolf = _wolf(_start + Vector2(0, -18))
 	var hp0: float = wolf.hp
 	main.attack_cooldown = 0.0
 	var shown0: int = f.marks_shown
-	await _key(KEY_SPACE)
+	await _action("attack")
 	res["space_hit_marks"] = wolf.hp < hp0 and f.marks_shown == shown0 + 1
 	# Repeats count up; at most five cards.
 	f._notes.clear()
@@ -361,6 +362,20 @@ func _input_test() -> void:
 	p.health = 100.0
 	main._refresh_hud()
 	print("FEEDBACK_INPUT ", JSON.stringify(res))
+
+
+## Presses and releases an input action (as its key or mouse button would).
+func _action(action: String) -> void:
+	var a := InputEventAction.new()
+	a.action = action
+	a.pressed = true
+	root.push_input(a)
+	await process_frame
+	var u := a.duplicate() as InputEventAction
+	u.pressed = false
+	root.push_input(u)
+	for i in 3:
+		await process_frame
 
 
 func _key(code: int) -> void:

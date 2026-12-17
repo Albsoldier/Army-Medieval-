@@ -184,7 +184,7 @@ func _input_test() -> void:
 	await _hold(KEY_W, 20)
 	res["paused_while_open"] = is_equal_approx(main.clock, clock0) and p.pos == pos0
 	await _key(KEY_SPACE)   # Space chooses the highlighted button (Resume), and doesn't attack
-	res["space_on_resume_resumes"] = not hud.is_menu_open() and main.attack_cooldown == 0.0
+	res["space_on_resume_resumes"] = not hud.is_menu_open() and main.attack_cooldown == 0.0 and not main.player.airborne   # (nor jumps)
 	await _key(KEY_ESCAPE)
 	# Keys: Down x3 then Enter is Settings; the game never sees them.
 	await _key(KEY_DOWN)
