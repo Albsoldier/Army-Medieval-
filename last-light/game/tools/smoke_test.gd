@@ -428,6 +428,84 @@ func _run_game() -> void:
 		main.player.recover_stamina(0.1)
 	_check(main.player.stamina >= 25.0 and not main.player.is_winded(), "stamina comes back when you rest (%d)" % int(main.player.stamina))
 	main.player.stamina = P.MAX_STAMINA
+	# Jumping (Space): on the ground only, no double jump, back down on the ground.
+	var pl = main.player
+	var jk := InputEventKey.new()
+	jk.physical_keycode = KEY_SPACE
+	jk.keycode = KEY_SPACE
+	jk.pressed = true
+	_check(InputMap.action_get_events("jump").any(func(e): return e is InputEventKey and e.physical_keycode == KEY_SPACE)
+		and not InputMap.action_get_events("attack").any(func(e): return e is InputEventKey and e.physical_keycode == KEY_SPACE)
+		and InputMap.action_get_events("attack").any(func(e): return e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT),
+		"Space jumps; the left mouse button still attacks")
+	pl.land_now()
+	var ground_y: float = pl.ground_point().y
+	var cd0: float = main.attack_cooldown
+	main._unhandled_input(jk)
+	_check(pl.airborne and main.attack_cooldown == cd0, "Space jumps (and doesn't attack)")
+	_check(not pl.jump() and not pl.can_jump(), "no second jump in the air")
+	var j_top := 0.0
+	var j_time := 0.0
+	while pl.airborne and j_time < 3.0:
+		pl.tick_visuals(1.0 / 60.0)
+		j_top = maxf(j_top, pl.jump_height)
+		j_time += 1.0 / 60.0
+	_check(not pl.airborne and absf(pl.position.y - pl.ground_point().y) < 0.001 and absf(pl.ground_point().y - ground_y) < 0.001,
+		"you land back on the ground (in the air %.2f s, up %.2f m)" % [j_time, j_top])
+	_check(j_top > 0.55 and j_top < 0.7 and j_time > 0.5 and j_time < 0.7, "a jump is about 0.6 m high and 0.6 s long")
+	# The same arc at 30 and 144 frames a second.
+	var arcs := []
+	for fps in [30.0, 144.0]:
+		pl.land_now()
+		pl.jump()
+		var top := 0.0
+		var tt := 0.0
+		while pl.airborne and tt < 3.0:
+			pl.tick_visuals(1.0 / fps)
+			top = maxf(top, pl.jump_height)
+			tt += 1.0 / fps
+		arcs.append([top, tt])
+	_check(absf(arcs[0][0] - arcs[1][0]) < 0.03 and absf(arcs[0][1] - arcs[1][1]) < 0.05,
+		"the jump is the same at any frame rate (%.2f m / %.2f s at 30 fps, %.2f m / %.2f s at 144)" % [arcs[0][0], arcs[0][1], arcs[1][0], arcs[1][1]])
+	# Jumping while sprinting: you keep going (and sprinting still uses stamina).
+	pl.land_now()
+	pl.stamina = P.MAX_STAMINA
+	var j_from: Vector2 = pl.pos
+	pl.jump()
+	var j_steps := 0
+	while pl.airborne and j_steps < 200:
+		pl.move(Vector2.RIGHT, 1.0 / 60.0, true)
+		pl.tick_visuals(1.0 / 60.0)
+		j_steps += 1
+	_check(pl.pos.distance_to(j_from) > 1.0 and pl.stamina < P.MAX_STAMINA,
+		"you can jump while sprinting: you keep moving (%.0f px) and sprinting still uses stamina" % pl.pos.distance_to(j_from))
+	pl.pos = j_from
+	pl.stamina = P.MAX_STAMINA
+	# Not with a menu open (the map), not on horseback, not afloat, not dead.
+	pl.land_now()
+	main.hud.toggle_map()
+	var map_open: bool = main.hud.is_modal()
+	main._unhandled_input(jk)
+	var jumped_in_menu: bool = pl.airborne
+	main.hud.toggle_map()
+	_check(map_open and not jumped_in_menu and not main.hud.is_modal(), "Space doesn't jump while a menu is open")
+	pl.riding = true
+	var can_ride: bool = pl.can_jump()
+	pl.riding = false
+	pl.on_boat = true
+	var can_boat: bool = pl.can_jump()
+	pl.on_boat = false
+	pl.dead = true
+	var can_dead: bool = pl.can_jump()
+	pl.dead = false
+	_check(not can_ride and not can_boat and not can_dead and pl.can_jump(), "no jumping on horseback, afloat or dead")
+	pl.jump()
+	pl.tick_visuals(0.1)
+	pl.mount(true)
+	var landed_on_mount: bool = not pl.airborne and pl.jump_height == 0.0
+	pl.mount(false)
+	_check(landed_on_mount, "getting on a horse mid-jump puts you straight in the saddle")
+	pl.land_now()
 	main.attack_cooldown = 0.0
 	main._attack()
 	_check(main.player.stamina < P.MAX_STAMINA, "attacking uses stamina")

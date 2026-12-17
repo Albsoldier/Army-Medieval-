@@ -187,6 +187,32 @@ func _offline() -> void:
 		mgr._process(dt / 1000.0)
 	_check(absf(body.remote_point.x - stop_x) < 0.01 and body.remote_anim == "idle", "stops_where_stopped_idle",
 		"%.3f m from the stop, clip %s" % [absf(body.remote_point.x - stop_x), body.remote_anim])
+	# A jump on the spot (Space): the sender's position rises and falls (player.gd's
+	# arc, sent 12 times a second like any move). Drawn rising and falling
+	# smoothly, never snapped, and back on the ground where it started.
+	var PlayerScript = load("res://scripts/player.gd")
+	var ground_y: float = body.remote_point.y
+	var jt0 := t + 20.0
+	for i in 10:
+		var js := i / 12.0
+		var h := maxf(PlayerScript.JUMP_SPEED * js - 0.5 * PlayerScript.GRAVITY * js * js, 0.0)
+		q += 1
+		net.player_moved.emit({"n": 2, "p": [stop_x, ground_y + h, 500.0], "y": 0.0, "s": 0, "f": 0, "q": q, "st": jt0 + js * 1000.0})
+	var j_top := 0.0
+	var j_step := 0.0
+	var j_prev: float = body.remote_point.y
+	for i in 90:
+		t += dt
+		net.clock_ms = t
+		mgr._process(dt / 1000.0)
+		body.tick_visuals(dt / 1000.0)
+		j_top = maxf(j_top, body.remote_point.y - ground_y)
+		j_step = maxf(j_step, absf(body.remote_point.y - j_prev))
+		j_prev = body.remote_point.y
+	results["remote_jump"] = {"top_m": snappedf(j_top, 0.01), "largest_frame_step_m": snappedf(j_step, 0.001)}
+	_check(j_top > 0.5 and j_top < 0.7 and j_step < 0.15 and absf(body.remote_point.y - ground_y) < 0.01
+		and absf(body.position.y - body.remote_point.y) < 0.001 and absf(body.remote_point.x - stop_x) < 0.01,
+		"remote_jump_rises_and_lands", "up %.2f m, largest step in a frame %.3f m, back on the ground %s" % [j_top, j_step, absf(body.remote_point.y - ground_y) < 0.01])
 	# Their look (appearance, gear tiers, horse coat), then on horseback with a sword.
 	net.look_received.emit({"n": 2, "a": [0, 3, 1, 0], "g": [2, 1, 1, 0], "h": 2})
 	var flags := 2 | (4 << 8) | 64   # riding, holding the sword, armour on

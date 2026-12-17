@@ -15,6 +15,12 @@ const SPRINT := 1.5  # how much faster you go sprinting (Shift)
 const MAX_STAMINA := 100.0
 const SPRINT_COST := 20.0  # stamina per second of sprinting
 const SWING_COST := 6.0  # stamina per attack
+## Jumping (Space): a height above the ground you stand on (ground_point():
+## terrain or a building's floor), not a separate physics body, so every
+## collision and floor rule stays as it is. Up at JUMP_SPEED, down at GRAVITY:
+## about 0.6 m high and 0.6 s in the air, the same at any frame rate.
+const JUMP_SPEED := 4.2   # metres a second, straight up, as you leave the ground
+const GRAVITY := 14.0     # metres a second, every second
 const TORCH_RADIUS := 85.0
 
 var world: World
@@ -28,6 +34,10 @@ var stamina := MAX_STAMINA
 ## main.gd. Empty (no change) without skills or with ?progression=0.
 var prog_mods := {}
 var sprinting := false  # sprinting this frame
+var jump_height := 0.0  # how far above the ground you are (metres): 0 on the ground
+var airborne := false   # in the air from a jump; no second jump until you land
+var landed := false     # true for the frame you land (main.gd plays a step)
+var _jump_v := 0.0      # upward speed while in the air (metres a second)
 var _winded := false  # ran out: no sprinting until stamina recovers a little
 var _rest_time := 0.0  # seconds since stamina was last spent
 var inventory := {"wood": 0, "stone": 0, "berries": 0, "raw_meat": 0, "cooked_meat": 0,
@@ -323,6 +333,45 @@ func _ready() -> void:
 	position = ground_point()
 
 
+## Can you jump now? Only on your own feet and on the ground: not in the air
+## (no double jump), not dead, not riding, not afloat, not another player.
+func can_jump() -> bool:
+	return not airborne and not dead and not riding and not on_boat and not remote
+
+
+## Jumps if you can (see can_jump). Returns whether you left the ground. Your
+## pace keeps carrying you along while you're in the air (walking or sprinting).
+func jump() -> bool:
+	if not can_jump():
+		return false
+	airborne = true
+	_jump_v = JUMP_SPEED
+	return true
+
+
+## Back on the ground at once (getting on a horse or a boat, dying, a load).
+func land_now() -> void:
+	airborne = false
+	jump_height = 0.0
+	_jump_v = 0.0
+
+
+## One frame of a jump: rise and fall under GRAVITY (exact for a constant pull,
+## so frame rate doesn't change the arc), landing when you're back on the ground.
+func _tick_jump(delta: float) -> void:
+	landed = false
+	if not airborne:
+		return
+	if dead or riding or on_boat:
+		land_now()
+		return
+	jump_height += _jump_v * delta - 0.5 * GRAVITY * delta * delta
+	_jump_v -= GRAVITY * delta
+	if jump_height <= 0.0 and _jump_v < 0.0:
+		land_now()
+		landed = true
+
+
 func move(dir: Vector2, delta: float, sprint: bool = false) -> void:
 	_moving = dir != Vector2.ZERO and not dead
 	sprinting = sprint and _moving and not on_boat and not _winded and stamina > 0.0
@@ -370,6 +419,7 @@ func sail(throttle: float, turn: float, delta: float) -> void:
 ## Gets on a horse of the given coat colour, or off it (coat ignored).
 func mount(on: bool, coat_color: Color = Color.BLACK) -> void:
 	riding = on
+	land_now()
 	if _mount:
 		_mount.queue_free()
 		_mount = null
@@ -449,6 +499,11 @@ func tick_visuals(delta: float) -> void:
 	if not remote and not is_nan(_stand_y) and absf(position.y - _stand_y) < 1.2 and not on_boat:
 		position.y = move_toward(_stand_y, position.y, delta * 3.0)
 	_stand_y = position.y
+	# A jump lifts you above the ground under you, wherever you move meanwhile:
+	# you come down on the terrain or floor you're over when you land.
+	if not remote:
+		_tick_jump(delta)
+		position.y += jump_height
 	_model.rotation.y = lerp_angle(_model.rotation.y, atan2(facing.x, facing.y), minf(delta * 12.0, 1.0))
 	_body.tick(delta)
 	if remote and not dead:
@@ -549,6 +604,7 @@ func shield_on_arm() -> bool:
 
 func die() -> void:
 	dead = true
+	land_now()   # (the body falls where you stand, not in mid-air)
 	_body.play_once("death")
 
 

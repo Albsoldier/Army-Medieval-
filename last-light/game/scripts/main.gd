@@ -949,7 +949,8 @@ func _setup_input() -> void:
 	_bind("move_left", [KEY_A, KEY_LEFT])
 	_bind("move_right", [KEY_D, KEY_RIGHT])
 	_bind("interact", [KEY_E])
-	_bind("attack", [KEY_SPACE])
+	_bind("jump", [KEY_SPACE])    # jump (on the ground only)
+	_bind("attack", [])           # the left mouse button (added below)
 	_bind("eat", [KEY_F])
 	_bind("slot_1", [KEY_1])
 	_bind("slot_2", [KEY_2])
@@ -983,7 +984,7 @@ func _setup_input() -> void:
 		var right := InputEventMouseButton.new()
 		right.button_index = MOUSE_BUTTON_RIGHT
 		InputMap.action_add_event("block", right)
-	if InputMap.action_get_events("attack").size() < 2:
+	if not InputMap.action_get_events("attack").any(func(e): return e is InputEventMouseButton):
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT
 		InputMap.action_add_event("attack", click)
@@ -1133,7 +1134,9 @@ func _process(delta: float) -> void:
 		_tick_horses(delta)
 		if first_person and not (sailing != null and Player.use_helm):
 			player.facing = _look_2d()  # you face where you look, even when stepping sideways
-		if dir != Vector2.ZERO and sailing == null:
+		if player.landed:
+			audio.play("step", player.position, -12.0, 0.15)   # (back on your feet)
+		if dir != Vector2.ZERO and sailing == null and not player.airborne:
 			_step_timer -= delta
 			if _step_timer <= 0.0:
 				_step_timer = 0.3
@@ -1250,6 +1253,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_interact()
 	elif event.is_action_pressed("attack", true):
 		_attack()
+	elif event.is_action_pressed("jump"):
+		_jump()
 	elif event.is_action_pressed("eat"):
 		_eat()
 	elif event.is_action_pressed("craft_campfire"):
@@ -1577,6 +1582,16 @@ func set_first_person(on: bool, remember: bool = true) -> void:
 		cfg.save(SETTINGS_PATH)
 		if hud:
 			hud.toast("First person: move the mouse to look, V to go back." if on else "Strategy view: move the mouse to turn, wheel to zoom, hold Alt for a free cursor.")
+
+
+## Space: jump, on the ground only (player.gd can_jump()). Not while placing a
+## building (the mouse picks the ground there), and never from a menu or a text
+## field: _unhandled_input only gets here with no menu open, and a focused text
+## field takes Space for itself before that.
+func _jump() -> void:
+	if build_mode or sailing != null or riding_horse != null:
+		return
+	player.jump()
 
 
 ## First person grabs the mouse for looking around, and lets go while a menu,
@@ -5564,7 +5579,7 @@ func _build_target() -> Vector2i:
 	var origin := camera.project_ray_origin(mouse)
 	var dir := camera.project_ray_normal(mouse)
 	if absf(dir.y) > 0.001:
-		var t := (player.position.y - origin.y) / dir.y
+		var t := (player.position.y - player.jump_height - origin.y) / dir.y
 		if t > 0.0:
 			var hit := origin + dir * t
 			var cell := world.cell_of(Vector2(hit.x, hit.z) * World.TILE)
@@ -8154,7 +8169,7 @@ func _ground_under_mouse() -> Vector2:
 	var dir := camera.project_ray_normal(mouse)
 	if absf(dir.y) < 0.001:
 		return Vector2.INF
-	var t := (player.position.y - origin.y) / dir.y
+	var t := (player.position.y - player.jump_height - origin.y) / dir.y
 	if t <= 0.0:
 		return Vector2.INF
 	var hit := origin + dir * t
@@ -8947,7 +8962,7 @@ func _settings_model() -> Dictionary:
 		gfx_rows.append({"kind": "info", "label": "Display", "about": "Fills the browser tab or window; the interface scales with it. No separate resolution."})
 		gfx_rows.append({"kind": "info", "label": "Renderer", "about": "Godot 4 Compatibility (WebGL 2 in the browser)"})
 	var keys := []
-	for pair in [["Move", "move_up"], ["Use, chop, pick", "interact"], ["Attack", "attack"], ["Sprint", "sprint"], ["Eat", "eat"],
+	for pair in [["Move", "move_up"], ["Use, chop, pick", "interact"], ["Attack", "attack"], ["Jump", "jump"], ["Sprint", "sprint"], ["Eat", "eat"],
 			["Healing salve", "use_salve"], ["Inventory", "inventory"], ["Character", "character"], ["Journal", "journal"], ["Quest log", "quests"], ["Catalogue", "catalogue"], ["Rewards", "rewards"], ["Map", "map"], ["Build", "build"],
 			["Take down", "demolish"], ["Campfire", "craft_campfire"], ["Torch", "craft_torch"], ["Army: follow / guard", "army"],
 			["Whole army", "select_army"], ["Formation", "formation"], ["First person", "view"], ["Leave a note", "write_note"],
